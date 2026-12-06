@@ -207,6 +207,16 @@ const cookieSecure = process.env.COOKIE_SECURE === 'true' || process.env.COOKIE_
 // korrekt erkennt und "secure" Cookies gesetzt werden. Per Env-Var aktivierbar.
 if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
 
+const sessionMiddleware = session({
+  store: new SQLiteStore({ db: 'sessions.db', dir: dbDir }),
+  secret: sessionSecret,
+  resave: false,
+  saveUninitialized: false,
+  cookie: { maxAge: 7*24*60*60*1000, sameSite: 'lax', secure: cookieSecure }
+});
+// Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen
+app.use('/buchhaltung', sessionMiddleware, require('./modules/buchhaltung/proxy')({ db }));
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -229,13 +239,7 @@ function csrfProtection(req, res, next) {
 }
 app.use(csrfProtection);
 
-app.use(session({
-  store: new SQLiteStore({ db: 'sessions.db', dir: dbDir }),
-  secret: sessionSecret,
-  resave: false,
-  saveUninitialized: false,
-  cookie: { maxAge: 7*24*60*60*1000, sameSite: 'lax', secure: cookieSecure }
-}));
+app.use(sessionMiddleware);
 
 // ===== LOGIN RATE LIMITING =====
 // Einfacher In-Memory-Limiter: pro IP max. 5 Fehlversuche, danach 15 Minuten Sperre.

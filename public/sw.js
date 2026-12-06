@@ -3,7 +3,7 @@
 // "cache-first" für einmal geöffnete Dokumente (view/download) – so bleiben Updates sofort
 // live, sobald online, während zuvor gesehene Inhalte offline verfügbar bleiben.
 
-const STATIC_CACHE = 'mf-portal-static-v1';
+const STATIC_CACHE = 'mf-portal-static-v2';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
@@ -65,6 +65,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/karten')) return;   // Kartengenerator: immer live, nie zwischenspeichern
   if (url.pathname.startsWith('/catering') || url.pathname.startsWith('/api/catering')) return;   // Catering-Kalkulator: immer live
+  if (url.pathname.startsWith('/buchhaltung')) return;   // Buchhaltung: immer live, nie zwischenspeichern
 
   // Einmal geöffnete Dokumente bleiben dauerhaft offline verfügbar
   if (/^\/api\/documents\/\d+\/(view|download)$/.test(url.pathname)) {
