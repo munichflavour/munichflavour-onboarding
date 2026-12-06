@@ -41,6 +41,11 @@ function employeeAllowed(method, p) {
 
 const first = v => String(v || '').split(',')[0].trim();
 
+// encodeURIComponent wirft bei einem einzelnen Surrogat (URIError); dann geht der Benutzername mit (URL-sicher).
+function nameHeader(name, username) {
+  try { return encodeURIComponent(name); } catch { return username; }
+}
+
 // Unsichere Methoden nur von der eigenen Seite. Hinter dem TLS-Proxy von Railway zählt auch die öffentliche
 // Adresse aus X-Forwarded-Host/-Proto (ein Browser kann diese Kopfzeilen von fremden Seiten aus nicht setzen).
 function sameOrigin(req) {
@@ -78,7 +83,11 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
 
     const pfad = canonicalize(req.url);
     if (!pfad) return text(res, 400, 'Ungültige Adresse.');
-    if (user.role !== 'admin' && !employeeAllowed(req.method, pfad.path)) return text(res, 403, 'Kein Zugriff.');
+    if (user.role !== 'admin' && !employeeAllowed(req.method, pfad.path)) {
+      // Mitarbeiter, die die Buchhaltung über die Programmkarte öffnen, landen auf ihrer Scan-Seite.
+      if ((req.method === 'GET' || req.method === 'HEAD') && pfad.path === '/') return res.redirect(302, '/buchhaltung/scan');
+      return text(res, 403, 'Kein Zugriff.');
+    }
     if (UNSAFE.has(req.method) && !sameOrigin(req)) return res.status(403).json({ error: 'Anfrage abgelehnt' });
 
     const username = String(user.username);
@@ -97,7 +106,7 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
       host: `${ziel.host}:${ziel.port}`,
       'x-buchhaltung-token': token,
       'x-buchhaltung-user': lower,
-      'x-buchhaltung-name': encodeURIComponent(name),
+      'x-buchhaltung-name': nameHeader(name, lower),
     });
 
     const pr = http.request({ host: ziel.host, port: ziel.port, path: pfad.path + pfad.query, method: req.method, headers: header }, r => {

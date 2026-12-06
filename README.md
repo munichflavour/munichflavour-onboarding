@@ -78,17 +78,21 @@ mitgesendete `x-buchhaltung-*`-Kopfzeilen, Cookie, Origin, Referer und Authoriza
 selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`).
 - **Admins:** Karte **Buchhaltung** (Reiter **Programme**) oeffnet `/buchhaltung/`, alle Pfade sind erlaubt.
 - **Mitarbeiter:** Eintrag **Belege hochladen** auf der Startseite oeffnet `/buchhaltung/scan`. Erlaubt sind nur die Scan-Seite
-  (`/scan`, `/scan.js`, `/style.css`, `/amount.js`, `/auth/me`) und alles unter `/api/scanner/`, alles andere wird mit 403 abgewiesen.
+  (`/scan`, `/scan.js`, `/style.css`, `/amount.js`, `/auth/me`) und alles unter `/api/scanner/`. Wer `/buchhaltung/` selbst
+  oeffnet, wird zur Scan-Seite umgeleitet; alles andere wird mit 403 abgewiesen.
 - Aendernde Anfragen (POST, PUT, PATCH, DELETE) muessen von der eigenen Seite kommen (Origin, auch hinter dem TLS-Proxy ueber
   `X-Forwarded-Host`/`X-Forwarded-Proto`, oder `Sec-Fetch-Site: same-origin`).
 - Benutzernamen muessen fuer die App gueltig sein (Buchstaben, Ziffern, `.`, `_`, `-`, hoechstens 64 Zeichen). Gibt es zwei
   Benutzer, die sich nur in Gross-/Kleinschreibung unterscheiden, wird der nicht kleingeschriebene abgewiesen.
 
 **Einrichtung auf Railway:**
-1. Im Dienst der Buchhaltung: `PORTAL_TOKEN` (lange zufaellige Zeichenfolge), `BASE_PATH=/buchhaltung`. Keine oeffentliche
-   Domain erzeugen (**Generate Domain** nicht klicken).
+1. Im Dienst der Buchhaltung: `PORTAL_TOKEN` (lange zufaellige Zeichenfolge), `BASE_PATH=/buchhaltung` und `PORT`
+   ausdruecklich als Variable setzen, zum Beispiel `PORT=8080` (Railway setzt oft einen eigenen `PORT`, der den Wert aus dem
+   Dockerfile der App ueberschreibt). Nach dem Start im Log der App pruefen, dass die Zeile `listening on 8080` erscheint.
+   Keine oeffentliche Domain erzeugen (**Generate Domain** nicht klicken).
 2. Im **Portal-Dienst** unter **Variables**: `BUCHHALTUNG_URL` = `http://buchhaltung.railway.internal:8080` (Name des Dienstes +
-   `.railway.internal` und der Port der App) und `BUCHHALTUNG_TOKEN` mit demselben Wert wie `PORTAL_TOKEN` der App.
+   `.railway.internal` und **derselbe** Port wie `PORT` der App, also die Zahl aus der Logzeile `listening on N`) und
+   `BUCHHALTUNG_TOKEN` mit demselben Wert wie `PORTAL_TOKEN` der App.
 
 Ohne `BUCHHALTUNG_URL` oder `BUCHHALTUNG_TOKEN` zeigt `/buchhaltung/` nur den Hinweis "nicht eingerichtet"; das Portal laeuft normal weiter.
 

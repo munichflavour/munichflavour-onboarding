@@ -56,7 +56,7 @@ async function setup(options = {}) {
     next();
   });
   app.use('/buchhaltung', createBuchhaltungProxy({
-    db,
+    db: options.wrapDb ? options.wrapDb(db) : db,
     url: 'url' in options ? options.url : target.url,
     token: 'token' in options ? options.token : TOKEN,
     timeoutMs: options.timeoutMs,
@@ -171,7 +171,7 @@ test('Mitarbeiter: Scan-Seite und Scanner-API erlaubt', async () => {
 test('Mitarbeiter: alles andere 403, auch mit Pfadtricks; das Ziel sieht diese Anfragen nie', async () => {
   const t = await setup();
   try {
-    const verboten = ['/', '/app.js', '/index.html', '/api/documents', '/api/backup', '/auth/login', '/auth/callback', '/health',
+    const verboten = ['/app.js', '/index.html', '/api/documents', '/api/backup', '/auth/login', '/auth/callback', '/health',
       '/api/scanner', '/api/scanner/../documents', '/api/scanner/%2e%2e/documents', '/api/scanner/%2E%2E/documents',
       '/api/scanner/%2e%2e%2fdocuments', '/api/scanner%2f..%2f..%2fapi%2fbackup', '/api/scanner/./../../api/backup',
       '//api/documents', '//api//documents', '/scan/../app.js', '/scan.js/..%2fapp.js', '/SCAN', '/Scan.js', '/API/scanner/upload',
@@ -296,4 +296,45 @@ test('Programmkarten, Mitarbeiter-Eintrag und Service Worker', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf8');
   assert.match(sw, /url\.pathname\.startsWith\('\/buchhaltung'\)\) return;/);
   assert.doesNotMatch(sw, /'mf-portal-static-v1'/);
+});
+
+test('M4: Mitarbeiter auf /buchhaltung/ werden (GET/HEAD) zur Scan-Seite umgeleitet, das Ziel sieht nichts', async () => {
+  const t = await setup();
+  try {
+    for (const method of ['GET', 'HEAD']) {
+      const r = await t.request({ method, path: '/buchhaltung/', user: 2 });
+      assert.equal(r.status, 302, method);
+      assert.equal(r.headers.location, '/buchhaltung/scan', method);
+    }
+    const q = await t.request({ path: '/buchhaltung/?x=1', user: 2 });
+    assert.equal(q.status, 302);
+    assert.equal(q.headers.location, '/buchhaltung/scan');
+    // Andere Methoden auf der Wurzel und alle übrigen gesperrten Pfade bleiben 403
+    assert.equal((await t.request({ method: 'POST', path: '/buchhaltung/', user: 2, headers: t.sameOrigin })).status, 403);
+    assert.equal((await t.request({ path: '/buchhaltung/index.html', user: 2 })).status, 403);
+    assert.equal(t.target.seen.length, 0);
+    // Admins erreichen die Wurzel wie bisher
+    assert.equal((await t.request({ path: '/buchhaltung/', user: 1 })).status, 200);
+    assert.equal(t.target.seen.at(-1).url, '/');
+  } finally { t.close(); }
+});
+
+test('M5: Anzeigename mit einzelnem Surrogat -> kein 500, Benutzername als Name', async () => {
+  // SQLite speichert ein einzelnes Surrogat als U+FFFD; damit der Fall trotzdem geprüft wird, liefert die
+  // Benutzerabfrage hier den Namen unverändert aus JavaScript.
+  const wrapDb = db => ({
+    prepare(sql) {
+      const st = db.prepare(sql);
+      if (!/full_name/.test(sql)) return st;
+      return { get: (...a) => { const u = st.get(...a); return u && u.username === 'max.muster' ? { ...u, full_name: 'Max \uD800 Kaputt' } : u; } };
+    },
+  });
+  const t = await setup({ wrapDb });
+  try {
+    const r = await t.request({ path: '/buchhaltung/scan', user: 2 });
+    assert.equal(r.status, 200);
+    const h = t.target.seen.at(-1).headers;
+    assert.equal(h['x-buchhaltung-user'], 'max.muster');
+    assert.equal(h['x-buchhaltung-name'], 'max.muster');
+  } finally { t.close(); }
 });
