@@ -13,10 +13,9 @@ Voraussetzung: Windows 10/11 (Surface mit Intel/AMD oder ARM) und beim ersten St
 **Installieren (auch fuer Updates):**
 1. ZIP des Branches von GitHub laden. **Rechtsklick auf die ZIP-Datei > Eigenschaften > unten "Zulassen" anhaken > OK**
    (hebt die Windows-Sperre fuer Dateien aus dem Internet auf), dann **Alle extrahieren**.
-2. Optional die Datei `active-regular.otf` (Pinselschrift) neben `installieren.bat` legen (im entpackten Ordner).
 3. `installieren.bat` doppelklicken. Der Installer kopiert das Programm nach
    `C:\Users\<Name>\Kartengenerator` und legt auf dem Desktop die Verknuepfung **Kartengenerator** an.
-   Eigene Daten (Token, Stammliste, Schrift, Einstellungen) bleiben bei Updates erhalten.
+   Eigene Daten (Token, Stammliste, Einstellungen) bleiben bei Updates erhalten.
 4. Beim ersten Start (der Installer bietet ihn an) wird Python bei Bedarf installiert, die Programmumgebung
    eingerichtet (1 bis 2 Minuten), der **Rentman API-Token** abgefragt und gefragt, ob Mitarbeitende Karten **bearbeiten**
    duerfen. Auf einem Mitarbeiter-PC mit **N** antworten (siehe Mitarbeiter-Modus).
@@ -106,7 +105,7 @@ das naechste anstehende Event genommen.
 ## Welche Karten entstehen? (gruppengesteuert)
 
 Fuer **jede passende Rentman-Materialgruppe** eines Projekts entsteht eine Karte. Die senkrechte Beschriftung ist der
-**Gruppenname aus Rentman** (Pinselschrift), z. B. "Drinks", "Hot Drinks", "Aperitif", "Smoothies".
+**Gruppenname aus Rentman** (Ueberschrift in Agrandir Black), z. B. "Drinks", "Hot Drinks", "Aperitif", "Smoothies".
 Kuerzer steht nur `Cocktails & Longdrinks` und `Cocktails` -> COCKTAILS, wie auf den bisherigen Karten
 (Liste `LABEL_NAMEN` in `cocktailkarte.py`). Zu lange Beschriftungen werden automatisch verkleinert.
 
@@ -119,39 +118,28 @@ Kuerzer steht nur `Cocktails & Longdrinks` und `Cocktails` -> COCKTAILS, wie auf
 Andere Gruppen (Auftragspauschale, Bars, Mietequipment, Getraenke mit Weinen/Bier ...) ergeben keine Karte.
 Neue Gruppennamen erkennt man an den Mustern `GRUPPE_*` in `cocktailkarte.py`.
 
-**Pinselschrift:** Fuer die vollstaendige Schrift "Active" (alle Buchstaben, Umlaute, &) die Datei `Active-Regular.otf`
-neben `installieren.command` legen und den Installer ausfuehren. Er kopiert sie nach `~/Kartengenerator/daten/`.
-Die Schrift ist urheberrechtlich geschuetzt und gehoert **nicht ins Repository** (`.gitignore` verhindert das). In
-jede PDF wird nur ein Auszug mit den tatsaechlich verwendeten Zeichen eingebettet, nie die ganze Schrift. Ohne die
-Datei reichen die Auszuege aus den Vorlagen; fehlt dann ein Buchstabe, steht die Beschriftung ersatzweise in
-Montserrat Bold und die Oberflaeche zeigt einen Hinweis. Ohne das Paket `fonttools` wird die volle Schrift nicht benutzt.
-
 **Allergene** stehen nicht in Rentman, sondern in `stammdaten/speisen.json`. Die Angaben stammen aus den bisherigen
 Karten und sind nicht neu geprueft. Speisen ohne Eintrag werden ohne Allergene gesetzt und gemeldet.
 
 ## Aufbau
 
-- `assets/<karte>/template.pdf` und `label.ttf`: Vorlage (Titel, Ananas, Logo, Footer, QR) und die Pinselschrift
-  aus der jeweiligen fertigen Karte. Neu erzeugen mit `make_template.py <karte> <fertige_karte.pdf>`.
+- `assets/neu/`: Vorlagen (`template.pdf`, `template_essen.pdf`: Rahmen, Titel, Logo, Footer, QR, Allergen-Legende) und
+  die Auszuege der Ueberschriftschrift (`label*.ttf`). Neu erzeugen mit `make_template_neu.py <fertige_karte_neu.pdf>`.
 - `stammdaten/getraenke.json`: Kartentexte (Name, Zutaten, alkoholfrei). Drinks, die hier fehlen, werden mit dem
   Rentman-Text gesetzt und auf stderr gemeldet.
 - Reihenfolge der Drinks = Reihenfolge in Rentman.
 
-## Design Alt / Neu
+## Design
 
-Das **neue Design ist der Standard**. Das bisherige Design (Alt) gibt es weiter als Option: In der Oberflaeche unter der
-Suche auf "Altes Design verwenden" klicken (gilt pro Geraet), oder per Einstellung `DESIGN=alt` in der `.env` bzw. als
-Umgebungsvariable, oder auf der Kommandozeile mit `--design alt`.
-Dateinamen: neues Design ohne Zusatz (`COCKTAILS_Name.pdf`), altes Design mit `_ALT` (`COCKTAILS_Name_ALT.pdf`).
+Alle Karten entstehen im neuen Design (Cocktails, Smoothies, Drinks, Hot Drinks, Matcha, Aperitif, Kaffee und Essen).
+Das fruehere Design ist entfernt. Dateinamen: `COCKTAILS_Name.pdf`, `KAFFEE-KARTE_Name.pdf`, `ESSEN_Name.pdf`.
 
-- Neu gibt es fuer alle Karten: Cocktails, Smoothies, Drinks, Hot Drinks, Matcha, Aperitif, Kaffee und Essen
-  (Essen: zwei Spalten Salate/Brotzeit, Dessert zentriert darunter, Allergen-Legende fest in der Vorlage).
-  Die Essenkarte im neuen Design zeigt keine (V)/(VG)-Hinweise, wie in der Vorlage ESSEN_NEU.
-- Die Ueberschriftschrift Agrandir ist lizenzpflichtig. In `assets/neu/` liegen nur Auszuege (A-Z, Ä Ö Ü É, a-z, Ziffern, gaengige Satz- und Sonderzeichen).
-  Fehlt ein Zeichen (z. B. : oder Anfuehrungszeichen unten): dann steht die Ueberschrift in Montserrat Bold mit Hinweis.
-  Mit der vollstaendigen Datei `Agrandir-Black.otf` (neben den Installer legen, er kopiert sie nach `daten/`) gibt es
-  keine Ersatzschrift.
-- Code: `neu.py` (Layout inkl. Essenkarte), `make_template_neu.py` (baut `assets/neu/template.pdf` aus der Canva-PDF; `template_essen.pdf` entstand analog aus ESSEN_NEU).
+- Essen: zwei Spalten (Salate / Brotzeit), Dessert zentriert darunter, Allergen-Legende fest in der Vorlage,
+  keine (V)/(VG)-Hinweise (wie in der Vorlage ESSEN_NEU).
+- Die Ueberschriftschrift Agrandir Black ist lizenzpflichtig und liegt nur als Auszug in `assets/neu/` (A-Z, Ä Ö Ü É,
+  a-z, Ziffern, gaengige Satz- und Sonderzeichen). Enthaelt eine Ueberschrift ein anderes Zeichen (z. B. Doppelpunkt),
+  steht sie in Montserrat Bold, und die Oberflaeche zeigt einen Hinweis.
+- Code: `neu.py` (Layout inkl. Essenkarte), `make_template_neu.py` (baut die Vorlagen aus den fertigen Canva-PDFs).
 
 ## Hot Drinks und Tee auf der Kaffeekarte
 

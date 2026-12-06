@@ -63,7 +63,7 @@ Pfad `/karten/` erkannt; im lokalen Betrieb (Mac/Windows) bleibt die Oberflaeche
    Keine oeffentliche Domain erzeugen (**Generate Domain** nicht klicken).
 5. Im **Portal-Dienst** unter **Variables**: `KARTEN_URL` = `http://karten.railway.internal:8765`
    (Name des Dienstes + `.railway.internal`) und `KARTEN_TOKEN` mit demselben Wert wie bei `karten`.
-6. Danach im Portal **Karten** oeffnen, unten die Schriften Active und Agrandir hochladen und eine Karte testen.
+6. Danach im Portal **Karten** oeffnen und eine Karte testen.
 
 Ohne `KARTEN_URL` zeigt `/karten/` nur den Hinweis "nicht eingerichtet"; das Portal laeuft normal weiter.
 Lokal zum Testen: `KARTEN_LOKAL=1 node server.js` startet den Generator als Kindprozess (Python + PyMuPDF noetig).

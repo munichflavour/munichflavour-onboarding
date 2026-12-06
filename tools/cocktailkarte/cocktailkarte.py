@@ -29,30 +29,11 @@ from pathlib import Path
 
 import pymupdf
 
-from essen import render_essen
 from neu import render_neu, render_neu_essen
-from schrift import Pinsel, pdf_bytes
 
 HERE = Path(__file__).parent
 ASSETS = HERE / "assets"
 API = "https://api.rentman.net"
-# Layouts (pt, A4 595.5 x 842.25); die Werte stammen aus den handgemachten Karten. Vorlage = assets/<Layoutname>.
-LAYOUTS = {
-    "cocktails": dict(  # zwei Bloecke mit Trennlinie (Cocktails + Mocktails)
-        text_x=176.5,
-        bloecke=[  # Mitte der Drinkliste, Hoehe des Bereichs, Vertikal-Beschriftung
-            dict(center=341, height=330, pitch=45.5, label_x=55, label_center=350),
-            dict(center=666, height=160, pitch=45.5, label_x=58, label_center=669, label_max=170)],
-        trennlinie=dict(x0=60.1, x1=536.5, y=572.3, width=0.75),
-        # nur eine Abteilung (z. B. Drinks ohne Mocktails): Liste und Beschriftung mittig auf der Seite
-        einzeln=dict(center=452, height=520, pitch=58, label_x=55, label_center=452)),
-    "smoothies": dict(  # ein Block (Smoothies, Hot Drinks, ...)
-        text_x=181,
-        bloecke=[dict(center=418.5, height=500, pitch=90.7, label_x=55, label_center=421)]),
-    "kaffee": dict(  # Espresso hat eine Zusatzzeile (Einfach/Doppelt): Eintraege mit Zusatz brauchen mehr Platz
-        text_x=212,
-        bloecke=[dict(center=432, height=490, pitch=54.8, pitch_ohne=45.6, label_x=55, label_center=421)]),
-}
 # Welche Rentman-Materialgruppe wird zu welcher Karte? Die Beschriftung der Karte ist immer der Gruppenname.
 GRUPPE_ESSEN = re.compile(r"^catering\b", re.I)
 GRUPPE_KAFFEE = re.compile(r"^(kaffee|coffee)", re.I)
@@ -66,7 +47,6 @@ GRUPPE_COCKTAILIG = re.compile(r"cocktail|^drinks?$", re.I)   # Layout mit Cockt
 # Gruppennamen, die auf der Karte bewusst kuerzer stehen (bisherige handgemachte Karten)
 LABEL_NAMEN = {"cocktails & longdrinks": "COCKTAILS", "cocktails": "COCKTAILS"}
 KARTENARTEN = {"getraenke": "Getränke", "kaffee": "Kaffee", "essen": "Essen"}
-ZUSATZKARTEN = ["kaffee"]   # in der Oberflaeche trotz fehlender Rentman-Gruppe anforderbar (Standardliste)
 KAFFEE_STAMM = HERE / "stammdaten" / "kaffee.json"
 # Rentman-Blockname (klein, ohne Doppelpunkt) -> Ueberschrift auf der Essenkarte
 SPEISEN_ABSCHNITTE = {"canapés": "CANAPÉS", "brotzeit spezialitäten": "BROTZEIT", "speisen im weckglas": "SALATE",
@@ -74,7 +54,6 @@ SPEISEN_ABSCHNITTE = {"canapés": "CANAPÉS", "brotzeit spezialitäten": "BROTZE
 ABSCHNITT_REIHENFOLGE = ["SALATE", "CANAPÉS", "BROTZEIT"]  # Rest danach, DESSERT immer zuletzt
 KAFFEE_MATERIAL = re.compile(r"siebträger|kaffeebar|barista|kiste kaffee|^kaffee\b", re.I)
 FARBZUSATZ = re.compile(r"\s*\(((hell|dunkel)?(gelb|gruen|grün|blau|rot|orange|pink|rosa?|lila|violett|weiss|weiß|türkis|magenta|braun|schwarz|gold|silber|grau|beige|petrol|flieder)|[^)]*\bfarbe)\)", re.I)  # Farbhinweis im Namen, z. B. "(gelb)"
-TEXT_RECHTS = 545  # rechter Rand fuer Drinktexte
 
 # Textkorrekturen fuer Drinks, die nicht in der Stammliste stehen (Rentman -> Karte)
 ZUTATEN_ERSETZUNGEN = {
@@ -83,10 +62,6 @@ ZUTATEN_ERSETZUNGEN = {
     "hollunder": "Holunder",
     "minze rohrzucker": "Minze, Rohrzucker",  # fehlendes Komma in Rentman
 }
-TEXT_COLOR = (0x23 / 255, 0x22 / 255, 0x20 / 255)
-NAME_SIZE, ZUTAT_SIZE = 20, 10
-LABEL_SIZE = 30
-LABEL_SPACING = 1.5  # Buchstabenabstand der senkrechten Beschriftung (pt)
 
 
 # ---------------------------------------------------------------- Rentman
@@ -120,22 +95,6 @@ def token():
         raise KartenFehler("Rentman API-Token fehlt: Datei tools/cocktailkarte/.env mit der Zeile "
                            "RENTMAN_API=<Token> anlegen.")
     return t
-
-
-def standard_design():
-    """Design der Karten: 'alt' (Ananas-Design) oder 'neu' (Rahmen, grosser Titel). Einstellung DESIGN, Standard 'neu'."""
-    return "alt" if str(einstellung("DESIGN") or "neu").strip().lower() == "alt" else "neu"
-
-
-def volle_schrift(name="Active-Regular"):
-    """Vollstaendige Schrift ('Active-Regular' fuers alte, 'Agrandir-Black' fuers neue Design), falls vorhanden:
-    Einstellung SCHRIFT_DATEI bzw. SCHRIFT_AGRANDIR oder als .otf/.ttf im Datenordner. Die Dateien sind
-    urheberrechtlich geschuetzt und liegen bewusst nicht im Repository."""
-    schluessel = "SCHRIFT_DATEI" if name == "Active-Regular" else "SCHRIFT_AGRANDIR"
-    for kandidat in (einstellung(schluessel), daten_ordner() / f"{name}.otf", daten_ordner() / f"{name}.ttf"):
-        if kandidat and Path(kandidat).expanduser().is_file():
-            return Path(kandidat).expanduser()
-    return None
 
 
 def daten_ordner():
@@ -529,87 +488,6 @@ def speisen_aus(rows, groups, gruppe):
 
 # ---------------------------------------------------------------- PDF
 
-def fit_size(font, text, size, x):
-    """Verkleinert die Schrift, falls der Text sonst ueber den rechten Rand laeuft."""
-    w = font.text_length(text, fontsize=size)
-    return size if x + w <= TEXT_RECHTS else size * (TEXT_RECHTS - x) / w
-
-
-def layout_fuer(layout, sections):
-    """(Vorlagenordner, Konfiguration, Block-Konfigurationen je Abschnitt, Trennlinie).
-
-    layout: "zwei" (Cocktail-Layout), "eins" (Smoothie-Layout), "kaffee" oder "auto" (je nach Abschnittszahl).
-    """
-    name = {"zwei": "cocktails", "eins": "smoothies", "kaffee": "kaffee",
-            "auto": "cocktails" if len(sections) == 2 else "smoothies"}[layout]
-    cfg = LAYOUTS[name]
-    if name == "cocktails" and len(sections) == 1:
-        return name, cfg, [cfg["einzeln"]], None
-    return name, cfg, cfg["bloecke"][:len(sections)], cfg.get("trennlinie")
-
-
-def render(layout, sections, titel, out_path=None):
-    """sections: [(Beschriftung, [(Name, Zutaten), ...]), ...]. Ohne out_path werden die PDF-Bytes zurueckgegeben."""
-    sections = [(t, items) for t, items in sections if items]
-    vorlage, cfg, bloecke, trennlinie = layout_fuer(layout, sections)
-    adir = ASSETS / vorlage
-    doc = pymupdf.open(adir / "template.pdf")
-    page = doc[0]
-    x = cfg["text_x"]
-    mont = pymupdf.Font(fontfile=str(ASSETS / "Montserrat-Regular.ttf"))
-    bold = pymupdf.Font(fontfile=str(ASSETS / "Montserrat-Bold.ttf"))
-    page.insert_font("mont", str(ASSETS / "Montserrat-Regular.ttf"))
-    pinsel, bold_da = Pinsel(page, adir, volle_schrift(), warn), set()
-
-    for (title, items), b in zip(sections, bloecke):
-        # Abstand pro Eintrag: mit Zusatzzeile 'pitch', ohne Zusatzzeile 'pitch_ohne' (Standard: gleich)
-        adv = [b["pitch"] if z else b.get("pitch_ohne", b["pitch"]) for _, z in items]
-        letzte_h = 32 if items[-1][1] else 24
-        gesamt = sum(adv[:-1]) + letzte_h
-        f = min(1.0, b["height"] / gesamt)
-        adv = [a * f for a in adv]
-        scale = min(1.0, adv[0] / 45.5) ** 0.5 if f < 1 else 1.0
-        top = b["center"] - (sum(adv[:-1]) + letzte_h * f) / 2
-        y_pos = top
-        for i, (name, zutaten) in enumerate(items):
-            y = y_pos + 19 * scale
-            page.insert_text((x, y), name, fontname="mont", fontsize=fit_size(mont, name, NAME_SIZE * scale, x),
-                             color=TEXT_COLOR)
-            if zutaten:
-                page.insert_text((x, y + 10.5 * scale), zutaten, fontname="mont",
-                                 fontsize=fit_size(mont, zutaten, ZUTAT_SIZE * scale, x), color=TEXT_COLOR)
-            y_pos += adv[i]
-        # senkrechte Beschriftung (um 90 Grad gedreht), mittig; Pinselschrift der Karte, falls alle Buchstaben vorhanden
-        bx = b["label_x"] + 27.5
-        if pinsel.kann(title):
-            size = LABEL_SIZE
-            laenge = pinsel.laenge(title, size, LABEL_SPACING)
-            if laenge > b.get("label_max", 300):          # lange Beschriftung verkleinern
-                size = size * b.get("label_max", 300) / laenge
-                laenge = pinsel.laenge(title, size, LABEL_SPACING)
-            pinsel.schreibe(bx, b["label_center"] + laenge / 2, title, size, LABEL_SPACING, TEXT_COLOR, vertikal=True)
-        else:
-            warn(f"Die Pinselschrift hat nicht alle Buchstaben fuer '{title}' - Ersatzschrift Montserrat Bold.")
-            if "bold" not in bold_da:
-                bold_da.add("bold")
-                page.insert_font("bold", str(ASSETS / "Montserrat-Bold.ttf"))
-            size = LABEL_SIZE * 0.8
-            laenge = sum(bold.text_length(c, fontsize=size) for c in title) + LABEL_SPACING * (len(title) - 1)
-            y = b["label_center"] + laenge / 2
-            for c in title:
-                page.insert_text(pymupdf.Point(bx, y), c, fontname="bold", fontsize=size, color=TEXT_COLOR, rotate=90)
-                y -= bold.text_length(c, fontsize=size) + LABEL_SPACING
-
-    if len(sections) == 2 and trennlinie:
-        t = trennlinie
-        page.draw_line((t["x0"], t["y"]), (t["x1"], t["y"]), color=(0, 0, 0), width=t["width"])
-    doc.set_metadata({"title": titel, "author": "Munich Flavour"})
-    data = pdf_bytes(doc, warn)
-    if out_path is None:
-        return data
-    Path(out_path).write_bytes(data)
-
-
 def label_fuer(gruppe):
     """Beschriftung der Karte = Rentman-Gruppenname (Grossbuchstaben, ohne Zusatz '-optional-')."""
     n = re.sub(r"\s*-?\s*optional\s*-?\s*$", "", gruppe, flags=re.I).strip()
@@ -637,7 +515,7 @@ def entwuerfe_aus(project, nur=None):
     """Datenstand jeder Karte des Projekts, noch ohne PDF (zum Bearbeiten in der Oberflaeche).
 
     Die Beschriftung (`label`) ist der Gruppenname aus Rentman. Rueckgabe: Liste von Entwuerfen
-    dict(karte, gruppe, titel, label, [label2, layout], datei, warnungen, items | abschnitte).
+    dict(karte, gruppe, titel, label, [label2], datei, warnungen, items | abschnitte).
     """
     rows, groups = lade_material(project["id"])
     gruppen = kartengruppen(rows, groups)
@@ -671,7 +549,7 @@ def entwuerfe_aus(project, nur=None):
             if not drinks:
                 continue
             cocktailig = bool(GRUPPE_COCKTAILIG.search(titel))
-            e.update(items=[dict(d, aktiv=True) for d in drinks], layout="zwei" if cocktailig else "auto",
+            e.update(items=[dict(d, aktiv=True) for d in drinks],
                      label2="MOCKTAILS" if cocktailig else "ALKOHOLFREI")
             prefix = re.sub(r"[^\w]+", "-", e["label"]).strip("-")
         datei = prefix + "_" + re.sub(r"[^\w-]+", "_", project["name"].strip())[:60].strip("_") + ".pdf"
@@ -680,15 +558,14 @@ def entwuerfe_aus(project, nur=None):
             n += 1
             datei = f"{basis}_{n}.pdf"
         benutzt.add(datei)
-        e.update(datei=datei, warnungen=list(WARNUNGEN), design=standard_design())
+        e.update(datei=datei, warnungen=list(WARNUNGEN))
         entwuerfe.append(e)
     return entwuerfe
 
 
-def datei_fuer(datei, design, karte):
-    """Dateiname je Design: das neue Design (Standard) ohne Zusatz, das alte Design mit Zusatz _ALT."""
-    stem = re.sub(r"_(NEU|ALT)$", "", Path(datei).stem)
-    return stem + ("_ALT" if design == "alt" else "") + ".pdf"
+def datei_fuer(datei):
+    """Dateiname der Karte (ein Zusatz _NEU/_ALT aus frueheren Versionen wird entfernt)."""
+    return re.sub(r"_(NEU|ALT)$", "", Path(datei).stem) + ".pdf"
 
 
 def _buchstaben(text):
@@ -700,63 +577,40 @@ def render_entwurf(e):
     del WARNUNGEN[:]
     aktiv = lambda i: i.get("aktiv", True) and str(i.get("name", "")).strip()
     label = str(e.get("label", "")).strip().upper() or e.get("titel", "").upper()
-    design = e.get("design") if e.get("design") in ("alt", "neu") else standard_design()
-    datei = datei_fuer(e.get("datei") or "karte.pdf", design, e["karte"])
-    if design == "neu" and e["karte"] != "essen":
-        if e["karte"] == "kaffee":
-            neu_zusatz = json.load(open(KAFFEE_STAMM, encoding="utf-8")).get("neu_zusatz", {})
-            je_abschnitt = {}
-            for i in e["items"]:
-                if aktiv(i):
-                    name = str(i["name"]).strip().upper()
-                    zusatz = str(i.get("zusatz", "")).strip().upper() or neu_zusatz.get(name.lower(), "").upper()
-                    je_abschnitt.setdefault(str(i.get("abschnitt") or "COFFEE").strip().upper(), []).append((name, zusatz))
-            rang = lambda t: (["COFFEE", "HOT DRINKS", "TEA"].index(t) if t in ("COFFEE", "HOT DRINKS", "TEA") else 3)
-            sections = [(t, je_abschnitt[t]) for t in sorted(je_abschnitt, key=rang)]
-        else:
-            paar = lambda i: (str(i["name"]).strip().upper(), str(i.get("zutaten", "")).strip().upper())
-            mit = [paar(i) for i in e["items"] if aktiv(i) and not i.get("alkoholfrei")]
-            frei = [paar(i) for i in e["items"] if aktiv(i) and i.get("alkoholfrei")]
-            label2 = str(e.get("label2", "")).strip().upper() or "ALKOHOLFREI"
-            sections = [(label, mit), (label2, frei)] if mit and frei else [(label, mit + frei)]
-        if not any(i for _, i in sections):
-            raise KartenFehler("Kein Eintrag ausgewaehlt.")
-        anzahl = ", ".join(f"{len(i)} {t.capitalize()}" for t, i in sections if i)
-        pdf = render_neu(sections, ASSETS / "neu", warn, volle_schrift("Agrandir-Black"), e.get("titel", label))
-        return dict(pdf=pdf, anzahl=anzahl, warnungen=list(WARNUNGEN), datei=datei)
+    datei = datei_fuer(e.get("datei") or "karte.pdf")
     if e["karte"] == "essen":
         abschnitte = []
         for a in e["abschnitte"]:
             items = [dict(name=str(i["name"]).strip(), beschreibung=str(i.get("beschreibung", "")).strip(),
-                          allergene=_buchstaben(i.get("allergene", "")),
-                          ernaehrung=i.get("ernaehrung") if i.get("ernaehrung") in ("V", "VG") else "")
+                          allergene=_buchstaben(i.get("allergene", "")))
                      for i in a["items"] if aktiv(i)]
             if items:
                 abschnitte.append(dict(titel=a["titel"], items=items))
         if not abschnitte:
             raise KartenFehler("Keine Speise ausgewaehlt.")
         anzahl = ", ".join(f"{len(a['items'])} {a['titel'].capitalize()}" for a in abschnitte)
-        if design == "neu":
-            pdf = render_neu_essen(abschnitte, ASSETS / "neu", warn, volle_schrift("Agrandir-Black"), e.get("titel", label))
-        else:
-            pdf = render_essen(abschnitte, ASSETS / "essen", warn, volle_schrift())
+        pdf = render_neu_essen(abschnitte, ASSETS / "neu", warn, e.get("titel", label))
+        return dict(pdf=pdf, anzahl=anzahl, warnungen=list(WARNUNGEN), datei=datei)
+    if e["karte"] == "kaffee":
+        neu_zusatz = json.load(open(KAFFEE_STAMM, encoding="utf-8")).get("neu_zusatz", {})
+        je_abschnitt = {}
+        for i in e["items"]:
+            if aktiv(i):
+                name = str(i["name"]).strip().upper()
+                zusatz = str(i.get("zusatz", "")).strip().upper() or neu_zusatz.get(name.lower(), "").upper()
+                je_abschnitt.setdefault(str(i.get("abschnitt") or "COFFEE").strip().upper(), []).append((name, zusatz))
+        rang = lambda t: (["COFFEE", "HOT DRINKS", "TEA"].index(t) if t in ("COFFEE", "HOT DRINKS", "TEA") else 3)
+        sections = [(t, je_abschnitt[t]) for t in sorted(je_abschnitt, key=rang)]
     else:
-        if e["karte"] == "kaffee":
-            items = [(str(i["name"]).strip().upper(), str(i.get("zusatz", "")).strip().upper())
-                     for i in e["items"] if aktiv(i)]
-            sections, layout = [(label, items)], "kaffee"
-        else:
-            def paar(i):
-                return str(i["name"]).strip().upper(), str(i.get("zutaten", "")).strip().upper()
-            mit = [paar(i) for i in e["items"] if aktiv(i) and not i.get("alkoholfrei")]
-            frei = [paar(i) for i in e["items"] if aktiv(i) and i.get("alkoholfrei")]
-            label2 = str(e.get("label2", "")).strip().upper() or "ALKOHOLFREI"
-            sections = [(label, mit), (label2, frei)] if mit and frei else [(label, mit + frei)]
-            layout = e.get("layout", "auto")
-        if not any(i for _, i in sections):
-            raise KartenFehler("Kein Eintrag ausgewaehlt.")
-        anzahl = ", ".join(f"{len(i)} {t.capitalize()}" for t, i in sections if i)
-        pdf = render(layout, sections, e.get("titel", label))
+        paar = lambda i: (str(i["name"]).strip().upper(), str(i.get("zutaten", "")).strip().upper())
+        mit = [paar(i) for i in e["items"] if aktiv(i) and not i.get("alkoholfrei")]
+        frei = [paar(i) for i in e["items"] if aktiv(i) and i.get("alkoholfrei")]
+        label2 = str(e.get("label2", "")).strip().upper() or "ALKOHOLFREI"
+        sections = [(label, mit), (label2, frei)] if mit and frei else [(label, mit + frei)]
+    if not any(i for _, i in sections):
+        raise KartenFehler("Kein Eintrag ausgewaehlt.")
+    anzahl = ", ".join(f"{len(i)} {t.capitalize()}" for t, i in sections if i)
+    pdf = render_neu(sections, ASSETS / "neu", warn, e.get("titel", label))
     return dict(pdf=pdf, anzahl=anzahl, warnungen=list(WARNUNGEN), datei=datei)
 
 
@@ -790,15 +644,13 @@ def merke_in_stammliste(e):
     return n
 
 
-def erstelle_karten(project, nur=None, design=None):
+def erstelle_karten(project, nur=None):
     """Erzeugt fuer jede passende Materialgruppe des Projekts eine Karte (oder nur die Art `nur`), ohne Bearbeitung.
 
     Rueckgabe: [dict(karte, gruppe, titel, datei, anzahl, pdf, warnungen)]
     """
     ergebnis = []
     for e in entwuerfe_aus(project, nur):
-        if design:
-            e["design"] = design
         r = render_entwurf(e)
         ergebnis.append(dict(karte=e["karte"], gruppe=e["gruppe"], titel=e["titel"], datei=r["datei"],
                              anzahl=r["anzahl"], pdf=r["pdf"], warnungen=e["warnungen"] + r["warnungen"]))
@@ -954,13 +806,12 @@ def main():
     ap.add_argument("projekt", help="Projektnummer oder Teil des Projektnamens")
     ap.add_argument("-k", "--karte", choices=list(KARTENARTEN), help="nur diese Kartenart (Standard: alle gebuchten)")
     ap.add_argument("-o", "--out", help="Ausgabedatei (nur zusammen mit --karte)")
-    ap.add_argument("--design", choices=["alt", "neu"], help="Design der Karten (Standard: Einstellung DESIGN, sonst neu)")
     ap.add_argument("--auch-unbestaetigt", action="store_true", help="auch Projekte mit Status Option/Anfrage/Konzept")
     args = ap.parse_args()
     try:
         project = find_project(args.projekt, nur_bestaetigt=not args.auch_unbestaetigt)
         print(f"Projekt: Nr. {project['number']} {project['name'].strip()} ({(project['planperiod_start'] or 'ohne Datum')[:10]})")
-        karten = erstelle_karten(project, args.karte, args.design)
+        karten = erstelle_karten(project, args.karte)
     except KartenFehler as e:
         sys.exit(str(e))
     if not karten:

@@ -29,8 +29,7 @@ HOST = os.environ.get("KARTEN_HOST") or "127.0.0.1"   # im eigenen Dienst "::" (
 TOKEN = os.environ.get("KARTEN_TOKEN") or ""           # Webbetrieb: gemeinsames Geheimnis mit dem Portal (Pflicht)
 PORT = int(os.environ.get("KARTEN_PORT") or 8765)
 WEB = os.environ.get("KARTEN_WEB") == "1"      # Betrieb hinter dem Portal (Server): kein Browser, kein Ordnerdialog
-SCHRIFTEN = {"Active-Regular": "Pinselschrift Active (altes Design)", "Agrandir-Black": "Agrandir Black (neues Design)"}
-MAX_SCHRIFT = 8 * 1024 * 1024
+
 UI = Path(__file__).parent / "ui"
 LOCK = threading.Lock()  # Warnungs-Sammler im Kartenmodul ist nicht threadsicher
 MAX_EINTRAEGE = 120
@@ -51,8 +50,6 @@ def pruefe_entwurf(e):
     if sum(len(g) for g in gruppen if isinstance(g, list)) > MAX_EINTRAEGE or \
             not all(isinstance(g, list) and all(isinstance(i, dict) for i in g) for g in gruppen):
         raise ck.KartenFehler("Ungueltiger Entwurf (Eintraege).")
-    if e.get("design") not in ("alt", "neu"):
-        e["design"] = ck.standard_design()
     name = re.sub(r"[\\/:*?\"<>|]+", "-", Path(str(e.get("datei") or "karte.pdf")).name)
     e["datei"] = name if name.lower().endswith(".pdf") else name + ".pdf"
     return e
@@ -111,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/":
                 self.senden(200, (UI / "index.html").read_bytes(), "text/html; charset=utf-8")
             elif url.path == "/schrift.ttf":
-                self.senden(200, (ck.ASSETS / "cocktails" / "label.ttf").read_bytes(), "font/ttf")
+                self.senden(200, (ck.ASSETS / "neu" / "label4.ttf").read_bytes(), "font/ttf")
             elif url.path == "/api/suche":
                 q = urllib.parse.parse_qs(url.query).get("q", [""])[0]
                 treffer = ck.suche(q)
@@ -121,9 +118,7 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path == "/api/anstehende":
                 self.senden(200, dict(projekte=[projekt_json(p) for p in ck.anstehende()]))
             elif url.path == "/api/einstellungen":
-                self.senden(200, dict(bearbeiten=ck.bearbeiten_erlaubt(), plattform=sys.platform, design=ck.standard_design(),
-                                      web=WEB, schriften=[dict(name=n, titel=t, da=ck.volle_schrift(n) is not None)
-                                                          for n, t in SCHRIFTEN.items()]))
+                self.senden(200, dict(bearbeiten=ck.bearbeiten_erlaubt(), plattform=sys.platform, web=WEB))
             elif url.path == "/api/stand":
                 self.senden(200, ck.projektliste_stand())
             elif url.path == "/api/pdf":
@@ -151,8 +146,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.vorschau()
             if self.path == "/api/speichern":
                 return self.speichern()
-            if self.path.startswith("/api/schrift"):
-                return self.schrift()
             if self.path == "/api/merken":
                 return self.merken()
             if self.path == "/api/zeigen":
@@ -201,25 +194,6 @@ class Handler(BaseHTTPRequestHandler):
         e = pruefe_entwurf(self.body()["entwurf"])
         with LOCK:
             self.senden(200, dict(gemerkt=ck.merke_in_stammliste(e)))
-
-    def schrift(self):
-        """Webbetrieb: nimmt eine Schriftdatei (roh im Body) entgegen und legt sie im Datenordner ab."""
-        name = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("name", [""])[0]
-        laenge = int(self.headers.get("Content-Length", 0))
-        daten = self.rfile.read(laenge) if 0 < laenge <= MAX_SCHRIFT else b""
-        if not WEB or name not in SCHRIFTEN:
-            raise ck.KartenFehler("Schrift unbekannt.")
-        if not daten:
-            raise ck.KartenFehler("Die Schriftdatei ist leer oder zu gross (max. 8 MB).")
-        endung = ".otf" if daten[:4] == b"OTTO" else ".ttf" if daten[:4] in (b"\x00\x01\x00\x00", b"true") else None
-        if not endung:
-            raise ck.KartenFehler("Das ist keine Schriftdatei (.otf oder .ttf).")
-        ordner = ck.daten_ordner()
-        ordner.mkdir(parents=True, exist_ok=True)
-        for alt in (".otf", ".ttf"):
-            (ordner / (name + alt)).unlink(missing_ok=True)
-        (ordner / (name + endung)).write_bytes(daten)
-        self.senden(200, dict(ok=True, name=name))
 
     def speichern(self):
         """Ordner waehlen (Dialog), PDFs der Entwuerfe dort ablegen und markierte Eintraege in die Stammliste merken."""

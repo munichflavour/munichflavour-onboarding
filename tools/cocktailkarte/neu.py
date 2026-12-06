@@ -5,6 +5,8 @@ Ueberschrift Agrandir Black 29 pt (Laufweite -0,05 em), Name Montserrat 20 pt, Z
 Der Textblock wird als Ganzes mittig zwischen Titel und Fuss gesetzt; ist er zu hoch, werden die Abstaende (und
 notfalls die Schrift) verkleinert.
 """
+import re
+
 import pymupdf
 
 from schrift import Pinsel, pdf_bytes
@@ -41,7 +43,7 @@ def _plan(sections, f):
     return plan, -KOPF_OBEN * f, unten
 
 
-def render_neu(sections, assets, warn, agrandir=None, titel="Karte"):
+def render_neu(sections, assets, warn, titel="Karte"):
     """sections: [(Ueberschrift, [(Name, Zusatzzeile), ...]), ...]. Rueckgabe: PDF-Bytes."""
     sections = [(t, items) for t, items in sections if items]
     doc = pymupdf.open(assets / "template.pdf")
@@ -49,7 +51,7 @@ def render_neu(sections, assets, warn, agrandir=None, titel="Karte"):
     mont = pymupdf.Font(fontfile=str(assets.parent / "Montserrat-Regular.ttf"))
     bold = pymupdf.Font(fontfile=str(assets.parent / "Montserrat-Bold.ttf"))
     page.insert_font("mont", str(assets.parent / "Montserrat-Regular.ttf"))
-    pinsel = Pinsel(page, assets, agrandir, warn, nachbarn=False)
+    pinsel = Pinsel(page, assets, None, warn, nachbarn=False)
 
     # Abstaende verkleinern, bis der Block in den Bereich passt; bei starker Verkleinerung auch die Schrift
     f = 1.0
@@ -72,8 +74,7 @@ def render_neu(sections, assets, warn, agrandir=None, titel="Karte"):
                 w = pinsel.laenge(wert, size, KOPF_SPUR * size)
                 pinsel.schreibe(MITTE - w / 2, y, wert, size, KOPF_SPUR * size, SCHWARZ)
             else:
-                warn(f"Die Schrift Agrandir hat nicht alle Buchstaben fuer '{wert}' - Ersatzschrift Montserrat Bold "
-                     "(die Schriftdatei Agrandir-Black im Datenordner ablegen).")
+                warn(f"Die Ueberschrift '{wert}' enthaelt Zeichen, die in der Schrift Agrandir fehlen - Ersatzschrift Montserrat Bold.")
                 if "bold" not in getattr(page, "_bold_da", set()):
                     page.insert_font("bold", str(assets.parent / "Montserrat-Bold.ttf"))
                     page._bold_da = {"bold"}
@@ -111,8 +112,27 @@ E_SPALTEN = [dict(x=64.2, breite=178, mitte=138.65), dict(x=329.4, breite=217, m
 E_EINZEL_BREITE = 230
 
 
+def wrap(text, font, size, breite):
+    """Bricht Text an Leerzeichen und Bindestrichen um (Bindestrich bleibt am Zeilenende)."""
+    stuecke = []  # (Stueck, Leerzeichen davor?)
+    for i, wort in enumerate(text.split()):
+        teile = re.findall(r"[^-]+-?|-", wort)
+        for j, t in enumerate(teile):
+            stuecke.append((t, j == 0 and i > 0))
+    zeilen, zeile = [], ""
+    for t, leer in stuecke:
+        kandidat = zeile + (" " if leer and zeile else "") + t
+        if zeile and font.text_length(kandidat, fontsize=size) > breite:
+            zeilen.append(zeile)
+            zeile = t
+        else:
+            zeile = kandidat
+    if zeile:
+        zeilen.append(zeile)
+    return zeilen
+
+
 def _e_item(item, breite, mont, bold):
-    from essen import wrap
     name = wrap(item["name"].upper(), mont, E_NAME, breite)
     desc = wrap(item.get("beschreibung", "").upper(), mont, E_DESC, breite) if item.get("beschreibung") else []
     allergene = f"({', '.join(item['allergene'])})" if item.get("allergene") else ""
@@ -150,7 +170,7 @@ def _e_zeichne(page, it, mont, bold, x, y, mitte=None):
             page.insert_text((ax, yy), it["allergene"], fontname="bold", fontsize=E_DESC, color=TEXT)
 
 
-def render_neu_essen(abschnitte, assets, warn, agrandir=None, titel="Speisen"):
+def render_neu_essen(abschnitte, assets, warn, titel="Speisen"):
     """abschnitte: [dict(titel, items=[dict(name, beschreibung, allergene)])]. 'DESSERT' steht zentriert unter den Spalten.
     Rueckgabe: PDF-Bytes."""
     doc = pymupdf.open(assets / "template_essen.pdf")
@@ -159,7 +179,7 @@ def render_neu_essen(abschnitte, assets, warn, agrandir=None, titel="Speisen"):
     bold = pymupdf.Font(fontfile=str(assets.parent / "Montserrat-Bold.ttf"))
     page.insert_font("mont", str(assets.parent / "Montserrat-Regular.ttf"))
     page.insert_font("bold", str(assets.parent / "Montserrat-Bold.ttf"))
-    pinsel = Pinsel(page, assets, agrandir, warn, nachbarn=False)
+    pinsel = Pinsel(page, assets, None, warn, nachbarn=False)
 
     dessert = next((a for a in abschnitte if a["titel"].upper() == "DESSERT"), None)
     haupt = [a for a in abschnitte if a is not dessert and a["items"]]
@@ -222,8 +242,7 @@ def render_neu_essen(abschnitte, assets, warn, agrandir=None, titel="Speisen"):
                 w = grenze
             pinsel.schreibe(mitte - w / 2, y, text, size, KOPF_SPUR * size, SCHWARZ)
         else:
-            warn(f"Die Schrift Agrandir hat nicht alle Buchstaben fuer '{text}' - Ersatzschrift Montserrat Bold "
-                 "(die Schriftdatei Agrandir-Black im Datenordner ablegen).")
+            warn(f"Die Ueberschrift '{text}' enthaelt Zeichen, die in der Schrift Agrandir fehlen - Ersatzschrift Montserrat Bold.")
             w = bold.text_length(text, fontsize=size)
             page.insert_text((mitte - w / 2, y), text, fontname="bold", fontsize=size, color=SCHWARZ)
 
