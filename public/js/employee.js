@@ -1,172 +1,231 @@
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-let allFolders = [], allDocuments = [];
-let currentFolderId = null; // null = root
-let searchTimeout = null;
+// Startseite für Mitarbeiter. Reihenfolge nach Nutzen: Suche, was bestätigt werden muss,
+// Schnellzugriff (Beleg, Überstunden, Codes), was neu ist, Ankündigungen, Ablage.
 
 const NEW_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000; // 7 Tage
+const NEW_LIST_LIMIT = 3;
+const ANN_LIST_LIMIT = 2;
 
-let previousLoginAt = null;
+let allFolders = [], allDocuments = [], allAnnouncements = [];
+let currentFolderId = null; // null = oberste Ebene
+let searchTimeout = null;
+let searchActive = false;
+let newExpanded = false, announcementsExpanded = false;
+
+// ===== ICONS (gleiche Strichstärke wie im Admin-Bereich) =====
+const ICON_PATHS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  chevron: '<path d="M9 6l6 6-6 6"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
+  file: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/>',
+  fileText: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
+  audio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
+  upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
+  inbox: '<path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+  wifiOff: '<path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.5a10 10 0 0 1 5-2.7M19 12.5a10 10 0 0 0-2.3-1.6"/><circle cx="12" cy="20" r="1"/>',
+};
+function icon(name, size) {
+  size = size || 18;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
+}
+function applyIcons(root) {
+  (root || document).querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
+}
 
 async function init() {
+  applyIcons();
   const me = await apiFetch('/api/me');
-  if (me) {
-    document.getElementById('headerSub').textContent = me.full_name;
-    previousLoginAt = me.previousLoginAt;
-  }
+  if (me) document.getElementById('headerSub').textContent = me.full_name;
   // Ordner aus der Adresse übernehmen (z. B. nach "Zurück" aus der Dokumentansicht).
   currentFolderId = folderFromHash();
   await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes()]);
-  renderVisitSummary();
-  initPushButton();
+  initPush();
   initOfflineBanner();
 }
 
-// ===== "SEIT DEINEM LETZTEN BESUCH" =====
-function renderVisitSummary() {
-  const el = document.getElementById('visitSummary');
-  if (!el || !previousLoginAt) { if (el) el.classList.add('hidden'); return; }
-  const since = Date.parse(previousLoginAt + 'Z');
-  const newDocs = allDocuments.filter(d => Date.parse(d.uploaded_at + 'Z') > since).length;
-  const newAnns = allAnnouncements.filter(a => Date.parse(a.created_at + 'Z') > since).length;
-  if (!newDocs && !newAnns) { el.classList.add('hidden'); return; }
-  const parts = [];
-  if (newDocs) parts.push(`${newDocs} ${newDocs === 1 ? 'neues Dokument' : 'neue Dokumente'}`);
-  if (newAnns) parts.push(`${newAnns} ${newAnns === 1 ? 'neue Ankündigung' : 'neue Ankündigungen'}`);
-  el.textContent = `${parts.join(', ')} seit deinem letzten Besuch`;
-  el.classList.remove('hidden');
+// ===== ANSICHT: Startseite, Ordner oder Suche =====
+function updateView() {
+  const atHome = !currentFolderId && !searchActive;
+  document.getElementById('homeView').classList.toggle('hidden', !atHome);
+  document.getElementById('browserView').classList.toggle('hidden', searchActive);
+  document.getElementById('searchView').classList.toggle('hidden', !searchActive);
+  document.getElementById('docsTitle').classList.toggle('hidden', !!currentFolderId);
 }
 
-// ===== ÜBERSTUNDENKONTO =====
+// ===== ÜBERSTUNDEN =====
 function formatHours(hours) {
   const sign = hours > 0 ? '+' : '';
   return `${sign}${Number(hours).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} Std.`;
 }
+function formatDate(str) { return new Date(str + 'Z').toLocaleDateString('de-DE'); }
+
 async function loadOvertime() {
   const data = await apiFetch('/api/overtime');
-  const card = document.getElementById('overtimeCard');
-  if (!data) { card.classList.add('hidden'); return; }
+  const tile = document.getElementById('overtimeTile');
+  const uploadTile = document.querySelector('.tiles .tile');
+  if (!data) { tile.classList.add('hidden'); uploadTile.classList.add('wide'); return; }
+  uploadTile.classList.remove('wide');
   document.getElementById('overtimeValue').textContent = formatHours(data.hours);
-  document.getElementById('overtimeDate').textContent = `Stand: ${new Date(data.updated_at + 'Z').toLocaleDateString('de-DE')}`;
-  const historyToggle = document.getElementById('overtimeHistoryToggle');
-  const historyList = document.getElementById('overtimeHistoryList');
-  if (data.history && data.history.length) {
-    historyToggle.classList.remove('hidden');
-    historyList.innerHTML = data.history.map(h => `<div class="overtime-history-row">
-      <span>${new Date(h.created_at + 'Z').toLocaleDateString('de-DE')}${h.note ? ' · ' + escHtml(h.note) : ''}</span>
+  document.getElementById('overtimeDate').textContent = `Überstunden, Stand ${formatDate(data.updated_at)}`;
+  const history = data.history || [];
+  // Verlauf nur anbieten, wenn es mehr als den aktuellen Stand zu sehen gibt.
+  if (history.length > 1) {
+    document.getElementById('overtimeHistoryList').innerHTML = history.map(h => `<div class="overtime-history-row">
+      <span>${formatDate(h.created_at)}${h.note ? ': ' + escHtml(h.note) : ''}</span>
       <span>${formatHours(h.hours)}</span>
     </div>`).join('');
+    tile.dataset.history = '1';
+    tile.setAttribute('aria-label', 'Überstunden: Verlauf anzeigen');
   } else {
-    historyToggle.classList.add('hidden');
-    historyList.classList.add('hidden');
+    tile.dataset.history = '';
+    tile.style.cursor = 'default';
+    tile.removeAttribute('aria-expanded');
   }
-  card.classList.remove('hidden');
+  tile.classList.remove('hidden');
 }
-function toggleOvertimeHistory() {
-  document.getElementById('overtimeHistoryList').classList.toggle('hidden');
+function toggleOvertime() {
+  const tile = document.getElementById('overtimeTile');
+  if (!tile.dataset.history) return;
+  const panel = document.getElementById('overtimePanel');
+  const open = panel.classList.toggle('hidden') === false;
+  tile.setAttribute('aria-expanded', String(open));
 }
 
-// ===== CODES (Türen, WLAN, Schlösser, usw.) =====
+// ===== CODES (Türen, WLAN, Schlösser) =====
+let accessCodes = [];
 async function loadAccessCodes() {
   const data = await apiFetch('/api/access-codes');
-  const card = document.getElementById('accessCodesCard');
-  if (!data || !data.length) { card.classList.add('hidden'); return; }
-  document.getElementById('accessCodesList').innerHTML = data.map(c => `
+  const section = document.getElementById('codesSection');
+  if (!data || !data.length) { section.classList.add('hidden'); return; }
+  accessCodes = data;
+  document.getElementById('accessCodesList').innerHTML = data.map((c, i) => `
     <div class="code-row">
       <div class="code-row-info">
         <div class="code-row-label">${escHtml(c.label)}</div>
         ${c.note ? `<div class="code-row-note">${escHtml(c.note)}</div>` : ''}
+        <div class="code-value" id="code-${i}" aria-live="polite">••••••</div>
       </div>
-      <button class="btn btn-secondary btn-sm code-reveal-btn" data-code="${escHtml(c.code)}" onclick="toggleCodeReveal(this)">Anzeigen</button>
+      <div class="code-actions">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="toggleCode(${i}, this)">Zeigen</button>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="copyCode(${i}, this)">Kopieren</button>
+      </div>
     </div>`).join('');
-  card.classList.remove('hidden');
+  section.classList.remove('hidden');
 }
-function toggleCodeReveal(btn) {
-  if (btn.dataset.revealed === '1') {
-    btn.textContent = 'Anzeigen';
-    btn.dataset.revealed = '';
-    btn.classList.remove('code-reveal-btn-active');
-  } else {
-    btn.textContent = btn.dataset.code;
-    btn.dataset.revealed = '1';
-    btn.classList.add('code-reveal-btn-active');
+function toggleCode(i, btn) {
+  const el = document.getElementById(`code-${i}`);
+  const shown = btn.dataset.shown === '1';
+  el.textContent = shown ? '••••••' : accessCodes[i].code;
+  btn.textContent = shown ? 'Zeigen' : 'Verbergen';
+  btn.dataset.shown = shown ? '' : '1';
+}
+async function copyCode(i, btn) {
+  try {
+    await navigator.clipboard.writeText(accessCodes[i].code);
+    btn.textContent = 'Kopiert';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Kopieren'; btn.classList.remove('copied'); }, 1800);
+  } catch (e) {
+    // Ohne Zwischenablage (z. B. altes iOS ohne HTTPS) den Code einfach anzeigen.
+    const showBtn = btn.previousElementSibling;
+    if (showBtn.dataset.shown !== '1') toggleCode(i, showBtn);
   }
 }
 
+// ===== DOKUMENTE =====
 async function loadDocuments() {
   const data = await apiFetch('/api/documents');
   if (!data) {
-    document.getElementById('fileList').innerHTML = `<div class="empty-state"><div class="empty-icon">📡</div><p>Offline – noch keine Dokumente im Zwischenspeicher.</p></div>`;
+    document.getElementById('fileList').innerHTML = emptyState('wifiOff', 'Offline: noch keine Dokumente auf diesem Gerät gespeichert.');
+    updateView();
     return;
   }
   allFolders = data.folders;
   allDocuments = data.documents;
+  if (currentFolderId && !allFolders.some(f => f.id === currentFolderId)) currentFolderId = null;
+  renderNew();
   renderBrowser();
 }
 
-// ===== "NEU"-Kennzeichnung =====
 function isNew(dateStr) {
   return (Date.now() - Date.parse(dateStr + 'Z')) < NEW_THRESHOLD_MS;
 }
 
-function folderHasNew(folderId) {
-  const docs = allDocuments.filter(d => d.folder_id === folderId);
-  if (docs.some(d => isNew(d.uploaded_at))) return true;
-  const children = allFolders.filter(f => f.parent_id === folderId);
-  return children.some(c => folderHasNew(c.id));
+// Leere Ordner (auch solche, die nur leere Unterordner enthalten) bringen Mitarbeitern nichts.
+function folderHasContent(id) {
+  if (allDocuments.some(d => d.folder_id === id)) return true;
+  return allFolders.some(f => f.parent_id === id && folderHasContent(f.id));
+}
+function folderHasNew(id) {
+  if (allDocuments.some(d => d.folder_id === id && isNew(d.uploaded_at))) return true;
+  return allFolders.some(f => f.parent_id === id && folderHasNew(f.id));
+}
+function countItems(id) {
+  return allDocuments.filter(d => d.folder_id === id).length
+    + allFolders.filter(f => f.parent_id === id && folderHasContent(f.id)).length;
 }
 
-// ===== BROWSER =====
-function renderBrowser() {
-  const folder = currentFolderId ? allFolders.find(f => f.id === currentFolderId) : null;
-  const breadcrumbRow = document.getElementById('breadcrumbRow');
-  const folderTitle = document.getElementById('folderTitle');
-  updateAnnouncementsVisibility();
+// ===== NEU IN DEN LETZTEN 7 TAGEN =====
+function renderNew() {
+  const fresh = allDocuments.filter(d => isNew(d.uploaded_at));
+  const section = document.getElementById('newSection');
+  if (!fresh.length) { section.classList.add('hidden'); return; }
+  const visible = newExpanded ? fresh : fresh.slice(0, NEW_LIST_LIMIT);
+  document.getElementById('newList').innerHTML = visible.map(doc => fileItemHtml(doc, true)).join('');
+  const more = document.getElementById('newMore');
+  more.classList.toggle('hidden', fresh.length <= NEW_LIST_LIMIT);
+  more.textContent = newExpanded ? 'Weniger' : `Alle ${fresh.length} anzeigen`;
+  section.classList.remove('hidden');
+}
+function toggleNew() { newExpanded = !newExpanded; renderNew(); }
 
+// ===== ABLAGE =====
+function folderRowHtml(f, withPath) {
+  const total = countItems(f.id);
+  const sub = withPath ? folderPath(f.id) : (total === 1 ? '1 Eintrag' : `${total} Einträge`);
+  const dot = folderHasNew(f.id) ? '<span class="list-row-dot" title="Neue Inhalte" aria-label="Neue Inhalte"></span>' : '';
+  return `<a class="list-row" href="#ordner-${f.id}" onclick="event.preventDefault(); openFolder(${f.id})">
+    <span class="icon-badge">${icon('folder')}</span>
+    <span class="list-row-info">
+      <span class="list-row-title">${escHtml(f.name)}</span>
+      <span class="list-row-sub">${escHtml(sub)}</span>
+    </span>
+    ${dot}
+    <span class="list-row-chevron">${icon('chevron', 16)}</span>
+  </a>`;
+}
+
+function renderBrowser() {
+  updateView();
+  const breadcrumbRow = document.getElementById('breadcrumbRow');
   if (currentFolderId) {
     breadcrumbRow.classList.remove('hidden');
-    folderTitle.textContent = folderPath(currentFolderId) || folder?.name || '';
+    document.getElementById('folderTitle').textContent = folderPath(currentFolderId);
   } else {
     breadcrumbRow.classList.add('hidden');
   }
 
-  // Sub-folders
-  const subFolders = allFolders.filter(f => f.parent_id === currentFolderId);
-  const subFoldersEl = document.getElementById('subFolders');
-  if (subFolders.length) {
-    subFoldersEl.innerHTML = `<div class="folder-list">${subFolders.map(f => {
-      const count = allDocuments.filter(d => d.folder_id === f.id).length;
-      const childCount = allFolders.filter(c => c.parent_id === f.id).length;
-      const total = count + childCount;
-      const newDot = folderHasNew(f.id) ? '<span class="list-row-dot" title="Neue Inhalte"></span>' : '';
-      return `<div class="list-row" role="button" tabindex="0" onclick="openFolder(${f.id})" onkeydown="if(event.key==='Enter')openFolder(${f.id})">
-        <div class="icon-badge">📁</div>
-        <div class="list-row-info">
-          <div class="list-row-title">${escHtml(f.name)}</div>
-          <div class="list-row-sub">${total === 0 ? 'Leer' : total === 1 ? '1 Eintrag' : total + ' Einträge'}</div>
-        </div>
-        ${newDot}
-        <span class="list-row-chevron">›</span>
-      </div>`;
-    }).join('')}</div>`;
-  } else {
-    subFoldersEl.innerHTML = '';
-  }
+  const subFolders = allFolders.filter(f => f.parent_id === currentFolderId && folderHasContent(f.id));
+  document.getElementById('subFolders').innerHTML = subFolders.map(f => folderRowHtml(f)).join('');
 
-  document.getElementById('fileSection').style.display = '';
-  // Files in current folder
   const files = allDocuments.filter(d => d.folder_id === currentFolderId);
   const fileList = document.getElementById('fileList');
   if (!files.length && !subFolders.length) {
-    fileList.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><p>Noch keine Dokumente vorhanden.</p></div>`;
-  } else if (!files.length) {
-    fileList.innerHTML = '';
-    document.getElementById('fileSection').style.display = 'none';
-    return;
+    fileList.innerHTML = emptyState('inbox', currentFolderId ? 'Dieser Ordner ist leer.' : 'Noch keine Dokumente vorhanden.');
   } else {
-    document.getElementById('fileSection').style.display = '';
     fileList.innerHTML = files.map(doc => fileItemHtml(doc)).join('');
   }
+  fileList.style.marginTop = files.length && subFolders.length ? '8px' : '';
 }
 
 // Jeder geöffnete Ordner bekommt einen Eintrag im Verlauf (#ordner-ID). So geht die Zurück-Taste
@@ -175,19 +234,16 @@ function folderFromHash() {
   const m = /^#ordner-(\d+)$/.exec(location.hash);
   return m ? Number(m[1]) : null;
 }
-
 function showFolder(id) {
   currentFolderId = id && allFolders.some(f => f.id === id) ? id : null;
   renderBrowser();
   window.scrollTo(0, 0);
 }
-
 function openFolder(id) {
   clearSearch();
   history.pushState({ folder: id }, '', `#ordner-${id}`);
   showFolder(id);
 }
-
 function navigateBack() {
   if (history.state && 'folder' in history.state) { history.back(); return; }
   const current = allFolders.find(f => f.id === currentFolderId);
@@ -195,7 +251,6 @@ function navigateBack() {
   history.replaceState(parent ? { folder: parent } : null, '', parent ? `#ordner-${parent}` : location.pathname);
   showFolder(parent);
 }
-
 window.addEventListener('popstate', () => showFolder(folderFromHash()));
 
 // "Rezepte › Cocktails": der Weg vom obersten Ordner bis hierher.
@@ -205,83 +260,79 @@ function folderPath(id) {
   return names.join(' › ');
 }
 
-// ===== SEARCH (Dateiname + Beschreibung) =====
+// ===== SUCHE (Dateiname, Beschreibung, Ordnername) =====
 function onSearch(val) {
   clearTimeout(searchTimeout);
-  const clear = document.getElementById('searchClear');
   if (!val.trim()) { clearSearch(); return; }
-  clear.classList.remove('hidden');
-  searchTimeout = setTimeout(() => doSearch(val.trim()), 300);
+  document.getElementById('searchClear').classList.remove('hidden');
+  searchTimeout = setTimeout(() => doSearch(val.trim()), 250);
 }
 
 async function doSearch(q) {
-  document.getElementById('browserView').classList.add('hidden');
-  document.getElementById('searchView').classList.remove('hidden');
-  document.getElementById('searchLabel').textContent = `Ergebnisse für „${q}"`;
+  searchActive = true;
+  updateView();
+  document.getElementById('searchLabel').textContent = `Ergebnisse für „${q}“`;
   const resultsEl = document.getElementById('searchResults');
   resultsEl.innerHTML = '<div style="padding:20px;text-align:center;"><span class="spinner"></span></div>';
   const docs = await apiFetch(`/api/documents/search?q=${encodeURIComponent(q)}`);
+  if (document.getElementById('searchInput').value.trim() !== q) return; // inzwischen weitergetippt
   if (!docs) {
-    resultsEl.innerHTML = `<div class="empty-state"><div class="empty-icon">📡</div><p>Suche offline nicht verfügbar.</p></div>`;
+    resultsEl.innerHTML = emptyState('wifiOff', 'Die Suche braucht eine Internetverbindung.');
     return;
   }
-  // Passende Ordner zuerst, darunter die Dokumente mit ihrem Ordnerpfad.
   const needle = q.toLowerCase();
-  const folders = allFolders.filter(f => f.name.toLowerCase().includes(needle));
+  const folders = allFolders.filter(f => f.name.toLowerCase().includes(needle) && folderHasContent(f.id));
   if (!docs.length && !folders.length) {
-    resultsEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>Nichts gefunden.</p></div>`;
+    resultsEl.innerHTML = emptyState('search', 'Nichts gefunden. Versuch es mit einem kürzeren Wort.');
     return;
   }
-  resultsEl.innerHTML = folders.map(f => `<div class="list-row" role="button" tabindex="0" onclick="openFolder(${f.id})" onkeydown="if(event.key==='Enter')openFolder(${f.id})">
-      <div class="icon-badge">📁</div>
-      <div class="list-row-info">
-        <div class="list-row-title">${escHtml(f.name)}</div>
-        <div class="list-row-sub">${escHtml(folderPath(f.id))}</div>
-      </div>
-      <span class="list-row-chevron">›</span>
-    </div>`).join('') + docs.map(doc => fileItemHtml(doc, true)).join('');
+  resultsEl.innerHTML = folders.map(f => folderRowHtml(f, true)).join('') + docs.map(doc => fileItemHtml(doc, true)).join('');
 }
 
 function clearSearch() {
+  clearTimeout(searchTimeout);
+  searchActive = false;
   document.getElementById('searchInput').value = '';
   document.getElementById('searchClear').classList.add('hidden');
-  document.getElementById('searchView').classList.add('hidden');
-  document.getElementById('browserView').classList.remove('hidden');
+  updateView();
 }
 
-// ===== FILE ITEM =====
-function fileIcon(name) {
+// ===== DATEI-ZEILE =====
+function fileIconName(name) {
   const ext = name.split('.').pop().toLowerCase();
-  if (['pdf'].includes(ext)) return '📄';
-  if (['doc','docx'].includes(ext)) return '📘';
-  if (['xls','xlsx','csv'].includes(ext)) return '📗';
-  if (['ppt','pptx'].includes(ext)) return '📙';
-  if (['jpg','jpeg','png','gif','webp','svg'].includes(ext)) return '🖼️';
-  if (['mp4','mov','avi','mkv'].includes(ext)) return '🎬';
-  if (['mp3','wav','m4a'].includes(ext)) return '🎵';
-  if (['zip','rar','7z'].includes(ext)) return '🗜️';
-  return '📄';
+  if (['pdf', 'doc', 'docx', 'txt', 'rtf', 'odt', 'ppt', 'pptx'].includes(ext)) return 'fileText';
+  if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) return 'table';
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'heic'].includes(ext)) return 'image';
+  if (['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(ext)) return 'video';
+  if (['mp3', 'wav', 'm4a'].includes(ext)) return 'audio';
+  if (['zip', 'rar', '7z'].includes(ext)) return 'archive';
+  return 'file';
+}
+// Dateiendung ausblenden: "Moscow Mule" liest sich besser als "Moscow Mule.pdf".
+function displayName(name) {
+  const i = name.lastIndexOf('.');
+  return i > 0 ? name.slice(0, i) : name;
 }
 
 function fileItemHtml(doc, withPath = false) {
-  const date = new Date(doc.uploaded_at + 'Z').toLocaleDateString('de-DE');
-  const where = withPath ? (doc.folder_id ? folderPath(doc.folder_id) : 'Hauptebene') : '';
-  const badge = isNew(doc.uploaded_at) ? '<span class="badge-new">Neu</span>' : '';
-  return `<a href="/view.html?id=${doc.id}&name=${encodeURIComponent(doc.original_name)}" class="file-item" title="Ansehen">
-    <div class="file-type-icon">${fileIcon(doc.original_name)}</div>
-    <div class="file-info">
-      <div class="file-name" title="${escHtml(doc.original_name)}">${escHtml(doc.original_name)}${badge}</div>
-      ${doc.description ? `<div class="file-desc">${escHtml(doc.description)}</div>` : ''}
-      <div class="file-meta">${where ? escHtml(where) + ' · ' : ''}${date}</div>
-    </div>
-    <span class="list-row-chevron">›</span>
+  const where = withPath ? (doc.folder_id ? folderPath(doc.folder_id) : 'Oberste Ebene') : '';
+  const badge = isNew(doc.uploaded_at) ? '<span class="row-new">Neu</span>' : '';
+  return `<a href="/view.html?id=${doc.id}&name=${encodeURIComponent(doc.original_name)}" class="list-row" title="${escHtml(doc.original_name)}">
+    <span class="icon-badge">${icon(fileIconName(doc.original_name))}</span>
+    <span class="list-row-info">
+      <span class="list-row-title">${escHtml(displayName(doc.original_name))}${badge}</span>
+      ${doc.description ? `<span class="row-desc">${escHtml(doc.description)}</span>` : ''}
+      <span class="list-row-sub">${where ? escHtml(where) + ', ' : ''}${formatDate(doc.uploaded_at)}</span>
+    </span>
+    <span class="list-row-chevron">${icon('chevron', 16)}</span>
   </a>`;
 }
 
-// ===== ANKÜNDIGUNGEN =====
-let allAnnouncements = [];
-let announcementsExpanded = false;
+function emptyState(iconName, text) {
+  return `<div class="empty-state"><span class="ico">${icon(iconName, 32)}</span><p>${escHtml(text)}</p></div>`;
+}
 
+// ===== ANKÜNDIGUNGEN =====
 async function loadAnnouncements() {
   const data = await apiFetch('/api/announcements');
   if (!data) return;
@@ -289,48 +340,42 @@ async function loadAnnouncements() {
   renderAnnouncements();
 }
 
-// Ankündigungen nur auf der Startseite zeigen – stören sonst beim Stöbern in Ordnern.
-function updateAnnouncementsVisibility() {
-  document.getElementById('announcementsSection').classList.toggle('hidden', !allAnnouncements.length || !!currentFolderId);
-}
-
 function renderAnnouncements() {
-  const list = document.getElementById('announcementsList');
-  const moreBtn = document.getElementById('announcementsMore');
-  updateAnnouncementsVisibility();
-  if (!allAnnouncements.length) return;
-  const visible = announcementsExpanded ? allAnnouncements : allAnnouncements.slice(0, 3);
-  list.innerHTML = visible.map(a => announcementHtml(a)).join('');
-  if (allAnnouncements.length > 3) {
-    moreBtn.classList.remove('hidden');
-    moreBtn.textContent = announcementsExpanded ? 'Weniger anzeigen' : `Weitere ${allAnnouncements.length - 3} anzeigen`;
-  } else {
-    moreBtn.classList.add('hidden');
-  }
-}
+  // Offene Pflicht-Ankündigungen stehen ganz oben, bis sie bestätigt sind.
+  const open = allAnnouncements.filter(a => a.requires_confirmation && !a.confirmed);
+  const rest = allAnnouncements.filter(a => !(a.requires_confirmation && !a.confirmed));
 
-function toggleAnnouncements() {
-  announcementsExpanded = !announcementsExpanded;
-  renderAnnouncements();
-}
+  const mustSection = document.getElementById('mustSection');
+  mustSection.classList.toggle('hidden', !open.length);
+  document.getElementById('mustList').innerHTML = open.map(a => `<div class="must-card">
+    <div class="must-kicker">${formatDate(a.created_at)}</div>
+    <div class="must-title">${escHtml(a.title)}</div>
+    ${a.body ? `<div class="must-body">${escHtml(a.body)}</div>` : ''}
+    <button class="btn btn-primary btn-full" type="button" onclick="confirmAnnouncement(${a.id}, this)">Gelesen und verstanden</button>
+  </div>`).join('');
 
-function announcementHtml(a) {
-  const date = new Date(a.created_at + 'Z').toLocaleDateString('de-DE');
-  const confirmArea = a.requires_confirmation
-    ? (a.confirmed
-        ? `<div class="announcement-confirmed">✓ Bestätigt</div>`
-        : `<button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="confirmAnnouncement(${a.id})">Bestätigen</button>`)
-    : '';
-  return `<div class="announcement-card">
-    <div class="announcement-title">📢 ${escHtml(a.title)}</div>
-    ${a.body ? `<div class="announcement-body">${escHtml(a.body)}</div>` : ''}
-    <div class="announcement-date">${date}</div>
-    ${confirmArea}
-  </div>`;
+  const section = document.getElementById('announcementsSection');
+  section.classList.toggle('hidden', !rest.length);
+  const visible = announcementsExpanded ? rest : rest.slice(0, ANN_LIST_LIMIT);
+  document.getElementById('announcementsList').innerHTML = visible.map(a => `<div class="ann">
+    <div class="ann-title">${escHtml(a.title)}</div>
+    ${a.body ? `<div class="ann-body">${escHtml(a.body)}</div>` : ''}
+    <div class="ann-date">${formatDate(a.created_at)}${a.requires_confirmation ? ', von dir bestätigt' : ''}</div>
+  </div>`).join('');
+  const more = document.getElementById('announcementsMore');
+  more.classList.toggle('hidden', rest.length <= ANN_LIST_LIMIT);
+  more.textContent = announcementsExpanded ? 'Weniger' : `Alle ${rest.length} anzeigen`;
 }
-async function confirmAnnouncement(id) {
+function toggleAnnouncements() { announcementsExpanded = !announcementsExpanded; renderAnnouncements(); }
+
+async function confirmAnnouncement(id, btn) {
+  btn.disabled = true;
   const r = await apiFetch(`/api/announcements/${id}/confirm`, { method: 'POST' });
-  if (!r?.ok) { alert('Fehler beim Bestätigen'); return; }
+  if (!r?.ok) {
+    btn.disabled = false;
+    alert('Bestätigen hat nicht geklappt. Bitte prüfe deine Internetverbindung und versuch es noch einmal.');
+    return;
+  }
   const a = allAnnouncements.find(x => x.id === id);
   if (a) a.confirmed = true;
   renderAnnouncements();
@@ -339,89 +384,112 @@ async function confirmAnnouncement(id) {
 // ===== OFFLINE-HINWEIS =====
 function initOfflineBanner() {
   const banner = document.getElementById('offlineBanner');
-  if (!banner) return;
   const update = () => banner.classList.toggle('hidden', navigator.onLine);
   window.addEventListener('online', update);
   window.addEventListener('offline', update);
   update();
 }
 
-// ===== PUSH =====
+// ===== BENACHRICHTIGUNGEN =====
+// Glocke in der Kopfzeile mit einem Schalter für dieses Gerät, dazu ein einzeiliger Hinweis
+// auf der Startseite, solange nichts eingeschaltet ist (7 Tage ausblendbar).
+const PUSH_HINT_DISMISS_KEY = 'pushReminderDismissedUntil';
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
 function urlBase64ToUint8Array(b64) {
   const pad = '='.repeat((4 - b64.length % 4) % 4);
-  const base64 = (b64 + pad).replace(/-/g,'+').replace(/_/g,'/');
+  const base64 = (b64 + pad).replace(/-/g, '+').replace(/_/g, '/');
   return Uint8Array.from([...atob(base64)].map(c => c.charCodeAt(0)));
 }
-async function initPushButton() {
-  const btn = document.getElementById('pushBtn');
-  if (!btn || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
-  btn.style.display = '';
-  try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    if (sub && Notification.permission === 'granted') {
-      btn.textContent = '🔔'; btn.style.opacity = '1';
-      await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
-    } else {
-      btn.textContent = '🔕'; btn.style.opacity = '0.6';
-      updatePushReminderBanner();
-    }
-  } catch(e) { btn.style.display = 'none'; }
-}
 
-// ===== PUSH-ERINNERUNGS-BANNER =====
-// Erinnert Mitarbeiter ohne aktivierte Benachrichtigungen, diese einzuschalten. Ein
-// Ausblenden wird 7 Tage im Browser gemerkt, danach taucht der Hinweis wieder auf.
-const PUSH_BANNER_DISMISS_KEY = 'pushReminderDismissedUntil';
-function updatePushReminderBanner() {
-  const banner = document.getElementById('pushReminderBanner');
-  if (!banner) return;
-  try {
-    const dismissedUntil = Number(localStorage.getItem(PUSH_BANNER_DISMISS_KEY) || 0);
-    if (Date.now() < dismissedUntil) return;
-  } catch (e) { /* localStorage evtl. nicht verfügbar – Banner trotzdem zeigen */ }
-  banner.classList.remove('hidden');
-}
-function dismissPushBanner() {
-  const banner = document.getElementById('pushReminderBanner');
-  if (banner) banner.classList.add('hidden');
-  try { localStorage.setItem(PUSH_BANNER_DISMISS_KEY, String(Date.now() + 7*24*60*60*1000)); } catch (e) {}
-}
-async function enablePushFromBanner() {
-  await togglePush();
+async function currentSubscription() {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
-  if (sub && Notification.permission === 'granted') {
-    const banner = document.getElementById('pushReminderBanner');
-    if (banner) banner.classList.add('hidden');
-  }
+  return sub && Notification.permission === 'granted' ? sub : null;
 }
-async function togglePush() {
-  if (!('PushManager' in window)) { alert('Push-Benachrichtigungen werden von diesem Browser nicht unterstützt.\n\nAuf iOS: App zum Home-Bildschirm hinzufügen.'); return; }
+
+function renderPushState(on) {
+  const btn = document.getElementById('pushMenuBtn');
+  btn.innerHTML = icon(on ? 'bell' : 'bellOff', 20);
+  btn.classList.toggle('off', !on);
+  btn.title = on ? 'Benachrichtigungen sind an' : 'Benachrichtigungen sind aus';
+  document.getElementById('pushInput').checked = on;
+  const status = document.getElementById('pushStatus');
+  if (Notification.permission === 'denied') {
+    status.textContent = 'Im Browser blockiert. Erlaube Benachrichtigungen in den Einstellungen deines Geräts.';
+  } else {
+    status.textContent = on ? 'An: du bekommst neue Dokumente, Ankündigungen und Überstunden sofort.' : 'Aus: du siehst Neues erst, wenn du das Portal öffnest.';
+  }
+  updatePushHint(on);
+}
+
+async function initPush() {
+  if (!pushSupported()) return; // z. B. iOS ohne "Zum Home-Bildschirm": Glocke würde nur verwirren
+  document.getElementById('pushMenu').classList.remove('hidden');
+  try {
+    const sub = await currentSubscription();
+    // Abo beim Server auffrischen (falls es dort nach einem Gerätewechsel fehlt).
+    if (sub) await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
+    renderPushState(!!sub);
+  } catch (e) {
+    document.getElementById('pushMenu').classList.add('hidden');
+  }
+  document.addEventListener('click', e => {
+    if (!document.getElementById('pushMenu').contains(e.target)) closePushPanel();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePushPanel(); });
+}
+
+function togglePushPanel() {
+  const panel = document.getElementById('pushPanel');
+  const open = panel.classList.toggle('hidden') === false;
+  document.getElementById('pushMenuBtn').setAttribute('aria-expanded', String(open));
+}
+function closePushPanel() {
+  document.getElementById('pushPanel').classList.add('hidden');
+  document.getElementById('pushMenuBtn').setAttribute('aria-expanded', 'false');
+}
+
+async function toggleOwnPush(wantOn) {
   try {
     const reg = await navigator.serviceWorker.ready;
-    const btn = document.getElementById('pushBtn');
     const existing = await reg.pushManager.getSubscription();
-    if (existing) {
-      await fetch('/api/push/subscribe', { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ endpoint: existing.endpoint }) });
-      await existing.unsubscribe();
-      btn.textContent = '🔕'; btn.style.opacity = '0.6'; return;
+    if (!wantOn) {
+      if (existing) {
+        await fetch('/api/push/subscribe', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: existing.endpoint }) });
+        await existing.unsubscribe();
+      }
+      renderPushState(false);
+      return;
     }
     const perm = await Notification.requestPermission();
-    if (perm === 'denied') { alert('Benachrichtigungen blockiert – bitte in den Browser-Einstellungen erlauben.'); return; }
-    if (perm !== 'granted') return;
+    if (perm !== 'granted') { renderPushState(false); return; }
     const { key } = await fetch('/api/push/vapid-public-key').then(r => r.json());
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
-    await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
-    btn.textContent = '🔔'; btn.style.opacity = '1';
-    alert('✅ Benachrichtigungen aktiviert!');
-  } catch(err) { alert('Fehler: ' + err.message); }
+    const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+    await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
+    renderPushState(true);
+  } catch (err) {
+    renderPushState(false);
+    alert('Benachrichtigungen konnten nicht eingeschaltet werden. Bitte versuch es später noch einmal.');
+  }
+}
+
+function updatePushHint(on) {
+  const hint = document.getElementById('pushHint');
+  let dismissed = false;
+  try { dismissed = Date.now() < Number(localStorage.getItem(PUSH_HINT_DISMISS_KEY) || 0); } catch (e) {}
+  hint.classList.toggle('hidden', on || dismissed || Notification.permission === 'denied');
+}
+async function enablePushFromHint() { await toggleOwnPush(true); }
+function dismissPushHint() {
+  document.getElementById('pushHint').classList.add('hidden');
+  try { localStorage.setItem(PUSH_HINT_DISMISS_KEY, String(Date.now() + NEW_THRESHOLD_MS)); } catch (e) {}
 }
 
 // Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
 // nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
 async function logout() {
-  await fetch('/api/logout', { method:'POST' }).catch(() => {});
+  await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
   window.location.href = '/login.html';
 }
@@ -435,10 +503,10 @@ async function apiFetch(url, opts) {
     const data = ct.includes('application/json') ? await res.json() : {};
     return { ok: res.ok, status: res.status, data };
   } catch (err) {
-    return null; // offline / Netzwerkfehler – Aufrufer zeigt ggf. zwischengespeicherte Inhalte
+    return null; // offline / Netzwerkfehler: Aufrufer zeigt ggf. zwischengespeicherte Inhalte
   }
 }
 
-function escHtml(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
 init();
