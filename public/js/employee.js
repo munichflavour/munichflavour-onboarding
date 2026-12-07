@@ -386,7 +386,13 @@ async function togglePush() {
   } catch(err) { alert('Fehler: ' + err.message); }
 }
 
-async function logout() { await fetch('/api/logout', { method:'POST' }); window.location.href = '/login.html'; }
+// Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
+// nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
+async function logout() {
+  await fetch('/api/logout', { method:'POST' }).catch(() => {});
+  if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
+  window.location.href = '/login.html';
+}
 
 async function apiFetch(url, opts) {
   try {

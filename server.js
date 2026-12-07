@@ -137,7 +137,7 @@ if (storedPublic && storedPrivate) {
   db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('vapid_public', ?)").run(vapidPublicKey);
   db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('vapid_private', ?)").run(vapidPrivateKey);
 }
-webpush.setVapidDetails('mailto:admin@municflavour.de', vapidPublicKey, vapidPrivateKey);
+webpush.setVapidDetails('mailto:admin@munichflavour.de', vapidPublicKey, vapidPrivateKey);
 
 // ===== SESSION SECRET =====
 // Bevorzugt aus Umgebungsvariable (empfohlen für Produktivbetrieb). Falls nicht gesetzt,
@@ -414,6 +414,8 @@ app.post('/api/login', loginRateLimit, (req, res) => {
     // Vorherigen Besuchszeitpunkt in der Session merken (für den "seit deinem letzten
     // Besuch"-Hinweis), bevor er auf jetzt überschrieben wird.
     req.session.previousLoginAt = user.last_login_at || null;
+    // Merkt, ob noch das Startpasswort aus seed.js gilt; die Oberfläche bittet dann um ein neues.
+    req.session.weakPassword = password === 'admin123';
     db.prepare('UPDATE users SET last_login_at = datetime(\'now\') WHERE id = ?').run(user.id);
     res.json({ role: user.role, fullName: user.full_name });
   });
@@ -421,7 +423,24 @@ app.post('/api/login', loginRateLimit, (req, res) => {
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 app.get('/api/me', requireAuth, (req, res) => {
   const me = db.prepare('SELECT id, username, full_name, role FROM users WHERE id = ?').get(req.session.userId);
-  res.json({ ...me, previousLoginAt: req.session.previousLoginAt || null });
+  res.json({ ...me, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword });
+});
+// Eigenes Passwort ändern (mit dem bisherigen Passwort). Andere Sitzungen dieses Benutzers enden, diese bleibt.
+const MIN_PASSWORD = 10;
+app.put('/api/me/password', requireAuth, (req, res) => {
+  const { current, password } = req.body || {};
+  const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.session.userId);
+  if (!user || typeof current !== 'string' || !bcrypt.compareSync(current, user.password_hash)) {
+    return res.status(403).json({ error: 'Das bisherige Passwort stimmt nicht.' });
+  }
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
+    return res.status(400).json({ error: `Das neue Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
+  }
+  if (password === current) return res.status(400).json({ error: 'Das neue Passwort muss sich vom bisherigen unterscheiden.' });
+  db.prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?').run(bcrypt.hashSync(password, 10), user.id);
+  req.session.authVersion = db.prepare('SELECT auth_version FROM users WHERE id = ?').get(user.id).auth_version;
+  req.session.weakPassword = false;
+  res.json({ ok: true });
 });
 
 // ===== ADMIN: EMPLOYEES =====

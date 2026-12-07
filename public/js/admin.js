@@ -66,7 +66,13 @@ function showTab(tab) {
   history.replaceState(null, '', tab === 'programs' ? '#programme' : location.pathname + location.search);
 }
 
-async function logout() { await fetch('/api/logout', { method:'POST' }); window.location.href = '/login.html'; }
+// Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
+// nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
+async function logout() {
+  await fetch('/api/logout', { method:'POST' }).catch(() => {});
+  if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
+  window.location.href = '/login.html';
+}
 
 async function apiFetch(url, opts = {}) {
   let res;
@@ -214,6 +220,29 @@ async function deleteEmployee(id, name) {
   if (!confirm(`Mitarbeiter „${name}" wirklich löschen?`)) return;
   const r = await apiFetch(`/api/admin/employees/${id}`, { method:'DELETE' });
   if (r?.ok) loadEmployees(); else alert(r?.data?.error || 'Fehler beim Löschen');
+}
+
+// ===== EIGENES PASSWORT =====
+function openPasswordModal() {
+  ['pwCurrent','pwNew','pwRepeat'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('pwError').classList.add('hidden');
+  document.getElementById('passwordModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('pwCurrent').focus();
+}
+function closePasswordModal() { document.getElementById('passwordModal').classList.add('hidden'); document.body.style.overflow = ''; }
+async function saveOwnPassword() {
+  const errEl = document.getElementById('pwError'); errEl.classList.add('hidden');
+  const current = document.getElementById('pwCurrent').value;
+  const password = document.getElementById('pwNew').value;
+  if (password !== document.getElementById('pwRepeat').value) { errEl.textContent = 'Die beiden neuen Passwörter sind nicht gleich.'; errEl.classList.remove('hidden'); return; }
+  const res = await fetch('/api/me/password', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ current, password }) }).catch(() => null);
+  if (!res) { errEl.textContent = 'Keine Verbindung. Bitte erneut versuchen.'; errEl.classList.remove('hidden'); return; }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { errEl.textContent = data.error || 'Fehler beim Speichern'; errEl.classList.remove('hidden'); return; }
+  closePasswordModal();
+  document.getElementById('weakPasswordBanner').classList.add('hidden');
+  alert('Passwort geändert.');
 }
 
 // ===== DOCUMENTS =====
@@ -392,13 +421,14 @@ if (uploadZone) {
 }
 
 // Modal backdrop close
-['newEmpModal','editEmpModal','folderModal','uploadModal','editCodeModal'].forEach(id=>{
+['newEmpModal','editEmpModal','folderModal','uploadModal','editCodeModal','passwordModal'].forEach(id=>{
   document.getElementById(id)?.addEventListener('click',e=>{if(e.target.id===id){
     if(id==='newEmpModal') closeNewEmpModal();
     else if(id==='editEmpModal') closeEditEmpModal();
     else if(id==='folderModal') closeFolderModal();
     else if(id==='uploadModal') closeUploadModal();
     else if(id==='editCodeModal') closeEditCodeModal();
+    else if(id==='passwordModal') closePasswordModal();
   }});
 });
 
@@ -561,6 +591,7 @@ function escHtml(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</
 (async () => {
   const r = await apiFetch('/api/me');
   if (!r || r.data.role !== 'admin') { window.location.href = '/login.html'; return; }
+  document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();
   loadPushSetting();
   if (location.hash === '#programme') showTab('programs'); else loadDocuments();
