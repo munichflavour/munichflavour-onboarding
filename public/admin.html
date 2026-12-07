@@ -83,7 +83,9 @@
       bottom: 16px;
       transform: translateX(-50%);
       z-index: 150;
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      width: min(560px, calc(100vw - 24px));
       gap: 2px;
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -99,8 +101,8 @@
       flex-direction: column;
       align-items: center;
       gap: 2px;
-      flex: 0 0 auto;
-      padding: 8px 14px;
+      min-width: 0;
+      padding: 8px 2px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 600;
@@ -110,6 +112,8 @@
       min-height: 0;
     }
     .tabs .tab-btn .tab-icon { display:flex; }
+    .tabs .tab-btn .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 420px) { .tabs .tab-btn { font-size: 10px; } }
     .tabs .tab-btn.active { background: var(--white); color: var(--black); }
 
     /* Programme: große, gut antippbare Karten */
@@ -328,6 +332,22 @@
       <div class="modal-actions">
         <button class="btn btn-secondary" style="flex:1" onclick="closeFolderModal()">Abbrechen</button>
         <button class="btn btn-primary" style="flex:1" onclick="saveFolder()">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Document Modal -->
+  <div id="editDocModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-title">Dokument bearbeiten</div>
+      <div class="form-group"><label>Name</label><input type="text" id="editDocName" autocomplete="off"></div>
+      <div class="form-group"><label>Beschreibung (optional)</label><input type="text" id="editDocDesc" autocomplete="off"></div>
+      <div class="form-group"><label>Ordner</label><select id="editDocFolder"></select></div>
+      <div style="font-size:12px;color:var(--gray-dark);margin-top:-8px;margin-bottom:16px;">Die Dateiendung bleibt erhalten. Mitarbeiter bekommen keine Benachrichtigung.</div>
+      <div id="editDocError" class="alert alert-error hidden"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" style="flex:1" onclick="closeEditDocModal()">Abbrechen</button>
+        <button class="btn btn-primary" style="flex:1" onclick="saveDocument()">Speichern</button>
       </div>
     </div>
   </div>

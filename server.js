@@ -446,7 +446,7 @@ app.put('/api/me/password', requireAuth, (req, res) => {
 // ===== ADMIN: EMPLOYEES =====
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
   res.json(db.prepare(`
-    SELECT u.id, u.username, u.full_name, u.created_at, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at
+    SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role = 'employee' ORDER BY u.full_name ASC
   `).all());
@@ -583,6 +583,30 @@ app.post('/api/admin/documents', requireAdmin, upload.array('files', 30), (req, 
   }
   res.json({ ids });
 });
+// Dokument umbenennen, Beschreibung ändern oder verschieben, ohne neu hochzuladen (keine Push-Nachricht).
+// Die Dateiendung bleibt immer erhalten, sonst erkennt die Vorschau den Dateityp nicht mehr.
+app.put('/api/admin/documents/:id', requireAdmin, (req, res) => {
+  const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Nicht gefunden' });
+  const body = req.body || {};
+  let name = doc.original_name;
+  if (body.original_name !== undefined) {
+    name = String(body.original_name).trim();
+    if (!name) return res.status(400).json({ error: 'Name erforderlich' });
+    const ext = path.extname(doc.original_name);
+    if (ext && path.extname(name).toLowerCase() !== ext.toLowerCase()) name += ext;
+  }
+  let folderId = doc.folder_id;
+  if (body.folder_id !== undefined) {
+    folderId = body.folder_id === null || body.folder_id === '' ? null : Number(body.folder_id);
+    if (folderId !== null && !db.prepare('SELECT id FROM document_folders WHERE id = ?').get(folderId)) {
+      return res.status(400).json({ error: 'Ordner nicht gefunden' });
+    }
+  }
+  const description = body.description !== undefined ? String(body.description).trim() : doc.description;
+  db.prepare('UPDATE documents SET original_name = ?, description = ?, folder_id = ? WHERE id = ?').run(name, description, folderId, doc.id);
+  res.json({ ok: true });
+});
 app.delete('/api/admin/documents/:id', requireAdmin, (req, res) => {
   const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
   if (!doc) return res.status(404).json({ error: 'Nicht gefunden' });
@@ -618,7 +642,16 @@ app.get('/api/admin/announcements', requireAdmin, (req, res) => {
     SELECT COUNT(*) AS seen, COUNT(confirmed_at) AS confirmed
     FROM announcement_reads WHERE announcement_id = ?
   `);
-  res.json(rows.map(a => ({ ...a, totalEmployees, ...countStmt.get(a.id) })));
+  // Wer eine Pflicht-Ankündigung noch nicht bestätigt hat, namentlich (nur für Ankündigungen mit Bestätigung).
+  const missingStmt = db.prepare(`
+    SELECT u.full_name FROM users u
+    LEFT JOIN announcement_reads r ON r.user_id = u.id AND r.announcement_id = ?
+    WHERE u.role = 'employee' AND r.confirmed_at IS NULL
+  `);
+  res.json(rows.map(a => ({
+    ...a, totalEmployees, ...countStmt.get(a.id),
+    missing: a.requires_confirmation ? missingStmt.all(a.id).map(u => u.full_name).sort((x, y) => x.localeCompare(y, 'de')) : [],
+  })));
 });
 app.post('/api/admin/announcements', requireAdmin, (req, res) => {
   const { title, body, requires_confirmation } = req.body;

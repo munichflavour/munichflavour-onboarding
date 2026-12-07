@@ -136,6 +136,7 @@ async function loadEmployees() {
         <div class="employee-name">${escHtml(emp.full_name)}</div>
         <div class="employee-username">@${escHtml(emp.username)}</div>
         <div class="employee-overtime">${icon('clock',12)} ${overtimeText}</div>
+        <div class="employee-overtime">${emp.last_login_at ? 'Zuletzt angemeldet: ' + new Date(emp.last_login_at + 'Z').toLocaleDateString('de-DE') : 'Noch nie angemeldet'}</div>
       </div>
       <div style="display:flex;gap:8px;flex-shrink:0;">
         <button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" onclick="openOvertimeModal(${emp.id},${escHtml(JSON.stringify(emp.full_name))},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>
@@ -266,6 +267,8 @@ function renderDocTree() {
   if (rootDocs.length) { const s=document.createElement('div'); rootDocs.forEach(d=>s.appendChild(renderDocItem(d))); container.appendChild(s); }
 }
 
+// Aufgeklappte Ordner bleiben nach Hochladen, Umbenennen usw. offen.
+const openFolders = new Set();
 function renderFolder(folder) {
   const children = docData.folders.filter(f=>f.parent_id===folder.id);
   const docs = docData.documents.filter(d=>d.folder_id===folder.id);
@@ -285,12 +288,15 @@ function renderFolder(folder) {
   const childrenEl = document.createElement('div'); childrenEl.className='folder-children';
   children.forEach(c=>childrenEl.appendChild(renderFolder(c)));
   docs.forEach(d=>childrenEl.appendChild(renderDocItem(d)));
-  let collapsed=true;
-  childrenEl.style.display='none';
+  const apply = () => {
+    const open = openFolders.has(folder.id);
+    childrenEl.style.display = open ? '' : 'none';
+    header.querySelector('.folder-chevron').style.transform = open ? 'rotate(180deg)' : '';
+  };
+  apply();
   header.addEventListener('click', () => {
-    collapsed=!collapsed;
-    childrenEl.style.display=collapsed?'none':'';
-    header.querySelector('.folder-chevron').style.transform=collapsed?'':'rotate(180deg)';
+    if (openFolders.has(folder.id)) openFolders.delete(folder.id); else openFolders.add(folder.id);
+    apply();
   });
   node.appendChild(header); node.appendChild(childrenEl); return node;
 }
@@ -307,6 +313,7 @@ function renderDocItem(doc) {
         <span class="doc-date">${date}</span>
       </span>
     </a>
+    <button class="btn btn-secondary btn-sm doc-delete" title="Bearbeiten oder verschieben" onclick="openEditDocModal(${doc.id})">${icon('edit',16)}</button>
     <button class="btn btn-danger btn-sm doc-delete" title="Löschen" onclick="deleteDocument(${doc.id},${escHtml(JSON.stringify(doc.original_name))})">${icon('trash',16)}</button>`;
   return row;
 }
@@ -362,6 +369,45 @@ async function deleteFolder(id, name) {
   await apiFetch(`/api/admin/folders/${id}`,{method:'DELETE'}); loadDocuments();
 }
 
+// ===== DOKUMENT BEARBEITEN =====
+let editingDocId = null;
+function fillFolderSelect(sel, selectedId) {
+  sel.innerHTML = '<option value="">— Kein Ordner (Wurzel) —</option>';
+  const addOpts = (folders, depth) => folders.forEach(f => {
+    const opt = document.createElement('option'); opt.value = f.id;
+    opt.textContent = '\u00a0\u00a0'.repeat(depth) + f.name;
+    if (f.id === selectedId) opt.selected = true;
+    sel.appendChild(opt);
+    addOpts(docData.folders.filter(c => c.parent_id === f.id), depth + 1);
+  });
+  addOpts(docData.folders.filter(f => !f.parent_id), 0);
+}
+function openEditDocModal(id) {
+  const doc = docData.documents.find(d => d.id === id);
+  if (!doc) return;
+  editingDocId = id;
+  document.getElementById('editDocName').value = doc.original_name;
+  document.getElementById('editDocDesc').value = doc.description || '';
+  fillFolderSelect(document.getElementById('editDocFolder'), doc.folder_id);
+  document.getElementById('editDocError').classList.add('hidden');
+  document.getElementById('editDocModal').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+}
+function closeEditDocModal() { document.getElementById('editDocModal').classList.add('hidden'); document.body.style.overflow = ''; editingDocId = null; }
+async function saveDocument() {
+  const errEl = document.getElementById('editDocError'); errEl.classList.add('hidden');
+  const folder = document.getElementById('editDocFolder').value;
+  const body = {
+    original_name: document.getElementById('editDocName').value.trim(),
+    description: document.getElementById('editDocDesc').value.trim(),
+    folder_id: folder ? Number(folder) : null,
+  };
+  if (!body.original_name) { errEl.textContent = 'Name erforderlich.'; errEl.classList.remove('hidden'); return; }
+  const r = await apiFetch(`/api/admin/documents/${editingDocId}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!r?.ok) { errEl.textContent = r?.data?.error || 'Fehler beim Speichern'; errEl.classList.remove('hidden'); return; }
+  if (body.folder_id) openFolders.add(body.folder_id);
+  closeEditDocModal(); loadDocuments();
+}
+
 // ===== UPLOAD MODAL =====
 function openUploadModal(folderId) {
   uploadFolderId=folderId; selectedFiles=[];
@@ -371,16 +417,7 @@ function openUploadModal(folderId) {
   document.getElementById('uploadError').classList.add('hidden');
   document.getElementById('uploadConfirmBtn').disabled=false;
   document.getElementById('uploadConfirmBtn').textContent='Hochladen';
-  const sel=document.getElementById('uploadFolderSelect');
-  sel.innerHTML='<option value="">— Kein Ordner (Wurzel) —</option>';
-  const addOpts=(folders,depth)=>folders.forEach(f=>{
-    const opt=document.createElement('option'); opt.value=f.id;
-    opt.textContent=' '.repeat(depth)+f.name;
-    if(f.id===folderId) opt.selected=true;
-    sel.appendChild(opt);
-    addOpts(docData.folders.filter(c=>c.parent_id===f.id),depth+1);
-  });
-  addOpts(docData.folders.filter(f=>!f.parent_id),0);
+  fillFolderSelect(document.getElementById('uploadFolderSelect'), folderId);
   document.getElementById('uploadModal').classList.remove('hidden'); document.body.style.overflow='hidden';
 }
 function closeUploadModal() { document.getElementById('uploadModal').classList.add('hidden'); document.body.style.overflow=''; selectedFiles=[]; }
@@ -402,10 +439,14 @@ async function uploadDocument() {
   const folderId=document.getElementById('uploadFolderSelect').value;
   if (folderId) formData.append('folder_id',folderId);
   formData.append('description',document.getElementById('uploadDesc').value);
-  const res=await fetch('/api/admin/documents',{method:'POST',body:formData});
+  const res=await fetch('/api/admin/documents',{method:'POST',body:formData}).catch(()=>null);
   btn.disabled=false; btn.textContent='Hochladen';
-  if (res.ok) { closeUploadModal(); loadDocuments(); }
-  else { const d=await res.json(); errEl.textContent=d.error||'Fehler'; errEl.classList.remove('hidden'); }
+  if (res && res.ok) { if (folderId) openFolders.add(Number(folderId)); closeUploadModal(); loadDocuments(); return; }
+  const d = res ? await res.json().catch(()=>({})) : {};
+  errEl.textContent = !res ? 'Keine Verbindung. Bitte erneut versuchen.'
+    : res.status === 413 ? 'Die Datei ist zu groß (höchstens 50 MB).'
+    : (d.error || `Hochladen fehlgeschlagen (Fehler ${res.status}).`);
+  errEl.classList.remove('hidden');
 }
 async function deleteDocument(id,name) {
   if (!confirm(`„${name}" löschen?`)) return;
@@ -421,7 +462,7 @@ if (uploadZone) {
 }
 
 // Modal backdrop close
-['newEmpModal','editEmpModal','folderModal','uploadModal','editCodeModal','passwordModal'].forEach(id=>{
+['newEmpModal','editEmpModal','folderModal','uploadModal','editCodeModal','passwordModal','editDocModal'].forEach(id=>{
   document.getElementById(id)?.addEventListener('click',e=>{if(e.target.id===id){
     if(id==='newEmpModal') closeNewEmpModal();
     else if(id==='editEmpModal') closeEditEmpModal();
@@ -429,6 +470,7 @@ if (uploadZone) {
     else if(id==='uploadModal') closeUploadModal();
     else if(id==='editCodeModal') closeEditCodeModal();
     else if(id==='passwordModal') closePasswordModal();
+    else if(id==='editDocModal') closeEditDocModal();
   }});
 });
 
@@ -448,6 +490,7 @@ function renderAnnouncementAdminList(list) {
     const date = new Date(a.created_at+'Z').toLocaleDateString('de-DE');
     const confirmLine = a.requires_confirmation
       ? `<div class="announcement-admin-stats">${icon('eye',13)} ${a.seen}/${a.totalEmployees} gesehen · ✓ ${a.confirmed}/${a.totalEmployees} bestätigt</div>`
+        + (a.missing && a.missing.length ? `<div class="announcement-admin-stats">Fehlt noch: ${a.missing.map(escHtml).join(', ')}</div>` : '')
       : `<div class="announcement-admin-stats">${icon('eye',13)} ${a.seen}/${a.totalEmployees} gesehen</div>`;
     return `<div class="announcement-admin-row">
       <div class="announcement-admin-content">
