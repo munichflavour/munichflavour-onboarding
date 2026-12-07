@@ -31,6 +31,8 @@ const ICON_PATHS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
   bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
+  menu: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
   inbox: '<path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
   wifiOff: '<path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.5a10 10 0 0 1 5-2.7M19 12.5a10 10 0 0 0-2.3-1.6"/><circle cx="12" cy="20" r="1"/>',
 };
@@ -42,10 +44,17 @@ function applyIcons(root) {
   (root || document).querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 }
 
+// Programme, die der Admin einzelnen Mitarbeitern freigeben kann (Schlüssel wie im Server).
+const PROGRAM_TILES = {
+  karten: { icon: 'menu', title: 'Karten erstellen', sub: 'Speisen- und Getränkekarten', href: '/karten/' },
+  catering: { icon: 'calc', title: 'Catering-Kalkulator', sub: 'Mengen und Einkaufslisten', href: '/catering/' },
+};
+
 async function init() {
   applyIcons();
   const me = await apiFetch('/api/me');
   if (me) document.getElementById('headerSub').textContent = me.full_name;
+  renderProgramTiles(me ? me.programs || [] : []);
   // Ordner aus der Adresse übernehmen (z. B. nach "Zurück" aus der Dokumentansicht).
   currentFolderId = folderFromHash();
   await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes()]);
@@ -72,9 +81,7 @@ function formatDate(str) { return new Date(str + 'Z').toLocaleDateString('de-DE'
 async function loadOvertime() {
   const data = await apiFetch('/api/overtime');
   const tile = document.getElementById('overtimeTile');
-  const uploadTile = document.querySelector('.tiles .tile');
-  if (!data) { tile.classList.add('hidden'); uploadTile.classList.add('wide'); return; }
-  uploadTile.classList.remove('wide');
+  if (!data) { tile.classList.add('hidden'); layoutTiles(); return; }
   document.getElementById('overtimeValue').textContent = formatHours(data.hours);
   document.getElementById('overtimeDate').textContent = `Überstunden, Stand ${formatDate(data.updated_at)}`;
   const history = data.history || [];
@@ -92,6 +99,27 @@ async function loadOvertime() {
     tile.removeAttribute('aria-expanded');
   }
   tile.classList.remove('hidden');
+  layoutTiles();
+}
+
+// Freigegebene Programme als zusätzliche Kacheln im Schnellzugriff.
+function renderProgramTiles(programs) {
+  const tiles = document.querySelector('.tiles');
+  tiles.querySelectorAll('.program-tile').forEach(t => t.remove());
+  programs.filter(k => PROGRAM_TILES[k]).forEach(k => {
+    const p = PROGRAM_TILES[k];
+    tiles.insertAdjacentHTML('beforeend', `<a class="tile program-tile" href="${p.href}">
+      <span class="icon-badge">${icon(p.icon)}</span>
+      <span><span class="tile-title">${escHtml(p.title)}</span><span class="tile-sub" style="display:block;">${escHtml(p.sub)}</span></span>
+    </a>`);
+  });
+  layoutTiles();
+}
+// Bei ungerader Anzahl nimmt die letzte Kachel die ganze Breite, damit keine Lücke bleibt.
+function layoutTiles() {
+  const visible = [...document.querySelectorAll('.tiles .tile')].filter(t => !t.classList.contains('hidden'));
+  visible.forEach(t => t.classList.remove('wide'));
+  if (visible.length % 2 === 1) visible[visible.length - 1].classList.add('wide');
 }
 function toggleOvertime() {
   const tile = document.getElementById('overtimeTile');

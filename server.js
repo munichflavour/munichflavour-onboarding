@@ -122,6 +122,12 @@ for (const d of db.prepare('SELECT id, original_name FROM documents').all()) {
   if (fixed !== d.original_name) db.prepare('UPDATE documents SET original_name = ? WHERE id = ?').run(fixed, d.id);
 }
 ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0');
+// Programm-Freigaben: einzelne Mitarbeiter dürfen bestimmte Programme nutzen, ohne Admin zu sein.
+db.exec(`CREATE TABLE IF NOT EXISTS user_programs (
+  user_id INTEGER NOT NULL,
+  program TEXT NOT NULL,
+  PRIMARY KEY (user_id, program)
+)`);
 
 // ===== VAPID =====
 let vapidPublicKey, vapidPrivateKey;
@@ -312,6 +318,26 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+// Programme, die Admins einzelnen Mitarbeitern freigeben können (Schlüssel = Wert in user_programs).
+const PROGRAMS = { karten: 'Kartengenerator', catering: 'Catering-Kalkulator' };
+const programsOf = userId => db.prepare('SELECT program FROM user_programs WHERE user_id = ? ORDER BY program').all(userId).map(r => r.program);
+// Admins dürfen alles; Mitarbeiter nur mit Freigabe. Wird bei jedem Aufruf aus der Datenbank gelesen,
+// damit ein Entzug sofort gilt.
+function mayUseProgram(req, program) {
+  if (!req.session.userId) return false;
+  if (req.session.role === 'admin') return true;
+  return !!db.prepare('SELECT 1 FROM user_programs WHERE user_id = ? AND program = ?').get(req.session.userId, program);
+}
+// Seitenaufruf ohne Berechtigung: nicht angemeldet → Login, angemeldet ohne Freigabe → kurzer Hinweis.
+function denyProgramPage(req, res, program) {
+  if (!req.session.userId) return res.redirect('/login.html');
+  res.status(403).type('text/html; charset=utf-8').send(`<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Kein Zugriff</title><link rel="stylesheet" href="/css/style.css"></head>
+<body><main style="padding:40px 20px;text-align:center;"><h1 style="font-size:20px;margin-bottom:8px;">Kein Zugriff</h1>
+<p style="color:var(--text-secondary);margin-bottom:20px;">Für den ${PROGRAMS[program]} hast du keine Freigabe. Bitte wende dich an die Geschäftsleitung.</p>
+<a class="btn btn-primary" href="/">Zur Startseite</a></main></body></html>`);
+}
+
 // ===== KARTENGENERATOR (Python, tools/cocktailkarte) =====
 // Der Kartengenerator läuft als eigener Dienst (eigener Railway-Service) und ist ausschließlich über /karten erreichbar,
 // und dort nur für angemeldete Admins. Das Portal reicht die Anfragen weiter (Reverse Proxy):
@@ -345,8 +371,8 @@ function starteKarten() {
 if (!kartenZiel && process.env.KARTEN_LOKAL === '1') starteKarten();
 
 app.use('/karten', (req, res) => {
-  if (!req.session.userId || req.session.role !== 'admin') {
-    if (req.method === 'GET' && !req.path.startsWith('/api/')) return res.redirect('/login.html');
+  if (!mayUseProgram(req, 'karten')) {
+    if (req.method === 'GET' && !req.path.startsWith('/api/')) return denyProgramPage(req, res, 'karten');
     return res.status(403).json({ fehler: 'Kein Zugriff' });
   }
   if (!kartenZiel) return res.status(503).type('text/plain; charset=utf-8').send('Der Kartengenerator ist nicht eingerichtet (Variable KARTEN_URL fehlt).');
@@ -368,8 +394,12 @@ app.use('/karten', (req, res) => {
   else req.pipe(pr);
 });
 
-// ===== CATERING-KALKULATOR (modules/catering, nur Admins) =====
-require('./modules/catering').mount(app, db, { requireAdmin });
+// ===== CATERING-KALKULATOR (modules/catering, Admins und freigegebene Mitarbeiter) =====
+require('./modules/catering').mount(app, db, {
+  requireAdmin,
+  mayUse: req => mayUseProgram(req, 'catering'),
+  denyPage: (req, res) => denyProgramPage(req, res, 'catering'),
+});
 
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
@@ -423,7 +453,8 @@ app.post('/api/login', loginRateLimit, (req, res) => {
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 app.get('/api/me', requireAuth, (req, res) => {
   const me = db.prepare('SELECT id, username, full_name, role FROM users WHERE id = ?').get(req.session.userId);
-  res.json({ ...me, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword });
+  res.json({ ...me, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword,
+    programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId) });
 });
 // Eigenes Passwort ändern (mit dem bisherigen Passwort). Andere Sitzungen dieses Benutzers enden, diese bleibt.
 const MIN_PASSWORD = 10;
@@ -445,11 +476,27 @@ app.put('/api/me/password', requireAuth, (req, res) => {
 
 // ===== ADMIN: EMPLOYEES =====
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
-  res.json(db.prepare(`
+  const rows = db.prepare(`
     SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role = 'employee' ORDER BY u.full_name ASC
-  `).all());
+  `).all();
+  res.json(rows.map(u => ({ ...u, programs: programsOf(u.id) })));
+});
+// Programm-Freigaben eines Mitarbeiters setzen (ersetzt die bisherigen vollständig).
+app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
+  const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
+  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const { programs } = req.body || {};
+  if (!Array.isArray(programs) || programs.some(p => !Object.hasOwn(PROGRAMS, p))) {
+    return res.status(400).json({ error: 'Unbekanntes Programm' });
+  }
+  db.transaction(() => {
+    db.prepare('DELETE FROM user_programs WHERE user_id = ?').run(user.id);
+    const ins = db.prepare('INSERT OR IGNORE INTO user_programs (user_id, program) VALUES (?, ?)');
+    programs.forEach(p => ins.run(user.id, p));
+  })();
+  res.json({ ok: true, programs: programsOf(user.id) });
 });
 app.post('/api/admin/employees', requireAdmin, (req, res) => {
   const { username, password, full_name } = req.body;
@@ -471,6 +518,7 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM overtime_balances WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM announcement_reads WHERE user_id = ?').run(req.params.id);
+  db.prepare('DELETE FROM user_programs WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -693,6 +741,11 @@ app.delete('/api/admin/access-codes/:id', requireAdmin, (req, res) => {
 });
 
 app.get('/', (req, res) => res.redirect('/login.html'));
+// Rücksprung aus Kartengenerator und Catering-Kalkulator, je nach Rolle an die passende Stelle.
+app.get('/zurueck', (req, res) => {
+  if (!req.session.userId) return res.redirect('/login.html');
+  res.redirect(req.session.role === 'admin' ? '/admin.html#programme' : '/employee.html');
+});
 const PORT = process.env.PORT || 3000;
 if (require.main === module) app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
 module.exports = { app, db };
