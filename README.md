@@ -129,23 +129,31 @@ erweitert (versionierte Migrationen); bestehende Tabellen und Daten werden nicht
 Ohne `RENTMAN_API` laeuft der Kalkulator weiter, zeigt aber nur einen Hinweis und manuell angelegte Bestellungen. Optional kann
 `assets/logo-pdf.jpg` (kleines Logo) abgelegt werden, damit die PDFs klein bleiben; sonst wird `assets/logo.jpg` verwendet.
 
-**Tests:** `npm test` (Rechenlogik, Rechte, Versionierung, Konflikte, PDF). Ausnahme: Der Abgleich mit echten Rentman-Daten ist
+**Tests:** `npm test` (Portal: Sitzungen, Passwörter, Dokumente, Admin-Funktionen; Kalkulator: Rechenlogik, Rechte, Versionierung, Konflikte, PDF). Ausnahme: Der Abgleich mit echten Rentman-Daten ist
 nicht automatisiert, er wurde manuell geprueft.
 
 ## Funktionen
 
 ### Mitarbeiter
 - Login
-- Dokumente durchsuchen (Ordnerstruktur) und per Volltextsuche finden
+- Dokumente durchsuchen (Ordnerstruktur) und per Volltextsuche finden (findet auch Ordner, zeigt den Ordnerpfad). Die Zurück-Taste am Handy geht einen Ordner zurück
 - Dokumente direkt ansehen (Klick auf die Zeile öffnet das Dokument)
 - Eigenen Überstunden-Stand einsehen (sofern vom Admin gepflegt)
 - Push-Benachrichtigung bei neuen Dokumenten und bei Aktualisierung des Überstunden-Stands (als installierte PWA)
 
 ### Admin
 - Ordnerstruktur anlegen, umbenennen, löschen (inkl. Unterordner)
-- Dokumente hochladen (Klick oder Drag & Drop) mit Beschreibung, löschen
+- Dokumente hochladen (Klick oder Drag & Drop) mit Beschreibung, umbenennen, verschieben, löschen
+- Eigenes Passwort ändern (Reiter **Mitarbeiter**, **Mein Passwort**). Solange noch das Startpasswort aus `seed.js` gilt, erscheint oben ein Hinweis
+- Bei Ankündigungen mit Bestätigung sehen, wer noch nicht bestätigt hat; in der Mitarbeiterliste, wann sich jemand zuletzt angemeldet hat
 - Mitarbeiter anlegen, bearbeiten (Name/Passwort), löschen
 - Überstunden-Stand je Mitarbeiter pflegen (einfacher Saldo, kein Buchungsverlauf – wie bisher in Excel)
+
+### Sitzungen und Sicherheit
+- Jede Anfrage prüft die Sitzung gegen die Datenbank: Wird ein Mitarbeiter gelöscht oder sein Passwort geändert, ist er sofort abgemeldet (auch in Buchhaltung, Kalkulator und Kartengenerator).
+- Beim Abmelden löscht das Portal die offline gespeicherten Dokumente auf dem Gerät.
+- Hochgeladene Dateien werden beim Ansehen nie als Seite des Portals ausgeführt (Schutz bei HTML- oder SVG-Dateien). Dateinamen mit Umlauten und Gedankenstrichen bleiben erhalten; früher verstümmelte Namen werden beim Start einmalig repariert.
+- Die Anmeldesperre nach 5 Fehlversuchen gilt je IP-Adresse. Hinter einem Proxy (Railway) muss dafür `TRUST_PROXY=1` gesetzt sein, sonst teilen sich alle Benutzer eine Sperre.
 
 ## App auf iPhone installieren (iOS)
 
