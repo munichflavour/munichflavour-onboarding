@@ -68,6 +68,34 @@ Pfad `/karten/` erkannt; im lokalen Betrieb (Mac/Windows) bleibt die Oberflaeche
 Ohne `KARTEN_URL` zeigt `/karten/` nur den Hinweis "nicht eingerichtet"; das Portal laeuft normal weiter.
 Lokal zum Testen: `KARTEN_LOKAL=1 node server.js` startet den Generator als Kindprozess (Python + PyMuPDF noetig).
 
+## Buchhaltung im Portal
+
+Die Buchhaltungs-App (eigenes Repository `munich-flavour-buchhaltung`) laeuft als **eigener Railway-Dienst ohne oeffentliche
+Adresse** und ist nur ueber das Portal unter `/buchhaltung/` erreichbar. Das Portal prueft die Anmeldung und reicht die Anfrage
+weiter (Reverse Proxy, `modules/buchhaltung/proxy.js`, eingebunden in `server.js` vor den Body-Parsern, damit Uploads durchstreamen).
+Dabei setzt es das gemeinsame Token sowie den Portal-Benutzernamen (kleingeschrieben) und den Anzeigenamen; vom Browser
+mitgesendete `x-buchhaltung-*`-Kopfzeilen, Cookie, Origin, Referer und Authorization werden entfernt. Die Rolle bestimmt die App
+selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`).
+- **Admins:** Karte **Buchhaltung** (Reiter **Programme**) oeffnet `/buchhaltung/`, alle Pfade sind erlaubt.
+- **Mitarbeiter:** Eintrag **Belege hochladen** auf der Startseite oeffnet `/buchhaltung/scan`. Erlaubt sind nur die Scan-Seite
+  (`/scan`, `/scan.js`, `/style.css`, `/amount.js`, `/auth/me`) und alles unter `/api/scanner/`. Wer `/buchhaltung/` selbst
+  oeffnet, wird zur Scan-Seite umgeleitet; alles andere wird mit 403 abgewiesen.
+- Aendernde Anfragen (POST, PUT, PATCH, DELETE) muessen von der eigenen Seite kommen (Origin, auch hinter dem TLS-Proxy ueber
+  `X-Forwarded-Host`/`X-Forwarded-Proto`, oder `Sec-Fetch-Site: same-origin`).
+- Benutzernamen muessen fuer die App gueltig sein (Buchstaben, Ziffern, `.`, `_`, `-`, hoechstens 64 Zeichen). Gibt es zwei
+  Benutzer, die sich nur in Gross-/Kleinschreibung unterscheiden, wird der nicht kleingeschriebene abgewiesen.
+
+**Einrichtung auf Railway:**
+1. Im Dienst der Buchhaltung: `PORTAL_TOKEN` (lange zufaellige Zeichenfolge), `BASE_PATH=/buchhaltung` und `PORT`
+   ausdruecklich als Variable setzen, zum Beispiel `PORT=8080` (Railway setzt oft einen eigenen `PORT`, der den Wert aus dem
+   Dockerfile der App ueberschreibt). Nach dem Start im Log der App pruefen, dass die Zeile `listening on 8080` erscheint.
+   Keine oeffentliche Domain erzeugen (**Generate Domain** nicht klicken).
+2. Im **Portal-Dienst** unter **Variables**: `BUCHHALTUNG_URL` = `http://buchhaltung.railway.internal:8080` (Name des Dienstes +
+   `.railway.internal` und **derselbe** Port wie `PORT` der App, also die Zahl aus der Logzeile `listening on N`) und
+   `BUCHHALTUNG_TOKEN` mit demselben Wert wie `PORTAL_TOKEN` der App.
+
+Ohne `BUCHHALTUNG_URL` oder `BUCHHALTUNG_TOKEN` zeigt `/buchhaltung/` nur den Hinweis "nicht eingerichtet"; das Portal laeuft normal weiter.
+
 ## Catering-Kalkulator im Portal (nur Admins)
 
 Der Catering-Kalkulator rechnet aus Gästezahl und Speisen eines Rentman-Projekts die Bestellmengen fuer Speisen im Glas und

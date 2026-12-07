@@ -39,6 +39,8 @@ function icon(name, size) {
 const PROGRAMS = [
   { icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen (passwortgeschützt)', href: '/catering/', locked: true },
   { icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
+  { icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
+  { icon: 'upload', title: 'Belege hochladen', text: 'Quittungen und Rechnungen fotografieren und einreichen', href: '/buchhaltung/scan' },
 ];
 
 function renderPrograms() {

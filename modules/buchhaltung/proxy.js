@@ -1,0 +1,129 @@
+// ===== BUCHHALTUNG (eigener Railway-Dienst, erreichbar nur über /buchhaltung) =====
+// Die Buchhaltungs-App hat keine öffentliche Adresse. Das Portal prüft die Anmeldung und reicht die Anfrage weiter
+// (Reverse Proxy nach dem Muster von /karten). Die App vertraut den Kopfzeilen x-buchhaltung-user/-name nur mit dem
+// gemeinsamen Token und bestimmt die Rolle selbst aus dem Benutzernamen.
+//   BUCHHALTUNG_URL    Adresse des Dienstes, z. B. http://buchhaltung.railway.internal:8080 (privates Netz)
+//   BUCHHALTUNG_TOKEN  gemeinsames Geheimnis (in der App: PORTAL_TOKEN)
+// Mitarbeiter (Rolle employee) erreichen nur die Scan-Seite und die Scanner-API, Admins alles.
+// Der Proxy muss vor jedem Body-Parser eingebunden sein, damit Uploads (bis 20 Dateien je 25 MB) durchstreamen.
+const http = require('http');
+
+const USERNAME_RE = /^[A-Za-z0-9._-]{1,64}$/;          // nach Kleinschreibung wie in der App: ^[a-z0-9._-]{1,64}$
+const MAX_NAME = 80;
+const EMPLOYEE_PAGES = new Set(['/scan', '/scan.js', '/style.css', '/amount.js', '/auth/me']);   // nur GET/HEAD
+const EMPLOYEE_PREFIX = '/api/scanner/';
+const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+const text = (res, status, msg) => res.status(status).type('text/plain; charset=utf-8').send(msg);
+
+// Pfad zuerst decodieren, dann Punkte und doppelte Schrägstriche auflösen. Geprüft und weitergeleitet wird
+// derselbe neu codierte Pfad, damit die App genau das sieht, was hier erlaubt wurde. null = ungültig.
+function canonicalize(rawUrl) {
+  const q = rawUrl.indexOf('?');
+  const rawPath = q === -1 ? rawUrl : rawUrl.slice(0, q);
+  let decoded;
+  try { decoded = decodeURIComponent(rawPath); } catch { return null; }
+  if (/[\0\\]/.test(decoded)) return null;
+  const out = [];
+  for (const seg of decoded.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') out.pop();
+    else out.push(seg);
+  }
+  const trailing = out.length > 0 && /\/\.{0,2}$/.test(decoded) ? '/' : '';
+  return { path: '/' + out.map(encodeURIComponent).join('/') + trailing, query: q === -1 ? '' : rawUrl.slice(q) };
+}
+
+function employeeAllowed(method, p) {
+  if ((method === 'GET' || method === 'HEAD') && EMPLOYEE_PAGES.has(p)) return true;
+  return p.startsWith(EMPLOYEE_PREFIX) && p.length > EMPLOYEE_PREFIX.length;
+}
+
+const first = v => String(v || '').split(',')[0].trim();
+
+// encodeURIComponent wirft bei einem einzelnen Surrogat (URIError); dann geht der Benutzername mit (URL-sicher).
+function nameHeader(name, username) {
+  try { return encodeURIComponent(name); } catch { return username; }
+}
+
+// Unsichere Methoden nur von der eigenen Seite. Hinter dem TLS-Proxy von Railway zählt auch die öffentliche
+// Adresse aus X-Forwarded-Host/-Proto (ein Browser kann diese Kopfzeilen von fremden Seiten aus nicht setzen).
+function sameOrigin(req) {
+  if (req.get('sec-fetch-site') === 'same-origin') return true;
+  const origin = req.get('origin');
+  if (!origin || origin === 'null') return false;
+  let o;
+  try { o = new URL(origin); } catch { return false; }
+  if (o.host === req.get('host')) return true;
+  const fwdHost = first(req.get('x-forwarded-host'));
+  const fwdProto = first(req.get('x-forwarded-proto'));
+  return Boolean(fwdHost && fwdProto) && o.origin === `${fwdProto}://${fwdHost}`;
+}
+
+function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token = process.env.BUCHHALTUNG_TOKEN, timeoutMs = 15 * 60 * 1000 } = {}) {
+  let ziel = null;
+  try {
+    if (url) {
+      const u = new URL(url);
+      if (u.protocol !== 'http:') throw new Error('nur http:// im privaten Netz');
+      ziel = { host: u.hostname, port: Number(u.port) || 80 };
+    }
+  } catch (e) { console.error('BUCHHALTUNG_URL ungültig:', e.message); }
+  const findUser = db.prepare('SELECT username, full_name, role FROM users WHERE id = ?');
+  const countSame = db.prepare('SELECT COUNT(*) AS n FROM users WHERE lower(username) = ?');
+
+  return function buchhaltungProxy(req, res) {
+    const user = req.session && req.session.userId ? findUser.get(req.session.userId) : null;
+    if (!user) {
+      if (req.method === 'GET' && !/^\/(api|auth)\//.test(req.path)) return res.redirect('/login.html');
+      return res.status(401).json({ error: 'Nicht angemeldet' });
+    }
+    if (!ziel || !token) return text(res, 503, 'Die Buchhaltung ist nicht eingerichtet (Variable BUCHHALTUNG_URL oder BUCHHALTUNG_TOKEN fehlt).');
+    if (req.originalUrl === '/buchhaltung') return res.redirect('/buchhaltung/');
+
+    const pfad = canonicalize(req.url);
+    if (!pfad) return text(res, 400, 'Ungültige Adresse.');
+    if (user.role !== 'admin' && !employeeAllowed(req.method, pfad.path)) {
+      // Mitarbeiter, die die Buchhaltung über die Programmkarte öffnen, landen auf ihrer Scan-Seite.
+      if ((req.method === 'GET' || req.method === 'HEAD') && pfad.path === '/') return res.redirect(302, '/buchhaltung/scan');
+      return text(res, 403, 'Kein Zugriff.');
+    }
+    if (UNSAFE.has(req.method) && !sameOrigin(req)) return res.status(403).json({ error: 'Anfrage abgelehnt' });
+
+    const username = String(user.username);
+    // Gross/klein-Varianten (z. B. "ADMIN" neben "admin") dürfen nicht als derselbe Benutzer ankommen:
+    // ein bereits kleingeschriebener Name gehört eindeutig sich selbst, andere nur ohne Namensvetter.
+    const lower = username.toLowerCase();
+    if (!USERNAME_RE.test(username) || (username !== lower && countSame.get(lower).n > 1)) {
+      return text(res, 403, 'Dein Benutzername kann für die Buchhaltung nicht verwendet werden. Bitte wende dich an die Verwaltung.');
+    }
+    const name = Array.from(String(user.full_name || '')).slice(0, MAX_NAME).join('') || username;
+
+    const header = { ...req.headers };
+    for (const k of Object.keys(header)) if (k.startsWith('x-buchhaltung-')) delete header[k];
+    delete header.cookie; delete header.origin; delete header.referer; delete header.authorization;
+    Object.assign(header, {
+      host: `${ziel.host}:${ziel.port}`,
+      'x-buchhaltung-token': token,
+      'x-buchhaltung-user': lower,
+      'x-buchhaltung-name': nameHeader(name, lower),
+    });
+
+    const pr = http.request({ host: ziel.host, port: ziel.port, path: pfad.path + pfad.query, method: req.method, headers: header }, r => {
+      const antwort = { ...r.headers };
+      delete antwort['set-cookie'];                       // Cookies der App dürfen das Portal-Cookie nicht berühren
+      res.writeHead(r.statusCode, antwort);
+      r.pipe(res);
+    });
+    pr.setTimeout(timeoutMs, () => pr.destroy(Object.assign(new Error('Zeitüberschreitung'), { code: 'ZEIT' })));
+    pr.on('error', err => {
+      if (res.headersSent) return res.destroy();
+      if (err.code === 'ZEIT') return res.status(504).json({ error: 'Die Buchhaltung antwortet nicht. Bitte später erneut versuchen.' });
+      res.status(503).json({ error: 'Die Buchhaltung ist nicht erreichbar. Bitte in einer Minute erneut versuchen.' });
+    });
+    res.on('close', () => { if (!res.writableFinished) pr.destroy(); });   // Browser hat abgebrochen
+    req.pipe(pr);
+  };
+}
+
+module.exports = createBuchhaltungProxy;
