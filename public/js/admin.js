@@ -149,9 +149,17 @@ function initOfflineBanner() {
 }
 
 // ===== EMPLOYEES =====
+// Programme, die einzelnen Mitarbeitern freigegeben werden können (Schlüssel wie im Server).
+const EMPLOYEE_PROGRAMS = [
+  { key: 'karten', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman erstellen. Zeigt alle anstehenden Rentman-Projekte.' },
+  { key: 'catering', title: 'Catering-Kalkulator', text: 'Enthält Einkaufspreise und Kalkulationen. Das Catering-Passwort gilt weiterhin.' },
+];
+let employeesById = {};
+
 async function loadEmployees() {
   const r = await apiFetch('/api/admin/employees');
   if (!r) return;
+  employeesById = Object.fromEntries(r.data.map(e => [e.id, e]));
   document.getElementById('empLoading').classList.add('hidden');
   const list = document.getElementById('employeeList');
   if (!r.data.length) {
@@ -168,11 +176,12 @@ async function loadEmployees() {
         <div class="employee-name">${escHtml(emp.full_name)}</div>
         <div class="employee-username">@${escHtml(emp.username)}</div>
         <div class="employee-overtime">${icon('clock',12)} ${overtimeText}</div>
+        ${emp.programs && emp.programs.length ? `<div class="employee-overtime">${icon('grid',12)} ${escHtml(emp.programs.map(k => (EMPLOYEE_PROGRAMS.find(p => p.key === k) || { title: k }).title).join(', '))}</div>` : ''}
         <div class="employee-overtime">${emp.last_login_at ? 'Zuletzt angemeldet: ' + new Date(emp.last_login_at + 'Z').toLocaleDateString('de-DE') : 'Noch nie angemeldet'}</div>
       </div>
       <div style="display:flex;gap:8px;flex-shrink:0;">
         <button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" onclick="openOvertimeModal(${emp.id},${escHtml(JSON.stringify(emp.full_name))},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>
-        <button class="btn btn-secondary btn-sm" title="Mitarbeiter bearbeiten" onclick="openEditEmpModal(${emp.id},${escHtml(JSON.stringify(emp.full_name))})">${icon('edit',16)}</button>
+        <button class="btn btn-secondary btn-sm" title="Bearbeiten und Programme freigeben" onclick="openEditEmpModal(${emp.id},${escHtml(JSON.stringify(emp.full_name))})">${icon('edit',16)}</button>
         <button class="btn btn-danger btn-sm" title="Mitarbeiter löschen" onclick="deleteEmployee(${emp.id},${escHtml(JSON.stringify(emp.full_name))})">${icon('trash',16)}</button>
       </div>
     </div>`;
@@ -233,6 +242,13 @@ function openEditEmpModal(id, name) {
   document.getElementById('editName').value = name;
   document.getElementById('editPassword').value = '';
   document.getElementById('editEmpError').classList.add('hidden');
+  const granted = (employeesById[id] && employeesById[id].programs) || [];
+  document.getElementById('editPrograms').innerHTML = EMPLOYEE_PROGRAMS.map(p => `
+    <label style="display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer;text-transform:none;letter-spacing:normal;">
+      <span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--text);">${escHtml(p.title)}</span>
+      <span style="display:block;font-size:12px;color:var(--text-secondary);font-weight:400;">${escHtml(p.text)}</span></span>
+      <span class="switch"><input type="checkbox" data-program="${p.key}" ${granted.includes(p.key) ? 'checked' : ''}><span class="switch-slider"></span></span>
+    </label>`).join('');
   document.getElementById('editEmpModal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -246,6 +262,9 @@ async function saveEmployee() {
   if (!body.full_name) { errEl.textContent='Name erforderlich.'; errEl.classList.remove('hidden'); return; }
   const r = await apiFetch(`/api/admin/employees/${editingEmpId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if (!r?.ok) { errEl.textContent=r?.data?.error||'Fehler'; errEl.classList.remove('hidden'); return; }
+  const programs = [...document.querySelectorAll('#editPrograms input[data-program]:checked')].map(i => i.dataset.program);
+  const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
+  if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
   closeEditEmpModal(); loadEmployees();
 }
 

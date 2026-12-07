@@ -1,4 +1,4 @@
-// Catering-Kalkulator: Einbindung ins Portal. Nur für angemeldete Admins, genau wie /karten.
+// Catering-Kalkulator: Einbindung ins Portal. Für Admins und (über options.mayUse) freigegebene Mitarbeiter.
 //   Seite:  /catering/      (Dateien in ./web)
 //   API:    /api/catering/* (JSON)
 const path = require('path');
@@ -20,8 +20,12 @@ const SAMPLE_PROJECTS = [
   { id: 'sample-1', number: 'TEST-001', name: 'Beispielprojekt (Testdaten)', start: null, status: 'Beispiel', statusId: null, sample: true },
 ];
 
-// options.passwordHash (Hex, scrypt) überschreibt das Passwort, nur für Tests
-function mount(app, db, { requireAdmin, passwordHash }) {
+// options.passwordHash (Hex, scrypt) überschreibt das Passwort, nur für Tests.
+// options.mayUse(req) entscheidet über den Zugang (Standard: nur Admins), options.denyPage(req, res)
+// antwortet auf Seitenaufrufe ohne Zugang (Standard: Weiterleitung zum Login).
+function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
+  mayUse = mayUse || (req => !!req.session.userId && req.session.role === 'admin');
+  denyPage = denyPage || ((req, res) => res.redirect('/login.html'));
   const schemaVersion = migrate(db);
   const projectCache = rentman.createProjectCache(db);
   const foodCache = rentman.createFoodCache(db);
@@ -32,7 +36,7 @@ function mount(app, db, { requireAdmin, passwordHash }) {
 
   // Seite: ohne Admin-Login Weiterleitung zum Login, ohne Passwort die Sperrseite (und sonst nichts)
   const gate = (req, res, next) => {
-    if (!req.session.userId || req.session.role !== 'admin') return res.redirect('/login.html');
+    if (!mayUse(req)) return denyPage(req, res);
     if (!unlocked(req)) {
       res.set('Cache-Control', 'no-store');
       if (req.path === '/' || req.path === '/index.html') return res.sendFile(path.join(__dirname, 'lock.html'));
@@ -43,7 +47,7 @@ function mount(app, db, { requireAdmin, passwordHash }) {
   app.use('/catering', gate, express.static(path.join(__dirname, 'web')));
 
   const api = express.Router();
-  api.use(requireAdmin);
+  api.use((req, res, next) => mayUse(req) ? next() : res.status(403).json({ error: 'Kein Zugriff' }));
 
   // Passwortschutz: Entsperren gilt für die Sitzung; alles andere ist bis dahin gesperrt (423)
   api.get('/lock-status', (req, res) => res.json({ protected: lock.enabled(), unlocked: unlocked(req) }));

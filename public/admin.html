@@ -304,6 +304,11 @@
       <div class="modal-title">Mitarbeiter bearbeiten</div>
       <div class="form-group"><label>Vollständiger Name</label><input type="text" id="editName" autocomplete="off"></div>
       <div class="form-group"><label>Neues Passwort (leer lassen = unverändert)</label><input type="password" id="editPassword" autocomplete="new-password" placeholder="Leer lassen für keine Änderung"></div>
+      <div class="form-group">
+        <label>Programme freigeben</label>
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Erscheinen auf der Startseite des Mitarbeiters. Der Mitarbeiter bleibt Mitarbeiter und sieht keine Verwaltung.</div>
+        <div id="editPrograms"></div>
+      </div>
       <div id="editEmpError" class="alert alert-error hidden"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" style="flex:1" onclick="closeEditEmpModal()">Abbrechen</button>
