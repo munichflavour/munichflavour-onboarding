@@ -10,10 +10,13 @@ const crypto = require('crypto');
 const http = require('http');
 const { spawn } = require('child_process');
 const webpush = require('web-push');
+const contentDisposition = require('content-disposition');
+const { repairName } = require('./lib/dateiname');
 
 const app = express();
 
-const dbDir = path.join(__dirname, 'db');
+// PORTAL_DATA_DIR nur für Tests (eigener Ordner je Testlauf); im Betrieb bleibt es ./db
+const dbDir = process.env.PORTAL_DATA_DIR || path.join(__dirname, 'db');
 const uploadsDir = path.join(dbDir, 'uploads', 'documents');
 [dbDir, uploadsDir].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
 
@@ -112,6 +115,13 @@ function ensureColumn(table, column, ddl) {
 }
 ensureColumn('announcements', 'requires_confirmation', 'requires_confirmation INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_login_at', 'last_login_at TEXT');
+// Wird bei jeder Passwortänderung hochgezählt; Sitzungen mit älterem Stand gelten danach als abgemeldet.
+// Einmalige Reparatur: Namen, die vor dieser Version beim Hochladen verstümmelt wurden (siehe lib/dateiname.js).
+for (const d of db.prepare('SELECT id, original_name FROM documents').all()) {
+  const fixed = repairName(d.original_name);
+  if (fixed !== d.original_name) db.prepare('UPDATE documents SET original_name = ? WHERE id = ?').run(fixed, d.id);
+}
+ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0');
 
 // ===== VAPID =====
 let vapidPublicKey, vapidPrivateKey;
@@ -127,7 +137,7 @@ if (storedPublic && storedPrivate) {
   db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('vapid_public', ?)").run(vapidPublicKey);
   db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('vapid_private', ?)").run(vapidPrivateKey);
 }
-webpush.setVapidDetails('mailto:admin@municflavour.de', vapidPublicKey, vapidPrivateKey);
+webpush.setVapidDetails('mailto:admin@munichflavour.de', vapidPublicKey, vapidPrivateKey);
 
 // ===== SESSION SECRET =====
 // Bevorzugt aus Umgebungsvariable (empfohlen für Produktivbetrieb). Falls nicht gesetzt,
@@ -214,8 +224,24 @@ const sessionMiddleware = session({
   saveUninitialized: false,
   cookie: { maxAge: 7*24*60*60*1000, sameSite: 'lax', secure: cookieSecure }
 });
+// Jede Sitzung wird bei jeder Anfrage gegen die Datenbank geprüft: Ein gelöschter Benutzer oder ein
+// geändertes Passwort beendet bestehende Sitzungen sofort (nicht erst nach 7 Tagen). Die Rolle kommt
+// immer aus der Datenbank, nicht aus dem Stand beim Anmelden.
+const findSessionUser = db.prepare('SELECT role, auth_version FROM users WHERE id = ?');
+function checkSessionUser(req, res, next) {
+  if (!req.session || !req.session.userId) return next();
+  const user = findSessionUser.get(req.session.userId);
+  if (!user || user.auth_version !== (req.session.authVersion || 0)) {
+    delete req.session.userId;
+    delete req.session.role;
+    return next();
+  }
+  req.session.role = user.role;
+  next();
+}
+
 // Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen
-app.use('/buchhaltung', sessionMiddleware, require('./modules/buchhaltung/proxy')({ db }));
+app.use('/buchhaltung', sessionMiddleware, checkSessionUser, require('./modules/buchhaltung/proxy')({ db }));
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -240,6 +266,7 @@ function csrfProtection(req, res, next) {
 app.use(csrfProtection);
 
 app.use(sessionMiddleware);
+app.use(checkSessionUser);
 
 // ===== LOGIN RATE LIMITING =====
 // Einfacher In-Memory-Limiter: pro IP max. 5 Fehlversuche, danach 15 Minuten Sperre.
@@ -378,24 +405,48 @@ app.post('/api/login', loginRateLimit, (req, res) => {
     return res.status(401).json({ error: 'Ungültige Anmeldedaten' });
   }
   clearLoginFailures(req);
-  req.session.userId = user.id;
-  req.session.role = user.role;
-  // Vorherigen Besuchszeitpunkt in der Session merken (für den "seit deinem letzten
-  // Besuch"-Hinweis), bevor er auf jetzt überschrieben wird.
-  req.session.previousLoginAt = user.last_login_at || null;
-  db.prepare('UPDATE users SET last_login_at = datetime(\'now\') WHERE id = ?').run(user.id);
-  res.json({ role: user.role, fullName: user.full_name });
+  // Neue Sitzungs-ID beim Anmelden, damit eine vorher untergeschobene Sitzung nicht weiterlebt.
+  req.session.regenerate(err => {
+    if (err) return res.status(500).json({ error: 'Anmeldung fehlgeschlagen' });
+    req.session.userId = user.id;
+    req.session.role = user.role;
+    req.session.authVersion = user.auth_version;
+    // Vorherigen Besuchszeitpunkt in der Session merken (für den "seit deinem letzten
+    // Besuch"-Hinweis), bevor er auf jetzt überschrieben wird.
+    req.session.previousLoginAt = user.last_login_at || null;
+    // Merkt, ob noch das Startpasswort aus seed.js gilt; die Oberfläche bittet dann um ein neues.
+    req.session.weakPassword = password === 'admin123';
+    db.prepare('UPDATE users SET last_login_at = datetime(\'now\') WHERE id = ?').run(user.id);
+    res.json({ role: user.role, fullName: user.full_name });
+  });
 });
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 app.get('/api/me', requireAuth, (req, res) => {
   const me = db.prepare('SELECT id, username, full_name, role FROM users WHERE id = ?').get(req.session.userId);
-  res.json({ ...me, previousLoginAt: req.session.previousLoginAt || null });
+  res.json({ ...me, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword });
+});
+// Eigenes Passwort ändern (mit dem bisherigen Passwort). Andere Sitzungen dieses Benutzers enden, diese bleibt.
+const MIN_PASSWORD = 10;
+app.put('/api/me/password', requireAuth, (req, res) => {
+  const { current, password } = req.body || {};
+  const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.session.userId);
+  if (!user || typeof current !== 'string' || !bcrypt.compareSync(current, user.password_hash)) {
+    return res.status(403).json({ error: 'Das bisherige Passwort stimmt nicht.' });
+  }
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
+    return res.status(400).json({ error: `Das neue Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
+  }
+  if (password === current) return res.status(400).json({ error: 'Das neue Passwort muss sich vom bisherigen unterscheiden.' });
+  db.prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?').run(bcrypt.hashSync(password, 10), user.id);
+  req.session.authVersion = db.prepare('SELECT auth_version FROM users WHERE id = ?').get(user.id).auth_version;
+  req.session.weakPassword = false;
+  res.json({ ok: true });
 });
 
 // ===== ADMIN: EMPLOYEES =====
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
   res.json(db.prepare(`
-    SELECT u.id, u.username, u.full_name, u.created_at, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at
+    SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role = 'employee' ORDER BY u.full_name ASC
   `).all());
@@ -410,7 +461,7 @@ app.post('/api/admin/employees', requireAdmin, (req, res) => {
 app.put('/api/admin/employees/:id', requireAdmin, (req, res) => {
   const { full_name, password } = req.body;
   if (full_name) db.prepare('UPDATE users SET full_name = ? WHERE id = ?').run(full_name, req.params.id);
-  if (password) db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(password, 10), req.params.id);
+  if (password) db.prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?').run(bcrypt.hashSync(password, 10), req.params.id);
   res.json({ ok: true });
 });
 app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
@@ -481,7 +532,14 @@ app.get('/api/documents/:id/view', requireAuth, (req, res) => {
   if (!doc) return res.status(404).json({ error: 'Nicht gefunden' });
   const fp = path.join(uploadsDir, doc.stored_name);
   if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei nicht gefunden' });
-  res.setHeader('Content-Disposition', `inline; filename="${doc.original_name}"`);
+  // Dateiname nach RFC 6266 (Umlaute, Gedankenstriche). Hochgeladene Dateien dürfen im Portal nie als
+  // eigene Seite mit Skripten laufen: nosniff und eine Sandbox-CSP verhindern das auch bei HTML oder SVG.
+  res.setHeader('Content-Disposition', contentDisposition(doc.original_name, { type: 'inline' }));
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // PDFs ausgenommen: Der eingebaute PDF-Betrachter von Chrome startet in einer Sandbox nicht.
+  if (path.extname(doc.original_name).toLowerCase() !== '.pdf') {
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'");
+  }
   res.sendFile(fp);
 });
 
@@ -516,6 +574,7 @@ app.post('/api/admin/documents', requireAdmin, upload.array('files', 30), (req, 
   if (!req.files || !req.files.length) return res.status(400).json({ error: 'Keine Datei' });
   const { folder_id, description } = req.body;
   const insert = db.prepare('INSERT INTO documents (folder_id, original_name, stored_name, description) VALUES (?, ?, ?, ?)');
+  req.files.forEach(f => { f.originalname = repairName(f.originalname); });
   const ids = req.files.map(f => insert.run(folder_id||null, f.originalname, f.filename, description||'').lastInsertRowid);
   if (req.files.length === 1) {
     sendPushToAllEmployees('📄 Neues Dokument', `„${req.files[0].originalname}" wurde hochgeladen.`);
@@ -523,6 +582,30 @@ app.post('/api/admin/documents', requireAdmin, upload.array('files', 30), (req, 
     sendPushToAllEmployees('📄 Neue Dokumente', `${req.files.length} neue Dokumente wurden hochgeladen.`);
   }
   res.json({ ids });
+});
+// Dokument umbenennen, Beschreibung ändern oder verschieben, ohne neu hochzuladen (keine Push-Nachricht).
+// Die Dateiendung bleibt immer erhalten, sonst erkennt die Vorschau den Dateityp nicht mehr.
+app.put('/api/admin/documents/:id', requireAdmin, (req, res) => {
+  const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Nicht gefunden' });
+  const body = req.body || {};
+  let name = doc.original_name;
+  if (body.original_name !== undefined) {
+    name = String(body.original_name).trim();
+    if (!name) return res.status(400).json({ error: 'Name erforderlich' });
+    const ext = path.extname(doc.original_name);
+    if (ext && path.extname(name).toLowerCase() !== ext.toLowerCase()) name += ext;
+  }
+  let folderId = doc.folder_id;
+  if (body.folder_id !== undefined) {
+    folderId = body.folder_id === null || body.folder_id === '' ? null : Number(body.folder_id);
+    if (folderId !== null && !db.prepare('SELECT id FROM document_folders WHERE id = ?').get(folderId)) {
+      return res.status(400).json({ error: 'Ordner nicht gefunden' });
+    }
+  }
+  const description = body.description !== undefined ? String(body.description).trim() : doc.description;
+  db.prepare('UPDATE documents SET original_name = ?, description = ?, folder_id = ? WHERE id = ?').run(name, description, folderId, doc.id);
+  res.json({ ok: true });
 });
 app.delete('/api/admin/documents/:id', requireAdmin, (req, res) => {
   const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
@@ -559,7 +642,16 @@ app.get('/api/admin/announcements', requireAdmin, (req, res) => {
     SELECT COUNT(*) AS seen, COUNT(confirmed_at) AS confirmed
     FROM announcement_reads WHERE announcement_id = ?
   `);
-  res.json(rows.map(a => ({ ...a, totalEmployees, ...countStmt.get(a.id) })));
+  // Wer eine Pflicht-Ankündigung noch nicht bestätigt hat, namentlich (nur für Ankündigungen mit Bestätigung).
+  const missingStmt = db.prepare(`
+    SELECT u.full_name FROM users u
+    LEFT JOIN announcement_reads r ON r.user_id = u.id AND r.announcement_id = ?
+    WHERE u.role = 'employee' AND r.confirmed_at IS NULL
+  `);
+  res.json(rows.map(a => ({
+    ...a, totalEmployees, ...countStmt.get(a.id),
+    missing: a.requires_confirmation ? missingStmt.all(a.id).map(u => u.full_name).sort((x, y) => x.localeCompare(y, 'de')) : [],
+  })));
 });
 app.post('/api/admin/announcements', requireAdmin, (req, res) => {
   const { title, body, requires_confirmation } = req.body;
@@ -602,4 +694,5 @@ app.delete('/api/admin/access-codes/:id', requireAdmin, (req, res) => {
 
 app.get('/', (req, res) => res.redirect('/login.html'));
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+if (require.main === module) app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+module.exports = { app, db };

@@ -14,10 +14,9 @@ async function init() {
     document.getElementById('headerSub').textContent = me.full_name;
     previousLoginAt = me.previousLoginAt;
   }
-  await loadDocuments();
-  await loadAnnouncements();
-  await loadOvertime();
-  await loadAccessCodes();
+  // Ordner aus der Adresse übernehmen (z. B. nach "Zurück" aus der Dokumentansicht).
+  currentFolderId = folderFromHash();
+  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes()]);
   renderVisitSummary();
   initPushButton();
   initOfflineBanner();
@@ -126,7 +125,7 @@ function renderBrowser() {
 
   if (currentFolderId) {
     breadcrumbRow.classList.remove('hidden');
-    folderTitle.textContent = folder?.name || '';
+    folderTitle.textContent = folderPath(currentFolderId) || folder?.name || '';
   } else {
     breadcrumbRow.classList.add('hidden');
   }
@@ -140,7 +139,7 @@ function renderBrowser() {
       const childCount = allFolders.filter(c => c.parent_id === f.id).length;
       const total = count + childCount;
       const newDot = folderHasNew(f.id) ? '<span class="list-row-dot" title="Neue Inhalte"></span>' : '';
-      return `<div class="list-row" onclick="openFolder(${f.id})">
+      return `<div class="list-row" role="button" tabindex="0" onclick="openFolder(${f.id})" onkeydown="if(event.key==='Enter')openFolder(${f.id})">
         <div class="icon-badge">📁</div>
         <div class="list-row-info">
           <div class="list-row-title">${escHtml(f.name)}</div>
@@ -170,17 +169,40 @@ function renderBrowser() {
   }
 }
 
-function openFolder(id) {
-  currentFolderId = id;
+// Jeder geöffnete Ordner bekommt einen Eintrag im Verlauf (#ordner-ID). So geht die Zurück-Taste
+// am Handy einen Ordner zurück, statt das Portal zu verlassen.
+function folderFromHash() {
+  const m = /^#ordner-(\d+)$/.exec(location.hash);
+  return m ? Number(m[1]) : null;
+}
+
+function showFolder(id) {
+  currentFolderId = id && allFolders.some(f => f.id === id) ? id : null;
   renderBrowser();
   window.scrollTo(0, 0);
 }
 
+function openFolder(id) {
+  clearSearch();
+  history.pushState({ folder: id }, '', `#ordner-${id}`);
+  showFolder(id);
+}
+
 function navigateBack() {
+  if (history.state && 'folder' in history.state) { history.back(); return; }
   const current = allFolders.find(f => f.id === currentFolderId);
-  currentFolderId = current?.parent_id || null;
-  renderBrowser();
-  window.scrollTo(0, 0);
+  const parent = current?.parent_id || null;
+  history.replaceState(parent ? { folder: parent } : null, '', parent ? `#ordner-${parent}` : location.pathname);
+  showFolder(parent);
+}
+
+window.addEventListener('popstate', () => showFolder(folderFromHash()));
+
+// "Rezepte › Cocktails": der Weg vom obersten Ordner bis hierher.
+function folderPath(id) {
+  const names = [];
+  for (let f = allFolders.find(x => x.id === id); f; f = allFolders.find(x => x.id === f.parent_id)) names.unshift(f.name);
+  return names.join(' › ');
 }
 
 // ===== SEARCH (Dateiname + Beschreibung) =====
@@ -198,17 +220,26 @@ async function doSearch(q) {
   document.getElementById('searchLabel').textContent = `Ergebnisse für „${q}"`;
   const resultsEl = document.getElementById('searchResults');
   resultsEl.innerHTML = '<div style="padding:20px;text-align:center;"><span class="spinner"></span></div>';
-  try {
-    const res = await fetch(`/api/documents/search?q=${encodeURIComponent(q)}`);
-    const docs = await res.json();
-    if (!docs.length) {
-      resultsEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>Keine Dokumente gefunden.</p></div>`;
-    } else {
-      resultsEl.innerHTML = docs.map(doc => fileItemHtml(doc)).join('');
-    }
-  } catch (err) {
+  const docs = await apiFetch(`/api/documents/search?q=${encodeURIComponent(q)}`);
+  if (!docs) {
     resultsEl.innerHTML = `<div class="empty-state"><div class="empty-icon">📡</div><p>Suche offline nicht verfügbar.</p></div>`;
+    return;
   }
+  // Passende Ordner zuerst, darunter die Dokumente mit ihrem Ordnerpfad.
+  const needle = q.toLowerCase();
+  const folders = allFolders.filter(f => f.name.toLowerCase().includes(needle));
+  if (!docs.length && !folders.length) {
+    resultsEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>Nichts gefunden.</p></div>`;
+    return;
+  }
+  resultsEl.innerHTML = folders.map(f => `<div class="list-row" role="button" tabindex="0" onclick="openFolder(${f.id})" onkeydown="if(event.key==='Enter')openFolder(${f.id})">
+      <div class="icon-badge">📁</div>
+      <div class="list-row-info">
+        <div class="list-row-title">${escHtml(f.name)}</div>
+        <div class="list-row-sub">${escHtml(folderPath(f.id))}</div>
+      </div>
+      <span class="list-row-chevron">›</span>
+    </div>`).join('') + docs.map(doc => fileItemHtml(doc, true)).join('');
 }
 
 function clearSearch() {
@@ -232,15 +263,16 @@ function fileIcon(name) {
   return '📄';
 }
 
-function fileItemHtml(doc) {
+function fileItemHtml(doc, withPath = false) {
   const date = new Date(doc.uploaded_at + 'Z').toLocaleDateString('de-DE');
+  const where = withPath ? (doc.folder_id ? folderPath(doc.folder_id) : 'Hauptebene') : '';
   const badge = isNew(doc.uploaded_at) ? '<span class="badge-new">Neu</span>' : '';
   return `<a href="/view.html?id=${doc.id}&name=${encodeURIComponent(doc.original_name)}" class="file-item" title="Ansehen">
     <div class="file-type-icon">${fileIcon(doc.original_name)}</div>
     <div class="file-info">
       <div class="file-name" title="${escHtml(doc.original_name)}">${escHtml(doc.original_name)}${badge}</div>
       ${doc.description ? `<div class="file-desc">${escHtml(doc.description)}</div>` : ''}
-      <div class="file-meta">${date}</div>
+      <div class="file-meta">${where ? escHtml(where) + ' · ' : ''}${date}</div>
     </div>
     <span class="list-row-chevron">›</span>
   </a>`;
@@ -386,7 +418,13 @@ async function togglePush() {
   } catch(err) { alert('Fehler: ' + err.message); }
 }
 
-async function logout() { await fetch('/api/logout', { method:'POST' }); window.location.href = '/login.html'; }
+// Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
+// nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
+async function logout() {
+  await fetch('/api/logout', { method:'POST' }).catch(() => {});
+  if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
+  window.location.href = '/login.html';
+}
 
 async function apiFetch(url, opts) {
   try {
