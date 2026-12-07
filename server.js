@@ -10,6 +10,8 @@ const crypto = require('crypto');
 const http = require('http');
 const { spawn } = require('child_process');
 const webpush = require('web-push');
+const contentDisposition = require('content-disposition');
+const { repairName } = require('./lib/dateiname');
 
 const app = express();
 
@@ -114,6 +116,11 @@ function ensureColumn(table, column, ddl) {
 ensureColumn('announcements', 'requires_confirmation', 'requires_confirmation INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_login_at', 'last_login_at TEXT');
 // Wird bei jeder Passwortänderung hochgezählt; Sitzungen mit älterem Stand gelten danach als abgemeldet.
+// Einmalige Reparatur: Namen, die vor dieser Version beim Hochladen verstümmelt wurden (siehe lib/dateiname.js).
+for (const d of db.prepare('SELECT id, original_name FROM documents').all()) {
+  const fixed = repairName(d.original_name);
+  if (fixed !== d.original_name) db.prepare('UPDATE documents SET original_name = ? WHERE id = ?').run(fixed, d.id);
+}
 ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0');
 
 // ===== VAPID =====
@@ -506,7 +513,14 @@ app.get('/api/documents/:id/view', requireAuth, (req, res) => {
   if (!doc) return res.status(404).json({ error: 'Nicht gefunden' });
   const fp = path.join(uploadsDir, doc.stored_name);
   if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei nicht gefunden' });
-  res.setHeader('Content-Disposition', `inline; filename="${doc.original_name}"`);
+  // Dateiname nach RFC 6266 (Umlaute, Gedankenstriche). Hochgeladene Dateien dürfen im Portal nie als
+  // eigene Seite mit Skripten laufen: nosniff und eine Sandbox-CSP verhindern das auch bei HTML oder SVG.
+  res.setHeader('Content-Disposition', contentDisposition(doc.original_name, { type: 'inline' }));
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // PDFs ausgenommen: Der eingebaute PDF-Betrachter von Chrome startet in einer Sandbox nicht.
+  if (path.extname(doc.original_name).toLowerCase() !== '.pdf') {
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'");
+  }
   res.sendFile(fp);
 });
 
@@ -541,6 +555,7 @@ app.post('/api/admin/documents', requireAdmin, upload.array('files', 30), (req, 
   if (!req.files || !req.files.length) return res.status(400).json({ error: 'Keine Datei' });
   const { folder_id, description } = req.body;
   const insert = db.prepare('INSERT INTO documents (folder_id, original_name, stored_name, description) VALUES (?, ?, ?, ?)');
+  req.files.forEach(f => { f.originalname = repairName(f.originalname); });
   const ids = req.files.map(f => insert.run(folder_id||null, f.originalname, f.filename, description||'').lastInsertRowid);
   if (req.files.length === 1) {
     sendPushToAllEmployees('📄 Neues Dokument', `„${req.files[0].originalname}" wurde hochgeladen.`);
