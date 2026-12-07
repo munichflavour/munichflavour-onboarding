@@ -87,23 +87,55 @@ async function apiFetch(url, opts = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
-// ===== PUSH AN/AUS =====
+// ===== PUSH-MENÜ IN DER KOPFZEILE =====
+// Eine Glocke für zwei Schalter: "An Mitarbeiter senden" (gilt für alle, z. B. pausieren beim
+// Hochladen vieler Testdokumente) und "Auf diesem Gerät" (eigene Benachrichtigungen des Admins).
+// Pausiert zeigt die Glocke einen orangen Punkt, damit das nicht vergessen wird.
+let pushEnabled = true;
+function renderPushMenuBtn() {
+  const btn = document.getElementById('pushMenuBtn');
+  btn.innerHTML = icon('bell', 20) + (pushEnabled ? '' : '<span class="push-dot" aria-hidden="true"></span>');
+  btn.classList.toggle('paused', !pushEnabled);
+  const label = pushEnabled ? 'Push-Benachrichtigungen' : 'Push-Benachrichtigungen (an Mitarbeiter pausiert)';
+  btn.setAttribute('aria-label', label);
+  btn.title = label;
+}
+function togglePushPanel(force) {
+  const panel = document.getElementById('pushPanel');
+  const open = force !== undefined ? force : panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !open);
+  document.getElementById('pushMenuBtn').setAttribute('aria-expanded', String(open));
+  if (open) { loadPushSetting(); initOwnPush(); }
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.push-menu')) togglePushPanel(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.getElementById('pushPanel').classList.contains('hidden')) {
+    togglePushPanel(false);
+    document.getElementById('pushMenuBtn').focus();
+  }
+});
+
+function pushStatusText(enabled) {
+  return enabled ? 'Aktiv: Mitarbeiter werden benachrichtigt' : 'Pausiert: es gehen keine Benachrichtigungen raus';
+}
 async function loadPushSetting() {
   const r = await apiFetch('/api/admin/settings');
   if (!r?.ok) return;
-  document.getElementById('pushToggleInput').checked = r.data.pushEnabled;
-  document.getElementById('pushToggleStatus').textContent = r.data.pushEnabled
-    ? 'Aktiv – Mitarbeiter werden benachrichtigt'
-    : 'Pausiert – es werden keine Benachrichtigungen verschickt';
+  pushEnabled = !!r.data.pushEnabled;
+  document.getElementById('pushToggleInput').checked = pushEnabled;
+  document.getElementById('pushToggleStatus').textContent = pushStatusText(pushEnabled);
+  renderPushMenuBtn();
 }
 async function togglePushSetting(enabled) {
   const statusEl = document.getElementById('pushToggleStatus');
   statusEl.textContent = 'Speichere…';
   const r = await apiFetch('/api/admin/settings', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ pushEnabled: enabled }) });
-  if (!r?.ok) { alert('Fehler beim Speichern'); loadPushSetting(); return; }
-  statusEl.textContent = enabled
-    ? 'Aktiv – Mitarbeiter werden benachrichtigt'
-    : 'Pausiert – es werden keine Benachrichtigungen verschickt';
+  if (!r?.ok) { statusEl.textContent = 'Fehler beim Speichern. Bitte erneut versuchen.'; loadPushSetting(); return; }
+  pushEnabled = enabled;
+  statusEl.textContent = pushStatusText(enabled);
+  renderPushMenuBtn();
 }
 
 // ===== OFFLINE-HINWEIS =====
@@ -594,38 +626,62 @@ function urlBase64ToUint8Array(b64) {
   const base64=(b64+pad).replace(/-/g,'+').replace(/_/g,'/');
   return Uint8Array.from([...atob(base64)].map(c=>c.charCodeAt(0)));
 }
-async function initPushButton() {
-  const btn=document.getElementById('pushBtn');
-  if (!btn||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) return;
-  btn.innerHTML=icon('bell',20);
-  btn.style.display='';
-  try {
-    const reg=await navigator.serviceWorker.ready;
-    const sub=await reg.pushManager.getSubscription();
-    if (sub && Notification.permission==='granted') {
-      btn.style.opacity='1';
-      await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub.toJSON())});
-    } else { btn.style.opacity='0.5'; }
-  } catch(e) { btn.style.display='none'; }
+// Eigene Benachrichtigungen auf diesem Gerät (Abo im Browser).
+function ownPushSupported() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
-async function togglePush() {
-  if (!('PushManager' in window)) { alert('Push nicht verfügbar.\n\nAuf iOS: App zum Home-Bildschirm hinzufügen.'); return; }
+function setOwnPushState(on, text) {
+  document.getElementById('ownPushInput').checked = on;
+  document.getElementById('ownPushStatus').textContent = text;
+}
+async function initOwnPush() {
+  const input = document.getElementById('ownPushInput');
+  if (!ownPushSupported()) {
+    input.disabled = true;
+    setOwnPushState(false, 'Auf dem iPhone erst das Portal zum Home-Bildschirm hinzufügen.');
+    return;
+  }
   try {
-    const reg=await navigator.serviceWorker.ready;
-    const btn=document.getElementById('pushBtn');
-    const existing=await reg.pushManager.getSubscription();
-    if (existing) {
-      await fetch('/api/push/subscribe',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:existing.endpoint})});
-      await existing.unsubscribe(); btn.style.opacity='0.5'; return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') {
+      setOwnPushState(true, 'Du bekommst hier Benachrichtigungen.');
+      await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+    } else if (Notification.permission === 'denied') {
+      setOwnPushState(false, 'Im Browser blockiert. Bitte in den Einstellungen erlauben.');
+    } else {
+      setOwnPushState(false, 'Aus');
     }
-    const perm=await Notification.requestPermission();
-    if (perm==='denied') { alert('Benachrichtigungen blockiert – bitte in den Einstellungen erlauben.'); return; }
-    if (perm!=='granted') return;
-    const {key}=await fetch('/api/push/vapid-public-key').then(r=>r.json());
-    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(key)});
-    await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub.toJSON())});
-    btn.style.opacity='1'; alert('✅ Benachrichtigungen aktiviert!');
-  } catch(err) { alert('Fehler: '+err.message); }
+  } catch (e) { setOwnPushState(false, 'Nicht verfügbar.'); input.disabled = true; }
+}
+async function toggleOwnPush(on) {
+  const input = document.getElementById('ownPushInput');
+  input.disabled = true;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    if (!on) {
+      if (existing) {
+        await fetch('/api/push/subscribe', { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ endpoint: existing.endpoint }) });
+        await existing.unsubscribe();
+      }
+      setOwnPushState(false, 'Aus');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      setOwnPushState(false, perm === 'denied' ? 'Im Browser blockiert. Bitte in den Einstellungen erlauben.' : 'Aus');
+      return;
+    }
+    const { key } = await fetch('/api/push/vapid-public-key').then(r => r.json());
+    const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+    await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+    setOwnPushState(true, 'Du bekommst hier Benachrichtigungen.');
+  } catch (err) {
+    setOwnPushState(!on, `Fehler: ${err.message}`);
+  } finally {
+    input.disabled = false;
+  }
 }
 
 function escHtml(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -636,6 +692,7 @@ function escHtml(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</
   if (!r || r.data.role !== 'admin') { window.location.href = '/login.html'; return; }
   document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();
+  renderPushMenuBtn();
   loadPushSetting();
   if (location.hash === '#programme') showTab('programs'); else loadDocuments();
 })();

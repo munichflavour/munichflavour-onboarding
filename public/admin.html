@@ -128,6 +128,35 @@
     .prog-info { flex:1;min-width:0;display:flex;flex-direction:column;gap:2px; }
     .prog-title { font-size:16px;font-weight:700; }
     .prog-text { font-size:13px;color:var(--text-secondary); }
+    /* Push-Menü in der Kopfzeile: eine Glocke für beide Schalter (an Mitarbeiter senden, dieses Gerät) */
+    .push-menu { position: relative; }
+    .push-menu-btn {
+      position: relative; display: flex; align-items: center; justify-content: center;
+      width: var(--min-touch); height: var(--min-touch); padding: 0;
+      background: transparent; border: 1px solid rgba(255,255,255,0.4); border-radius: var(--radius);
+      color: var(--white); cursor: pointer;
+    }
+    .push-menu-btn:hover, .push-menu-btn[aria-expanded="true"] { background: rgba(255,255,255,0.1); }
+    .push-menu-btn.paused { color: var(--text-tertiary); }
+    .push-menu-btn .push-dot {
+      position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%;
+      background: #ff9f0a; border: 2px solid var(--bg);
+    }
+    .push-panel {
+      position: absolute; right: 0; top: calc(100% + 8px); z-index: 200;
+      width: min(320px, calc(100vw - 24px));
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5); padding: 4px 16px;
+    }
+    @media (max-width: 600px) {
+      .push-menu { position: static; }
+      .push-panel { right: 12px; top: calc(100% + 6px); }
+    }
+    .push-panel-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+    .push-panel-row + .push-panel-row { border-top: 1px solid var(--border); }
+    .push-panel-text { flex: 1; min-width: 0; }
+    .push-panel-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .push-panel-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
     .prog-arrow { font-size:26px;color:var(--text-tertiary);flex-shrink:0; }
   </style>
 </head>
@@ -135,7 +164,31 @@
   <header>
     <img src="/assets/logo.jpg" alt="Munich Flavour" onerror="this.style.display='none'">
     <div class="header-title"><h1>MF Portal</h1><div class="header-sub">Admin</div></div>
-    <button id="pushBtn" onclick="togglePush()" style="background:none;border:1.5px solid var(--border);border-radius:8px;color:var(--text);padding:7px 10px;cursor:pointer;margin-right:6px;display:none;" title="Benachrichtigungen"></button>
+    <div class="push-menu">
+      <button id="pushMenuBtn" class="push-menu-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pushPanel" aria-label="Push-Benachrichtigungen" title="Push-Benachrichtigungen" onclick="togglePushPanel()"></button>
+      <div id="pushPanel" class="push-panel hidden" role="dialog" aria-label="Push-Benachrichtigungen">
+        <div class="push-panel-row">
+          <div class="push-panel-text">
+            <div class="push-panel-title">An Mitarbeiter senden</div>
+            <div class="push-panel-sub" id="pushToggleStatus">Lädt…</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="pushToggleInput" aria-label="Push-Benachrichtigungen an Mitarbeiter" onchange="togglePushSetting(this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <div class="push-panel-row">
+          <div class="push-panel-text">
+            <div class="push-panel-title">Auf diesem Gerät</div>
+            <div class="push-panel-sub" id="ownPushStatus">Lädt…</div>
+          </div>
+          <label class="switch" id="ownPushSwitch">
+            <input type="checkbox" id="ownPushInput" aria-label="Benachrichtigungen auf diesem Gerät" onchange="toggleOwnPush(this.checked)">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
     <button class="logout-btn" onclick="logout()">Abmelden</button>
   </header>
 
@@ -145,17 +198,6 @@
     <div id="weakPasswordBanner" class="alert alert-error hidden" style="display:flex;align-items:center;gap:12px;justify-content:space-between;">
       <span>Du meldest dich noch mit dem Startpasswort an. Darüber ist auch die Buchhaltung erreichbar. Bitte jetzt ein eigenes Passwort setzen.</span>
       <button class="btn btn-primary btn-sm" onclick="openPasswordModal()">Passwort ändern</button>
-    </div>
-
-    <div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:12px;">
-      <div>
-        <div style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--text-secondary);"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>Push-Benachrichtigungen an Mitarbeiter</div>
-        <div style="font-size:12px;color:var(--gray-dark);" id="pushToggleStatus">Lädt…</div>
-      </div>
-      <label class="switch">
-        <input type="checkbox" id="pushToggleInput" onchange="togglePushSetting(this.checked)">
-        <span class="switch-slider"></span>
-      </label>
     </div>
 
     <nav class="tabs">
