@@ -13,7 +13,8 @@ const webpush = require('web-push');
 
 const app = express();
 
-const dbDir = path.join(__dirname, 'db');
+// PORTAL_DATA_DIR nur für Tests (eigener Ordner je Testlauf); im Betrieb bleibt es ./db
+const dbDir = process.env.PORTAL_DATA_DIR || path.join(__dirname, 'db');
 const uploadsDir = path.join(dbDir, 'uploads', 'documents');
 [dbDir, uploadsDir].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
 
@@ -112,6 +113,8 @@ function ensureColumn(table, column, ddl) {
 }
 ensureColumn('announcements', 'requires_confirmation', 'requires_confirmation INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_login_at', 'last_login_at TEXT');
+// Wird bei jeder Passwortänderung hochgezählt; Sitzungen mit älterem Stand gelten danach als abgemeldet.
+ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0');
 
 // ===== VAPID =====
 let vapidPublicKey, vapidPrivateKey;
@@ -214,8 +217,24 @@ const sessionMiddleware = session({
   saveUninitialized: false,
   cookie: { maxAge: 7*24*60*60*1000, sameSite: 'lax', secure: cookieSecure }
 });
+// Jede Sitzung wird bei jeder Anfrage gegen die Datenbank geprüft: Ein gelöschter Benutzer oder ein
+// geändertes Passwort beendet bestehende Sitzungen sofort (nicht erst nach 7 Tagen). Die Rolle kommt
+// immer aus der Datenbank, nicht aus dem Stand beim Anmelden.
+const findSessionUser = db.prepare('SELECT role, auth_version FROM users WHERE id = ?');
+function checkSessionUser(req, res, next) {
+  if (!req.session || !req.session.userId) return next();
+  const user = findSessionUser.get(req.session.userId);
+  if (!user || user.auth_version !== (req.session.authVersion || 0)) {
+    delete req.session.userId;
+    delete req.session.role;
+    return next();
+  }
+  req.session.role = user.role;
+  next();
+}
+
 // Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen
-app.use('/buchhaltung', sessionMiddleware, require('./modules/buchhaltung/proxy')({ db }));
+app.use('/buchhaltung', sessionMiddleware, checkSessionUser, require('./modules/buchhaltung/proxy')({ db }));
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -240,6 +259,7 @@ function csrfProtection(req, res, next) {
 app.use(csrfProtection);
 
 app.use(sessionMiddleware);
+app.use(checkSessionUser);
 
 // ===== LOGIN RATE LIMITING =====
 // Einfacher In-Memory-Limiter: pro IP max. 5 Fehlversuche, danach 15 Minuten Sperre.
@@ -378,13 +398,18 @@ app.post('/api/login', loginRateLimit, (req, res) => {
     return res.status(401).json({ error: 'Ungültige Anmeldedaten' });
   }
   clearLoginFailures(req);
-  req.session.userId = user.id;
-  req.session.role = user.role;
-  // Vorherigen Besuchszeitpunkt in der Session merken (für den "seit deinem letzten
-  // Besuch"-Hinweis), bevor er auf jetzt überschrieben wird.
-  req.session.previousLoginAt = user.last_login_at || null;
-  db.prepare('UPDATE users SET last_login_at = datetime(\'now\') WHERE id = ?').run(user.id);
-  res.json({ role: user.role, fullName: user.full_name });
+  // Neue Sitzungs-ID beim Anmelden, damit eine vorher untergeschobene Sitzung nicht weiterlebt.
+  req.session.regenerate(err => {
+    if (err) return res.status(500).json({ error: 'Anmeldung fehlgeschlagen' });
+    req.session.userId = user.id;
+    req.session.role = user.role;
+    req.session.authVersion = user.auth_version;
+    // Vorherigen Besuchszeitpunkt in der Session merken (für den "seit deinem letzten
+    // Besuch"-Hinweis), bevor er auf jetzt überschrieben wird.
+    req.session.previousLoginAt = user.last_login_at || null;
+    db.prepare('UPDATE users SET last_login_at = datetime(\'now\') WHERE id = ?').run(user.id);
+    res.json({ role: user.role, fullName: user.full_name });
+  });
 });
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 app.get('/api/me', requireAuth, (req, res) => {
@@ -410,7 +435,7 @@ app.post('/api/admin/employees', requireAdmin, (req, res) => {
 app.put('/api/admin/employees/:id', requireAdmin, (req, res) => {
   const { full_name, password } = req.body;
   if (full_name) db.prepare('UPDATE users SET full_name = ? WHERE id = ?').run(full_name, req.params.id);
-  if (password) db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(password, 10), req.params.id);
+  if (password) db.prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?').run(bcrypt.hashSync(password, 10), req.params.id);
   res.json({ ok: true });
 });
 app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
@@ -602,4 +627,5 @@ app.delete('/api/admin/access-codes/:id', requireAdmin, (req, res) => {
 
 app.get('/', (req, res) => res.redirect('/login.html'));
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+if (require.main === module) app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+module.exports = { app, db };
