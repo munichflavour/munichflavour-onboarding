@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/assets/logo.jpg">
+  <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css">
   <style>
     .folder-node { margin-bottom: 8px; }
@@ -156,10 +157,10 @@
     .push-menu-btn {
       position: relative; display: flex; align-items: center; justify-content: center;
       width: var(--min-touch); height: var(--min-touch); padding: 0;
-      background: transparent; border: 1px solid rgba(255,255,255,0.4); border-radius: var(--radius);
+      background: transparent; border: 1px solid var(--border-strong); border-radius: var(--radius);
       color: var(--white); cursor: pointer;
     }
-    .push-menu-btn:hover, .push-menu-btn[aria-expanded="true"] { background: rgba(255,255,255,0.1); }
+    .push-menu-btn:hover, .push-menu-btn[aria-expanded="true"] { background: var(--hover); }
     .push-menu-btn.paused { color: var(--text-tertiary); }
     .push-menu-btn .push-dot {
       position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%;
@@ -169,7 +170,7 @@
       position: absolute; right: 0; top: calc(100% + 8px); z-index: 200;
       width: min(320px, calc(100vw - 24px));
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      box-shadow: 0 12px 32px rgba(0,0,0,0.5); padding: 4px 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.25); padding: 4px 16px;
     }
     @media (max-width: 600px) {
       .push-menu { position: static; }
@@ -212,7 +213,7 @@
         </div>
       </div>
     </div>
-    <button class="logout-btn" onclick="logout()">Abmelden</button>
+    <button class="logout-btn" onclick="logout()" aria-label="Abmelden" title="Abmelden"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="logout-text">Abmelden</span></button>
   </header>
 
   <main>
@@ -458,6 +459,7 @@
     </div>
   </div>
 
+  <script src="/js/theme-menu.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>

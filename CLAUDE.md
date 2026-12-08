@@ -40,11 +40,17 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 
 ## Design
 
-- Alles ist **dunkel**, auch Kartengenerator (im Portal-Modus) und Buchhaltung. Ein heller Modus ist
-  bewusst nicht vorgesehen.
-- Farben und Maße als Variablen in `public/css/style.css`: `--bg #000`, `--surface #161616`,
-  `--surface-2 #1f1f1f`, `--border rgba(255,255,255,.1)`, `--radius 14px`, `--radius-sm 10px`,
-  `--min-touch 48px`. Hauptknöpfe weiß mit schwarzer Schrift.
+- **Hell und Dunkel:** Jede Person wählt in der Kopfzeile unter „Darstellung“ Dunkel (Standard), Hell oder
+  Automatisch (wie am Gerät). Gespeichert im Konto (`users.theme`, `PUT /api/me/theme`) und im Cookie
+  `mf_theme`. `public/js/theme.js` steht in jeder Seite im `<head>` vor dem Stylesheet und setzt
+  `data-theme="light|dark"` am `<html>`, damit nichts aufblitzt. Den Schalter baut `public/js/theme-menu.js`.
+  Catering, Kartengenerator (`html.portal-light`) und Buchhaltung lesen dasselbe Cookie. PDFs bleiben unverändert.
+- Farben nur über Variablen in `public/css/style.css`, keine festen Farbwerte in Seiten. Dunkel: `--bg #000`,
+  `--surface #161616`, `--surface-2 #1f1f1f`. Hell (`:root[data-theme="light"]`): `--bg #f4f4f5`,
+  `--surface #fff`, `--surface-2 #ececef`. `--white` und `--black` bedeuten Vordergrund und Hintergrund und
+  tauschen im hellen Modus (Hauptknöpfe sind also im Dunkeln weiß, im Hellen schwarz). Für Text auf farbigem
+  Grund `--on-color`. Das weiße Logo wird im hellen Modus per Filter schwarz.
+- Maße: `--radius 14px`, `--radius-sm 10px`, `--min-touch 48px`.
 - Icons als schlichte SVG-Linien (`ICON_PATHS` in `admin.js` und `employee.js`), keine Emojis.
 - Überschriften in normaler Schreibweise, Texte aus Sicht der Nutzer, kurz und konkret.
 - Nach Änderungen an Dateien in `public/` die Cache-Version `STATIC_CACHE` in `public/sw.js` erhöhen,

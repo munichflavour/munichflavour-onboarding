@@ -21,7 +21,43 @@
   --radius-sm: 10px;
   --shadow: none;
   --min-touch: 48px;
+  /* Zusätzliche Töne, die in Hell und Dunkel unterschiedlich sind */
+  --border-strong: rgba(255,255,255,0.4);
+  --hover: rgba(255,255,255,0.1);
+  --primary-hover: #e5e5e5;
+  --danger-text: #ff6b61;
+  --success-text: #30d158;
+  --on-color: #ffffff;
+  --warn-bg: rgba(255,159,10,0.16);
+  --warn-text: #ffc861;
+  color-scheme: dark;
 }
+
+/* Heller Modus: --white und --black sind hier "Vordergrund" und "Hintergrund" und tauschen deshalb. */
+:root[data-theme="light"] {
+  --black: #ffffff;
+  --white: #111111;
+  --bg: #f4f4f5;
+  --surface: #ffffff;
+  --surface-2: #ececef;
+  --border: rgba(0,0,0,0.12);
+  --text: #111111;
+  --text-secondary: rgba(0,0,0,0.62);
+  --text-tertiary: rgba(0,0,0,0.45);
+  --danger: #d70015;
+  --green: #1e8a3c;
+  --accent: #111111;
+  --border-strong: rgba(0,0,0,0.3);
+  --hover: rgba(0,0,0,0.06);
+  --primary-hover: #333333;
+  --danger-text: #c4271d;
+  --success-text: #1e7a36;
+  --warn-bg: #fff1cc;
+  --warn-text: #7a5a00;
+  color-scheme: light;
+}
+/* Logo ist eine weiße Grafik: im hellen Modus schwarz anzeigen */
+:root[data-theme="light"] img[src*="logo-white"] { filter: invert(1); }
 
 html { font-size: 16px; -webkit-text-size-adjust: 100%; }
 body {
@@ -35,7 +71,7 @@ body {
 /* ===== Header ===== */
 header {
   background: var(--bg);
-  color: var(--white);
+  color: var(--text);
   padding: 12px 20px;
   display: flex;
   align-items: center;
@@ -64,14 +100,14 @@ header h1 {
 
 header .header-sub {
   font-size: 12px;
-  color: #aaa;
+  color: var(--text-secondary);
   margin-top: 1px;
 }
 
 header .logout-btn {
   background: transparent;
-  border: 1px solid rgba(255,255,255,0.4);
-  color: var(--white);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
   padding: 8px 14px;
   border-radius: var(--radius);
   cursor: pointer;
@@ -80,7 +116,7 @@ header .logout-btn {
   white-space: nowrap;
 }
 
-header .logout-btn:hover { background: rgba(255,255,255,0.1); }
+header .logout-btn:hover { background: var(--hover); }
 
 /* ===== Main container ===== */
 main {
@@ -95,7 +131,7 @@ main {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: var(--black);
+  background: var(--bg);
   padding: 24px 16px;
 }
 
@@ -192,7 +228,7 @@ textarea { resize: vertical; min-height: 80px; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .btn-primary { background: var(--white); color: var(--black); }
-.btn-primary:hover:not(:disabled) { background: #e5e5e5; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
 
 .btn-secondary {
   background: transparent;
@@ -201,7 +237,7 @@ textarea { resize: vertical; min-height: 80px; }
 }
 .btn-secondary:hover:not(:disabled) { background: var(--surface-2); }
 
-.btn-danger { background: var(--danger); color: var(--white); }
+.btn-danger { background: var(--danger); color: var(--on-color); }
 .btn-danger:hover:not(:disabled) { background: #d9342b; }
 
 .btn-sm {
@@ -220,8 +256,8 @@ textarea { resize: vertical; min-height: 80px; }
   margin-bottom: 16px;
 }
 
-.alert-error { background: rgba(255,69,58,0.12); border: 1px solid rgba(255,69,58,0.35); color: #ff6b61; }
-.alert-success { background: rgba(48,209,88,0.12); border: 1px solid rgba(48,209,88,0.35); color: #30d158; }
+.alert-error { background: rgba(255,69,58,0.12); border: 1px solid rgba(255,69,58,0.35); color: var(--danger-text); }
+.alert-success { background: rgba(48,209,88,0.12); border: 1px solid rgba(48,209,88,0.35); color: var(--success-text); }
 
 /* ===== Cards ===== */
 .card {
@@ -375,7 +411,7 @@ canvas.sig-pad {
   left: 50%;
   transform: translate(-50%, -50%);
   font-size: 13px;
-  color: #bbb;
+  color: var(--text-tertiary);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -498,7 +534,7 @@ canvas.sig-pad {
 
 .drag-handle {
   font-size: 20px;
-  color: #bbb;
+  color: var(--text-tertiary);
   cursor: grab;
   flex-shrink: 0;
   touch-action: none;
@@ -606,15 +642,15 @@ canvas.sig-pad {
 }
 
 .completion-banner h2 { font-size: 20px; margin-bottom: 8px; }
-.completion-banner p { font-size: 14px; color: #aaa; margin-bottom: 16px; }
+.completion-banner p { font-size: 14px; color: var(--text-secondary); margin-bottom: 16px; }
 
 /* ===== Loading ===== */
 .spinner {
   display: inline-block;
   width: 20px;
   height: 20px;
-  border: 3px solid rgba(255,255,255,0.3);
-  border-top-color: white;
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--text);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
@@ -626,7 +662,7 @@ canvas.sig-pad {
 /* ===== Offline-Banner ===== */
 .offline-banner {
   background: #b45309;
-  color: var(--white);
+  color: var(--on-color);
   text-align: center;
   font-size: 13px;
   font-weight: 600;
@@ -666,7 +702,7 @@ canvas.sig-pad {
 .push-reminder-banner button.push-reminder-dismiss {
   background: none;
   border: none;
-  color: rgba(255,255,255,0.7);
+  color: var(--text-secondary);
   font-size: 16px;
   cursor: pointer;
   flex-shrink: 0;
@@ -708,7 +744,7 @@ canvas.sig-pad {
 .badge-new {
   display: inline-block;
   background: var(--danger);
-  color: var(--white);
+  color: var(--on-color);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -870,3 +906,48 @@ canvas.sig-pad {
 
 /* ===== Hidden ===== */
 .hidden { display: none !important; }
+
+/* ===== Darstellung (Hell/Dunkel) in der Kopfzeile ===== */
+.theme-menu { position: relative; }
+.theme-menu-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: var(--min-touch); height: var(--min-touch); padding: 0;
+  background: transparent; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  color: var(--text); cursor: pointer;
+}
+.theme-menu-btn:hover, .theme-menu-btn[aria-expanded="true"] { background: var(--hover); }
+.theme-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 210;
+  width: min(280px, calc(100vw - 24px));
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.25); padding: 14px;
+}
+@media (max-width: 600px) {
+  .theme-menu { position: static; }
+  .theme-panel { right: 12px; top: calc(100% + 6px); }
+}
+.theme-panel-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+.theme-options { display: flex; flex-direction: column; gap: 6px; }
+.theme-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  width: 100%; min-height: var(--min-touch); padding: 8px 12px 8px 40px; position: relative;
+  background: var(--surface-2); border: 1.5px solid transparent; border-radius: var(--radius-sm);
+  color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.theme-option::before {
+  content: ""; position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px;
+  border-radius: 50%; border: 2px solid var(--text-tertiary); box-sizing: border-box;
+}
+.theme-option[aria-checked="true"] { border-color: var(--text); }
+.theme-option[aria-checked="true"]::before { border: 6px solid var(--text); }
+.theme-option-sub { font-size: 12px; color: var(--text-secondary); }
+.theme-option:focus-visible, .theme-menu-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.theme-panel-note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
+
+/* Kopfzeile am Handy: Abmelden nur als Symbol, damit Name und Schalter Platz haben */
+header .logout-btn .logout-ico { display: none; }
+@media (max-width: 480px) {
+  header .logout-btn { width: var(--min-touch); padding: 0; display: flex; align-items: center; justify-content: center; }
+  header .logout-btn .logout-ico { display: block; }
+  header .logout-btn .logout-text { display: none; }
+}

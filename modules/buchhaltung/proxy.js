@@ -10,7 +10,7 @@ const http = require('http');
 
 const USERNAME_RE = /^[A-Za-z0-9._-]{1,64}$/;          // nach Kleinschreibung wie in der App: ^[a-z0-9._-]{1,64}$
 const MAX_NAME = 80;
-const EMPLOYEE_PAGES = new Set(['/scan', '/scan.js', '/style.css', '/amount.js', '/auth/me']);   // nur GET/HEAD
+const EMPLOYEE_PAGES = new Set(['/scan', '/scan.js', '/style.css', '/amount.js', '/theme.js', '/auth/me']);   // nur GET/HEAD
 const EMPLOYEE_PREFIX = '/api/scanner/';
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 

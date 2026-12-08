@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/assets/logo.jpg">
+  <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css">
   <style>
     /* Startseite für Mitarbeiter: zuerst suchen, dann was gerade wichtig ist, dann die Ablage. */
@@ -19,17 +20,17 @@
     .hdr-btn {
       position: relative; display: flex; align-items: center; justify-content: center;
       width: var(--min-touch); height: var(--min-touch); padding: 0;
-      background: transparent; border: 1px solid rgba(255,255,255,0.4); border-radius: var(--radius);
+      background: transparent; border: 1px solid var(--border-strong); border-radius: var(--radius);
       color: var(--white); cursor: pointer;
     }
-    .hdr-btn:hover, .hdr-btn[aria-expanded="true"] { background: rgba(255,255,255,0.1); }
+    .hdr-btn:hover, .hdr-btn[aria-expanded="true"] { background: var(--hover); }
     .hdr-btn.off { color: var(--text-tertiary); }
     .push-menu { position: static; }
     .push-panel {
       position: absolute; right: 12px; top: calc(100% + 6px); z-index: 200;
       width: min(320px, calc(100vw - 24px));
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      box-shadow: 0 12px 32px rgba(0,0,0,0.5); padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.25); padding: 14px 16px;
     }
     .push-panel-row { display: flex; align-items: center; gap: 12px; }
     .push-panel-title { font-size: 14px; font-weight: 600; }
@@ -41,7 +42,7 @@
       background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-sm);
       padding: 0 6px 0 14px; margin-bottom: 20px;
     }
-    .search-bar:focus-within { border-color: rgba(255,255,255,0.45); }
+    .search-bar:focus-within { border-color: var(--border-strong); }
     .search-bar .ico { color: var(--text-tertiary); }
     .search-bar input { border: none; box-shadow: none; padding: 14px 8px; font-size: 16px; flex: 1; min-width: 0; background: transparent; }
     .search-bar input:focus { border: none; outline: none; }
@@ -117,7 +118,7 @@
 
     .push-hint {
       display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
-      padding: 8px 6px 8px 14px; border: 1px dashed rgba(255,255,255,0.3); border-radius: var(--radius-sm);
+      padding: 8px 6px 8px 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm);
       font-size: 13px; color: var(--text-secondary);
     }
     .push-hint-text { flex: 1; min-width: 0; }
@@ -157,7 +158,7 @@
         </div>
       </div>
     </div>
-    <button class="logout-btn" onclick="logout()">Abmelden</button>
+    <button class="logout-btn" onclick="logout()" aria-label="Abmelden" title="Abmelden"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="logout-text">Abmelden</span></button>
   </header>
 
   <main>
@@ -232,6 +233,7 @@
     </section>
   </main>
 
+  <script src="/js/theme-menu.js"></script>
   <script src="/js/employee.js"></script>
 </body>
 </html>

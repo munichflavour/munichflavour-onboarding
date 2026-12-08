@@ -160,12 +160,12 @@ CAT.register('bestellung', async (root, arg) => {
   const resultHtml = () => {
     const c = o.computed;
     return `<h3 style="font-size:15px;margin-bottom:10px;">Ergebnis</h3>
-        ${c.warnings.length || !c.complete ? `<div class="warn-box"><b ${c.complete ? '' : 'style="color:#cc0000"'}>${c.complete ? 'Hinweise' : 'Noch unvollständig, nicht zum Bestellen verwenden'}</b><ul style="margin:6px 0 0 18px">${c.warnings.map(w => `<li>${esc(w.text)}</li>`).join('')}</ul></div>` : ''}
+        ${c.warnings.length || !c.complete ? `<div class="warn-box"><b ${c.complete ? '' : 'style="color:var(--danger-text)"'}>${c.complete ? 'Hinweise' : 'Noch unvollständig, nicht zum Bestellen verwenden'}</b><ul style="margin:6px 0 0 18px">${c.warnings.map(w => `<li>${esc(w.text)}</li>`).join('')}</ul></div>` : ''}
         ${c.shopping.length ? `<div class="note" style="margin-bottom:6px">Einkaufsliste${c.complete ? '' : ' (unvollständig)'}</div>` + bySupplier(c.shopping).map(g => `
           <div style="margin:14px 0 2px;font-weight:700;font-size:15px">${esc(g.supplier || 'Ohne Lieferant')} <span class="pill">${g.items.length} Artikel</span></div>` + g.items.map(s => `
           <div class="row" style="cursor:default"><div class="row-main"><div class="row-title">${esc(s.name)}${s.kind === 'garnitur' ? ' <span class="pill">Garnitur</span>' : ''}${s.overridden ? ' <span class="pill sample">manuell</span>' : ''}</div>
           <div class="row-meta">${s.articleNo ? 'Art. ' + esc(s.articleNo) + ' · ' : ''}${s.sources && s.sources.length ? 'für ' + esc(s.sources.join(', ')) : ''}${s.overrideNote ? ' · ' + esc(s.overrideNote) : ''}</div></div>
-          <div style="text-align:right"><b ${s.qty === null ? 'style="color:#cc0000"' : ''}>${esc(qty(s.qty, s.unit))}</b>${s.need !== null && s.qty !== null && (s.need !== s.qty || s.needUnit !== s.unit) ? `<div class="row-meta">${s.overridden ? 'berechnet' : 'Bedarf'} ${esc(qty(s.need, s.needUnit || s.unit))}</div>` : ''}${s.overridden && s.need === null ? '<div class="row-meta">Menge pro Portion offen</div>' : ''}
+          <div style="text-align:right"><b ${s.qty === null ? 'style="color:var(--danger-text)"' : ''}>${esc(qty(s.qty, s.unit))}</b>${s.need !== null && s.qty !== null && (s.need !== s.qty || s.needUnit !== s.unit) ? `<div class="row-meta">${s.overridden ? 'berechnet' : 'Bedarf'} ${esc(qty(s.need, s.needUnit || s.unit))}</div>` : ''}${s.overridden && s.need === null ? '<div class="row-meta">Menge pro Portion offen</div>' : ''}
           ${s.kind === 'garnitur' && !locked ? `<button class="btn btn-secondary btn-sm" data-ov="${esc(s.key)}" style="margin-top:4px">${s.overridden ? 'Menge ändern' : s.qty === null ? 'Menge festlegen' : 'Menge ändern'}</button>` : ''}</div></div>`).join('')).join('')
           : '<div class="note">Noch nichts zu bestellen.</div>'}`;
   };
@@ -245,7 +245,7 @@ CAT.register('bestellung', async (root, arg) => {
     el.innerHTML = [...present].map(cat => {
       const total = totals[cat] || 0, p = pp[cat], target = g > 0 && p > 0 ? g * p : null;
       const ok = target === null || Math.abs(total - target) < 1e-9 || total === Math.round(target);
-      return `${esc(LABELS[cat][0])} verteilt: <span style="color:${ok ? 'inherit' : '#cc0000'}">${total}</span>${target !== null ? ` von ${fmt(String(Math.round(target * 100) / 100))} (${g} Gäste × ${fmt(String(p))})` : ` (Gästezahl oder ${esc(LABELS[cat][1])} fehlen noch)`}`;
+      return `${esc(LABELS[cat][0])} verteilt: <span style="color:${ok ? 'inherit' : 'var(--danger-text)'}">${total}</span>${target !== null ? ` von ${fmt(String(Math.round(target * 100) / 100))} (${g} Gäste × ${fmt(String(p))})` : ` (Gästezahl oder ${esc(LABELS[cat][1])} fehlen noch)`}`;
     }).join('<br>');
   }
 
