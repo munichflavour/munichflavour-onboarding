@@ -293,6 +293,10 @@ test('Programmkarten, Mitarbeiter-Eintrag und Service Worker', () => {
   // Finanzen ist ein eigenes Programm (dieselbe App, eigener Eingang), direkt hinter der Buchhaltung
   assert.match(programs, /title: 'Finanzen'[^}]*href: '\/buchhaltung\/finanzen'/);
   assert.ok(programs.indexOf("title: 'Finanzen'") > programs.indexOf("title: 'Buchhaltung'"));
+  // Schnellaktion „Belege scannen“ ersetzt „Dokument hochladen“ (das bleibt im Reiter Dokumente)
+  const quick = admin.slice(admin.indexOf('const QUICK_ACTIONS'), admin.indexOf('];', admin.indexOf('const QUICK_ACTIONS')));
+  assert.match(quick, /title: 'Belege scannen'[^}]*\/buchhaltung\/scan/);
+  assert.doesNotMatch(quick, /Dokument hochladen/);
   const emp = fs.readFileSync(path.join(ROOT, 'public/employee.html'), 'utf8');
   assert.match(emp, /href="\/buchhaltung\/scan"/);
   assert.match(emp, /Belege hochladen/);

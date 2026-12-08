@@ -32,6 +32,7 @@ const ICON_PATHS = {
   alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>',
   userPlus: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M19 8v6M16 11h6"/>',
   bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
+  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/>',
   chart: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>',
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/>',
 };
@@ -129,7 +130,7 @@ function openPushMenu() {
 }
 
 const QUICK_ACTIONS = [
-  { icon: 'filePlus', title: 'Dokument hochladen', action: 'openUploadModal(null)' },
+  { icon: 'scan', title: 'Belege scannen', action: "location.href='/buchhaltung/scan'" },
   { icon: 'megaphone', title: 'Ankündigung schreiben', action: 'startAnnouncement()' },
   { icon: 'userPlus', title: 'Mitarbeiter anlegen', action: 'openNewEmpModal()' },
 ];
