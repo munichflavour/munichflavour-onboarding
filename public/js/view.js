@@ -57,7 +57,7 @@ async function renderPdf(url, container) {
   const id = params.get('id');
   const name = params.get('name') || 'Dokument';
   document.getElementById('viewTitle').textContent = name;
-  document.title = `${name} – MF Portal`;
+  document.title = `${name} – Munich Flavour`;
 
   if (!id) {
     document.getElementById('viewMain').innerHTML = `<div class="view-fallback"><p>Kein Dokument angegeben.</p></div>`;

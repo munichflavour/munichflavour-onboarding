@@ -123,8 +123,16 @@ main {
   text-align: center;
   font-size: 24px;
   font-weight: 700;
-  margin-bottom: 28px;
+  line-height: 1.25;
+  margin-bottom: 8px;
   color: var(--text);
+}
+
+.login-sub {
+  text-align: center;
+  font-size: 15px;
+  color: var(--text-secondary);
+  margin: 0 0 28px;
 }
 
 /* ===== Forms ===== */
