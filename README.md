@@ -51,7 +51,7 @@ Der Server läuft danach auf **http://localhost:3000**
 
 Der Kartengenerator (`tools/cocktailkarte`, Python) laeuft als **eigener Dienst** und ist ins Portal eingebunden: Im
 Admin-Bereich oeffnet auf der **Startseite** unter **Programme** die Karte **Kartengenerator** die Seite `/karten/`. Mitarbeiter mit
-Freigabe (Admin: Mitarbeiter bearbeiten, Abschnitt **Programme freigeben**) sehen auf ihrer Startseite die Kachel **Karten erstellen**.
+Freigabe (Admin: Mitarbeiter bearbeiten, Abschnitt **Programme freigeben**) sehen auf ihrer Startseite im Bereich **Für dich freigeschaltet** die Kachel **Karten erstellen**.
 Das Portal prueft Anmeldung und Freigabe und reicht die Anfrage an den Kartengenerator weiter (Reverse Proxy, `server.js`).
 Alle anderen werden abgewiesen. Der
 Kartengenerator selbst akzeptiert im Webbetrieb nur Anfragen mit dem gemeinsamen Token (`KARTEN_TOKEN`) und hat keine

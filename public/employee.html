@@ -202,7 +202,7 @@
         <button class="search-clear" type="button" aria-label="Hinweis ausblenden" onclick="dismissPushHint()"><span class="ico" data-icon="x"></span></button>
       </div>
       <section class="block" aria-label="Schnellzugriff">
-        <div class="tiles">
+        <div class="tiles" id="quickTiles">
           <a class="tile" href="/buchhaltung/scan#scannen">
             <span class="icon-badge"><span class="ico" data-icon="scan"></span></span>
             <span><span class="tile-title">Beleg scannen</span><span class="tile-sub" style="display:block;">Kamera öffnet sich direkt</span></span>
@@ -220,6 +220,11 @@
             <div id="overtimeHistoryList"></div>
           </div>
         </div>
+      </section>
+
+      <section id="programsSection" class="block hidden" aria-labelledby="programsTitle">
+        <h2 class="block-title" id="programsTitle">Für dich freigeschaltet</h2>
+        <div class="tiles" id="programTiles"></div>
       </section>
 
       <section id="codesSection" class="block hidden" aria-labelledby="codesTitle">

@@ -110,25 +110,28 @@ async function loadOvertime() {
   layoutTiles();
 }
 
-// Freigegebene Programme als zusätzliche Kacheln im Schnellzugriff.
+// Vom Admin freigegebene Programme stehen in einem eigenen Bereich "Für dich freigeschaltet".
 function renderProgramTiles(programs) {
-  const tiles = document.querySelector('.tiles');
-  tiles.querySelectorAll('.program-tile').forEach(t => t.remove());
-  programs.filter(k => PROGRAM_TILES[k]).forEach(k => {
+  const tiles = document.getElementById('programTiles');
+  const list = programs.filter(k => PROGRAM_TILES[k]);
+  tiles.innerHTML = list.map(k => {
     const p = PROGRAM_TILES[k];
-    tiles.insertAdjacentHTML('beforeend', `<a class="tile program-tile" href="${p.href}">
+    return `<a class="tile program-tile" href="${p.href}">
       <span class="icon-badge">${icon(p.icon)}</span>
       <span><span class="tile-title">${escHtml(p.title)}</span><span class="tile-sub" style="display:block;">${escHtml(p.sub)}</span></span>
-    </a>`);
-  });
+    </a>`;
+  }).join('');
+  document.getElementById('programsSection').classList.toggle('hidden', !list.length);
   layoutTiles();
 }
 // Bei ungerader Anzahl nimmt die letzte Kachel die ganze Breite, damit keine Lücke bleibt.
 function layoutTiles() {
-  const visible = [...document.querySelectorAll('.tiles .tile')].filter(t => !t.classList.contains('hidden'));
-  visible.forEach(t => t.classList.remove('wide'));
-  if (visible.length % 2 === 1) visible[visible.length - 1].classList.add('wide');
-  placeOvertimePanel(visible);
+  ['quickTiles', 'programTiles'].forEach(id => {
+    const visible = [...document.querySelectorAll(`#${id} .tile`)].filter(t => !t.classList.contains('hidden'));
+    visible.forEach(t => t.classList.remove('wide'));
+    if (visible.length % 2 === 1) visible[visible.length - 1].classList.add('wide');
+    if (id === 'quickTiles') placeOvertimePanel(visible);
+  });
 }
 // Der Verlauf steht direkt unter der Kachelreihe mit den Überstunden, egal wie viele Kacheln es gibt.
 function placeOvertimePanel(visible) {
