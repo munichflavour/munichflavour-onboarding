@@ -34,8 +34,9 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   Ankündigungen, Codes. Die Startseite zeigt offene Punkte, Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
-- Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Suche, Pflicht-Ankündigungen,
-  Kacheln (Beleg scannen, Belege hochladen, Überstunden), Bereich „Für dich freigeschaltet“ mit freigegebenen Programmen, Codes, Neues, Ankündigungen, Ablage.
+- Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): ganz oben
+  Pflicht-Ankündigungen und Ankündigungen, dann Suche, Kacheln (Beleg scannen, Belege hochladen, Überstunden
+  mit aufklappbarem Verlauf), Bereich „Für dich freigeschaltet“ mit freigegebenen Programmen, Codes, Neues, Ablage.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank).
 
 ## Design
