@@ -36,7 +36,7 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): ganz oben
   Pflicht-Ankündigungen und Ankündigungen, dann Suche, Kacheln (Beleg scannen, Belege hochladen, Überstunden
-  mit aufklappbarem Verlauf), Bereich „Für dich freigeschaltet“ mit freigegebenen Programmen, Codes, Neues, Ablage.
+  mit aufklappbarem Verlauf), Bereich „Für dich freigeschaltete Programme“ (z. B. Kartengenerator), Codes, Neues, Ablage.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank).
 
 ## Design

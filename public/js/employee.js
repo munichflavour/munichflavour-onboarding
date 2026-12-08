@@ -47,7 +47,7 @@ function applyIcons(root) {
 
 // Programme, die der Admin einzelnen Mitarbeitern freigeben kann (Schlüssel wie im Server).
 const PROGRAM_TILES = {
-  karten: { icon: 'menu', title: 'Karten erstellen', sub: 'Speisen- und Getränkekarten', href: '/karten/' },
+  karten: { icon: 'menu', title: 'Kartengenerator', sub: 'Speisen- und Getränkekarten', href: '/karten/' },
   catering: { icon: 'calc', title: 'Catering-Kalkulator', sub: 'Mengen und Einkaufslisten', href: '/catering/' },
 };
 
