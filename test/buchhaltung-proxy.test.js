@@ -298,6 +298,9 @@ test('Programmkarten, Mitarbeiter-Eintrag und Service Worker', () => {
   const quick = admin.slice(admin.indexOf('const QUICK_ACTIONS'), admin.indexOf('];', admin.indexOf('const QUICK_ACTIONS')));
   assert.match(quick, /title: 'Belege scannen'[^}]*\/buchhaltung\/scan/);
   assert.doesNotMatch(quick, /Dokument hochladen/);
+  // Offener Punkt „Auslagen offen“ fragt die Buchhaltung und führt zur Liste
+  assert.match(admin, /fetch\('\/buchhaltung\/api\/auslagen\/count'/);
+  assert.match(admin, /'Auslagen'\} offen`[\s\S]*\/buchhaltung\/#auslagen/);
   const emp = fs.readFileSync(path.join(ROOT, 'public/employee.html'), 'utf8');
   // Genau eine Kachel „Belege scannen“; dort wählt man Kamera oder Datei
   assert.strictEqual((emp.match(/href="\/buchhaltung\/scan[^"]*"/g) || []).length, 1);
@@ -347,5 +350,17 @@ test('M5: Anzeigename mit einzelnem Surrogat -> kein 500, Benutzername als Name'
     const h = t.target.seen.at(-1).headers;
     assert.equal(h['x-buchhaltung-user'], 'max.muster');
     assert.equal(h['x-buchhaltung-name'], 'max.muster');
+  } finally { t.close(); }
+});
+
+test('/internal ist nur für den Portal-Server: Proxy sperrt es für alle, auch Admins und Pfadtricks', async () => {
+  const t = await setup();
+  try {
+    for (const p of ['/buchhaltung/internal/auslagen-neu', '/buchhaltung/internal', '/buchhaltung/x/../internal/auslagen-neu',
+      '/buchhaltung//internal/auslagen-neu', '/buchhaltung/%69nternal/auslagen-neu']) {
+      assert.equal((await t.request({ path: p, user: 1 })).status, 404, p);
+      assert.equal((await t.request({ path: p, user: 2 })).status, 404, p);
+    }
+    assert.equal(t.target.seen.length, 0);
   } finally { t.close(); }
 });

@@ -862,5 +862,14 @@ app.get('/zurueck', (req, res) => {
   res.redirect(req.session.role === 'admin' ? '/admin.html#programme' : '/employee.html');
 });
 const PORT = process.env.PORT || 3000;
-if (require.main === module) app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+  // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
+  if (process.env.BUCHHALTUNG_URL && process.env.BUCHHALTUNG_TOKEN) {
+    const { createAuslagenPoller } = require('./modules/buchhaltung/auslagenPush');
+    const auslagen = createAuslagenPoller({ db, url: process.env.BUCHHALTUNG_URL, token: process.env.BUCHHALTUNG_TOKEN, send: sendPushToAdmins });
+    setTimeout(() => auslagen.poll(), 30 * 1000).unref();
+    setInterval(() => auslagen.poll(), 3 * 60 * 1000).unref();
+  }
+}
 module.exports = { app, db };
