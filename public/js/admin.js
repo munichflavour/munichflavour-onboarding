@@ -563,7 +563,7 @@ async function deleteFolder(id, name) {
 // ===== DOKUMENT BEARBEITEN =====
 let editingDocId = null;
 function fillFolderSelect(sel, selectedId) {
-  sel.innerHTML = '<option value="">— Kein Ordner (Wurzel) —</option>';
+  sel.innerHTML = '<option value="">Kein Ordner (oberste Ebene)</option>';
   const addOpts = (folders, depth) => folders.forEach(f => {
     const opt = document.createElement('option'); opt.value = f.id;
     opt.textContent = '\u00a0\u00a0'.repeat(depth) + f.name;
