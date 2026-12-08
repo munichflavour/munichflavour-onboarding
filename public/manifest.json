@@ -1,6 +1,6 @@
 {
-  "name": "MF Portal",
-  "short_name": "MF Portal",
+  "name": "Munich Flavour Mitarbeiterportal",
+  "short_name": "Munich Flavour",
   "description": "Mitarbeiterportal für Munich Flavour – Anleitungen, Rezepte und mehr",
   "start_url": "/login.html",
   "display": "standalone",
