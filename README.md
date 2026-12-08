@@ -83,8 +83,8 @@ mitgesendete `x-buchhaltung-*`-Kopfzeilen, Cookie, Origin, Referer und Authoriza
 selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`).
 - **Admins:** Karte **Buchhaltung** (Startseite, **Programme**) oeffnet `/buchhaltung/` (Monatsarbeit), Karte **Finanzen**
   oeffnet `/buchhaltung/finanzen` (Auswertung). Beides ist dieselbe App mit zwei Eingaengen; alle Pfade sind erlaubt.
-  Die Schnellaktion **Belege scannen** oeffnet `/buchhaltung/scan`.
-- **Mitarbeiter:** Eintrag **Belege hochladen** auf der Startseite oeffnet `/buchhaltung/scan`. Erlaubt sind nur die Scan-Seite
+  Die Schnellaktion **Belege scannen** oeffnet `/buchhaltung/scan#scannen`, dort startet die Kamera sofort.
+- **Mitarbeiter:** Kachel **Beleg scannen** oeffnet `/buchhaltung/scan#scannen` (Kamera startet sofort), **Belege hochladen** oeffnet `/buchhaltung/scan` zum Auswaehlen von PDFs und Fotos. Erlaubt sind nur die Scan-Seite
   (`/scan`, `/scan.js`, `/style.css`, `/amount.js`, `/auth/me`) und alles unter `/api/scanner/`. Wer `/buchhaltung/` selbst
   oeffnet, wird zur Scan-Seite umgeleitet; alles andere wird mit 403 abgewiesen.
 - Aendernde Anfragen (POST, PUT, PATCH, DELETE) muessen von der eigenen Seite kommen (Origin, auch hinter dem TLS-Proxy ueber
