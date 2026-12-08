@@ -3,11 +3,15 @@
 // "cache-first" für einmal geöffnete Dokumente (view/download) – so bleiben Updates sofort
 // live, sobald online, während zuvor gesehene Inhalte offline verfügbar bleiben.
 
-const STATIC_CACHE = 'mf-portal-static-v10';
+const STATIC_CACHE = 'mf-portal-static-v12';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
   '/login.html',
+  '/passwort.html',
+  '/js/passwort.js',
+  '/neues-passwort.html',
+  '/js/neues-passwort.js',
   '/employee.html',
   '/admin.html',
   '/view.html',

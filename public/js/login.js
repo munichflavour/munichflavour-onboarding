@@ -22,7 +22,9 @@ document.getElementById('loginForm').addEventListener('submit', async e => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Anmeldung fehlgeschlagen');
 
-    if (data.role === 'admin') {
+    if (data.mustChangePassword) {
+      window.location.href = '/neues-passwort.html';
+    } else if (data.role === 'admin') {
       window.location.href = '/admin.html';
     } else {
       window.location.href = '/employee.html';

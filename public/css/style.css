@@ -943,6 +943,9 @@ canvas.sig-pad {
 .theme-option-sub { font-size: 12px; color: var(--text-secondary); }
 .theme-option:focus-visible, .theme-menu-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .theme-panel-note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
+.theme-panel-account { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+.theme-panel-account .theme-option { width: 100%; padding-left: 12px; justify-content: center; }
+.theme-panel-account .theme-option::before, .theme-panel-account .theme-option::after { display: none; }
 
 /* Kopfzeile am Handy: Abmelden nur als Symbol, damit Name und Schalter Platz haben */
 header .logout-btn .logout-ico { display: none; }

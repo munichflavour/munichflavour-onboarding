@@ -19,17 +19,19 @@ test('gelöschte Mitarbeiter verlieren sofort den Zugang (Codes, Dokumente)', as
   assert.equal((await lisa.call('GET', '/api/documents')).status, 401);
 });
 
-test('neues Passwort meldet alte Sitzungen dieses Mitarbeiters ab', async () => {
+test('zurückgesetztes Passwort meldet alte Sitzungen dieses Mitarbeiters ab', async () => {
   P.addUser('tom', 'tompass12');
   const handy = P.client();
   await handy.login('tom', 'tompass12');
   const admin = P.client();
   await admin.login('chef', 'chefpass1');
   const id = (await admin.call('GET', '/api/admin/employees')).json.find(e => e.username === 'tom').id;
-  assert.equal((await admin.call('PUT', `/api/admin/employees/${id}`, { password: 'neuespass1' })).status, 200);
+  const reset = await admin.call('POST', `/api/admin/employees/${id}/reset`);
+  assert.equal(reset.status, 200);
   assert.equal((await handy.call('GET', '/api/me')).status, 401);
   const neu = P.client();
-  assert.equal((await neu.login('tom', 'neuespass1')).status, 200);
+  assert.equal((await neu.call('POST', '/api/invite/accept', { token: reset.json.invite.token, password: 'neuespass12' })).status, 200);
+  assert.equal((await neu.login('tom', 'neuespass12')).status, 200);
   assert.equal((await neu.call('GET', '/api/me')).status, 200);
 });
 

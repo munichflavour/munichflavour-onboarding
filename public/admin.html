@@ -329,11 +329,11 @@
       <div class="modal-title">Neuer Mitarbeiter</div>
       <div class="form-group"><label>Vollständiger Name</label><input type="text" id="newName" autocomplete="off"></div>
       <div class="form-group"><label>Benutzername</label><input type="text" id="newUsername" autocomplete="off" autocapitalize="none"></div>
-      <div class="form-group"><label>Passwort</label><input type="password" id="newPassword" autocomplete="new-password"></div>
+      <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">Danach bekommst du einen Einladungslink. Damit vergibt der Mitarbeiter sein Passwort selbst.</div>
       <div id="newEmpError" class="alert alert-error hidden"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" style="flex:1" onclick="closeNewEmpModal()">Abbrechen</button>
-        <button class="btn btn-primary" style="flex:1" onclick="createEmployee()">Erstellen</button>
+        <button class="btn btn-primary" style="flex:1" onclick="createEmployee()">Anlegen und Link erstellen</button>
       </div>
     </div>
   </div>
@@ -343,16 +343,38 @@
     <div class="modal">
       <div class="modal-title">Mitarbeiter bearbeiten</div>
       <div class="form-group"><label>Vollständiger Name</label><input type="text" id="editName" autocomplete="off"></div>
-      <div class="form-group"><label>Neues Passwort (leer lassen = unverändert)</label><input type="password" id="editPassword" autocomplete="new-password" placeholder="Leer lassen für keine Änderung"></div>
       <div class="form-group">
         <label>Programme freigeben</label>
         <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Erscheinen auf der Startseite des Mitarbeiters. Der Mitarbeiter bleibt Mitarbeiter und sieht keine Verwaltung.</div>
         <div id="editPrograms"></div>
       </div>
+      <div class="form-group">
+        <label>Passwort</label>
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Passwort vergessen? Beim Zurücksetzen gilt das bisherige Passwort sofort nicht mehr und der Mitarbeiter wird abgemeldet. Du bekommst einen neuen Link für ihn.</div>
+        <button class="btn btn-secondary btn-sm" type="button" id="resetPwBtn" onclick="resetEmployeePassword()">Passwort zurücksetzen</button>
+      </div>
       <div id="editEmpError" class="alert alert-error hidden"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" style="flex:1" onclick="closeEditEmpModal()">Abbrechen</button>
         <button class="btn btn-primary" style="flex:1" onclick="saveEmployee()">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Invite Link Modal -->
+  <div id="inviteModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="inviteTitle">
+    <div class="modal">
+      <div class="modal-title" id="inviteTitle">Einladungslink</div>
+      <div style="font-size:14px;color:var(--text-secondary);margin-bottom:16px;" id="inviteText"></div>
+      <div class="form-group"><label for="inviteLink">Link</label><input type="text" id="inviteLink" readonly onfocus="this.select()"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+        <button class="btn btn-primary" type="button" id="inviteShare" onclick="shareInvite()">Link teilen</button>
+        <a class="btn btn-secondary" id="inviteWhatsapp" target="_blank" rel="noopener noreferrer">Per WhatsApp senden</a>
+        <button class="btn btn-secondary" type="button" id="inviteCopy" onclick="copyInvite()">Link kopieren</button>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:16px;">Der Link gilt 7 Tage und nur einmal. Wer ihn hat, kann das Passwort vergeben: schick ihn nur an den Mitarbeiter selbst.</div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" style="flex:1" onclick="closeInviteModal()">Fertig</button>
       </div>
     </div>
   </div>
