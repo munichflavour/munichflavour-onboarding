@@ -865,6 +865,12 @@ app.get('/zurueck', (req, res) => {
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+  // Mitarbeiter-Anleitung aus dem Repository unter Dokumente, „Anleitungen“ ablegen bzw. ersetzen (modules/anleitung.js).
+  const { syncAnleitung } = require('./modules/anleitung');
+  syncAnleitung({
+    db, uploadsDir, src: path.join(__dirname, 'Anleitung Mitarbeiter', 'Munich_Flavour_Mitarbeiterportal_Anleitung.pdf'),
+    send: (title, body) => sendPushToAllEmployees(title, body),
+  }).then((r) => console.log(`Anleitung: ${r}`)).catch((err) => console.error('Anleitung ablegen fehlgeschlagen:', err.message));
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
   if (process.env.BUCHHALTUNG_URL && process.env.BUCHHALTUNG_TOKEN) {
     const { createAuslagenPoller } = require('./modules/buchhaltung/auslagenPush');
