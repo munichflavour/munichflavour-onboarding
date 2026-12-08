@@ -290,6 +290,9 @@ test('Programmkarten, Mitarbeiter-Eintrag und Service Worker', () => {
   const programs = admin.slice(admin.indexOf('const PROGRAMS'), admin.indexOf('];', admin.indexOf('const PROGRAMS')));
   assert.match(programs, /title: 'Buchhaltung'[^}]*href: '\/buchhaltung\/'/);
   assert.match(programs, /title: 'Belege hochladen'[^}]*href: '\/buchhaltung\/scan'/);
+  // Finanzen ist ein eigenes Programm (dieselbe App, eigener Eingang), direkt hinter der Buchhaltung
+  assert.match(programs, /title: 'Finanzen'[^}]*href: '\/buchhaltung\/finanzen'/);
+  assert.ok(programs.indexOf("title: 'Finanzen'") > programs.indexOf("title: 'Buchhaltung'"));
   const emp = fs.readFileSync(path.join(ROOT, 'public/employee.html'), 'utf8');
   assert.match(emp, /href="\/buchhaltung\/scan"/);
   assert.match(emp, /Belege hochladen/);
