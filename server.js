@@ -255,7 +255,8 @@ const sessionMiddleware = session({
 // immer aus der Datenbank, nicht aus dem Stand beim Anmelden.
 const findSessionUser = db.prepare('SELECT role, auth_version, must_change_password FROM users WHERE id = ?');
 // Solange ein neues Passwort fällig ist, bleiben nur die Konto-Funktionen erreichbar.
-const MUST_CHANGE_ALLOWED = new Set(['/api/me', '/api/me/password', '/api/me/theme', '/api/logout']);
+// /api/login gehört dazu: Wer die Seite verlassen hat und sich erneut anmeldet, muss wieder hineinkommen.
+const MUST_CHANGE_ALLOWED = new Set(['/api/login', '/api/me', '/api/me/password', '/api/me/theme', '/api/logout']);
 const MUST_CHANGE_PAGE = '/neues-passwort.html';
 function checkSessionUser(req, res, next) {
   if (!req.session || !req.session.userId) return next();

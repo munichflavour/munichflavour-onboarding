@@ -25,3 +25,22 @@ test('Startpasswort wird gemeldet, eigenes Passwort ändern beendet andere Sitzu
   assert.equal((await P.client().login('admin', 'admin123')).status, 401);
   assert.equal((await P.client().login('admin', 'SehrGeheim42')).status, 200);
 });
+
+test('Pflichtwechsel: erneutes Anmelden mit noch offener Sitzung führt zur Seite Neues Passwort, nicht zum Fehler', async () => {
+  const id = P.addUser('neu.kollege', 'Startpasswort1', 'employee', 'Neu Kollege');
+  P.db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(id);
+  const handy = P.client();
+  const first = await handy.login('neu.kollege', 'Startpasswort1');
+  assert.equal(first.status, 200);
+  assert.equal(first.json.mustChangePassword, true);
+  // Seite verlassen, später wieder auf der Anmeldeseite: die alte Sitzung besteht noch
+  const again = await handy.login('neu.kollege', 'Startpasswort1');
+  assert.equal(again.status, 200, again.text);
+  assert.equal(again.json.mustChangePassword, true);
+  // Falsches Passwort bleibt ein normaler Anmeldefehler
+  assert.equal((await handy.login('neu.kollege', 'falsch')).status, 401);
+  // Danach klappt der Wechsel
+  const h2 = P.client(); await h2.login('neu.kollege', 'Startpasswort1');
+  assert.equal((await h2.call('PUT', '/api/me/password', { current: 'Startpasswort1', password: 'MeinNeuesPasswort9' })).status, 200);
+  assert.equal((await h2.call('GET', '/api/me')).json.mustChangePassword, false);
+});
