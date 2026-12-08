@@ -84,10 +84,22 @@ const INACTIVE_DAYS = 60;
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadDocuments()]);
-  homeData = { announcements: ann?.ok ? ann.data : [], employees: emps?.ok ? emps.data : [] };
+  const [ann, emps, auslagen] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadDocuments()]);
+  homeData = { announcements: ann?.ok ? ann.data : [], employees: emps?.ok ? emps.data : [], auslagen };
   renderAttention();
 }
+
+// Offene Auslagen aus der Buchhaltung (privat bezahlte Belege, die der Inhaber zurücküberweist).
+// Ist die Buchhaltung nicht erreichbar, bleibt der Punkt einfach weg.
+async function loadAuslagenCount() {
+  try {
+    const r = await fetch('/buchhaltung/api/auslagen/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return Number.isInteger(d.offen) && Number.isInteger(d.totalCents) ? d : null;
+  } catch { return null; }
+}
+const euro = cents => `${(cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EUR`;
 
 function namesText(names, max = 3) {
   if (names.length <= max) return names.join(', ');
@@ -104,6 +116,9 @@ function renderAttention() {
   homeData.announcements.filter(a => a.requires_confirmation && a.missing && a.missing.length).forEach(a => items.push({
     icon: 'megaphone', title: `„${a.title}“: ${a.missing.length} ${a.missing.length === 1 ? 'hat' : 'haben'} noch nicht bestätigt`,
     sub: namesText(a.missing), action: "showTab('announcements')" }));
+  const ausl = homeData.auslagen;
+  if (ausl && ausl.offen > 0) items.push({ icon: 'receipt', title: `${ausl.offen} ${ausl.offen === 1 ? 'Auslage' : 'Auslagen'} offen`,
+    sub: `${euro(ausl.totalCents)} an Mitarbeiter zurücküberweisen.`, action: "location.href='/buchhaltung/#auslagen'" });
   const emps = homeData.employees;
   const never = emps.filter(e => !e.last_login_at && daysSince(e.created_at) >= NEVER_LOGGED_IN_HINT_DAYS).map(e => e.full_name);
   if (never.length) items.push({ icon: 'users', title: `${never.length} ${never.length === 1 ? 'Mitarbeiter hat' : 'Mitarbeiter haben'} sich noch nie angemeldet`,

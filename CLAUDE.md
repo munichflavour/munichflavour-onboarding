@@ -31,7 +31,8 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): Reiter Start, Dokumente, Mitarbeiter,
-  Ankündigungen, Codes. Die Startseite zeigt offene Punkte, Schnellaktionen (Belege scannen, Ankündigung
+  Ankündigungen, Codes. Die Startseite zeigt offene Punkte (darunter „N Auslagen offen“ aus
+  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; fehlt still, wenn die Buchhaltung nicht antwortet), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): ganz oben
