@@ -83,6 +83,8 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
 
     const pfad = canonicalize(req.url);
     if (!pfad) return text(res, 400, 'Ungültige Adresse.');
+    // /internal beantwortet die Buchhaltung nur dem Portal-Server selbst (Push „Neue Auslage“), nie Besuchern.
+    if (pfad.path === '/internal' || pfad.path.startsWith('/internal/')) return text(res, 404, 'Nicht gefunden.');
     if (user.role !== 'admin' && !employeeAllowed(req.method, pfad.path)) {
       // Mitarbeiter, die die Buchhaltung über die Programmkarte öffnen, landen auf ihrer Scan-Seite.
       if ((req.method === 'GET' || req.method === 'HEAD') && pfad.path === '/') return res.redirect(302, '/buchhaltung/scan');

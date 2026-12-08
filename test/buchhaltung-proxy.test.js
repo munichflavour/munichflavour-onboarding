@@ -352,3 +352,15 @@ test('M5: Anzeigename mit einzelnem Surrogat -> kein 500, Benutzername als Name'
     assert.equal(h['x-buchhaltung-name'], 'max.muster');
   } finally { t.close(); }
 });
+
+test('/internal ist nur für den Portal-Server: Proxy sperrt es für alle, auch Admins und Pfadtricks', async () => {
+  const t = await setup();
+  try {
+    for (const p of ['/buchhaltung/internal/auslagen-neu', '/buchhaltung/internal', '/buchhaltung/x/../internal/auslagen-neu',
+      '/buchhaltung//internal/auslagen-neu', '/buchhaltung/%69nternal/auslagen-neu']) {
+      assert.equal((await t.request({ path: p, user: 1 })).status, 404, p);
+      assert.equal((await t.request({ path: p, user: 2 })).status, 404, p);
+    }
+    assert.equal(t.target.seen.length, 0);
+  } finally { t.close(); }
+});
