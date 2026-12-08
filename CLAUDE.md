@@ -9,8 +9,9 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 - **Keine Gedankenstriche (em-dash, der lange Strich)** in Texten, Oberflächen, Commits und Pull Requests.
 - Nicht einfach zustimmen: Unkluge Entscheidungen offen ansprechen und eine Alternative vorschlagen.
 - Keine Passwörter oder Schlüssel im Chat erfragen und nie in den Code schreiben.
-- Ein **Merge nach `main` veröffentlicht sofort live** (Railway). Pull Requests nur auf Wunsch erstellen
-  und **vor jedem Merge ausdrücklich fragen**.
+- Ein **Merge nach `main` veröffentlicht sofort live** (Railway). Nach einer fertigen Änderung **einmal** fragen,
+  ob veröffentlicht werden soll. Nach der Bestätigung ohne weitere Rückfrage den Pull Request erstellen und
+  zusammenführen. Ohne diese Bestätigung nichts zusammenführen.
 - Am Ende kurz sagen, was sich für Mitarbeiter oder Admin ändert, nicht nur was im Code passiert ist.
 
 ## Aufbau
