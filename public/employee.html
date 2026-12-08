@@ -233,6 +233,22 @@
     </section>
   </main>
 
+  <!-- Eigenes Passwort ändern -->
+  <div id="passwordModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+    <div class="modal">
+      <div class="modal-title" id="pwTitle">Passwort ändern</div>
+      <div class="form-group"><label for="pwCurrent">Bisheriges Passwort</label><input type="password" id="pwCurrent" autocomplete="current-password"></div>
+      <div class="form-group"><label for="pwNew">Neues Passwort (mindestens 10 Zeichen)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
+      <div class="form-group"><label for="pwRepeat">Neues Passwort wiederholen</label><input type="password" id="pwRepeat" autocomplete="new-password"></div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-top:-8px;margin-bottom:16px;">Auf anderen Geräten wirst du danach abgemeldet. Bisheriges Passwort vergessen? Dann schickt dir die Geschäftsleitung einen Link für ein neues.</div>
+      <div id="pwError" class="alert alert-error hidden" role="alert"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" style="flex:1" type="button" onclick="closePasswordModal()">Abbrechen</button>
+        <button class="btn btn-primary" style="flex:1" type="button" id="pwSave" onclick="saveOwnPassword()">Speichern</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/theme-menu.js"></script>
   <script src="/js/employee.js"></script>
 </body>

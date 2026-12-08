@@ -21,6 +21,9 @@
           '<div class="theme-panel-title">Darstellung</div>' +
           '<div class="theme-options" role="radiogroup" aria-label="Darstellung"></div>' +
           '<div class="theme-panel-note" id="themeNote">Gilt für dein Konto, auf allen Geräten.</div>' +
+          (typeof window.openPasswordModal === 'function'
+            ? '<div class="theme-panel-account"><button type="button" class="theme-option" id="themePasswordBtn"><span class="theme-option-label">Passwort ändern</span></button></div>'
+            : '') +
         '</div>' +
       '</div>');
     var group = wrap.querySelector('.theme-options');
@@ -31,6 +34,8 @@
       b.addEventListener('click', function () { choose(o.value); });
       group.appendChild(b);
     });
+    var pwBtn = wrap.querySelector('#themePasswordBtn');
+    if (pwBtn) pwBtn.addEventListener('click', function () { toggle(false); window.openPasswordModal(); });
     var anchor = header.querySelector('.push-menu') || header.querySelector('.logout-btn');
     header.insertBefore(wrap, anchor);
     wrap.querySelector('.theme-menu-btn').addEventListener('click', function () { toggle(); });
@@ -54,7 +59,7 @@
 
   function mark() {
     var current = window.MFTheme.get();
-    var opts = document.querySelectorAll('.theme-option');
+    var opts = document.querySelectorAll('.theme-options .theme-option');
     for (var i = 0; i < opts.length; i++) {
       opts[i].setAttribute('aria-checked', String(opts[i].getAttribute('data-theme-value') === current));
     }

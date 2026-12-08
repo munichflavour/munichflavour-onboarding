@@ -124,6 +124,17 @@ for (const d of db.prepare('SELECT id, original_name FROM documents').all()) {
 ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0');
 // Darstellung pro Person: dark (Standard), light oder auto (wie das Gerät). Gilt für Portal und alle Programme.
 ensureColumn('users', 'theme', "theme TEXT NOT NULL DEFAULT 'dark'");
+// 0 = noch kein eigenes Passwort (neu angelegt oder vom Admin zurückgesetzt, Anmeldung nur über den Einladungslink).
+ensureColumn('users', 'password_set', 'password_set INTEGER NOT NULL DEFAULT 1');
+// Einladungslinks: einmal nutzbar, 7 Tage gültig. Gespeichert wird nur der SHA-256 des Tokens.
+db.exec(`CREATE TABLE IF NOT EXISTS invites (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  token_hash TEXT UNIQUE NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+)`);
 // Programm-Freigaben: einzelne Mitarbeiter dürfen bestimmte Programme nutzen, ohne Admin zu sein.
 db.exec(`CREATE TABLE IF NOT EXISTS user_programs (
   user_id INTEGER NOT NULL,
@@ -488,11 +499,13 @@ app.put('/api/me/password', requireAuth, (req, res) => {
 // ===== ADMIN: EMPLOYEES =====
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
   const rows = db.prepare(`
-    SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at
+    SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, u.password_set,
+      ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
+      (SELECT MAX(i.expires_at) FROM invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > datetime('now')) AS invite_expires_at
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role = 'employee' ORDER BY u.full_name ASC
   `).all();
-  res.json(rows.map(u => ({ ...u, programs: programsOf(u.id) })));
+  res.json(rows.map(u => ({ ...u, password_set: !!u.password_set, programs: programsOf(u.id) })));
 });
 // Programm-Freigaben eines Mitarbeiters setzen (ersetzt die bisherigen vollständig).
 app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
@@ -509,18 +522,89 @@ app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
   })();
   res.json({ ok: true, programs: programsOf(user.id) });
 });
+// Neue Mitarbeiter vergeben ihr Passwort selbst über einen Einladungslink; der Admin kennt es nie.
 app.post('/api/admin/employees', requireAdmin, (req, res) => {
-  const { username, password, full_name } = req.body;
-  if (!username || !password || !full_name) return res.status(400).json({ error: 'Pflichtfelder fehlen' });
+  const username = String(req.body.username || '').trim();
+  const full_name = String(req.body.full_name || '').trim();
+  if (!username || !full_name) return res.status(400).json({ error: 'Name und Benutzername ausfüllen.' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Benutzername vergeben' });
-  const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, 'employee')`).run(username, bcrypt.hashSync(password, 10), full_name);
-  res.json({ id: result.lastInsertRowid });
+  const id = db.transaction(() => {
+    const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set) VALUES (?, ?, ?, 'employee', 0)`)
+      .run(username, unusablePasswordHash(), full_name);
+    return Number(result.lastInsertRowid);
+  })();
+  res.json({ id, invite: createInvite(id) });
 });
+// Name ändern. Passwörter setzt der Admin nicht mehr direkt, nur noch über "Passwort zurücksetzen".
 app.put('/api/admin/employees/:id', requireAdmin, (req, res) => {
-  const { full_name, password } = req.body;
+  const { full_name } = req.body;
   if (full_name) db.prepare('UPDATE users SET full_name = ? WHERE id = ?').run(full_name, req.params.id);
-  if (password) db.prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?').run(bcrypt.hashSync(password, 10), req.params.id);
   res.json({ ok: true });
+});
+// Passwort zurücksetzen: das bisherige gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link.
+app.post('/api/admin/employees/:id/reset', requireAdmin, (req, res) => {
+  const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
+  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  db.prepare('UPDATE users SET password_hash = ?, password_set = 0, auth_version = auth_version + 1 WHERE id = ?')
+    .run(unusablePasswordHash(), user.id);
+  res.json({ invite: createInvite(user.id) });
+});
+
+// ===== EINLADUNGSLINKS =====
+const INVITE_DAYS = 7;
+const INVITE_GONE = 'Der Link ist abgelaufen oder wurde schon benutzt. Bitte frag nach einem neuen Link.';
+const hashToken = token => crypto.createHash('sha256').update(String(token)).digest('hex');
+// Ein zufälliges Passwort, das niemand kennt: so ist ohne Einladungslink keine Anmeldung möglich.
+function unusablePasswordHash() { return bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10); }
+// Neuer Link für einen Mitarbeiter; ältere, noch offene Links verfallen dabei.
+function createInvite(userId) {
+  const token = crypto.randomBytes(24).toString('base64url');
+  return db.transaction(() => {
+    db.prepare('DELETE FROM invites WHERE user_id = ? AND used_at IS NULL').run(userId);
+    const id = db.prepare(`INSERT INTO invites (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+${INVITE_DAYS} days'))`)
+      .run(userId, hashToken(token)).lastInsertRowid;
+    return { token, expiresAt: db.prepare('SELECT expires_at FROM invites WHERE id = ?').get(id).expires_at };
+  })();
+}
+function openInvite(token) {
+  if (typeof token !== 'string' || !token) return null;
+  return db.prepare(`SELECT i.id, i.user_id, u.username, u.full_name, u.role, u.last_login_at FROM invites i JOIN users u ON u.id = i.user_id
+    WHERE i.token_hash = ? AND i.used_at IS NULL AND i.expires_at > datetime('now')`).get(hashToken(token)) || null;
+}
+// Der Token steht im Link hinter dem # und kommt nur per POST: so landet er nicht in Server-Logs, und eine
+// Linkvorschau im Messenger verbraucht ihn nicht.
+app.post('/api/invite/info', (req, res) => {
+  const inv = openInvite(req.body && req.body.token);
+  if (!inv) return res.status(410).json({ error: INVITE_GONE });
+  res.json({ fullName: inv.full_name, username: inv.username, reset: !!inv.last_login_at });
+});
+app.post('/api/invite/accept', (req, res) => {
+  const { token, password } = req.body || {};
+  const inv = openInvite(token);
+  if (!inv) return res.status(410).json({ error: INVITE_GONE });
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
+    return res.status(400).json({ error: `Das Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
+  }
+  const hash = bcrypt.hashSync(password, 10);
+  const used = db.transaction(() => {
+    const r = db.prepare(`UPDATE invites SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`).run(inv.id);
+    if (!r.changes) return false;
+    db.prepare('UPDATE users SET password_hash = ?, password_set = 1, auth_version = auth_version + 1 WHERE id = ?').run(hash, inv.user_id);
+    db.prepare('DELETE FROM invites WHERE user_id = ? AND used_at IS NULL').run(inv.user_id);
+    return true;
+  })();
+  if (!used) return res.status(410).json({ error: INVITE_GONE });
+  const user = db.prepare('SELECT id, role, full_name, auth_version, last_login_at FROM users WHERE id = ?').get(inv.user_id);
+  req.session.regenerate(err => {
+    if (err) return res.status(500).json({ error: 'Anmeldung fehlgeschlagen' });
+    req.session.userId = user.id;
+    req.session.role = user.role;
+    req.session.authVersion = user.auth_version;
+    req.session.previousLoginAt = user.last_login_at || null;
+    req.session.weakPassword = false;
+    db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(user.id);
+    res.json({ role: user.role, fullName: user.full_name });
+  });
 });
 app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
   const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);

@@ -539,3 +539,33 @@ async function apiFetch(url, opts) {
 function escHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
 init();
+
+// ===== EIGENES PASSWORT (über das Menü oben rechts) =====
+function openPasswordModal() {
+  ['pwCurrent', 'pwNew', 'pwRepeat'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('pwError').classList.add('hidden');
+  document.getElementById('passwordModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('pwCurrent').focus();
+}
+function closePasswordModal() {
+  document.getElementById('passwordModal').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+async function saveOwnPassword() {
+  const errEl = document.getElementById('pwError');
+  errEl.classList.add('hidden');
+  const showErr = msg => { errEl.textContent = msg; errEl.classList.remove('hidden'); };
+  const current = document.getElementById('pwCurrent').value;
+  const password = document.getElementById('pwNew').value;
+  if (password !== document.getElementById('pwRepeat').value) return showErr('Die beiden neuen Passwörter sind nicht gleich.');
+  const res = await fetch('/api/me/password', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current, password }) }).catch(() => null);
+  if (!res) return showErr('Keine Verbindung. Bitte erneut versuchen.');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showErr(data.error || 'Fehler beim Speichern');
+  closePasswordModal();
+  alert('Passwort geändert.');
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.getElementById('passwordModal').classList.contains('hidden')) closePasswordModal();
+});

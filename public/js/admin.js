@@ -271,7 +271,7 @@ async function loadEmployees() {
         <div class="employee-username">@${escHtml(emp.username)}</div>
         <div class="employee-overtime">${icon('clock',12)} ${overtimeText}</div>
         ${emp.programs && emp.programs.length ? `<div class="employee-overtime">${icon('grid',12)} ${escHtml(emp.programs.map(k => (EMPLOYEE_PROGRAMS.find(p => p.key === k) || { title: k }).title).join(', '))}</div>` : ''}
-        <div class="employee-overtime">${emp.last_login_at ? 'Zuletzt angemeldet: ' + new Date(emp.last_login_at + 'Z').toLocaleDateString('de-DE') : 'Noch nie angemeldet'}</div>
+        <div class="employee-overtime">${employeeLoginStatus(emp)}</div>
       </div>
       <div style="display:flex;gap:8px;flex-shrink:0;">
         <button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" onclick="openOvertimeModal(${emp.id},${escHtml(JSON.stringify(emp.full_name))},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>
@@ -280,6 +280,14 @@ async function loadEmployees() {
       </div>
     </div>`;
   }).join('');
+}
+
+// Anmeldestatus in der Mitarbeiterliste: offene Einladung, abgelaufener Link oder letzte Anmeldung.
+function employeeLoginStatus(emp) {
+  const day = d => new Date(d.replace(' ', 'T') + 'Z').toLocaleDateString('de-DE');
+  if (emp.invite_expires_at) return `Einladung offen bis ${day(emp.invite_expires_at)}`;
+  if (!emp.password_set) return '<span style="color:var(--danger-text)">Link abgelaufen, bitte Passwort zurücksetzen</span>';
+  return emp.last_login_at ? 'Zuletzt angemeldet: ' + day(emp.last_login_at) : 'Noch nie angemeldet';
 }
 
 function formatOvertimeHours(hours) {
@@ -310,7 +318,7 @@ async function saveOvertime() {
 }
 
 function openNewEmpModal() {
-  ['newName','newUsername','newPassword'].forEach(id => document.getElementById(id).value = '');
+  ['newName','newUsername'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('newEmpError').classList.add('hidden');
   document.getElementById('newEmpModal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
@@ -321,20 +329,58 @@ async function createEmployee() {
   const errEl = document.getElementById('newEmpError'); errEl.classList.add('hidden');
   const body = {
     full_name: document.getElementById('newName').value.trim(),
-    username: document.getElementById('newUsername').value.trim(),
-    password: document.getElementById('newPassword').value
+    username: document.getElementById('newUsername').value.trim()
   };
-  if (!body.full_name || !body.username || !body.password) { errEl.textContent='Alle Felder ausfüllen.'; errEl.classList.remove('hidden'); return; }
+  if (!body.full_name || !body.username) { errEl.textContent='Name und Benutzername ausfüllen.'; errEl.classList.remove('hidden'); return; }
   const r = await apiFetch('/api/admin/employees', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
   if (!r) return;
   if (!r.ok) { errEl.textContent=r.data.error||'Fehler'; errEl.classList.remove('hidden'); return; }
   closeNewEmpModal(); if (currentTab === 'home') loadHome(); else loadEmployees();
+  openInviteModal(body.full_name, body.username, r.data.invite, false);
+}
+
+// ===== EINLADUNGSLINK =====
+let inviteMessage = '';
+function openInviteModal(name, username, invite, reset) {
+  const link = `${location.origin}/passwort.html#${invite.token}`;
+  const first = name.split(' ')[0];
+  inviteMessage = reset
+    ? `Hallo ${first}, dein Passwort für das Munich Flavour Mitarbeiterportal wurde zurückgesetzt. Über diesen Link vergibst du ein neues (gilt 7 Tage): ${link}`
+    : `Hallo ${first}, hier ist dein Zugang zum Munich Flavour Mitarbeiterportal. Dein Benutzername ist ${username}. Über diesen Link vergibst du dein Passwort (gilt 7 Tage): ${link}`;
+  document.getElementById('inviteTitle').textContent = reset ? 'Neuer Link zum Passwort vergeben' : 'Einladungslink';
+  document.getElementById('inviteText').textContent = `Schick diesen Link an ${name}. Benutzername: ${username}.`;
+  document.getElementById('inviteLink').value = link;
+  document.getElementById('inviteWhatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(inviteMessage);
+  document.getElementById('inviteShare').classList.toggle('hidden', !navigator.share);
+  document.getElementById('inviteCopy').textContent = 'Link kopieren';
+  document.getElementById('inviteModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closeInviteModal() { document.getElementById('inviteModal').classList.add('hidden'); document.body.style.overflow = ''; inviteMessage = ''; }
+async function shareInvite() {
+  try { await navigator.share({ text: inviteMessage }); } catch { /* abgebrochen */ }
+}
+async function copyInvite() {
+  const btn = document.getElementById('inviteCopy');
+  try { await navigator.clipboard.writeText(inviteMessage); }
+  catch { const f = document.getElementById('inviteLink'); f.select(); document.execCommand('copy'); }
+  btn.textContent = 'Kopiert';
+}
+
+async function resetEmployeePassword() {
+  const emp = employeesById[editingEmpId];
+  if (!emp) return;
+  if (!confirm(`Passwort von „${emp.full_name}" zurücksetzen? Das bisherige Passwort gilt dann nicht mehr.`)) return;
+  const errEl = document.getElementById('editEmpError'); errEl.classList.add('hidden');
+  const r = await apiFetch(`/api/admin/employees/${editingEmpId}/reset`, { method:'POST' });
+  if (!r?.ok) { errEl.textContent = r?.data?.error || 'Zurücksetzen fehlgeschlagen'; errEl.classList.remove('hidden'); return; }
+  closeEditEmpModal(); loadEmployees();
+  openInviteModal(emp.full_name, emp.username, r.data.invite, true);
 }
 
 function openEditEmpModal(id, name) {
   editingEmpId = id;
   document.getElementById('editName').value = name;
-  document.getElementById('editPassword').value = '';
   document.getElementById('editEmpError').classList.add('hidden');
   const granted = (employeesById[id] && employeesById[id].programs) || [];
   document.getElementById('editPrograms').innerHTML = EMPLOYEE_PROGRAMS.map(p => `
@@ -351,8 +397,6 @@ function closeEditEmpModal() { document.getElementById('editEmpModal').classList
 async function saveEmployee() {
   const errEl = document.getElementById('editEmpError'); errEl.classList.add('hidden');
   const body = { full_name: document.getElementById('editName').value.trim() };
-  const pw = document.getElementById('editPassword').value;
-  if (pw) body.password = pw;
   if (!body.full_name) { errEl.textContent='Name erforderlich.'; errEl.classList.remove('hidden'); return; }
   const r = await apiFetch(`/api/admin/employees/${editingEmpId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if (!r?.ok) { errEl.textContent=r?.data?.error||'Fehler'; errEl.classList.remove('hidden'); return; }
