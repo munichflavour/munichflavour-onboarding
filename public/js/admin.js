@@ -47,7 +47,6 @@ const PROGRAMS = [
   { icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
   { icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
   { icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen' },
-  { icon: 'upload', title: 'Belege hochladen', text: 'Quittungen und Rechnungen fotografieren und einreichen', href: '/buchhaltung/scan' },
 ];
 
 function renderPrograms() {
