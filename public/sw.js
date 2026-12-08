@@ -3,7 +3,7 @@
 // "cache-first" für einmal geöffnete Dokumente (view/download) – so bleiben Updates sofort
 // live, sobald online, während zuvor gesehene Inhalte offline verfügbar bleiben.
 
-const STATIC_CACHE = 'mf-portal-static-v19';
+const STATIC_CACHE = 'mf-portal-static-v20';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
@@ -82,7 +82,7 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/buchhaltung')) return;   // Buchhaltung: immer live, nie zwischenspeichern
 
   // Einmal geöffnete Dokumente bleiben dauerhaft offline verfügbar
-  if (/^\/api\/documents\/\d+\/(view|download)$/.test(url.pathname)) {
+  if (/^\/api\/documents\/\d+\/(view|download)$/.test(url.pathname) || /^\/api\/announcements\/attachments\/\d+\/view$/.test(url.pathname)) {
     event.respondWith(cacheFirst(request, RUNTIME_CACHE));
     return;
   }

@@ -296,6 +296,15 @@
       <div class="card">
         <div class="form-group"><label>Titel</label><input type="text" id="annTitle" autocomplete="off"></div>
         <div class="form-group"><label>Text (optional)</label><textarea id="annBody"></textarea></div>
+        <div class="form-group">
+          <label for="annDocPick">Anhänge (optional)</label>
+          <div class="att-pick">
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('annFiles').click()">Datei hochladen</button>
+            <input type="file" id="annFiles" multiple hidden onchange="addAnnFiles(this)">
+            <select id="annDocPick" onchange="addAnnDoc(this)"><option value="">Dokument aus dem Portal wählen</option></select>
+          </div>
+          <div id="annAttList" class="att-list"></div>
+        </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:400;text-transform:none;letter-spacing:normal;margin-bottom:16px;cursor:pointer;">
           <input type="checkbox" id="annRequiresConfirmation" style="width:auto;">
           Bestätigung durch Mitarbeiter erforderlich

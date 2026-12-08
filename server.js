@@ -18,7 +18,9 @@ const app = express();
 // PORTAL_DATA_DIR nur für Tests (eigener Ordner je Testlauf); im Betrieb bleibt es ./db
 const dbDir = process.env.PORTAL_DATA_DIR || path.join(__dirname, 'db');
 const uploadsDir = path.join(dbDir, 'uploads', 'documents');
-[dbDir, uploadsDir].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
+// Anhänge von Ankündigungen (hochgeladen direkt in der Ankündigung, werden mit ihr gelöscht)
+const annUploadsDir = path.join(dbDir, 'uploads', 'announcements');
+[dbDir, uploadsDir, annUploadsDir].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
 
 const db = new Database(path.join(dbDir, 'onboarding.db'));
 
@@ -86,6 +88,18 @@ db.exec(`
     note TEXT,
     created_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id)
+  );
+
+  -- Anhang einer Ankündigung: entweder eine hochgeladene Datei (stored_name in uploads/announcements)
+  -- oder ein Verweis auf ein vorhandenes Dokument (document_id).
+  CREATE TABLE IF NOT EXISTS announcement_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    announcement_id INTEGER NOT NULL,
+    original_name TEXT,
+    stored_name TEXT,
+    document_id INTEGER,
+    position INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (announcement_id) REFERENCES announcements(id)
   );
 
   CREATE TABLE IF NOT EXISTS announcement_reads (
@@ -232,6 +246,13 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname))
 });
 const upload = multer({ storage, limits: { fileSize: 50*1024*1024 } });
+const annUpload = multer({
+  storage: multer.diskStorage({
+    destination: annUploadsDir,
+    filename: (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname)),
+  }),
+  limits: { fileSize: 50*1024*1024, files: 10 },
+});
 
 // "Secure"-Cookies (nur per HTTPS gültig) sind nur sicher aktivierbar, wenn die App
 // tatsächlich über HTTPS erreichbar ist. Diese App wird oft direkt per HTTP im lokalen
@@ -694,18 +715,20 @@ app.get('/api/documents/:id/download', requireAuth, (req, res) => {
 app.get('/api/documents/:id/view', requireAuth, (req, res) => {
   const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
   if (!doc) return res.status(404).json({ error: 'Nicht gefunden' });
-  const fp = path.join(uploadsDir, doc.stored_name);
+  sendInline(res, path.join(uploadsDir, doc.stored_name), doc.original_name);
+});
+function sendInline(res, fp, name) {
   if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei nicht gefunden' });
   // Dateiname nach RFC 6266 (Umlaute, Gedankenstriche). Hochgeladene Dateien dürfen im Portal nie als
   // eigene Seite mit Skripten laufen: nosniff und eine Sandbox-CSP verhindern das auch bei HTML oder SVG.
-  res.setHeader('Content-Disposition', contentDisposition(doc.original_name, { type: 'inline' }));
+  res.setHeader('Content-Disposition', contentDisposition(name, { type: 'inline' }));
   res.setHeader('X-Content-Type-Options', 'nosniff');
   // PDFs ausgenommen: Der eingebaute PDF-Betrachter von Chrome startet in einer Sandbox nicht.
-  if (path.extname(doc.original_name).toLowerCase() !== '.pdf') {
+  if (path.extname(name).toLowerCase() !== '.pdf') {
     res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'");
   }
   res.sendFile(fp);
-});
+}
 
 // ===== ADMIN: FOLDERS =====
 app.post('/api/admin/folders', requireAdmin, (req, res) => {
@@ -777,6 +800,7 @@ app.delete('/api/admin/documents/:id', requireAdmin, (req, res) => {
   const fp = path.join(uploadsDir, doc.stored_name);
   if (fs.existsSync(fp)) fs.unlinkSync(fp);
   db.prepare('DELETE FROM documents WHERE id = ?').run(req.params.id);
+  db.prepare('DELETE FROM announcement_attachments WHERE document_id = ?').run(req.params.id);
   res.json({ ok: true });
 });
 
@@ -789,7 +813,23 @@ app.get('/api/announcements', requireAuth, (req, res) => {
   rows.forEach(a => markSeen.run(a.id, req.session.userId));
   const myReads = db.prepare('SELECT announcement_id, confirmed_at FROM announcement_reads WHERE user_id = ?').all(req.session.userId);
   const confirmedById = new Map(myReads.map(r => [r.announcement_id, r.confirmed_at]));
-  res.json(rows.map(a => ({ ...a, confirmed: !!confirmedById.get(a.id) })));
+  res.json(rows.map(a => ({ ...a, confirmed: !!confirmedById.get(a.id), attachments: attachmentsOf(a.id) })));
+});
+// Anhänge einer Ankündigung in Reihenfolge. kind 'upload': öffnen über /api/announcements/attachments/:id/view
+// (view.html?att=id), kind 'document': id ist die Dokument-id (view.html?id=id). Gelöschte Dokumente fallen weg.
+const attachmentsStmt = db.prepare(`SELECT a.id, a.original_name, a.document_id, d.original_name AS doc_name
+  FROM announcement_attachments a LEFT JOIN documents d ON d.id = a.document_id
+  WHERE a.announcement_id = ? ORDER BY a.position, a.id`);
+function attachmentsOf(annId) {
+  return attachmentsStmt.all(annId).flatMap(r => {
+    if (r.document_id == null) return [{ kind: 'upload', id: r.id, name: r.original_name }];
+    return r.doc_name ? [{ kind: 'document', id: r.document_id, name: r.doc_name }] : [];
+  });
+}
+app.get('/api/announcements/attachments/:id/view', requireAuth, (req, res) => {
+  const att = db.prepare('SELECT * FROM announcement_attachments WHERE id = ? AND document_id IS NULL').get(req.params.id);
+  if (!att) return res.status(404).json({ error: 'Nicht gefunden' });
+  sendInline(res, path.join(annUploadsDir, att.stored_name), att.original_name);
 });
 app.post('/api/announcements/:id/confirm', requireAuth, (req, res) => {
   const ann = db.prepare('SELECT id FROM announcements WHERE id = ?').get(req.params.id);
@@ -813,18 +853,44 @@ app.get('/api/admin/announcements', requireAdmin, (req, res) => {
     WHERE u.role = 'employee' AND r.confirmed_at IS NULL
   `);
   res.json(rows.map(a => ({
-    ...a, totalEmployees, ...countStmt.get(a.id),
+    ...a, totalEmployees, ...countStmt.get(a.id), attachments: attachmentsOf(a.id),
     missing: a.requires_confirmation ? missingStmt.all(a.id).map(u => u.full_name).sort((x, y) => x.localeCompare(y, 'de')) : [],
   })));
 });
-app.post('/api/admin/announcements', requireAdmin, (req, res) => {
-  const { title, body, requires_confirmation } = req.body;
-  if (!title || !title.trim()) return res.status(400).json({ error: 'Titel erforderlich' });
-  const result = db.prepare('INSERT INTO announcements (title, body, requires_confirmation) VALUES (?, ?, ?)').run(title.trim(), (body||'').trim(), requires_confirmation ? 1 : 0);
-  sendPushToAllEmployees('📢 ' + title.trim(), (body||'').trim() || 'Neue Ankündigung im Portal.');
-  res.json({ id: result.lastInsertRowid });
+// JSON (nur Text) oder multipart mit Dateien (Feld "files") und document_ids (JSON-Liste vorhandener Dokumente).
+app.post('/api/admin/announcements', requireAdmin, annUpload.array('files', 10), (req, res) => {
+  const files = req.files || [];
+  const fail = (status, error) => {
+    files.forEach(f => fs.rmSync(f.path, { force: true }));
+    return res.status(status).json({ error });
+  };
+  const { title, body } = req.body || {};
+  const requiresConfirmation = [true, 'true', '1', 1, 'on'].includes((req.body || {}).requires_confirmation);
+  if (!title || !String(title).trim()) return fail(400, 'Titel erforderlich');
+  let docIds = (req.body || {}).document_ids || [];
+  if (typeof docIds === 'string') { try { docIds = JSON.parse(docIds); } catch { return fail(400, 'Ungültige Dokumentliste'); } }
+  if (!Array.isArray(docIds) || docIds.some(id => !Number.isInteger(Number(id)))) return fail(400, 'Ungültige Dokumentliste');
+  docIds = [...new Set(docIds.map(Number))];
+  const docExists = db.prepare('SELECT id FROM documents WHERE id = ?');
+  if (docIds.some(id => !docExists.get(id))) return fail(400, 'Ein ausgewähltes Dokument gibt es nicht mehr. Bitte die Seite neu laden.');
+  files.forEach(f => { f.originalname = repairName(f.originalname); });
+  const t = String(title).trim(), b = String(body || '').trim();
+  const id = db.transaction(() => {
+    const annId = db.prepare('INSERT INTO announcements (title, body, requires_confirmation) VALUES (?, ?, ?)').run(t, b, requiresConfirmation ? 1 : 0).lastInsertRowid;
+    const ins = db.prepare('INSERT INTO announcement_attachments (announcement_id, original_name, stored_name, document_id, position) VALUES (?, ?, ?, ?, ?)');
+    let pos = 0;
+    files.forEach(f => ins.run(annId, f.originalname, f.filename, null, pos++));
+    docIds.forEach(d => ins.run(annId, null, null, d, pos++));
+    return annId;
+  })();
+  const count = files.length + docIds.length;
+  sendPushToAllEmployees('📢 ' + t, (b || 'Neue Ankündigung im Portal.') + (count ? ` (${count === 1 ? '1 Anhang' : count + ' Anhänge'})` : ''));
+  res.json({ id });
 });
 app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => {
+  const files = db.prepare('SELECT stored_name FROM announcement_attachments WHERE announcement_id = ? AND stored_name IS NOT NULL').all(req.params.id);
+  files.forEach(f => fs.rmSync(path.join(annUploadsDir, f.stored_name), { force: true }));
+  db.prepare('DELETE FROM announcement_attachments WHERE announcement_id = ?').run(req.params.id);
   db.prepare('DELETE FROM announcement_reads WHERE announcement_id = ?').run(req.params.id);
   db.prepare('DELETE FROM announcements WHERE id = ?').run(req.params.id);
   res.json({ ok: true });

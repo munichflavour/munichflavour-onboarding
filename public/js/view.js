@@ -57,16 +57,17 @@ async function renderPdf(url, container) {
 
   const params = new URLSearchParams(window.location.search);
   const id = params.get('id');
+  const att = params.get('att');
   const name = params.get('name') || 'Dokument';
   document.getElementById('viewTitle').textContent = name;
   document.title = `${name} – Munich Flavour`;
 
-  if (!id) {
+  if (!id && !att) {
     document.getElementById('viewMain').innerHTML = `<div class="view-fallback"><p>Kein Dokument angegeben.</p></div>`;
     return;
   }
 
-  const url = `/api/documents/${id}/view`;
+  const url = att ? `/api/announcements/attachments/${encodeURIComponent(att)}/view` : `/api/documents/${encodeURIComponent(id)}/view`;
   const ext = name.split('.').pop().toLowerCase();
   const main = document.getElementById('viewMain');
 

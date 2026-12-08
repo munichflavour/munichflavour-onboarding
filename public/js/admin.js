@@ -11,6 +11,8 @@ function isNew(dateStr) { return (Date.now() - Date.parse(dateStr + 'Z')) < NEW_
 
 // ===== NEUTRALE ICONS (einfarbige Strichzeichnungen statt bunter Emojis) =====
 const ICON_PATHS = {
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  clip: '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
   file: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/>',
   filePlus: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/><path d="M9 14h6M12 11v6"/>',
@@ -682,9 +684,49 @@ if (uploadZone) {
 
 // ===== ANKÜNDIGUNGEN =====
 async function loadAnnouncementsAdmin() {
-  const r = await apiFetch('/api/admin/announcements');
+  const [r] = await Promise.all([apiFetch('/api/admin/announcements'), docData.documents.length ? null : loadDocuments()]);
+  fillAnnDocPick();
   if (!r) return;
   renderAnnouncementAdminList(r.data);
+}
+
+// Anhänge für die neue Ankündigung: hochgeladene Dateien (annFiles) und vorhandene Dokumente (annDocIds).
+let annFiles = [], annDocIds = [];
+function attachmentLinks(list) {
+  if (!list || !list.length) return '';
+  return `<div class="att-list">${list.map(a => {
+    const href = `/view.html?${a.kind === 'upload' ? 'att' : 'id'}=${a.id}&name=${encodeURIComponent(a.name)}`;
+    return `<a class="att" href="${href}" title="${escHtml(a.name)}">${icon('clip', 16)}<span>${escHtml(a.name)}</span></a>`;
+  }).join('')}</div>`;
+}
+function fillAnnDocPick() {
+  const sel = document.getElementById('annDocPick');
+  const folderName = new Map(docData.folders.map(f => [f.id, f.name]));
+  const docs = [...docData.documents].sort((a, b) => a.original_name.localeCompare(b.original_name, 'de'));
+  sel.innerHTML = '<option value="">Dokument aus dem Portal wählen</option>' + docs.map(d =>
+    `<option value="${d.id}">${escHtml(d.original_name)}${folderName.get(d.folder_id) ? ' (' + escHtml(folderName.get(d.folder_id)) + ')' : ''}</option>`).join('');
+}
+function addAnnFiles(input) {
+  annFiles.push(...input.files);
+  input.value = '';
+  renderAnnAttachments();
+}
+function addAnnDoc(sel) {
+  const id = Number(sel.value);
+  if (id && !annDocIds.includes(id)) annDocIds.push(id);
+  sel.value = '';
+  renderAnnAttachments();
+}
+function removeAnnAttachment(kind, i) {
+  if (kind === 'file') annFiles.splice(i, 1); else annDocIds.splice(i, 1);
+  renderAnnAttachments();
+}
+function renderAnnAttachments() {
+  const docName = (id) => (docData.documents.find(d => d.id === id) || {}).original_name || 'Dokument';
+  const chip = (name, kind, i) => `<span class="att">${icon('clip', 16)}<span>${escHtml(name)}</span>
+    <button type="button" class="att-remove" title="Entfernen" aria-label="${escHtml(name)} entfernen" onclick="removeAnnAttachment('${kind}', ${i})">${icon('x', 14)}</button></span>`;
+  document.getElementById('annAttList').innerHTML =
+    annFiles.map((f, i) => chip(f.name, 'file', i)).join('') + annDocIds.map((id, i) => chip(docName(id), 'doc', i)).join('');
 }
 function renderAnnouncementAdminList(list) {
   const container = document.getElementById('announcementAdminList');
@@ -702,6 +744,7 @@ function renderAnnouncementAdminList(list) {
       <div class="announcement-admin-content">
         <div style="font-weight:700;font-size:15px;">${escHtml(a.title)}</div>
         ${a.body ? `<div style="font-size:13px;color:var(--gray-dark);margin-top:2px;">${escHtml(a.body)}</div>` : ''}
+        ${attachmentLinks(a.attachments)}
         <div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">${date}</div>
         ${confirmLine}
       </div>
@@ -715,8 +758,15 @@ async function createAnnouncement() {
   const body = document.getElementById('annBody').value.trim();
   const requires_confirmation = document.getElementById('annRequiresConfirmation').checked;
   if (!title) { errEl.textContent = 'Titel erforderlich.'; errEl.classList.remove('hidden'); return; }
-  const r = await apiFetch('/api/admin/announcements', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ title, body, requires_confirmation }) });
-  if (!r?.ok) { errEl.textContent = r?.data?.error || 'Fehler'; errEl.classList.remove('hidden'); return; }
+  const fd = new FormData();
+  fd.append('title', title);
+  fd.append('body', body);
+  fd.append('requires_confirmation', requires_confirmation ? 'true' : 'false');
+  fd.append('document_ids', JSON.stringify(annDocIds));
+  annFiles.forEach(f => fd.append('files', f, f.name));
+  const r = await apiFetch('/api/admin/announcements', { method:'POST', body: fd });
+  if (!r?.ok) { errEl.textContent = r?.data?.error || 'Veröffentlichen hat nicht geklappt. Bitte prüfe die Internetverbindung und versuch es noch einmal.'; errEl.classList.remove('hidden'); return; }
+  annFiles = []; annDocIds = []; renderAnnAttachments();
   document.getElementById('annTitle').value = '';
   document.getElementById('annBody').value = '';
   document.getElementById('annRequiresConfirmation').checked = false;
