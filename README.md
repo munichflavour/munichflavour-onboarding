@@ -153,6 +153,11 @@ nicht automatisiert, er wurde manuell geprueft.
 - Mitarbeiter anlegen, bearbeiten (Name/Passwort), löschen
 - Überstunden-Stand je Mitarbeiter pflegen (einfacher Saldo, kein Buchungsverlauf – wie bisher in Excel)
 
+### Darstellung (Hell und Dunkel)
+- In der Kopfzeile (Symbol mit halbem Kreis) wählt jede Person Dunkel, Hell oder Automatisch (folgt der Einstellung am Gerät).
+- Die Wahl gehört zum Konto und gilt auf allen Geräten, auch in Catering-Kalkulator, Kartengenerator und Buchhaltung.
+- Neue Konten starten dunkel. Erzeugte PDFs (Karten, Dokumente) sehen in beiden Modi gleich aus.
+
 ### Sitzungen und Sicherheit
 - Jede Anfrage prüft die Sitzung gegen die Datenbank: Wird ein Mitarbeiter gelöscht oder sein Passwort geändert, ist er sofort abgemeldet (auch in Buchhaltung, Kalkulator und Kartengenerator).
 - Beim Abmelden löscht das Portal die offline gespeicherten Dokumente auf dem Gerät.

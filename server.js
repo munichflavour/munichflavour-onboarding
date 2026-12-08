@@ -122,6 +122,8 @@ for (const d of db.prepare('SELECT id, original_name FROM documents').all()) {
   if (fixed !== d.original_name) db.prepare('UPDATE documents SET original_name = ? WHERE id = ?').run(fixed, d.id);
 }
 ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0');
+// Darstellung pro Person: dark (Standard), light oder auto (wie das Gerät). Gilt für Portal und alle Programme.
+ensureColumn('users', 'theme', "theme TEXT NOT NULL DEFAULT 'dark'");
 // Programm-Freigaben: einzelne Mitarbeiter dürfen bestimmte Programme nutzen, ohne Admin zu sein.
 db.exec(`CREATE TABLE IF NOT EXISTS user_programs (
   user_id INTEGER NOT NULL,
@@ -452,9 +454,18 @@ app.post('/api/login', loginRateLimit, (req, res) => {
 });
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 app.get('/api/me', requireAuth, (req, res) => {
-  const me = db.prepare('SELECT id, username, full_name, role FROM users WHERE id = ?').get(req.session.userId);
+  const me = db.prepare('SELECT id, username, full_name, role, theme FROM users WHERE id = ?').get(req.session.userId);
   res.json({ ...me, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword,
     programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId) });
+});
+// Eigene Darstellung. Der Browser legt sie zusätzlich ins Cookie mf_theme (public/js/theme.js), das alle
+// Programme unter dieser Adresse lesen.
+const THEMES = ['dark', 'light', 'auto'];
+app.put('/api/me/theme', requireAuth, (req, res) => {
+  const theme = req.body && req.body.theme;
+  if (!THEMES.includes(theme)) return res.status(400).json({ error: 'Unbekannte Darstellung.' });
+  db.prepare('UPDATE users SET theme = ? WHERE id = ?').run(theme, req.session.userId);
+  res.json({ theme });
 });
 // Eigenes Passwort ändern (mit dem bisherigen Passwort). Andere Sitzungen dieses Benutzers enden, diese bleibt.
 const MIN_PASSWORD = 10;

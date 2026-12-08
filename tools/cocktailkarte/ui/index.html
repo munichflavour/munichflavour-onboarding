@@ -9,7 +9,11 @@
 /* Im Portal (Adresse /karten/) im Portal-Design zeigen. Lokal (Mac/Windows) bleibt alles wie bisher. */
 if (location.pathname.indexOf('/karten') === 0) {
   document.documentElement.classList.add('portal');
-  document.querySelector('meta[name=theme-color]').content = '#000000';
+  /* Darstellung aus dem Portal übernehmen (Cookie mf_theme: dark, light oder auto) */
+  var mfPref = (document.cookie.match(/(?:^|;\s*)mf_theme=([a-z]+)/) || [])[1] || 'dark';
+  var mfLight = mfPref === 'light' || (mfPref === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+  if (mfLight) document.documentElement.classList.add('portal-light');
+  document.querySelector('meta[name=theme-color]').content = mfLight ? '#f4f4f5' : '#000000';
 }
 </script>
 <style>
@@ -81,39 +85,45 @@ h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute
    Gleiche Farben, Kopfzeile, Schaltflächen und Abstände wie die Portal-App (dunkel). */
 .portal-header{display:none}
 html.portal{--ink:#fff;--muted:rgba(255,255,255,.55);--line:rgba(255,255,255,.1);--bg:#000;--soft:#161616;--soft2:#1f1f1f;
-  --warn:rgba(255,214,10,.1);--warnb:rgba(255,214,10,.45);--err:#ff453a;--ok:#30d158;--okbg:rgba(48,209,88,.1);color-scheme:dark;accent-color:#fff}
-html.portal body{background:#000;color:#fff}
-html.portal .portal-header{display:flex;align-items:center;gap:14px;background:#000;color:#fff;padding:12px 20px;position:sticky;top:0;z-index:100;border-bottom:1px solid var(--line)}
+  --warn:rgba(255,214,10,.1);--warnb:rgba(255,214,10,.45);--err:#ff453a;--ok:#30d158;--okbg:rgba(48,209,88,.1);
+  --pf:#fff;--pb:#000;--pstrong:rgba(255,255,255,.4);--phover:rgba(255,255,255,.1);--pbtnhover:#e5e5e5;color-scheme:dark;accent-color:var(--pf)}
+/* Heller Modus im Portal (Darstellung aus dem Portal, Cookie mf_theme) */
+html.portal.portal-light{--ink:#111;--muted:rgba(0,0,0,.6);--line:rgba(0,0,0,.12);--bg:#f4f4f5;--soft:#fff;--soft2:#ececef;
+  --warn:#fff1cc;--warnb:#e5c36a;--err:#c4271d;--ok:#1e7a36;--okbg:#e6f4ea;
+  --pf:#111;--pb:#f4f4f5;--pstrong:rgba(0,0,0,.3);--phover:rgba(0,0,0,.06);--pbtnhover:#333;color-scheme:light;accent-color:#111}
+html.portal.portal-light .portal-header img{filter:invert(1)}
+html.portal body{background:var(--pb);color:var(--pf)}
+html.portal .portal-header{display:flex;align-items:center;gap:14px;background:var(--pb);color:var(--pf);padding:12px 20px;position:sticky;top:0;z-index:100;border-bottom:1px solid var(--line)}
 .portal-header img{height:44px;width:44px;object-fit:contain}
 .portal-header .ph-title{flex:1;min-width:0;line-height:1.3}
 .portal-header .ph-title b{display:block;font-size:17px;font-weight:700}
 .portal-header .ph-title span{font-size:12px;color:var(--muted)}
-.portal-header a{display:inline-flex;align-items:center;gap:6px;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:14px;font-size:14px;padding:8px 14px;min-height:48px;white-space:nowrap}
-.portal-header a:hover{background:rgba(255,255,255,.1)}
+.portal-header a{display:inline-flex;align-items:center;gap:6px;color:var(--pf);text-decoration:none;border:1px solid var(--pstrong);border-radius:14px;font-size:14px;padding:8px 14px;min-height:48px;white-space:nowrap}
+.portal-header a:hover{background:var(--phover)}
 html.portal h1{display:none}
 html.portal main{padding-top:20px}
 html.portal .sub{margin:0 0 16px;letter-spacing:0;font-size:14px}
 html.portal h2{font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--muted);margin:28px 0 10px}
-html.portal input[type=text],html.portal input:not([type]),html.portal select,html.portal textarea{background:var(--soft);border:1.5px solid var(--line);border-radius:10px;color:#fff}
-html.portal input:focus,html.portal select:focus{outline:none;border-color:#fff}
+html.portal input[type=text],html.portal input:not([type]),html.portal select,html.portal textarea{background:var(--soft);border:1.5px solid var(--line);border-radius:10px;color:var(--pf)}
+html.portal input:focus,html.portal select:focus{outline:none;border-color:var(--pf)}
 html.portal #q{border-radius:10px;padding:14px 16px}
-html.portal button,html.portal a.btn{border-radius:14px;border:none;background:#fff;color:#000;font-size:15px;min-height:48px}
-html.portal button:hover:not(:disabled),html.portal a.btn:hover{background:#e5e5e5}
-html.portal button.zweit,html.portal a.btn.zweit{background:transparent;color:#fff;border:1.5px solid var(--line);font-weight:600}
+html.portal button,html.portal a.btn{border-radius:14px;border:none;background:var(--pf);color:var(--pb);font-size:15px;min-height:48px}
+html.portal button:hover:not(:disabled),html.portal a.btn:hover{background:var(--pbtnhover)}
+html.portal button.zweit,html.portal a.btn.zweit{background:transparent;color:var(--pf);border:1.5px solid var(--line);font-weight:600}
 html.portal button.zweit:hover:not(:disabled),html.portal a.btn.zweit:hover{background:var(--soft2)}
-html.portal button.klein{min-height:32px;border-radius:8px;background:transparent;color:#fff;border:1.5px solid var(--line);font-size:13px}
+html.portal button.klein{min-height:32px;border-radius:8px;background:transparent;color:var(--pf);border:1.5px solid var(--line);font-size:13px}
 html.portal button.klein:hover{background:var(--soft2)}
 html.portal .stand button{min-height:32px;border-radius:10px}
-html.portal .chip{background:var(--soft);border:1px solid var(--line);color:#fff;border-radius:999px;min-height:40px;font-weight:500}
+html.portal .chip{background:var(--soft);border:1px solid var(--line);color:var(--pf);border-radius:999px;min-height:40px;font-weight:500}
 html.portal .chip:hover{background:var(--soft2)}
 html.portal .chip small,html.portal .treffer small{color:var(--muted)}
-html.portal .treffer button{background:var(--soft);border:1px solid var(--line);color:#fff;border-radius:10px;font-weight:600}
+html.portal .treffer button{background:var(--soft);border:1px solid var(--line);color:var(--pf);border-radius:10px;font-weight:600}
 html.portal .treffer button:hover{background:var(--soft2)}
 html.portal .karte{background:var(--soft);border:1px solid var(--line);border-radius:14px;box-shadow:none}
 html.portal .zeile input[type=text],html.portal .zeile input:not([type]),html.portal .zeile select,html.portal .editor h4 input{background:var(--soft2)}
 html.portal .vorschau img{border-color:var(--line);border-radius:10px}
-html.portal .ok,html.portal .warn{border-radius:10px;color:#fff}
-html.portal .badge.neu{color:#fff}
+html.portal .ok,html.portal .warn{border-radius:10px;color:var(--pf)}
+html.portal .badge.neu{color:var(--pf)}
 html.portal .schritt{background:var(--soft);border-radius:14px}
 html.portal .editor h4{text-transform:none;letter-spacing:0;font-size:13px;font-weight:700}
 html.portal .editor h4 .mini{font-weight:400}

@@ -51,6 +51,8 @@ async function renderPdf(url, container) {
   try {
     const res = await fetch('/api/me');
     if (res.status === 401) { window.location.href = '/login.html'; return; }
+    const me = await res.json().catch(() => null);
+    if (me && me.theme && window.MFTheme && me.theme !== MFTheme.get()) MFTheme.set(me.theme);
   } catch (e) { /* offline – ggf. zwischengespeichertes Dokument trotzdem anzeigen */ }
 
   const params = new URLSearchParams(window.location.search);

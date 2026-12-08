@@ -157,7 +157,7 @@ test('Benutzername: kleingeschrieben; ungültig oder nicht eindeutig -> 403 ohne
 test('Mitarbeiter: Scan-Seite und Scanner-API erlaubt', async () => {
   const t = await setup();
   try {
-    for (const p of ['/scan', '/scan.js', '/style.css', '/amount.js', '/auth/me', '/api/scanner/uploads', '/api/scanner/jobs/42']) {
+    for (const p of ['/scan', '/scan.js', '/style.css', '/amount.js', '/theme.js', '/auth/me', '/api/scanner/uploads', '/api/scanner/jobs/42']) {
       assert.equal((await t.request({ path: '/buchhaltung' + p, user: 2 })).status, 200, p);
     }
     assert.equal((await t.request({ method: 'HEAD', path: '/buchhaltung/scan', user: 2 })).status, 200);
