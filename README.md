@@ -78,7 +78,8 @@ weiter (Reverse Proxy, `modules/buchhaltung/proxy.js`, eingebunden in `server.js
 Dabei setzt es das gemeinsame Token sowie den Portal-Benutzernamen (kleingeschrieben) und den Anzeigenamen; vom Browser
 mitgesendete `x-buchhaltung-*`-Kopfzeilen, Cookie, Origin, Referer und Authorization werden entfernt. Die Rolle bestimmt die App
 selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`).
-- **Admins:** Karte **Buchhaltung** (Startseite, **Programme**) oeffnet `/buchhaltung/`, alle Pfade sind erlaubt.
+- **Admins:** Karte **Buchhaltung** (Startseite, **Programme**) oeffnet `/buchhaltung/` (Monatsarbeit), Karte **Finanzen**
+  oeffnet `/buchhaltung/finanzen` (Auswertung). Beides ist dieselbe App mit zwei Eingaengen; alle Pfade sind erlaubt.
 - **Mitarbeiter:** Eintrag **Belege hochladen** auf der Startseite oeffnet `/buchhaltung/scan`. Erlaubt sind nur die Scan-Seite
   (`/scan`, `/scan.js`, `/style.css`, `/amount.js`, `/auth/me`) und alles unter `/api/scanner/`. Wer `/buchhaltung/` selbst
   oeffnet, wird zur Scan-Seite umgeleitet; alles andere wird mit 403 abgewiesen.
