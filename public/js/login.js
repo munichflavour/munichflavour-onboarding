@@ -20,11 +20,11 @@ document.getElementById('loginForm').addEventListener('submit', async e => {
       body: JSON.stringify({ username, password })
     });
     const data = await res.json();
+    // Noch offene Sitzung mit fälligem Passwortwechsel: direkt zur Seite zum Vergeben
+    if (data.mustChangePassword) { window.location.href = '/neues-passwort.html'; return; }
     if (!res.ok) throw new Error(data.error || 'Anmeldung fehlgeschlagen');
 
-    if (data.mustChangePassword) {
-      window.location.href = '/neues-passwort.html';
-    } else if (data.role === 'admin') {
+    if (data.role === 'admin') {
       window.location.href = '/admin.html';
     } else {
       window.location.href = '/employee.html';
