@@ -299,8 +299,11 @@ test('Programmkarten, Mitarbeiter-Eintrag und Service Worker', () => {
   assert.match(quick, /title: 'Belege scannen'[^}]*\/buchhaltung\/scan/);
   assert.doesNotMatch(quick, /Dokument hochladen/);
   const emp = fs.readFileSync(path.join(ROOT, 'public/employee.html'), 'utf8');
+  // Genau eine Kachel „Belege scannen“; dort wählt man Kamera oder Datei
+  assert.strictEqual((emp.match(/href="\/buchhaltung\/scan[^"]*"/g) || []).length, 1);
   assert.match(emp, /href="\/buchhaltung\/scan"/);
-  assert.match(emp, /Belege hochladen/);
+  assert.match(emp, /Belege scannen/);
+  assert.doesNotMatch(emp, /Belege hochladen/);
   const sw = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf8');
   assert.match(sw, /url\.pathname\.startsWith\('\/buchhaltung'\)\) return;/);
   assert.doesNotMatch(sw, /'mf-portal-static-v1'/);

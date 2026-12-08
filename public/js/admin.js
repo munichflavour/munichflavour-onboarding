@@ -129,7 +129,7 @@ function openPushMenu() {
 }
 
 const QUICK_ACTIONS = [
-  { icon: 'scan', title: 'Belege scannen', action: "location.href='/buchhaltung/scan#scannen'" },
+  { icon: 'scan', title: 'Belege scannen', action: "location.href='/buchhaltung/scan'" },
   { icon: 'megaphone', title: 'Ankündigung schreiben', action: 'startAnnouncement()' },
   { icon: 'userPlus', title: 'Mitarbeiter anlegen', action: 'openNewEmpModal()' },
 ];
