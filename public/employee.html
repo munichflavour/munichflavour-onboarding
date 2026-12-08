@@ -202,10 +202,10 @@
         <button class="search-clear" type="button" aria-label="Hinweis ausblenden" onclick="dismissPushHint()"><span class="ico" data-icon="x"></span></button>
       </div>
       <section class="block" aria-label="Schnellzugriff">
-        <div class="tiles">
+        <div class="tiles" id="quickTiles">
           <a class="tile" href="/buchhaltung/scan">
-            <span class="icon-badge"><span class="ico" data-icon="upload"></span></span>
-            <span><span class="tile-title">Belege hochladen</span><span class="tile-sub" style="display:block;">Quittung fotografieren</span></span>
+            <span class="icon-badge"><span class="ico" data-icon="scan"></span></span>
+            <span><span class="tile-title">Belege scannen</span><span class="tile-sub" style="display:block;">Mit der Kamera oder als Datei</span></span>
           </a>
           <button class="tile hidden" id="overtimeTile" type="button" aria-expanded="false" aria-controls="overtimePanel" onclick="toggleOvertime()">
             <span class="icon-badge"><span class="ico" data-icon="clock"></span></span>
@@ -216,6 +216,11 @@
             <div id="overtimeHistoryList"></div>
           </div>
         </div>
+      </section>
+
+      <section id="programsSection" class="block hidden" aria-labelledby="programsTitle">
+        <h2 class="block-title" id="programsTitle">Für dich freigeschaltete Programme</h2>
+        <div class="tiles" id="programTiles"></div>
       </section>
 
       <section id="codesSection" class="block hidden" aria-labelledby="codesTitle">

@@ -51,7 +51,7 @@ Der Server läuft danach auf **http://localhost:3000**
 
 Der Kartengenerator (`tools/cocktailkarte`, Python) laeuft als **eigener Dienst** und ist ins Portal eingebunden: Im
 Admin-Bereich oeffnet auf der **Startseite** unter **Programme** die Karte **Kartengenerator** die Seite `/karten/`. Mitarbeiter mit
-Freigabe (Admin: Mitarbeiter bearbeiten, Abschnitt **Programme freigeben**) sehen auf ihrer Startseite die Kachel **Karten erstellen**.
+Freigabe (Admin: Mitarbeiter bearbeiten, Abschnitt **Programme freigeben**) sehen auf ihrer Startseite im Bereich **Für dich freigeschaltete Programme** die Kachel **Kartengenerator**.
 Das Portal prueft Anmeldung und Freigabe und reicht die Anfrage an den Kartengenerator weiter (Reverse Proxy, `server.js`).
 Alle anderen werden abgewiesen. Der
 Kartengenerator selbst akzeptiert im Webbetrieb nur Anfragen mit dem gemeinsamen Token (`KARTEN_TOKEN`) und hat keine
@@ -84,7 +84,7 @@ selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`)
 - **Admins:** Karte **Buchhaltung** (Startseite, **Programme**) oeffnet `/buchhaltung/` (Monatsarbeit), Karte **Finanzen**
   oeffnet `/buchhaltung/finanzen` (Auswertung). Beides ist dieselbe App mit zwei Eingaengen; alle Pfade sind erlaubt.
   Die Schnellaktion **Belege scannen** oeffnet `/buchhaltung/scan`.
-- **Mitarbeiter:** Eintrag **Belege hochladen** auf der Startseite oeffnet `/buchhaltung/scan`. Erlaubt sind nur die Scan-Seite
+- **Mitarbeiter:** Kachel **Belege scannen** auf der Startseite oeffnet `/buchhaltung/scan` (dort Kamera oder Datei auswaehlen). Erlaubt sind nur die Scan-Seite
   (`/scan`, `/scan.js`, `/style.css`, `/amount.js`, `/auth/me`) und alles unter `/api/scanner/`. Wer `/buchhaltung/` selbst
   oeffnet, wird zur Scan-Seite umgeleitet; alles andere wird mit 403 abgewiesen.
 - Aendernde Anfragen (POST, PUT, PATCH, DELETE) muessen von der eigenen Seite kommen (Origin, auch hinter dem TLS-Proxy ueber

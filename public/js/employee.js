@@ -27,6 +27,7 @@ const ICON_PATHS = {
   video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
   audio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
+  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/>',
   upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
@@ -46,7 +47,7 @@ function applyIcons(root) {
 
 // Programme, die der Admin einzelnen Mitarbeitern freigeben kann (Schlüssel wie im Server).
 const PROGRAM_TILES = {
-  karten: { icon: 'menu', title: 'Karten erstellen', sub: 'Speisen- und Getränkekarten', href: '/karten/' },
+  karten: { icon: 'menu', title: 'Kartengenerator', sub: 'Speisen- und Getränkekarten', href: '/karten/' },
   catering: { icon: 'calc', title: 'Catering-Kalkulator', sub: 'Mengen und Einkaufslisten', href: '/catering/' },
 };
 
@@ -109,24 +110,39 @@ async function loadOvertime() {
   layoutTiles();
 }
 
-// Freigegebene Programme als zusätzliche Kacheln im Schnellzugriff.
+// Vom Admin freigegebene Programme stehen in einem eigenen Bereich "Für dich freigeschaltet".
 function renderProgramTiles(programs) {
-  const tiles = document.querySelector('.tiles');
-  tiles.querySelectorAll('.program-tile').forEach(t => t.remove());
-  programs.filter(k => PROGRAM_TILES[k]).forEach(k => {
+  const tiles = document.getElementById('programTiles');
+  const list = programs.filter(k => PROGRAM_TILES[k]);
+  tiles.innerHTML = list.map(k => {
     const p = PROGRAM_TILES[k];
-    tiles.insertAdjacentHTML('beforeend', `<a class="tile program-tile" href="${p.href}">
+    return `<a class="tile program-tile" href="${p.href}">
       <span class="icon-badge">${icon(p.icon)}</span>
       <span><span class="tile-title">${escHtml(p.title)}</span><span class="tile-sub" style="display:block;">${escHtml(p.sub)}</span></span>
-    </a>`);
-  });
+    </a>`;
+  }).join('');
+  document.getElementById('programsSection').classList.toggle('hidden', !list.length);
   layoutTiles();
 }
 // Bei ungerader Anzahl nimmt die letzte Kachel die ganze Breite, damit keine Lücke bleibt.
 function layoutTiles() {
-  const visible = [...document.querySelectorAll('.tiles .tile')].filter(t => !t.classList.contains('hidden'));
-  visible.forEach(t => t.classList.remove('wide'));
-  if (visible.length % 2 === 1) visible[visible.length - 1].classList.add('wide');
+  ['quickTiles', 'programTiles'].forEach(id => {
+    const visible = [...document.querySelectorAll(`#${id} .tile`)].filter(t => !t.classList.contains('hidden'));
+    visible.forEach(t => t.classList.remove('wide'));
+    if (visible.length % 2 === 1) visible[visible.length - 1].classList.add('wide');
+    if (id === 'quickTiles') placeOvertimePanel(visible);
+  });
+}
+// Der Verlauf steht direkt unter der Kachelreihe mit den Überstunden, egal wie viele Kacheln es gibt.
+function placeOvertimePanel(visible) {
+  const panel = document.getElementById('overtimePanel');
+  const idx = visible.indexOf(document.getElementById('overtimeTile'));
+  if (idx < 0) return;
+  // Zwei Kacheln pro Reihe; nur die letzte kann breit sein. Steht die Überstunden-Kachel links,
+  // endet ihre Reihe mit der Nachbarkachel rechts daneben.
+  const right = visible[idx + 1];
+  const rowEnd = idx % 2 === 0 && right && !right.classList.contains('wide') ? right : visible[idx];
+  rowEnd.after(panel);
 }
 function toggleOvertime() {
   const tile = document.getElementById('overtimeTile');
