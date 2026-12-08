@@ -68,6 +68,7 @@ async function init() {
 function updateView() {
   const atHome = !currentFolderId && !searchActive;
   document.getElementById('homeView').classList.toggle('hidden', !atHome);
+  document.getElementById('annTop').classList.toggle('hidden', !atHome);
   document.getElementById('browserView').classList.toggle('hidden', searchActive);
   document.getElementById('searchView').classList.toggle('hidden', !searchActive);
   document.getElementById('docsTitle').classList.toggle('hidden', !!currentFolderId);
@@ -88,17 +89,21 @@ async function loadOvertime() {
   document.getElementById('overtimeDate').textContent = `Überstunden, Stand ${formatDate(data.updated_at)}`;
   const history = data.history || [];
   // Verlauf nur anbieten, wenn es mehr als den aktuellen Stand zu sehen gibt.
+  const toggle = document.getElementById('overtimeToggle');
   if (history.length > 1) {
-    document.getElementById('overtimeHistoryList').innerHTML = history.map(h => `<div class="overtime-history-row">
-      <span>${formatDate(h.created_at)}${h.note ? ': ' + escHtml(h.note) : ''}</span>
-      <span>${formatHours(h.hours)}</span>
+    // Neuester Eintrag zuerst; er ist der aktuelle Stand.
+    document.getElementById('overtimeHistoryList').innerHTML = history.map((h, i) => `<div class="overtime-history-row${i === 0 ? ' current' : ''}">
+      <span><span>${formatDate(h.created_at)}</span>${h.note ? `<span class="oh-note">: ${escHtml(h.note)}</span>` : ''}</span>
+      <span class="oh-hours">${formatHours(h.hours)}</span>
     </div>`).join('');
     tile.dataset.history = '1';
-    tile.setAttribute('aria-label', 'Überstunden: Verlauf anzeigen');
+    tile.setAttribute('aria-expanded', 'false');
+    toggle.classList.remove('hidden');
   } else {
     tile.dataset.history = '';
     tile.style.cursor = 'default';
     tile.removeAttribute('aria-expanded');
+    toggle.classList.add('hidden');
   }
   tile.classList.remove('hidden');
   layoutTiles();
@@ -129,6 +134,7 @@ function toggleOvertime() {
   const panel = document.getElementById('overtimePanel');
   const open = panel.classList.toggle('hidden') === false;
   tile.setAttribute('aria-expanded', String(open));
+  document.getElementById('overtimeToggle').textContent = open ? 'Verlauf ausblenden' : 'Verlauf anzeigen';
 }
 
 // ===== CODES (Türen, WLAN, Schlösser) =====
@@ -364,9 +370,15 @@ function emptyState(iconName, text) {
 
 // ===== ANKÜNDIGUNGEN =====
 async function loadAnnouncements() {
-  const data = await apiFetch('/api/announcements');
-  if (!data) return;
+  let res;
+  try { res = await fetch('/api/announcements'); } catch (err) { return; }
+  if (res.status === 401) { window.location.href = '/login.html'; return; }
+  if (!res.ok) return;
+  const data = await res.json();
   allAnnouncements = data;
+  // Ohne Verbindung liefert die App den letzten Stand aus dem Zwischenspeicher. Das sagen wir
+  // dazu, damit eine inzwischen gelöschte Ankündigung nicht wie aktuell aussieht.
+  document.getElementById('annStale').classList.toggle('hidden', res.headers.get('X-MF-Cached') !== '1' || !data.length);
   renderAnnouncements();
 }
 

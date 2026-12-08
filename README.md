@@ -26,6 +26,9 @@ node seed.js
 node server.js
 ```
 
+`seed.js` legt Standardordner und die Willkommens-Ankündigung nur in einer leeren Datenbank an und merkt sich
+das (`settings.initial_content_seeded`). Was der Admin danach löscht, kommt auch bei einem erneuten Aufruf nicht wieder.
+
 Der Server läuft danach auf **http://localhost:3000**
 
 ## Zugangsdaten (nach Seed)

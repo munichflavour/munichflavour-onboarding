@@ -3,7 +3,7 @@
 // "cache-first" für einmal geöffnete Dokumente (view/download) – so bleiben Updates sofort
 // live, sobald online, während zuvor gesehene Inhalte offline verfügbar bleiben.
 
-const STATIC_CACHE = 'mf-portal-static-v12';
+const STATIC_CACHE = 'mf-portal-static-v13';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
@@ -43,12 +43,19 @@ self.addEventListener('activate', event => {
   );
 });
 
+// Antworten aus dem Zwischenspeicher bekommen eine Markierung, damit die Seite "alter Stand" anzeigen kann.
+function markCached(response) {
+  const headers = new Headers(response.headers);
+  headers.set('X-MF-Cached', '1');
+  return response.blob().then(body => new Response(body, { status: response.status, statusText: response.statusText, headers }));
+}
+
 function networkFirst(request, cacheName) {
   return caches.open(cacheName).then(cache =>
     fetch(request).then(response => {
       if (response && response.ok) cache.put(request, response.clone());
       return response;
-    }).catch(() => cache.match(request).then(cached => cached || Promise.reject(new Error('offline, kein Cache vorhanden'))))
+    }).catch(() => cache.match(request).then(cached => cached ? markCached(cached) : Promise.reject(new Error('offline, kein Cache vorhanden'))))
   );
 }
 

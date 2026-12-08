@@ -709,7 +709,10 @@ async function createAnnouncement() {
 }
 async function deleteAnnouncement(id) {
   if (!confirm('Ankündigung löschen?')) return;
-  await apiFetch(`/api/admin/announcements/${id}`, { method:'DELETE' });
+  const r = await apiFetch(`/api/admin/announcements/${id}`, { method:'DELETE' });
+  if (!r?.ok) {
+    alert('Löschen hat nicht geklappt. Bitte prüfe die Internetverbindung und versuch es noch einmal.');
+  }
   loadAnnouncementsAdmin();
 }
 

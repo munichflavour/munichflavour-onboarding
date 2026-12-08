@@ -82,8 +82,17 @@
     .tile-sub { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
     .tile-value { font-size: 22px; font-weight: 700; line-height: 1.1; }
     .tile.wide { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; }
-    .overtime-panel { margin-top: 10px; }
-    .overtime-history-row { padding: 10px 0; }
+    /* Verlauf klappt direkt unter der Überstunden-Kachel auf, über die ganze Breite */
+    .overtime-panel { grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 16px 8px; }
+    .overtime-panel-head { font-size: 13px; font-weight: 700; color: var(--text-secondary); padding: 10px 0 4px; }
+    .overtime-history-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .overtime-history-row:last-child { border-bottom: none; }
+    .overtime-history-row .oh-note { color: var(--text-secondary); }
+    .overtime-history-row .oh-hours { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .overtime-history-row.current .oh-hours::after { content: " aktuell"; font-weight: 600; font-size: 12px; color: var(--text-tertiary); }
+    .tile-toggle { font-size: 12px; font-weight: 600; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; margin-top: 4px; display: inline-block; }
+    .tile[aria-expanded="true"] { border-color: var(--white); }
+    .ann-stale { font-size: 12px; color: var(--text-tertiary); margin: -14px 0 20px; }
 
     /* Codes */
     .code-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 16px; }
@@ -164,6 +173,20 @@
   <main>
     <div id="offlineBanner" class="offline-banner hidden">Offline: Dokumente, die du schon geöffnet hast, kannst du weiter lesen.</div>
 
+    <!-- Ankündigungen ganz oben, damit sie sofort auffallen (nur auf der Startseite) -->
+    <div id="annTop">
+      <section id="mustSection" class="block hidden" aria-labelledby="mustTitle">
+        <h2 class="block-title" id="mustTitle">Bitte lesen und bestätigen</h2>
+        <div id="mustList"></div>
+      </section>
+
+      <section id="announcementsSection" class="block hidden" aria-labelledby="annTitle">
+        <h2 class="block-title"><span id="annTitle">Ankündigungen</span><button class="link hidden" id="announcementsMore" type="button" onclick="toggleAnnouncements()"></button></h2>
+        <div class="ann-list" id="announcementsList"></div>
+      </section>
+      <p id="annStale" class="ann-stale hidden">Ohne Verbindung: Ankündigungen vom letzten Laden. Sobald du wieder online bist, wird die Liste aktualisiert.</p>
+    </div>
+
     <div class="search-bar" role="search">
       <span class="ico" data-icon="search"></span>
       <input type="search" id="searchInput" placeholder="Rezept, Anleitung, Gerät suchen" aria-label="Dokumente und Ordner suchen" oninput="onSearch(this.value)" autocomplete="off" enterkeyhint="search">
@@ -178,11 +201,6 @@
         <button class="btn btn-primary btn-sm" type="button" onclick="enablePushFromHint()">Einschalten</button>
         <button class="search-clear" type="button" aria-label="Hinweis ausblenden" onclick="dismissPushHint()"><span class="ico" data-icon="x"></span></button>
       </div>
-      <section id="mustSection" class="block hidden" aria-labelledby="mustTitle">
-        <h2 class="block-title" id="mustTitle">Bitte lesen und bestätigen</h2>
-        <div id="mustList"></div>
-      </section>
-
       <section class="block" aria-label="Schnellzugriff">
         <div class="tiles">
           <a class="tile" href="/buchhaltung/scan">
@@ -191,11 +209,12 @@
           </a>
           <button class="tile hidden" id="overtimeTile" type="button" aria-expanded="false" aria-controls="overtimePanel" onclick="toggleOvertime()">
             <span class="icon-badge"><span class="ico" data-icon="clock"></span></span>
-            <span><span class="tile-value" id="overtimeValue">–</span><span class="tile-sub" style="display:block;" id="overtimeDate">Überstunden</span></span>
+            <span><span class="tile-value" id="overtimeValue">–</span><span class="tile-sub" style="display:block;" id="overtimeDate">Überstunden</span><span class="tile-toggle hidden" id="overtimeToggle">Verlauf anzeigen</span></span>
           </button>
-        </div>
-        <div id="overtimePanel" class="card overtime-panel hidden" style="padding:4px 16px;">
-          <div id="overtimeHistoryList"></div>
+          <div id="overtimePanel" class="overtime-panel hidden" role="region" aria-label="Verlauf deiner Überstunden">
+            <div class="overtime-panel-head">Verlauf</div>
+            <div id="overtimeHistoryList"></div>
+          </div>
         </div>
       </section>
 
@@ -209,10 +228,6 @@
         <div id="newList"></div>
       </section>
 
-      <section id="announcementsSection" class="block hidden" aria-labelledby="annTitle">
-        <h2 class="block-title"><span id="annTitle">Ankündigungen</span><button class="link hidden" id="announcementsMore" type="button" onclick="toggleAnnouncements()"></button></h2>
-        <div class="ann-list" id="announcementsList"></div>
-      </section>
     </div>
 
     <!-- Ablage -->
