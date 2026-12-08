@@ -20,6 +20,7 @@ const ICON_PATHS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
   file: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/>',
   fileText: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/>',
@@ -169,11 +170,29 @@ async function loadAccessCodes() {
         <div class="code-value" id="code-${i}" aria-live="polite">••••••</div>
       </div>
       <div class="code-actions">
-        <button class="btn btn-secondary btn-sm" type="button" onclick="toggleCode(${i}, this)">Zeigen</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-i="${i}" onclick="toggleCode(${i}, this)">Zeigen</button>
         <button class="btn btn-secondary btn-sm" type="button" onclick="copyCode(${i}, this)">Kopieren</button>
       </div>
     </div>`).join('');
+  setCodesOpen(false);
   section.classList.remove('hidden');
+}
+// Codes sind eingeklappt; die Zeile zeigt nur Anzahl und Namen. Beim Einklappen werden gezeigte Codes wieder verdeckt.
+function setCodesOpen(open) {
+  const btn = document.getElementById('codesToggle');
+  const n = accessCodes.length;
+  btn.setAttribute('aria-expanded', String(open));
+  btn.innerHTML = `<span class="icon-badge">${icon('key')}</span>
+    <span class="list-row-info">
+      <span class="list-row-title">${open ? 'Codes ausblenden' : (n === 1 ? '1 Code' : `${n} Codes`) + ' anzeigen'}</span>
+      <span class="list-row-sub">${escHtml(accessCodes.map(c => c.label).join(', '))}</span>
+    </span>
+    <span class="list-row-chevron">${icon('chevron', 16)}</span>`;
+  document.getElementById('accessCodesList').classList.toggle('hidden', !open);
+  if (!open) document.querySelectorAll('#accessCodesList [data-shown="1"]').forEach((b) => toggleCode(Number(b.dataset.i), b));
+}
+function toggleCodes() {
+  setCodesOpen(document.getElementById('codesToggle').getAttribute('aria-expanded') !== 'true');
 }
 function toggleCode(i, btn) {
   const el = document.getElementById(`code-${i}`);

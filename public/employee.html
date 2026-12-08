@@ -95,6 +95,11 @@
     .ann-stale { font-size: 12px; color: var(--text-tertiary); margin: -14px 0 20px; }
 
     /* Codes */
+    .codes-toggle { width: 100%; font: inherit; text-align: left; }
+    .codes-toggle .list-row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .codes-toggle .list-row-chevron svg { transition: transform 0.15s; }
+    .codes-toggle[aria-expanded="true"] { margin-bottom: 8px; }
+    .codes-toggle[aria-expanded="true"] .list-row-chevron svg { transform: rotate(90deg); }
     .code-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 16px; }
     .code-row { padding: 12px 0; border-bottom: 1px solid var(--border); }
     .code-row:first-child { padding-top: 12px; }
@@ -225,7 +230,8 @@
 
       <section id="codesSection" class="block hidden" aria-labelledby="codesTitle">
         <h2 class="block-title" id="codesTitle">Codes</h2>
-        <div class="code-list" id="accessCodesList"></div>
+        <button class="list-row codes-toggle" id="codesToggle" type="button" aria-expanded="false" aria-controls="accessCodesList" onclick="toggleCodes()"></button>
+        <div class="code-list hidden" id="accessCodesList"></div>
       </section>
 
       <section id="newSection" class="block hidden" aria-labelledby="newTitle">
