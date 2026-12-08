@@ -28,6 +28,10 @@ const ICON_PATHS = {
   layout: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 13h8M8 16h5"/>',
   chevronDown: '<path d="M6 9l6 6 6-6"/>',
   upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>',
+  userPlus: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M19 8v6M16 11h6"/>',
+  bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/>',
 };
 function icon(name, size) {
@@ -52,18 +56,104 @@ function renderPrograms() {
     </a>`).join('');
 }
 
+let currentTab = 'home';
 function showTab(tab) {
-  ['documents','employees','announcements','codes','programs'].forEach(t => {
+  currentTab = tab;
+  ['home','documents','employees','announcements','codes'].forEach(t => {
     document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
     document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
   });
+  if (tab === 'home') loadHome();
   if (tab === 'documents') loadDocuments();
   if (tab === 'employees') loadEmployees();
   if (tab === 'announcements') loadAnnouncementsAdmin();
   if (tab === 'codes') loadAccessCodes();
-  if (tab === 'programs') renderPrograms();
-  // Adresse merken, damit die Programme-Seite direkt erreichbar ist (z. B. "zurück" aus einem Programm)
-  history.replaceState(null, '', tab === 'programs' ? '#programme' : location.pathname + location.search);
+  // Alte Adresse #programme (z. B. "Zurück" aus einem Programm) landet auf der Startseite, dort stehen die Programme.
+  history.replaceState(null, '', location.pathname + location.search);
+  window.scrollTo(0, 0);
+}
+
+// ===== STARTSEITE =====
+// Oben nur, was gerade zu tun ist; darunter häufige Aktionen, die Programme und das Neueste.
+let homeData = { announcements: [], employees: [] };
+const NEVER_LOGGED_IN_HINT_DAYS = 3;   // frisch angelegte Mitarbeiter nicht sofort als Problem melden
+const INACTIVE_DAYS = 60;
+
+async function loadHome() {
+  renderPrograms();
+  renderQuickActions();
+  const [ann, emps] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadDocuments()]);
+  homeData = { announcements: ann?.ok ? ann.data : [], employees: emps?.ok ? emps.data : [] };
+  renderAttention();
+}
+
+function namesText(names, max = 3) {
+  if (names.length <= max) return names.join(', ');
+  return `${names.slice(0, max).join(', ')} und ${names.length - max} weitere`;
+}
+const daysSince = str => (Date.now() - Date.parse(str + 'Z')) / 86400000;
+
+function renderAttention() {
+  const el = document.getElementById('attentionList');
+  if (!el) return;
+  const items = [];
+  if (!pushEnabled) items.push({ icon: 'bellOff', title: 'Benachrichtigungen an Mitarbeiter sind pausiert',
+    sub: 'Neue Dokumente und Ankündigungen kommen gerade nicht als Mitteilung an.', action: 'openPushMenu()' });
+  homeData.announcements.filter(a => a.requires_confirmation && a.missing && a.missing.length).forEach(a => items.push({
+    icon: 'megaphone', title: `„${a.title}“: ${a.missing.length} ${a.missing.length === 1 ? 'hat' : 'haben'} noch nicht bestätigt`,
+    sub: namesText(a.missing), action: "showTab('announcements')" }));
+  const emps = homeData.employees;
+  const never = emps.filter(e => !e.last_login_at && daysSince(e.created_at) >= NEVER_LOGGED_IN_HINT_DAYS).map(e => e.full_name);
+  if (never.length) items.push({ icon: 'users', title: `${never.length} ${never.length === 1 ? 'Mitarbeiter hat' : 'Mitarbeiter haben'} sich noch nie angemeldet`,
+    sub: `${namesText(never)}. Zugangsdaten prüfen oder neu schicken.`, action: "showTab('employees')" });
+  const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
+  if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
+    sub: namesText(inactive), action: "showTab('employees')" });
+  if (!emps.length) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
+    sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
+
+  el.innerHTML = items.length
+    ? items.map(it => `<button type="button" class="att-item" onclick="${it.action}">
+        <span class="prog-icon">${icon(it.icon, 20)}</span>
+        <span style="flex:1;min-width:0;"><span class="att-title" style="display:block;">${escHtml(it.title)}</span><span class="att-sub" style="display:block;">${escHtml(it.sub)}</span></span>
+        <span class="prog-arrow">›</span></button>`).join('')
+    : `<div class="att-done"><span class="prog-icon">${icon('check', 20)}</span>Alles erledigt. Gerade ist nichts offen.</div>`;
+}
+
+function openPushMenu() {
+  window.scrollTo(0, 0);
+  const panel = document.getElementById('pushPanel');
+  if (panel.classList.contains('hidden')) togglePushPanel();
+}
+
+const QUICK_ACTIONS = [
+  { icon: 'filePlus', title: 'Dokument hochladen', action: 'openUploadModal(null)' },
+  { icon: 'megaphone', title: 'Ankündigung schreiben', action: 'startAnnouncement()' },
+  { icon: 'userPlus', title: 'Mitarbeiter anlegen', action: 'openNewEmpModal()' },
+];
+function renderQuickActions() {
+  document.getElementById('quickActions').innerHTML = QUICK_ACTIONS.map(q =>
+    `<button type="button" class="quick-btn" onclick="${q.action}">${icon(q.icon, 22)}<span>${escHtml(q.title)}</span></button>`).join('');
+}
+function startAnnouncement() {
+  showTab('announcements');
+  document.getElementById('annTitle').focus();
+}
+
+function renderRecentDocs() {
+  const el = document.getElementById('recentDocs');
+  if (!el) return;
+  const docs = docData.documents.slice(0, 3);   // vom Server schon nach Datum sortiert, neueste zuerst
+  if (!docs.length) {
+    el.innerHTML = '<div class="att-done">Noch keine Dokumente hochgeladen.</div>';
+    return;
+  }
+  const folderName = id => (docData.folders.find(f => f.id === id) || {}).name || 'Oberste Ebene';
+  el.innerHTML = docs.map(d => `<a class="recent-row" href="/view.html?id=${d.id}&name=${encodeURIComponent(d.original_name)}">
+      <span class="prog-icon" style="width:36px;height:36px;">${icon('file', 18)}</span>
+      <span class="recent-info"><span class="recent-name" style="display:block;">${escHtml(d.original_name)}</span>
+      <span class="recent-meta" style="display:block;">${escHtml(folderName(d.folder_id))}, ${new Date(d.uploaded_at + 'Z').toLocaleDateString('de-DE')}</span></span>
+      <span class="prog-arrow">›</span></a>`).join('');
 }
 
 // Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
@@ -124,6 +214,7 @@ async function loadPushSetting() {
   const r = await apiFetch('/api/admin/settings');
   if (!r?.ok) return;
   pushEnabled = !!r.data.pushEnabled;
+  renderAttention();
   document.getElementById('pushToggleInput').checked = pushEnabled;
   document.getElementById('pushToggleStatus').textContent = pushStatusText(pushEnabled);
   renderPushMenuBtn();
@@ -134,6 +225,7 @@ async function togglePushSetting(enabled) {
   const r = await apiFetch('/api/admin/settings', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ pushEnabled: enabled }) });
   if (!r?.ok) { statusEl.textContent = 'Fehler beim Speichern. Bitte erneut versuchen.'; loadPushSetting(); return; }
   pushEnabled = enabled;
+  renderAttention();
   statusEl.textContent = pushStatusText(enabled);
   renderPushMenuBtn();
 }
@@ -234,7 +326,7 @@ async function createEmployee() {
   const r = await apiFetch('/api/admin/employees', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
   if (!r) return;
   if (!r.ok) { errEl.textContent=r.data.error||'Fehler'; errEl.classList.remove('hidden'); return; }
-  closeNewEmpModal(); loadEmployees();
+  closeNewEmpModal(); if (currentTab === 'home') loadHome(); else loadEmployees();
 }
 
 function openEditEmpModal(id, name) {
@@ -303,6 +395,7 @@ async function loadDocuments() {
   if (!r) return;
   docData = r.data;
   renderDocTree();
+  renderRecentDocs();
 }
 
 function renderDocTree() {
@@ -713,5 +806,5 @@ function escHtml(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</
   initOfflineBanner();
   renderPushMenuBtn();
   loadPushSetting();
-  if (location.hash === '#programme') showTab('programs'); else loadDocuments();
+  showTab('home');
 })();
