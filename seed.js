@@ -3,8 +3,9 @@ const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
 
-const dbDir = path.join(__dirname, 'db');
-if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir);
+// Gleicher Datenordner wie server.js (PORTAL_DATA_DIR nur für Tests)
+const dbDir = process.env.PORTAL_DATA_DIR || path.join(__dirname, 'db');
+if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
 
 const db = new Database(path.join(dbDir, 'onboarding.db'));
 
@@ -54,28 +55,35 @@ db.exec(`
   );
 `);
 
+// Leere Datenbank = allererstes Einrichten. Nur dann kommen Beispielinhalte dazu.
+const freshDatabase = db.prepare('SELECT COUNT(*) as cnt FROM users').get().cnt === 0;
+
 // Admin account
 const adminHash = bcrypt.hashSync('admin123', 10);
 db.prepare(`INSERT OR IGNORE INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, 'admin')`).run('admin', adminHash, 'Administrator');
 
-// Seed default folders only if none exist yet
-const folderCount = db.prepare('SELECT COUNT(*) as cnt FROM document_folders').get().cnt;
-if (folderCount === 0) {
-  const folders = ['Anleitungen', 'Datenblätter', 'Rezepte', 'Sicherheit'];
-  const insert = db.prepare('INSERT OR IGNORE INTO document_folders (name, parent_id) VALUES (?, NULL)');
-  folders.forEach(name => insert.run(name));
-  console.log(`✓ Ordner angelegt: ${folders.join(', ')}`);
+// Standardordner und Willkommens-Ankündigung gibt es nur beim allerersten Einrichten.
+// Ein Merker in settings verhindert, dass etwas, das der Admin gelöscht hat, bei einem
+// erneuten Aufruf von seed.js wieder auftaucht.
+const alreadySeeded = db.prepare("SELECT value FROM settings WHERE key = 'initial_content_seeded'").get();
+if (!alreadySeeded && freshDatabase) {
+  const folderCount = db.prepare('SELECT COUNT(*) as cnt FROM document_folders').get().cnt;
+  if (folderCount === 0) {
+    const folders = ['Anleitungen', 'Datenblätter', 'Rezepte', 'Sicherheit'];
+    const insert = db.prepare('INSERT OR IGNORE INTO document_folders (name, parent_id) VALUES (?, NULL)');
+    folders.forEach(name => insert.run(name));
+    console.log(`✓ Ordner angelegt: ${folders.join(', ')}`);
+  }
+  const announcementCount = db.prepare('SELECT COUNT(*) as cnt FROM announcements').get().cnt;
+  if (announcementCount === 0) {
+    db.prepare('INSERT INTO announcements (title, body) VALUES (?, ?)').run(
+      'Willkommen im Mitarbeiterportal',
+      'Hier findet ihr ab jetzt Rezepte, Anleitungen und wichtige Infos zum Nachlesen.'
+    );
+    console.log('✓ Willkommens-Ankündigung angelegt');
+  }
 }
-
-// Seed a welcome announcement only if none exist yet
-const announcementCount = db.prepare('SELECT COUNT(*) as cnt FROM announcements').get().cnt;
-if (announcementCount === 0) {
-  db.prepare('INSERT INTO announcements (title, body) VALUES (?, ?)').run(
-    'Willkommen im Mitarbeiterportal',
-    'Hier findet ihr ab jetzt Rezepte, Anleitungen und wichtige Infos zum Nachlesen.'
-  );
-  console.log('✓ Willkommens-Ankündigung angelegt');
-}
+if (!alreadySeeded) db.prepare("INSERT INTO settings (key, value) VALUES ('initial_content_seeded', datetime('now'))").run();
 
 console.log('✓ Admin-Account: admin / admin123');
 console.log('Seed abgeschlossen.');
