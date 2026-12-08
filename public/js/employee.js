@@ -15,6 +15,7 @@ let newExpanded = false, announcementsExpanded = false;
 
 // ===== ICONS (gleiche Strichstärke wie im Admin-Bereich) =====
 const ICON_PATHS = {
+  clip: '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
@@ -409,6 +410,7 @@ function renderAnnouncements() {
     <div class="must-kicker">${formatDate(a.created_at)}</div>
     <div class="must-title">${escHtml(a.title)}</div>
     ${a.body ? `<div class="must-body">${escHtml(a.body)}</div>` : ''}
+    ${attachmentLinks(a.attachments)}
     <button class="btn btn-primary btn-full" type="button" onclick="confirmAnnouncement(${a.id}, this)">Gelesen und verstanden</button>
   </div>`).join('');
 
@@ -418,11 +420,20 @@ function renderAnnouncements() {
   document.getElementById('announcementsList').innerHTML = visible.map(a => `<div class="ann">
     <div class="ann-title">${escHtml(a.title)}</div>
     ${a.body ? `<div class="ann-body">${escHtml(a.body)}</div>` : ''}
+    ${attachmentLinks(a.attachments)}
     <div class="ann-date">${formatDate(a.created_at)}${a.requires_confirmation ? ', von dir bestätigt' : ''}</div>
   </div>`).join('');
   const more = document.getElementById('announcementsMore');
   more.classList.toggle('hidden', rest.length <= ANN_LIST_LIMIT);
   more.textContent = announcementsExpanded ? 'Weniger' : `Alle ${rest.length} anzeigen`;
+}
+// Anhänge einer Ankündigung als antippbare Kacheln. Hochgeladene Dateien über view.html?att=, Dokumente über view.html?id=.
+function attachmentLinks(list) {
+  if (!list || !list.length) return '';
+  return `<div class="att-list">${list.map(a => {
+    const href = `/view.html?${a.kind === 'upload' ? 'att' : 'id'}=${a.id}&name=${encodeURIComponent(a.name)}`;
+    return `<a class="att" href="${href}" title="${escHtml(a.name)}">${icon('clip', 16)}<span>${escHtml(a.name)}</span></a>`;
+  }).join('')}</div>`;
 }
 function toggleAnnouncements() { announcementsExpanded = !announcementsExpanded; renderAnnouncements(); }
 

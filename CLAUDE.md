@@ -38,6 +38,9 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): ganz oben
   Pflicht-Ankündigungen und Ankündigungen, dann Suche, Kacheln (Belege scannen, Überstunden
   mit aufklappbarem Verlauf), Bereich „Für dich freigeschaltete Programme“ (z. B. Kartengenerator), Codes, Neues, Ablage.
+- Ankündigungen können Anhänge haben (Tabelle `announcement_attachments`): hochgeladene Dateien in
+  `db/uploads/announcements` (werden mit der Ankündigung gelöscht, öffnen über `view.html?att=ID`) oder
+  Verweise auf vorhandene Dokumente (`view.html?id=ID`, fallen weg, wenn das Dokument gelöscht wird).
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.

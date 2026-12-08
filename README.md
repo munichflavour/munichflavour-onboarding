@@ -139,6 +139,10 @@ Ohne `RENTMAN_API` laeuft der Kalkulator weiter, zeigt aber nur einen Hinweis un
 **Tests:** `npm test` (Portal: Sitzungen, Passwörter, Dokumente, Admin-Funktionen; Kalkulator: Rechenlogik, Rechte, Versionierung, Konflikte, PDF). Ausnahme: Der Abgleich mit echten Rentman-Daten ist
 nicht automatisiert, er wurde manuell geprueft.
 
+## Ankündigungen mit Anhängen
+
+Beim Schreiben einer Ankündigung lassen sich Dateien hochladen (bis 10 Stück, je 50 MB) und vorhandene Dokumente aus dem Portal auswählen. Mitarbeiter sehen die Anhänge als Kacheln unter dem Text und öffnen sie in der Dokumentansicht, auch offline, wenn sie einmal geöffnet wurden. Hochgeladene Anhänge gehören nur zur Ankündigung und werden mit ihr gelöscht; verlinkte Dokumente bleiben unter Dokumente.
+
 ## Mitarbeiter-Anleitung
 
 Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF). Beim Start legt das Portal das PDF als „Mitarbeiterportal Anleitung.pdf“ unter Dokumente, „Anleitungen“ ab (`modules/anleitung.js`). Ändert sich das PDF, ersetzt der nächste Start die Datei im Portal, setzt das Datum neu (Markierung „Neu“) und schickt allen Mitarbeitern eine Push-Mitteilung. Löscht ein Admin die Anleitung im Portal, kommt sie erst mit der nächsten Fassung wieder.

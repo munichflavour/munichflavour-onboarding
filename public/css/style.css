@@ -954,3 +954,17 @@ header .logout-btn .logout-ico { display: none; }
   header .logout-btn .logout-ico { display: block; }
   header .logout-btn .logout-text { display: none; }
 }
+
+/* Anhänge an Ankündigungen */
+.att-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.att { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 40px; padding: 8px 12px;
+  border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text); font-size: 14px; text-decoration: none; }
+a.att:hover { border-color: var(--border-strong); }
+.att > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att svg { flex-shrink: 0; }
+.att-remove { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -6px -8px -6px 0;
+  background: none; border: 0; color: var(--text-secondary); cursor: pointer; border-radius: 8px; }
+.att-remove:hover { color: var(--text); background: var(--hover); }
+.att-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.att-pick > * { flex: 1 1 200px; }
