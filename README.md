@@ -145,7 +145,7 @@ Beim Schreiben einer Ankündigung lassen sich Dateien hochladen (bis 10 Stück, 
 
 ## Mitarbeiter-Anleitung
 
-Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF). Beim Start legt das Portal das PDF als „Mitarbeiterportal Anleitung.pdf“ unter Dokumente, „Anleitungen“ ab (`modules/anleitung.js`). Ändert sich das PDF, ersetzt der nächste Start die Datei im Portal, setzt das Datum neu (Markierung „Neu“) und schickt allen Mitarbeitern eine Push-Mitteilung. Löscht ein Admin die Anleitung im Portal, kommt sie erst mit der nächsten Fassung wieder.
+Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF). Beim Start legt das Portal das PDF als „Mitarbeiterportal Anleitung.pdf“ unter Dokumente, „Anleitungen“ ab (`modules/anleitung.js`). Ändert sich das PDF, ersetzt der nächste Start die Datei im Portal, setzt das Datum neu (Markierung „Neu“), ohne Push-Mitteilung. Nur das erste Ablegen meldet sich per Push. Löscht ein Admin die Anleitung im Portal, kommt sie erst mit der nächsten Fassung wieder.
 
 ## Funktionen
 

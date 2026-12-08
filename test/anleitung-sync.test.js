@@ -35,7 +35,7 @@ test('Erster Start legt die Anleitung unter Anleitungen ab und meldet sie', asyn
   assert.match(s.sent[0][0], /Anleitung/);
 });
 
-test('Gleiche Datei: nichts passiert. Geänderte Datei: ersetzt, alte Datei weg, eine Meldung', async () => {
+test('Gleiche Datei: nichts passiert. Geänderte Datei: ersetzt, alte Datei weg, keine Meldung', async () => {
   const s = setup();
   fs.writeFileSync(s.src, '%PDF-1.4 eins');
   await s.run();
@@ -52,7 +52,7 @@ test('Gleiche Datei: nichts passiert. Geänderte Datei: ersetzt, alte Datei weg,
   assert.ok(!fs.existsSync(path.join(s.uploadsDir, first.stored_name)));
   assert.equal(fs.readFileSync(path.join(s.uploadsDir, docs[0].stored_name), 'utf8'), '%PDF-1.4 zwei');
   assert.notEqual(docs[0].uploaded_at, '2020-01-01 00:00:00');
-  assert.equal(s.sent.length, 2);
+  assert.equal(s.sent.length, 1, 'neue Fassung ohne Push-Mitteilung');
 });
 
 test('Ordner Anleitungen fehlt: wird angelegt. Vom Admin gelöscht: kommt erst mit einer neuen Fassung wieder', async () => {

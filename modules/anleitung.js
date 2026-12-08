@@ -1,6 +1,6 @@
 // Legt die Mitarbeiter-Anleitung aus dem Repository („Anleitung Mitarbeiter/…pdf“) beim Start im Portal unter
 // Dokumente, „Anleitungen“ ab. Neue Fassung (anderer Inhalt): gleiche Datei im Portal ersetzen, Datum neu,
-// eine Push-Mitteilung. Hat ein Admin die Anleitung gelöscht, kommt sie erst mit der nächsten Fassung wieder.
+// ohne Push-Mitteilung (nur das erste Ablegen meldet sich). Hat ein Admin die Anleitung gelöscht, kommt sie erst mit der nächsten Fassung wieder.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -44,11 +44,14 @@ async function syncAnleitung({ db, uploadsDir, src, send = async () => {} }) {
     result = 'neu';
   }
   setSetting(db, 'anleitung_sha', sha);
-  try {
-    await send(result === 'neu' ? '📄 Neue Anleitung' : '📄 Anleitung aktualisiert',
-      `„${DOC_NAME}“ liegt unter Dokumente, ${FOLDER}.`);
-  } catch (err) {
-    console.error('Push zur Anleitung fehlgeschlagen:', err.message);
+  // Nur beim ersten Ablegen eine Push-Mitteilung. Neue Fassungen kommen still (Markierung „Neu“ im Portal);
+  // wichtige Änderungen kündigt der Inhaber selbst an.
+  if (result === 'neu') {
+    try {
+      await send('📄 Neue Anleitung', `„${DOC_NAME}“ liegt unter Dokumente, ${FOLDER}.`);
+    } catch (err) {
+      console.error('Push zur Anleitung fehlgeschlagen:', err.message);
+    }
   }
   return result;
 }
