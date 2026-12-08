@@ -112,3 +112,40 @@ test('Einladungslink: Seite lädt theme.js und ist ohne Anmeldung erreichbar', a
   assert.equal(page.status, 200);
   assert.match(page.text, /<script src="\/js\/theme\.js"><\/script>\s*<link rel="stylesheet" href="\/css\/style\.css">/);
 });
+
+test('Pflichtwechsel: markierter Mitarbeiter kommt nur an Konto-Funktionen, bis er ein neues Passwort vergibt', async () => {
+  const id = P.addUser('paul', 'paul1999', 'employee', 'Paul');
+  P.db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(id);
+  const paul = P.client();
+  const login = await paul.login('paul', 'paul1999');
+  assert.equal(login.status, 200);
+  assert.equal(login.json.mustChangePassword, true);
+  assert.equal((await paul.call('GET', '/api/me')).json.mustChangePassword, true);
+  const blocked = await paul.call('GET', '/api/documents');
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.json.mustChangePassword, true);
+  assert.equal((await paul.call('GET', '/buchhaltung/scan')).status, 302);
+
+  assert.equal((await paul.call('PUT', '/api/me/password', { current: 'paul1999', password: 'paul1999' })).status, 400);
+  assert.equal((await paul.call('PUT', '/api/me/password', { current: 'paul1999', password: 'PaulNeu12345' })).status, 200);
+  assert.equal((await paul.call('GET', '/api/me')).json.mustChangePassword, false);
+  assert.equal((await paul.call('GET', '/api/documents')).status, 200);
+  const again = await P.client().login('paul', 'PaulNeu12345');
+  assert.equal(again.json.mustChangePassword, false);
+});
+
+test('Pflichtwechsel per Link erledigt: Einladung oder Zurücksetzen hebt die Markierung auf', async () => {
+  const id = P.addUser('rita', 'rita1990', 'employee', 'Rita');
+  P.db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(id);
+  const reset = await admin.call('POST', `/api/admin/employees/${id}/reset`);
+  const rita = P.client();
+  assert.equal((await rita.call('POST', '/api/invite/accept', { token: reset.json.invite.token, password: 'RitaNeu123456' })).status, 200);
+  assert.equal((await rita.call('GET', '/api/me')).json.mustChangePassword, false);
+  assert.equal((await rita.call('GET', '/api/documents')).status, 200);
+});
+
+test('Pflichtwechsel-Seite lädt theme.js im Kopf', async () => {
+  const page = await P.client().call('GET', '/neues-passwort.html');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /<script src="\/js\/theme\.js"><\/script>\s*<link rel="stylesheet" href="\/css\/style\.css">/);
+});

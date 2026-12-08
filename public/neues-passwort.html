@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Neues Passwort – Munich Flavour Mitarbeiterportal</title>
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/logo.jpg">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <div class="logo-wrap">
+      <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    </div>
+    <h2>Neues Passwort vergeben</h2>
+    <p class="login-sub">Wir haben die Anmeldung sicherer gemacht. Bitte vergib einmalig ein eigenes Passwort, danach geht es wie gewohnt weiter.</p>
+
+    <div id="error" class="alert alert-error hidden" role="alert"></div>
+
+    <form id="pwForm" novalidate>
+      <div class="form-group">
+        <label for="current">Bisheriges Passwort</label>
+        <input type="password" id="current" autocomplete="current-password" required>
+      </div>
+      <div class="form-group">
+        <label for="password">Neues Passwort (mindestens 10 Zeichen)</label>
+        <input type="password" id="password" autocomplete="new-password" minlength="10" required>
+      </div>
+      <div class="form-group">
+        <label for="repeat">Neues Passwort wiederholen</label>
+        <input type="password" id="repeat" autocomplete="new-password" minlength="10" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full" id="submitBtn">Passwort speichern</button>
+    </form>
+    <button type="button" class="btn btn-secondary btn-full" style="margin-top:12px;" id="logoutBtn">Abmelden</button>
+  </div>
+
+  <script src="/js/neues-passwort.js"></script>
+</body>
+</html>

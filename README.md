@@ -153,6 +153,7 @@ nicht automatisiert, er wurde manuell geprueft.
 - Mitarbeiter anlegen, bearbeiten (Name, Programme), löschen. Beim Anlegen entsteht ein **Einladungslink** (`/passwort.html#<token>`, 7 Tage gültig, nur einmal nutzbar), mit dem der Mitarbeiter sein Passwort selbst vergibt und gleich angemeldet ist. Der Admin kennt Passwörter nie.
 - **Passwort zurücksetzen** (Mitarbeiter bearbeiten): Das bisherige Passwort gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link. Ein neuer Link macht den vorherigen ungültig. Gespeichert wird nur der SHA-256 des Tokens (Tabelle `invites`, Spalte `users.password_set`).
 - Mitarbeiter ändern ihr Passwort selbst über das Menü oben rechts (Darstellung, "Passwort ändern").
+- **Einmaliger Pflichtwechsel:** Alle Mitarbeiter, die es beim Einführen der Einladungslinks schon gab (`users.must_change_password`), müssen beim nächsten Login ein eigenes Passwort vergeben (`/neues-passwort.html`). Bis dahin sind nur `/api/me`, `/api/me/password`, `/api/me/theme` und Abmelden erreichbar; Programme leiten auf die Seite um. Neue Konten sind nicht betroffen.
 - Überstunden-Stand je Mitarbeiter pflegen (einfacher Saldo, kein Buchungsverlauf – wie bisher in Excel)
 
 ### Darstellung (Hell und Dunkel)

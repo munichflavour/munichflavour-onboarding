@@ -53,6 +53,7 @@ const PROGRAM_TILES = {
 async function init() {
   applyIcons();
   const me = await apiFetch('/api/me');
+  if (me && me.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (me) document.getElementById('headerSub').textContent = me.full_name;
   if (me && window.MFThemeMenu) MFThemeMenu.sync(me.theme);
   renderProgramTiles(me ? me.programs || [] : []);

@@ -287,6 +287,7 @@ function employeeLoginStatus(emp) {
   const day = d => new Date(d.replace(' ', 'T') + 'Z').toLocaleDateString('de-DE');
   if (emp.invite_expires_at) return `Einladung offen bis ${day(emp.invite_expires_at)}`;
   if (!emp.password_set) return '<span style="color:var(--danger-text)">Link abgelaufen, bitte Passwort zurücksetzen</span>';
+  if (emp.must_change_password) return 'Vergibt beim nächsten Login ein neues Passwort';
   return emp.last_login_at ? 'Zuletzt angemeldet: ' + day(emp.last_login_at) : 'Noch nie angemeldet';
 }
 

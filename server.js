@@ -126,6 +126,13 @@ ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0')
 ensureColumn('users', 'theme', "theme TEXT NOT NULL DEFAULT 'dark'");
 // 0 = noch kein eigenes Passwort (neu angelegt oder vom Admin zurückgesetzt, Anmeldung nur über den Einladungslink).
 ensureColumn('users', 'password_set', 'password_set INTEGER NOT NULL DEFAULT 1');
+// Einmaliger Pflichtwechsel: Mitarbeiter, die es beim Einführen dieser Spalte schon gab, hatten Passwörter nach
+// einem bekannten Schema und müssen beim nächsten Login ein eigenes vergeben. Spätere Konten sind nicht betroffen.
+{
+  const hadColumn = db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'must_change_password');
+  ensureColumn('users', 'must_change_password', 'must_change_password INTEGER NOT NULL DEFAULT 0');
+  if (!hadColumn) db.prepare("UPDATE users SET must_change_password = 1 WHERE role = 'employee' AND password_set = 1").run();
+}
 // Einladungslinks: einmal nutzbar, 7 Tage gültig. Gespeichert wird nur der SHA-256 des Tokens.
 db.exec(`CREATE TABLE IF NOT EXISTS invites (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -246,7 +253,10 @@ const sessionMiddleware = session({
 // Jede Sitzung wird bei jeder Anfrage gegen die Datenbank geprüft: Ein gelöschter Benutzer oder ein
 // geändertes Passwort beendet bestehende Sitzungen sofort (nicht erst nach 7 Tagen). Die Rolle kommt
 // immer aus der Datenbank, nicht aus dem Stand beim Anmelden.
-const findSessionUser = db.prepare('SELECT role, auth_version FROM users WHERE id = ?');
+const findSessionUser = db.prepare('SELECT role, auth_version, must_change_password FROM users WHERE id = ?');
+// Solange ein neues Passwort fällig ist, bleiben nur die Konto-Funktionen erreichbar.
+const MUST_CHANGE_ALLOWED = new Set(['/api/me', '/api/me/password', '/api/me/theme', '/api/logout']);
+const MUST_CHANGE_PAGE = '/neues-passwort.html';
 function checkSessionUser(req, res, next) {
   if (!req.session || !req.session.userId) return next();
   const user = findSessionUser.get(req.session.userId);
@@ -256,6 +266,15 @@ function checkSessionUser(req, res, next) {
     return next();
   }
   req.session.role = user.role;
+  if (user.must_change_password) {
+    const p = req.originalUrl.split('?')[0];
+    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering)(\/|$)/.test(p);
+    if (guarded && !MUST_CHANGE_ALLOWED.has(p) && !p.startsWith('/api/invite/')) {
+      // Seitenaufrufe (nicht die APIs der Programme) landen auf der Seite zum Passwort ändern.
+      if (req.method === 'GET' && !p.includes('/api/')) return res.redirect(MUST_CHANGE_PAGE);
+      return res.status(403).json({ error: 'Bitte vergib zuerst ein neues Passwort.', mustChangePassword: true });
+    }
+  }
   next();
 }
 
@@ -460,13 +479,14 @@ app.post('/api/login', loginRateLimit, (req, res) => {
     // Merkt, ob noch das Startpasswort aus seed.js gilt; die Oberfläche bittet dann um ein neues.
     req.session.weakPassword = password === 'admin123';
     db.prepare('UPDATE users SET last_login_at = datetime(\'now\') WHERE id = ?').run(user.id);
-    res.json({ role: user.role, fullName: user.full_name });
+    res.json({ role: user.role, fullName: user.full_name, mustChangePassword: !!user.must_change_password });
   });
 });
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 app.get('/api/me', requireAuth, (req, res) => {
-  const me = db.prepare('SELECT id, username, full_name, role, theme FROM users WHERE id = ?').get(req.session.userId);
-  res.json({ ...me, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword,
+  const me = db.prepare('SELECT id, username, full_name, role, theme, must_change_password FROM users WHERE id = ?').get(req.session.userId);
+  const { must_change_password: mustChange, ...rest } = me || {};
+  res.json({ ...rest, mustChangePassword: !!mustChange, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword,
     programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId) });
 });
 // Eigene Darstellung. Der Browser legt sie zusätzlich ins Cookie mf_theme (public/js/theme.js), das alle
@@ -490,7 +510,7 @@ app.put('/api/me/password', requireAuth, (req, res) => {
     return res.status(400).json({ error: `Das neue Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
   }
   if (password === current) return res.status(400).json({ error: 'Das neue Passwort muss sich vom bisherigen unterscheiden.' });
-  db.prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?').run(bcrypt.hashSync(password, 10), user.id);
+  db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, auth_version = auth_version + 1 WHERE id = ?').run(bcrypt.hashSync(password, 10), user.id);
   req.session.authVersion = db.prepare('SELECT auth_version FROM users WHERE id = ?').get(user.id).auth_version;
   req.session.weakPassword = false;
   res.json({ ok: true });
@@ -499,13 +519,13 @@ app.put('/api/me/password', requireAuth, (req, res) => {
 // ===== ADMIN: EMPLOYEES =====
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
   const rows = db.prepare(`
-    SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, u.password_set,
+    SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, u.password_set, u.must_change_password,
       ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
       (SELECT MAX(i.expires_at) FROM invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > datetime('now')) AS invite_expires_at
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role = 'employee' ORDER BY u.full_name ASC
   `).all();
-  res.json(rows.map(u => ({ ...u, password_set: !!u.password_set, programs: programsOf(u.id) })));
+  res.json(rows.map(u => ({ ...u, password_set: !!u.password_set, must_change_password: !!u.must_change_password, programs: programsOf(u.id) })));
 });
 // Programm-Freigaben eines Mitarbeiters setzen (ersetzt die bisherigen vollständig).
 app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
@@ -589,7 +609,7 @@ app.post('/api/invite/accept', (req, res) => {
   const used = db.transaction(() => {
     const r = db.prepare(`UPDATE invites SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`).run(inv.id);
     if (!r.changes) return false;
-    db.prepare('UPDATE users SET password_hash = ?, password_set = 1, auth_version = auth_version + 1 WHERE id = ?').run(hash, inv.user_id);
+    db.prepare('UPDATE users SET password_hash = ?, password_set = 1, must_change_password = 0, auth_version = auth_version + 1 WHERE id = ?').run(hash, inv.user_id);
     db.prepare('DELETE FROM invites WHERE user_id = ? AND used_at IS NULL').run(inv.user_id);
     return true;
   })();
