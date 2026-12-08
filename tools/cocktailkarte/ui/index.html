@@ -115,7 +115,7 @@ html.portal button.klein{min-height:32px;border-radius:8px;background:transparen
 html.portal button.klein:hover{background:var(--soft2)}
 html.portal .stand button{min-height:32px;border-radius:10px}
 html.portal .chip{background:var(--soft);border:1px solid var(--line);color:var(--pf);border-radius:999px;min-height:40px;font-weight:500}
-html.portal .chip:hover{background:var(--soft2)}
+html.portal .chip:hover:not(:disabled){background:var(--soft2)}   /* :not(:disabled) wie bei den Hauptknöpfen, sonst gewinnt deren dunkler Hover */
 html.portal .chip small,html.portal .treffer small{color:var(--muted)}
 html.portal .treffer button{background:var(--soft);border:1px solid var(--line);color:var(--pf);border-radius:10px;font-weight:600}
 html.portal .treffer button:hover{background:var(--soft2)}
