@@ -50,18 +50,18 @@ test('ohne neue Anfragen kein Eintrag', async () => {
   await context.close();
 });
 
-test('1 neue Anfrage im Singular', async () => {
+test('1 offene Anfrage im Singular', async () => {
   addAnfrage(portal.db, 1);
   const { context, page } = await openAdmin();
-  assert.equal(await page.locator('#attentionList .att-title', { hasText: 'neue Anfrage' }).innerText(), '1 neue Anfrage');
+  assert.equal(await page.locator('#attentionList .att-title', { hasText: 'offene Anfrage' }).innerText(), '1 offene Anfrage');
   await context.close();
 });
 
-test('2 neue Anfragen zeigen Eintrag, Klick führt nach /anfragen/', async () => {
+test('2 offene Anfragen zeigen Eintrag, Klick führt nach /anfragen/', async () => {
   addAnfrage(portal.db, 2);
   const { context, page } = await openAdmin();
-  const item = page.locator('#attentionList .att-item', { hasText: 'neue Anfragen' });
-  assert.equal(await item.locator('.att-title').innerText(), '2 neue Anfragen');
+  const item = page.locator('#attentionList .att-item', { hasText: 'offene Anfragen' });
+  assert.equal(await item.locator('.att-title').innerText(), '2 offene Anfragen');
   assert.equal(await item.locator('.att-sub').innerText(), 'Prüfen und in Rentman anlegen.');
   await Promise.all([page.waitForURL('**/anfragen/**'), item.click()]);
   assert.match(new URL(page.url()).pathname, /^\/anfragen\//);

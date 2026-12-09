@@ -133,7 +133,7 @@ function renderAttention() {
   if (ausl && ausl.offen > 0) items.push({ icon: 'receipt', title: `${ausl.offen} ${ausl.offen === 1 ? 'Auslage' : 'Auslagen'} offen`,
     sub: `${euro(ausl.totalCents)} an Mitarbeiter zurücküberweisen.`, action: "location.href='/buchhaltung/#auslagen'" });
   const neu = homeData.anfragen;
-  if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'neue Anfrage' : 'neue Anfragen'}`,
+  if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
   const emps = homeData.employees;
   const never = emps.filter(e => !e.last_login_at && daysSince(e.created_at) >= NEVER_LOGGED_IN_HINT_DAYS).map(e => e.full_name);
