@@ -310,6 +310,9 @@ test('Programmkarten, Mitarbeiter-Eintrag und Service Worker', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf8');
   assert.match(sw, /url\.pathname\.startsWith\('\/buchhaltung'\)\) return;/);
   assert.doesNotMatch(sw, /'mf-portal-static-v1'/);
+  // Anfragen: immer live, Cache-Version erhöht
+  assert.match(sw, /url\.pathname\.startsWith\('\/anfragen'\) \|\| url\.pathname\.startsWith\('\/api\/anfragen'\)\) return;/);
+  assert.match(sw, /STATIC_CACHE = 'mf-portal-static-v24'/);
 });
 
 test('M4: Mitarbeiter auf /buchhaltung/ werden (GET/HEAD) zur Scan-Seite umgeleitet, das Ziel sieht nichts', async () => {
