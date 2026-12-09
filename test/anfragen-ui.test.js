@@ -331,6 +331,31 @@ test('Ort-Vorschlag: eigene Wahl bleibt, auch wenn sich der Kunde ändert', asyn
   await context.close();
 });
 
+test('Firmenkunde: Ansprechpartner ist Pflicht, neu und vorhanden', async () => {
+  // neuer Firmenkunde
+  let id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Muster Events GmbH') : x)) });
+  let { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.check('#rmForm input[name="art"][value="company"]');
+  assert.equal(await page.isDisabled('#anlegenBtn'), true);
+  assert.match(await page.locator('#rmHint').innerText(), /Ansprechpartner/);
+  await page.fill('#apNachname', 'Muster');
+  assert.equal(await page.isDisabled('#anlegenBtn'), false);
+  await context.close();
+  // vorhandener Firmenkunde: ohne Auswahl kein Anlegen, „Ohne Ansprechpartner“ gibt es nicht
+  contacts = [{ id: 77, displayname: 'Kalb Media GmbH', type: 'company', email_1: 'info@kalb.de' }];
+  id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Kalb Media GmbH') : x.label === 'E-Mail' ? f('E-Mail', 'info@kalb.de') : x)) });
+  ({ context, page } = await openDetail(1280, id));
+  await waitForm(page);
+  await page.check('#rmForm input[name="kunde"][value="77"]');
+  await page.waitForSelector('#rmForm input[name="ap"][value="41"]');
+  assert.equal(await page.locator('#rmForm input[name="ap"][value=""]').count(), 0);
+  assert.equal(await page.isDisabled('#anlegenBtn'), true);
+  await page.check('#rmForm input[name="ap"][value="41"]');
+  assert.equal(await page.isDisabled('#anlegenBtn'), false);
+  await context.close();
+});
+
 test('hängende Anfrage: zeigt Bestand, fragt nach dem unsicheren Schritt und setzt fort', async () => {
   const id = insert({ status: 'in_arbeit', fortschritt: { kundeId: 100, unsicher: { schritt: 'projektId' } } });
   for (const width of WIDTHS) {

@@ -433,3 +433,20 @@ test('4xx von Rentman: Meldung steht im Fehler und im Log', async () => {
     assert.equal(line[1].schritt, 'kunde');
   } finally { console.error = realErr; fr.restore(); }
 });
+
+test('neuer Firmenkunde ohne Ansprechpartner: 400, nichts in Rentman', async () => {
+  const fr = fakeRentman();
+  try {
+    const id = insert();
+    const firma = { neu: { type: 'company', name: 'Muster GmbH', email: 'info@example.com' } };
+    for (const ap of [null, undefined, { neu: { firstname: ' ', lastname: '' } }]) {
+      const r = await anlegen(id, basis({ kunde: firma, ansprechpartner: ap }));
+      assert.equal(r.status, 400);
+      assert.match(r.json.error, /Ansprechpartner/);
+    }
+    assert.equal(fr.calls.length, 0);
+    const ok = await anlegen(id, basis({ kunde: firma, ansprechpartner: { neu: { firstname: 'Max', lastname: 'Muster', email: 'info@example.com' } } }));
+    assert.equal(ok.status, 200);
+    assert.equal(fr.count('POST', '/contacts/100/contactpersons'), 1);
+  } finally { fr.restore(); }
+});

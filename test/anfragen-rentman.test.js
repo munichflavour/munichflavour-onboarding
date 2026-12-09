@@ -85,6 +85,19 @@ test('createContact für Ort setzt folder 35 und Besuchsadresse', async () => {
     assert.equal(calls[0].body.visit_number, '1');
     assert.equal(calls[0].body.visit_postalcode, '80333');
     assert.equal(calls[0].body.visit_city, 'München');
+    for (const art of ['mailing', 'invoice']) {
+      assert.equal(calls[0].body[`${art}_street`], 'Weg');
+      assert.equal(calls[0].body[`${art}_number`], '1');
+      assert.equal(calls[0].body[`${art}_postalcode`], '80333');
+      assert.equal(calls[0].body[`${art}_city`], 'München');
+    }
+  });
+});
+
+test('createContact ohne Adresse schickt keine Adressfelder', async () => {
+  await withApi(() => ({ data: { id: 99 } }), async (r, calls) => {
+    await r.createContact({ type: 'private', name: 'Erika', folder: '/folders/33' });
+    assert.deepEqual(Object.keys(calls[0].body).filter(k => /_(street|number|postalcode|city)$/.test(k)), []);
   });
 });
 

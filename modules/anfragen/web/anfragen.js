@@ -478,9 +478,9 @@
       if (F.art === 'company') {
         add(sub, h('div', { class: 'anf-subtitle', text: 'Ansprechpartner' }));
         add(sub, h('div', { class: 'anf-two' }, field('Vorname', 'apVorname', 'apVorname'), field('Nachname', 'apNachname', 'apNachname')));
-        add(sub, h('div', { class: 'anf-help', text: 'Leer lassen, wenn unbekannt. Bekommt E-Mail und Telefon aus der Anfrage.' }));
+        add(sub, h('div', { class: 'anf-help', text: 'Pflicht bei Firmen. Bekommt E-Mail und Telefon aus der Anfrage.' }));
       }
-      if (F.ort === 'kunde') add(sub, h('div', { class: 'anf-help', text: 'Der neue Kunde bekommt die Adresse aus der Anfrage als Besuchsadresse.' }));
+      if (F.ort === 'kunde') add(sub, h('div', { class: 'anf-help', text: 'Der neue Kunde bekommt die Adresse aus der Anfrage als Besuchs-, Post- und Rechnungsadresse.' }));
       add(fs, sub);
     }
     return fs;
@@ -497,7 +497,6 @@
     });
     add(box, radio('ap', 'neu', F.ap === 'neu', 'Neuen Ansprechpartner aus der Anfrage anlegen', null, function () { F.ap = 'neu'; renderPanel(); }));
     if (F.ap === 'neu') add(box, h('div', { class: 'anf-two' }, field('Vorname', 'apVorname', 'apVorname'), field('Nachname', 'apNachname', 'apNachname')));
-    add(box, radio('ap', '', F.ap === '', 'Ohne Ansprechpartner', null, function () { F.ap = ''; renderPanel(); }));
     return box;
   }
 
@@ -570,7 +569,9 @@
     if (!F.projektname.trim()) return 'Bitte einen Projektnamen eingeben.';
     if (!F.kunde) return 'Bitte einen Kunden wählen oder einen neuen anlegen.';
     if (F.kunde === 'neu' && !F.kName.trim()) return 'Bitte einen Namen für den neuen Kunden eingeben.';
-    if (F.kunde !== 'neu' && F.ap === 'neu' && !F.apVorname.trim() && !F.apNachname.trim()) return 'Bitte einen Namen für den Ansprechpartner eingeben.';
+    var firma = F.kunde === 'neu' ? F.art === 'company' : (S.kunden || []).some(function (k) { return String(k.id) === F.kunde && k.type === 'company'; });
+    if (firma && F.kunde !== 'neu' && !F.ap) return 'Bitte einen Ansprechpartner wählen oder neu anlegen.';
+    if (firma && (F.kunde === 'neu' || F.ap === 'neu') && !F.apVorname.trim() && !F.apNachname.trim()) return 'Bitte einen Namen für den Ansprechpartner eingeben.';
     if (!F.start) return 'Bitte ein Startdatum wählen.';
     if (!F.vorlageId) return 'Bitte eine Vorlage wählen.';
     if (F.ort === 'vorhanden' && !F.ortId) return 'Bitte einen vorhandenen Ort wählen.';
@@ -593,7 +594,7 @@
     if (F.kunde === 'neu') {
       b.kunde = { neu: { type: F.art, name: t(F.kName), email: t(F.kEmail), phone: t(F.kTelefon) } };
       if (F.art === 'private') { b.kunde.neu.firstname = t(F.kVorname); b.kunde.neu.surname = t(F.kNachname); }
-      if (F.art === 'company' && (t(F.apVorname) || t(F.apNachname))) {
+      if (F.art === 'company') {
         b.ansprechpartner = { neu: { firstname: t(F.apVorname), lastname: t(F.apNachname), email: t(F.kEmail), phone: t(F.kTelefon) } };
       }
     } else {
