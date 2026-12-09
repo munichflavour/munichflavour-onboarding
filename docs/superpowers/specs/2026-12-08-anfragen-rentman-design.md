@@ -103,9 +103,11 @@ E-Mails:
    Europe/Berlin)** für den Vergleich mit dem Outlook-Ordner.
 4. **Detailansicht.** Alle Felder der Anfrage, die für Rentman relevanten als bearbeitbare Felder: Kunde (Name),
    Art (Firma oder Privatperson), Ansprechpartner (Vorname, Nachname, nur bei Firma), E-Mail, Telefon,
-   Startdatum, Projektname. Die übrigen Angaben (Enddatum, Uhrzeit, Gäste, Anlass, Veranstaltungsadresse, Bars,
-   Getränke, Branding, Nachricht, Aufmerksam durch, Sprache) werden angezeigt und gehen als Text in die
-   Detailansicht. Die Originaldaten der Anfrage bleiben unverändert gespeichert.
+   Startdatum, Projektname. Der Projektname wird vorgeschlagen: Kunde, und wenn ein Anlass gewählt ist, dazu der
+   Anlass **(Claude: Schreibweise „Kunde - Anlass“ wie bei bestehenden Projekten, z. B. „Garrett Leight B.V. -
+   Messe“; ohne Anlass oder bei „–“ nur der Kunde)**. Der Vorschlag ist änderbar. Die übrigen Angaben (Enddatum,
+   Uhrzeit, Gäste, Anlass, Veranstaltungsadresse, Bars, Getränke, Branding, Nachricht, Aufmerksam durch, Sprache)
+   werden angezeigt. Die Originaldaten der Anfrage bleiben unverändert gespeichert.
 5. **Vorlage.** Auswahlfeld mit allen Vorlagen aus Rentman (live gelesen, kurz zwischengespeichert). Der Admin
    muss eine Vorlage wählen, sonst kein Anlegen. Vorschlag nur, wenn genau eine Bar angekreuzt ist
    **(Claude: Zuordnung Schwarze Bar zu „Schwarze Bar“, Wohnbar zu „WohnBar“, Holzbar Urban zu „HolzBar urban“;
