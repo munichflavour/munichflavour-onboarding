@@ -113,8 +113,8 @@ E-Mails:
 5. **Vorlage.** Auswahlfeld mit allen Vorlagen aus Rentman (live gelesen, kurz zwischengespeichert). Der Admin
    muss eine Vorlage wählen, sonst kein Anlegen. Vorschlag nur, wenn genau eine Bar angekreuzt ist
    **(Claude: Zuordnung Schwarze Bar zu „Schwarze Bar“, Wohnbar zu „WohnBar“, Holzbar Urban zu „HolzBar urban“;
-   keine Bar, aber Kaffee angekreuzt zu „Kaffee“; Holzbar Rustikal ohne Vorschlag, bis der Inhaber eine Vorlage
-   nennt)**. Bei mehreren Bars kein Vorschlag, die Bars stehen als Hinweis daneben. Die Zuordnung steht an einer
+   keine Bar, aber Kaffee angekreuzt zu „Kaffee“)**. Holzbar Rustikal hängt von der Gästezahl ab: ab 100 Gästen
+   „HolzBar groß“ (mindestens 2 Barkeeper), darunter „HolzBar klein“ (1 Barkeeper); ohne Gästezahl kein Vorschlag. Bei mehreren Bars kein Vorschlag, die Bars stehen als Hinweis daneben. Die Zuordnung steht an einer
    Stelle im Code, damit sie leicht änderbar ist.
 6. **Kunde.** Vor dem Anlegen sucht das Portal in Rentman nach vorhandenen Kontakten (gleiche E-Mail, sonst
    gleicher Name) und zeigt Treffer an. Der Admin wählt: vorhandenen Kontakt nehmen oder neuen anlegen.
