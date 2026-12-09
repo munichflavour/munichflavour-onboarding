@@ -15,6 +15,19 @@ let sleep = ms => new Promise(r => setTimeout(r, ms));
 let templatesCache = null;
 let contactsCache = null;
 
+// Nach einer 2xx-Antwort auf einen Schreibaufruf ist der Datensatz evtl. schon angelegt: dann "unsicher".
+function unsure(message, isRead) {
+  const err = new RentmanError(message, 502);
+  if (!isRead) err.unsicher = true;
+  return err;
+}
+// Pflichtwert aus der Antwort eines Schreibaufrufs
+function need(res, key) {
+  const v = res && res.data && res.data[key];
+  if (v === undefined || v === null || v === '') throw unsure('Rentman lieferte eine unvollständige Antwort', false);
+  return v;
+}
+
 // Einziger Zugang zur API. Pfade wie /projects/:createFromTemplate sind erlaubt.
 async function request(method, path, body, query = {}) {
   if (!ALLOWED_METHODS.includes(method)) throw new RentmanError('Methode nicht erlaubt', 405);
@@ -41,8 +54,12 @@ async function request(method, path, body, query = {}) {
       throw err;
     }
     if (res.status === 429 && isRead && attempt < 3) { await sleep(1500 * (attempt + 1)); continue; }
-    if (!res.ok) throw new RentmanError(`Rentman antwortet mit Fehler ${res.status}`, res.status);
-    try { return await res.json(); } catch { throw new RentmanError('Rentman lieferte keine gültige Antwort', 502); }
+    if (!res.ok) {
+      const err = new RentmanError(`Rentman antwortet mit Fehler ${res.status}`, res.status);
+      if (!isRead && (res.status === 502 || res.status === 504)) err.unsicher = true;   // Gateway: Schreibaufruf evtl. doch ausgeführt
+      throw err;
+    }
+    try { return await res.json(); } catch { throw unsure('Rentman lieferte keine gültige Antwort', isRead); }
   }
   throw new RentmanError('Rentman nicht erreichbar', 502);
 }
@@ -84,10 +101,14 @@ async function findContacts({ email, name } = {}) {
   if (email && String(email).trim()) {
     const hit = await getAll('/contacts', { email_1: String(email).trim(), fields: CONTACT_FIELDS });
     if (hit.length) return hit.slice(0, MAX_RESULTS).map(shape);
+    const e = lower(email);   // der exakte Filter kann Groß und Klein unterscheiden
+    const same = (await allContacts()).filter(c => lower(c.email_1) === e);
+    if (same.length) return same.slice(0, MAX_RESULTS).map(shape);
   }
-  const q = lower(name);
-  if (!q) return [];
-  return (await allContacts()).filter(c => lower(c.displayname).includes(q)).slice(0, MAX_RESULTS).map(shape);
+  const words = lower(name).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return (await allContacts()).filter(c => { const n = lower(c.displayname).replace(/\s+/g, ' '); return words.every(w => n.includes(w)); })
+    .slice(0, MAX_RESULTS).map(shape);
 }
 
 // Straßen vergleichen ohne Groß/Klein, Leerzeichen und die Varianten "str." und "straße"
@@ -112,25 +133,25 @@ async function createContact({ type, name, firstname, surname, email, phone, fol
   Object.keys(body).forEach(k => body[k] === undefined && delete body[k]);
   const res = await request('POST', '/contacts', body);
   contactsCache = null;
-  return res.data.id;
+  return need(res, 'id');
 }
 
 async function createContactPerson(contactId, { firstname, lastname, email, phone } = {}) {
   const body = { firstname, lastname, email, phone };
   Object.keys(body).forEach(k => body[k] === undefined && delete body[k]);
-  return (await request('POST', `/contacts/${num(contactId)}/contactpersons`, body)).data.id;
+  return need(await request('POST', `/contacts/${num(contactId)}/contactpersons`, body), 'id');
 }
 
 async function createProjectFromTemplate(templateId, startDate) {
-  const res = await request('POST', '/projects/:createFromTemplate', { template: `/projecttemplates/${num(templateId)}`, start_date: startDate });
-  const id = idOf(res.data && res.data.path);
-  if (!id) throw new RentmanError('Rentman lieferte keine Projekt-ID', 502);
+  const res = await request('POST', '/projects/:createFromTemplate', { template: num(templateId), start_date: startDate });
+  const id = idOf(need(res, 'path'));
+  if (!id) throw unsure('Rentman lieferte keine Projekt-ID', false);
   return id;
 }
 
 async function renameProject(projectId, name) {
   const res = await request('PUT', `/projects/${num(projectId)}`, { name });
-  return { number: res.data.number };
+  return { number: need(res, 'number') };
 }
 
 async function setClient(projectId, contactId, contactPersonId) {
@@ -146,6 +167,6 @@ async function setLocation(projectId, contactId) {
 const projectUrl = projectId => `${APP}/#/projects/${num(projectId)}/details`;
 
 module.exports = { listTemplates, findContacts, findLocations, listContactPersons, createContact, createContactPerson,
-  createProjectFromTemplate, renameProject, setClient, setLocation, projectUrl, request,
+  createProjectFromTemplate, renameProject, setClient, setLocation, projectUrl, _request: request,
   _reset() { templatesCache = null; contactsCache = null; },
   _setSleep(fn) { sleep = fn; } };

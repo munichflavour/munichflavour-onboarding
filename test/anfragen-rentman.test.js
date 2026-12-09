@@ -42,7 +42,7 @@ test('createProjectFromTemplate schickt template und start_date und liefert die 
     assert.equal(id, 3109);
     assert.equal(calls[0].method, 'POST');
     assert.equal(calls[0].path, '/projects/:createFromTemplate');
-    assert.deepEqual(calls[0].body, { template: '/projecttemplates/7', start_date: '2027-05-01' });
+    assert.deepEqual(calls[0].body, { template: 7, start_date: '2027-05-01' });
     assert.equal(calls[0].headers.Authorization, `Bearer ${TOKEN}`);
   });
 });
@@ -179,8 +179,8 @@ test('kein DELETE möglich: Quelltext enthält kein "DELETE", request lehnt ande
   const src = fs.readFileSync(SRC, 'utf8');
   assert.doesNotMatch(src, /DELETE/);
   await withApi(() => ({ data: {} }), async (r, calls) => {
-    for (const m of ['DELETE', 'PATCH', 'HEAD']) await assert.rejects(r.request(m, '/contacts/1'), e => e.status === 405);
-    await assert.rejects(r.request('GET', '/contacts/../x'), e => e.status === 400);
+    for (const m of ['DELETE', 'PATCH', 'HEAD']) await assert.rejects(r._request(m, '/contacts/1'), e => e.status === 405);
+    await assert.rejects(r._request('GET', '/contacts/../x'), e => e.status === 400);
     assert.equal(calls.length, 0);
   });
 });
@@ -205,4 +205,40 @@ test('Schlüssel taucht in Fehlermeldungen nicht auf', async () => {
 
 test('projectUrl', () => {
   assert.equal(require('../modules/anfragen/rentmanWrite').projectUrl(3109), 'https://munichflavour.rentmanapp.com/#/projects/3109/details');
+});
+
+test('2xx ohne brauchbaren Inhalt bei Schreibaufrufen ist unsicher', async () => {
+  const unsicher = e => e.status === 502 && e.unsicher === true;
+  for (const reply of [() => ({}), () => new Response('<html>', { status: 200 })]) {
+    await withApi(reply, async (r) => {
+      await assert.rejects(r.createProjectFromTemplate(7, '2027-05-01'), unsicher);
+      await assert.rejects(r.createContact({ type: 'company', name: 'N', folder: '/folders/33' }), unsicher);
+      await assert.rejects(r.renameProject(1, 'x'), unsicher);
+    });
+  }
+});
+
+test('502 und 504 bei Schreibaufruf sind unsicher, bei GET nicht', async () => {
+  for (const st of [502, 504]) {
+    await withApi(() => new Response('{}', { status: st }), async (r) => {
+      await assert.rejects(r.setLocation(1, 2), e => e.status === st && e.unsicher === true);
+    });
+  }
+  await withApi(() => new Response('{}', { status: 504 }), async (r) => {
+    await assert.rejects(r.listContactPersons(1), e => e.status === 504 && !e.unsicher);
+  });
+});
+
+test('Namenssuche ignoriert doppelte Leerzeichen und Wortreihenfolge', async () => {
+  const list = [{ ...CONTACTS[0], id: 7, displayname: 'Sophie  Schwarz', email_1: null }];
+  await withApi(() => ({ data: list }), async (r) => {
+    assert.deepEqual((await r.findContacts({ name: 'sophie schwarz' })).map(x => x.id), [7]);
+    assert.deepEqual((await r.findContacts({ name: 'Schwarz  Sophie' })).map(x => x.id), [7]);
+  });
+});
+
+test('E-Mail wird auch ohne Beachtung von Groß und Klein gefunden', async () => {
+  await withApi(call => call.query.email_1 ? { data: [] } : { data: CONTACTS }, async (r) => {
+    assert.deepEqual((await r.findContacts({ email: 'INFO@Mueller.de', name: 'zzz' })).map(x => x.id), [1]);
+  });
 });
