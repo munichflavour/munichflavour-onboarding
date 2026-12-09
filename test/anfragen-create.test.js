@@ -417,3 +417,19 @@ test('hängende Anfrage kann abgelehnt werden, Fortschritt bleibt; nicht währen
     assert.equal(fr.calls.filter(c => c.path === '/contacts').length, 1);   // nur der Kunde von id2
   } finally { fr.restore(); }
 });
+
+test('4xx von Rentman: Meldung steht im Fehler und im Log', async () => {
+  const fr = fakeRentman({ fail: c => (c.path === '/projects/500/:setClient' ? json({ message: 'Invalid value for client' }, 400) : null) });
+  const logs = [];
+  const realErr = console.error;
+  console.error = (...a) => logs.push(a);
+  try {
+    const id = insert();
+    const r = await anlegen(id, basis());
+    assert.equal(r.status, 502);
+    assert.match(r.json.error, /Rentman meldet: Invalid value for client/);
+    const line = logs.find(a => a[0] === '[anfragen] Anlegen in Rentman fehlgeschlagen');
+    assert.equal(line[1].detail, 'Invalid value for client');
+    assert.equal(line[1].schritt, 'kunde');
+  } finally { console.error = realErr; fr.restore(); }
+});

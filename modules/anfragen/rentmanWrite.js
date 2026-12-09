@@ -29,6 +29,23 @@ function need(res, key) {
 }
 
 // Einziger Zugang zur API. Pfade wie /projects/:createFromTemplate sind erlaubt.
+// Rentmans Fehlermeldung kurz und ohne Schlüssel, damit man im Log und in der Anfrage sieht, was fehlt.
+function errorDetail(text, auth) {
+  let out = String(text || '');
+  try {
+    const j = JSON.parse(out);
+    const parts = [];
+    const msg = j.message || j.error || j.errors_message;
+    if (msg && typeof msg === 'string') parts.push(msg);
+    const errs = j.errors || (j.data && j.data.errors);
+    if (Array.isArray(errs)) errs.forEach(e => parts.push(typeof e === 'string' ? e : [e.field || e.property, e.message || e.error].filter(Boolean).join(': ')));
+    else if (errs && typeof errs === 'object') Object.entries(errs).forEach(([k, v]) => parts.push(`${k}: ${Array.isArray(v) ? v.join(', ') : typeof v === 'string' ? v : JSON.stringify(v)}`));
+    if (parts.length) out = parts.join('; ');
+  } catch { /* kein JSON: Text so nehmen */ }
+  if (auth) out = out.split(auth).join('***');
+  return out.replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+
 async function request(method, path, body, query = {}) {
   if (!ALLOWED_METHODS.includes(method)) throw new RentmanError('Methode nicht erlaubt', 405);
   const auth = token();
@@ -56,6 +73,7 @@ async function request(method, path, body, query = {}) {
     if (res.status === 429 && isRead && attempt < 3) { await sleep(1500 * (attempt + 1)); continue; }
     if (!res.ok) {
       const err = new RentmanError(`Rentman antwortet mit Fehler ${res.status}`, res.status);
+      err.detail = errorDetail(await res.text().catch(() => ''), auth);
       if (!isRead && res.status >= 500) err.unsicher = true;   // Serverfehler: Schreibaufruf evtl. doch ausgeführt
       throw err;
     }

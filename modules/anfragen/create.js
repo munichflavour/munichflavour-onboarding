@@ -180,8 +180,10 @@ async function runCreate(db, id, input, userId, rw) {
       f.unsicher = { schritt: aktuell };
       error = `${error} ${hinweis(aktuell)}`;
     } else delete f.unsicher;   // sicher nicht ausgeführt
+    const detail = err && typeof err.detail === 'string' ? err.detail : '';
+    if (detail && err.status >= 400 && err.status < 500) error = `${error} Rentman meldet: ${detail}`;
     try { save(); } finally { laufend.delete(id); }
-    console.error('[anfragen] Anlegen in Rentman fehlgeschlagen', { id, schritt: aktuell, status: err && err.status });
+    console.error('[anfragen] Anlegen in Rentman fehlgeschlagen', { id, schritt: aktuell, status: err && err.status, detail });
     return fail(502, error, { fortschritt: f });
   }
 
