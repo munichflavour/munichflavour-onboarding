@@ -3,14 +3,18 @@
 // und beim Fortsetzen werden erledigte Schritte übersprungen. Es wird nie etwas in Rentman entfernt.
 // Inhalte der Anfrage und der Token werden nie geloggt.
 const parse = require('./parse');
+const { token } = require('../catering/rentman');
 
 const KUNDEN_ORDNER = '/folders/33';
 const ORTE_ORDNER = '/folders/35';
 const GESPERRT = 'Wird gerade angelegt oder ist schon angelegt';
 const ORT_ARTEN = ['keiner', 'kunde', 'vorhanden', 'neu'];
 const ID_SCHRITTE = ['kundeId', 'ansprechpartnerId', 'projektId', 'ortId'];
-const SCHRITT_NAME = { kundeId: 'Kunde', ansprechpartnerId: 'Ansprechpartner', projektId: 'Projekt', name: 'Projekt',
-  kunde: 'Kunde', ortId: 'Ort', ort: 'Ort' };
+// Was im Hinweis bei einem unsicheren Schritt zu prüfen ist
+const SCHRITT_PRUEFEN = { kundeId: 'ob ‚Kunde‘ angelegt wurde', ansprechpartnerId: 'ob ‚Ansprechpartner‘ angelegt wurde',
+  projektId: 'ob ‚Projekt‘ angelegt wurde', name: 'ob der Projektname gesetzt wurde', kunde: 'ob der Kunde am Projekt gesetzt wurde',
+  ortId: 'ob ‚Ort‘ angelegt wurde', ort: 'ob der Ort am Projekt gesetzt wurde' };
+const NICHT_LESBAR = 'Fortschritt nicht lesbar. Bitte in Rentman prüfen, was schon angelegt ist.';
 
 // Anfragen, die in diesem Prozess gerade laufen. Schützt das Fortsetzen (Status bleibt in_arbeit) vor einem zweiten Lauf.
 const laufend = new Set();
@@ -24,7 +28,7 @@ function isoDate(v) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 const deDate = iso => iso.split('-').reverse().join('.');
-const hinweis = schritt => `Bitte in Rentman prüfen, ob ‚${SCHRITT_NAME[schritt] || schritt}‘ angelegt wurde, bevor du es erneut versuchst.`;
+const hinweis = schritt => `Bitte in Rentman prüfen, ${SCHRITT_PRUEFEN[schritt] || 'was schon angelegt ist'}, bevor du es erneut versuchst.`;
 const fail = (status, error, extra = {}) => ({ status, body: { error, ...extra } });
 
 function validate(input) {
@@ -48,7 +52,7 @@ function validate(input) {
   if (o.art === 'neu' && !text(o.name)) return 'Bitte einen Namen für den neuen Ort eingeben.';
   if (o.art === 'vorhanden' && !posInt(o.id)) return 'Bitte einen vorhandenen Ort wählen.';
   const b = input.bestaetigt;
-  if (b != null && (typeof b !== 'object' || !SCHRITT_NAME[b.schritt] || !(b.vorhandeneId === null || b.vorhandeneId === undefined || posInt(b.vorhandeneId)))) {
+  if (b != null && (typeof b !== 'object' || !SCHRITT_PRUEFEN[b.schritt] || !(b.vorhandeneId === null || b.vorhandeneId === undefined || posInt(b.vorhandeneId)))) {
     return 'Bestätigung ist ungültig.';
   }
   return null;
@@ -94,10 +98,16 @@ async function runCreate(db, id, input, userId, rw) {
   const row = db.prepare('SELECT * FROM anfragen WHERE id = ?').get(id);
   if (!row) return fail(404, 'Anfrage nicht gefunden.');
 
+  if (!token()) return fail(503, 'Rentman ist nicht eingerichtet.');
+
   const fortsetzen = input.fortsetzen === true;
   if (laufend.has(id) || row.status !== (fortsetzen ? 'in_arbeit' : 'neu')) return fail(409, GESPERRT);
+  // Gespeicherter Fortschritt gilt immer, auch nach Ablehnen und Wieder-Öffnen: nie von vorn, wenn schon etwas existiert.
   let f = {};
-  if (fortsetzen && row.fortschritt) { try { f = JSON.parse(row.fortschritt) || {}; } catch { f = {}; } }
+  if (row.fortschritt) {
+    try { f = JSON.parse(row.fortschritt); } catch { f = null; }
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return fail(409, NICHT_LESBAR);
+  }
   if (f.unsicher) {
     const b = input.bestaetigt;
     if (!b || b.schritt !== f.unsicher.schritt) return fail(409, hinweis(f.unsicher.schritt), { fortschritt: f });
@@ -120,12 +130,16 @@ async function runCreate(db, id, input, userId, rw) {
   save();
   laufend.add(id);   // noch synchron, also ohne Lücke nach der Sperre
 
-  // Ein Schritt: übersprungen, wenn schon erledigt; sonst ausführen und sofort speichern.
+  // Ein Schritt: übersprungen, wenn schon erledigt. Vor dem Aufruf wird er als unsicher gespeichert, damit ein Absturz
+  // mitten im Schritt beim Fortsetzen eine Bestätigung verlangt; nach Erfolg zusammen mit der neuen ID wieder entfernt.
   let aktuell = null;
   const step = async (key, fn) => {
     if (f[key] !== undefined && f[key] !== null && f[key] !== false) return;
     aktuell = key;
+    f.unsicher = { schritt: key };
+    save();
     f[key] = await fn();
+    delete f.unsicher;
     save();
   };
 
@@ -165,7 +179,7 @@ async function runCreate(db, id, input, userId, rw) {
     if (err && err.unsicher === true && aktuell) {
       f.unsicher = { schritt: aktuell };
       error = `${error} ${hinweis(aktuell)}`;
-    }
+    } else delete f.unsicher;   // sicher nicht ausgeführt
     try { save(); } finally { laufend.delete(id); }
     console.error('[anfragen] Anlegen in Rentman fehlgeschlagen', { id, schritt: aktuell, status: err && err.status });
     return fail(502, error, { fortschritt: f });
@@ -180,4 +194,6 @@ async function runCreate(db, id, input, userId, rw) {
   return { status: 200, body: { projektId: f.projektId, projektNummer: f.projektNummer, url: rw.projectUrl(f.projektId), todo: todoOf(input, row) } };
 }
 
-module.exports = { runCreate };
+const isRunning = id => laufend.has(Number(id));
+
+module.exports = { runCreate, isRunning };

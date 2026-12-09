@@ -126,7 +126,7 @@ test('zwei gleichzeitige Anfragen: genau ein createFromTemplate, die zweite beko
 
 test('Fehler bei createFromTemplate: Kunde gespeichert, Status in_arbeit; fortsetzen legt keinen zweiten Kunden an und beendet', async () => {
   let broken = true;
-  const fr = fakeRentman({ fail: c => (broken && c.path === '/projects/:createFromTemplate' ? json({}, 500) : null) });
+  const fr = fakeRentman({ fail: c => (broken && c.path === '/projects/:createFromTemplate' ? json({}, 422) : null) });
   try {
     const id = insert();
     const r = await anlegen(id, basis());
@@ -150,7 +150,7 @@ test('Fehler bei createFromTemplate: Kunde gespeichert, Status in_arbeit; fortse
 });
 
 test('Fehler nach Projektanlage nennt Projekt mit Link', async () => {
-  const fr = fakeRentman({ fail: c => (c.path === '/projects/500/:setClient' ? json({}, 500) : null) });
+  const fr = fakeRentman({ fail: c => (c.path === '/projects/500/:setClient' ? json({}, 422) : null) });
   try {
     const id = insert();
     const r = await anlegen(id, basis());
@@ -303,7 +303,7 @@ test('bereits angelegt: 409', async () => {
 
 test('fortsetzen während ein Lauf noch arbeitet: 409, nichts doppelt', async () => {
   let broken = true;
-  const fr = fakeRentman({ delay: 30, fail: c => (broken && c.path === '/projects/:createFromTemplate' ? json({}, 500) : null) });
+  const fr = fakeRentman({ delay: 30, fail: c => (broken && c.path === '/projects/:createFromTemplate' ? json({}, 422) : null) });
   try {
     const id = insert();
     assert.equal((await anlegen(id, basis())).status, 502);
@@ -311,5 +311,109 @@ test('fortsetzen während ein Lauf noch arbeitet: 409, nichts doppelt', async ()
     const [a, b] = await Promise.all([anlegen(id, basis({ fortsetzen: true })), anlegen(id, basis({ fortsetzen: true }))]);
     assert.deepEqual([a.status, b.status].sort(), [200, 409]);
     assert.equal(fr.count('POST', '/projects/:createFromTemplate'), 2);
+  } finally { fr.restore(); }
+});
+
+const setRow = (id, status, fortschritt) => P.db.prepare('UPDATE anfragen SET status = ?, fortschritt = ? WHERE id = ?').run(status, fortschritt, id);
+
+test('während eines Schritts ist er als unsicher gespeichert, danach nicht mehr', async () => {
+  let id, seen = null;
+  const fr = fakeRentman({ fail: c => { if (c.path === '/projects/:createFromTemplate') seen = prog(id).unsicher; return null; } });
+  try {
+    id = insert();
+    const r = await anlegen(id, basis());
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(seen, { schritt: 'projektId' });
+    assert.equal(prog(id).unsicher, undefined);
+  } finally { fr.restore(); }
+});
+
+test('Absturz mitten im Schritt: fortsetzen verlangt Bestätigung, gefundene ID ohne neuen Aufruf', async () => {
+  const fr = fakeRentman();
+  try {
+    const id = insert();
+    setRow(id, 'in_arbeit', JSON.stringify({ kundeId: 100, unsicher: { schritt: 'projektId' } }));
+    const ohne = await anlegen(id, basis({ fortsetzen: true }));
+    assert.equal(ohne.status, 409);
+    assert.match(ohne.json.error, /ob ‚Projekt‘ angelegt wurde/);
+    assert.equal(fr.calls.length, 0);
+    const ok = await anlegen(id, basis({ fortsetzen: true, bestaetigt: { schritt: 'projektId', vorhandeneId: 640 } }));
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.equal(fr.count('POST', '/projects/:createFromTemplate'), 0);
+    assert.equal(fr.count('POST', '/contacts'), 0);
+    assert.equal(ok.json.projektId, 640);
+  } finally { fr.restore(); }
+});
+
+test('nicht lesbarer Fortschritt: 409, nichts geändert, nichts in Rentman', async () => {
+  const fr = fakeRentman();
+  try {
+    const id = insert();
+    setRow(id, 'in_arbeit', '{kaputt');
+    const r = await anlegen(id, basis({ fortsetzen: true }));
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, 'Fortschritt nicht lesbar. Bitte in Rentman prüfen, was schon angelegt ist.');
+    assert.equal(row(id).fortschritt, '{kaputt');
+    assert.equal(row(id).status, 'in_arbeit');
+    assert.equal(fr.calls.length, 0);
+  } finally { fr.restore(); }
+});
+
+test('ohne Rentman-Token 503, Status bleibt neu', async () => {
+  const fr = fakeRentman();
+  const keys = Object.keys(process.env).filter(k => k.toUpperCase() === 'RENTMAN_API');
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  keys.forEach(k => delete process.env[k]);
+  try {
+    const id = insert();
+    const r = await anlegen(id, basis());
+    assert.equal(r.status, 503);
+    assert.equal(r.json.error, 'Rentman ist nicht eingerichtet.');
+    assert.equal(row(id).status, 'neu');
+    assert.equal(row(id).fortschritt, null);
+    assert.equal(fr.calls.length, 0);
+  } finally { Object.assign(process.env, saved); fr.restore(); }
+});
+
+test('Hinweis bei Schritten ohne Anlage nennt, was gesetzt wurde', async () => {
+  const faelle = [
+    ['PUT', /^\/projects\/500$/, 'name', 'ob der Projektname gesetzt wurde'],
+    ['POST', /:setClient$/, 'kunde', 'ob der Kunde am Projekt gesetzt wurde'],
+    ['POST', /:setLocation$/, 'ort', 'ob der Ort am Projekt gesetzt wurde'],
+    ['POST', /^\/contacts$/, 'ortId', 'ob ‚Ort‘ angelegt wurde'],
+  ];
+  for (const [method, re, schritt, text] of faelle) {
+    const fr = fakeRentman({ fail: c => (c.method === method && re.test(c.path) && (schritt !== 'ortId' || c.body.folder === '/folders/35') ? json({}, 502) : null) });
+    try {
+      const id = insert();
+      const r = await anlegen(id, basis({ kunde: { id: 42 }, ort: { art: 'neu', name: 'Halle', plz: '80333' } }));
+      assert.equal(r.status, 502);
+      assert.deepEqual(r.json.fortschritt.unsicher, { schritt });
+      assert.ok(r.json.error.includes(`Bitte in Rentman prüfen, ${text}, bevor du es erneut versuchst.`), r.json.error);
+    } finally { fr.restore(); }
+  }
+});
+
+test('hängende Anfrage kann abgelehnt werden, Fortschritt bleibt; nicht während eines Laufs', async () => {
+  const fr = fakeRentman({ delay: 30 });
+  try {
+    const id = insert();
+    setRow(id, 'in_arbeit', JSON.stringify({ kundeId: 100 }));
+    const r = await admin.call('POST', `/api/anfragen/${id}/ablehnen`);
+    assert.equal(r.status, 200);
+    assert.equal(row(id).status, 'abgelehnt');
+    assert.equal(prog(id).kundeId, 100);
+    // wieder geöffnet: gespeicherter Kunde wird übernommen, kein zweiter
+    assert.equal((await admin.call('POST', `/api/anfragen/${id}/oeffnen`)).status, 200);
+    const id2 = insert();
+    const lauf = anlegen(id2, basis());
+    await new Promise(res => setTimeout(res, 10));
+    const abl = await admin.call('POST', `/api/anfragen/${id2}/ablehnen`);
+    assert.equal(abl.status, 409);
+    assert.equal((await lauf).status, 200);
+    assert.equal(row(id2).status, 'angelegt');
+    const neu = await anlegen(id, basis());
+    assert.equal(neu.status, 200, JSON.stringify(neu.json));
+    assert.equal(fr.calls.filter(c => c.path === '/contacts').length, 1);   // nur der Kunde von id2
   } finally { fr.restore(); }
 });

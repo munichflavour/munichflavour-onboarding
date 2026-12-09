@@ -3,7 +3,7 @@ const express = require('express');
 const { migrate } = require('./schema');
 const parse = require('./parse');
 const rentman = require('./rentmanWrite');
-const { runCreate } = require('./create');
+const { runCreate, isRunning } = require('./create');
 
 const TZ = 'Europe/Berlin';
 const MAX_FELDER = 60;
@@ -143,11 +143,25 @@ function mount(app, db, { requireAdmin }) {
     if (!r.changes) return res.status(409).json({ error: msg });
     res.json({ ok: true, status: to });
   };
-  router.post('/:id(\\d+)/ablehnen', change('neu', 'abgelehnt', 'Nur neue Anfragen können abgelehnt werden.'));
+  // Auch eine hängende Anfrage (in_arbeit) darf abgelehnt werden. Der Fortschritt bleibt, damit sichtbar ist,
+  // was schon in Rentman steht. Nicht, solange in diesem Prozess gerade angelegt wird.
+  router.post('/:id(\\d+)/ablehnen', (req, res) => {
+    const row = load(req, res); if (!row) return;
+    if (isRunning(row.id)) return res.status(409).json({ error: 'Die Anfrage wird gerade in Rentman angelegt.' });
+    const r = db.prepare("UPDATE anfragen SET status = 'abgelehnt', status_by = ?, status_at = ? WHERE id = ? AND status IN ('neu','in_arbeit')")
+      .run(req.session.userId, new Date().toISOString(), row.id);
+    if (!r.changes) return res.status(409).json({ error: 'Nur offene Anfragen können abgelehnt werden.' });
+    res.json({ ok: true, status: 'abgelehnt' });
+  });
   // Projekt in Rentman anlegen. runCreate sperrt synchron vor dem ersten Rentman-Aufruf.
   router.post('/:id(\\d+)/anlegen', async (req, res) => {
-    const r = await runCreate(db, Number(req.params.id), req.body, req.session.userId, rentman);
-    res.status(r.status).json(r.body);
+    try {
+      const r = await runCreate(db, Number(req.params.id), req.body, req.session.userId, rentman);
+      res.status(r.status).json(r.body);
+    } catch (err) {
+      console.error('[anfragen] Anlegen: unerwarteter Fehler', { id: Number(req.params.id) });
+      if (!res.headersSent) res.status(500).json({ error: 'Beim Anlegen ist ein Fehler aufgetreten. Bitte in Rentman prüfen, was schon angelegt ist.' });
+    }
   });
   router.post('/:id(\\d+)/oeffnen', change('abgelehnt', 'neu', 'Nur abgelehnte Anfragen können wieder geöffnet werden.'));
 

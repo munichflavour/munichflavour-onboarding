@@ -56,7 +56,7 @@ async function request(method, path, body, query = {}) {
     if (res.status === 429 && isRead && attempt < 3) { await sleep(1500 * (attempt + 1)); continue; }
     if (!res.ok) {
       const err = new RentmanError(`Rentman antwortet mit Fehler ${res.status}`, res.status);
-      if (!isRead && (res.status === 502 || res.status === 504)) err.unsicher = true;   // Gateway: Schreibaufruf evtl. doch ausgeführt
+      if (!isRead && res.status >= 500) err.unsicher = true;   // Serverfehler: Schreibaufruf evtl. doch ausgeführt
       throw err;
     }
     try { return await res.json(); } catch { throw unsure('Rentman lieferte keine gültige Antwort', isRead); }

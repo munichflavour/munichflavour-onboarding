@@ -162,11 +162,11 @@ test('Ablehnen setzt Status, wer und wann; Öffnen setzt zurück', async () => {
   assert.equal(statusOf(id).status, 'neu');
 });
 
-test('angelegte Anfrage kann nicht abgelehnt werden (409)', async () => {
+test('angelegte Anfrage kann nicht abgelehnt werden (409), hängende schon', async () => {
   const a = insert({ status: 'angelegt' }), b = insert({ status: 'in_arbeit' });
   assert.equal((await admin.call('POST', `/api/anfragen/${a}/ablehnen`)).status, 409);
-  assert.equal((await admin.call('POST', `/api/anfragen/${b}/ablehnen`)).status, 409);
-  assert.equal(statusOf(a).status, 'angelegt'); assert.equal(statusOf(b).status, 'in_arbeit');
+  assert.equal((await admin.call('POST', `/api/anfragen/${b}/ablehnen`)).status, 200);
+  assert.equal(statusOf(a).status, 'angelegt'); assert.equal(statusOf(b).status, 'abgelehnt');
   assert.equal((await admin.call('POST', '/api/anfragen/999999/ablehnen')).status, 404);
 });
 

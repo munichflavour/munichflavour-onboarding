@@ -229,6 +229,22 @@ test('502 und 504 bei Schreibaufruf sind unsicher, bei GET nicht', async () => {
   });
 });
 
+test('jeder 5xx bei POST und PUT ist unsicher, 4xx nicht, GET 500 nicht', async () => {
+  for (const st of [500, 503]) {
+    await withApi(() => new Response('{}', { status: st }), async (r) => {
+      await assert.rejects(r.createContact({ type: 'company', name: 'N', folder: '/folders/33' }), e => e.status === st && e.unsicher === true);
+      await assert.rejects(r.createProjectFromTemplate(7, '2027-05-01'), e => e.status === st && e.unsicher === true);
+      await assert.rejects(r.renameProject(1, 'x'), e => e.status === st && e.unsicher === true);
+    });
+  }
+  await withApi(() => new Response('{}', { status: 422 }), async (r) => {
+    await assert.rejects(r.createContact({ type: 'company', name: 'N', folder: '/folders/33' }), e => e.status === 422 && !e.unsicher);
+  });
+  await withApi(() => new Response('{}', { status: 500 }), async (r) => {
+    await assert.rejects(r.listContactPersons(1), e => e.status === 500 && !e.unsicher);
+  });
+});
+
 test('Namenssuche ignoriert doppelte Leerzeichen und Wortreihenfolge', async () => {
   const list = [{ ...CONTACTS[0], id: 7, displayname: 'Sophie  Schwarz', email_1: null }];
   await withApi(() => ({ data: list }), async (r) => {
