@@ -1,0 +1,165 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  parseNetlifyPayload, normalize, parseDateRange, splitStreet, guessKind,
+  splitPersonName, suggestProjectName, suggestTemplate,
+} = require('../modules/anfragen/parse');
+
+function beispiel(extra = []) {
+  const list = [
+    ['Subject', 'subject', 'Neue Anfrage'],
+    ['Name', 'name', 'TESTANFRAGE bitte ignorieren'],
+    ['Email', 'email', 'test@example.com'],
+    ['Datum', 'datum', '12.6.2027 – 13.6.2027'],
+    ['Gäste', 'gaeste', '150'],
+    ['Anlass', 'anlass', 'Firmenfeier'],
+    ['Straße Und Hausnummer', 'strasse', 'Hauptstr. 11b'],
+    ['Plz', 'plz', '85586'],
+    ['Ort', 'ort', 'Poing'],
+    ['Bar', 'bar', 'Schwarze Bar, Chrombar'],
+    ['Getränke', 'getraenke', 'Cocktails, Kaffee'],
+    ['Branding', 'branding', 'ja'],
+    ['Budget', 'budget', '500'],
+    ...extra,
+  ];
+  return {
+    id: 'abc123',
+    form_name: 'anfrage',
+    created_at: '2026-12-09T18:06:52.000Z',
+    data: { ip: '1.2.3.4', user_agent: 'x', referrer: 'y' },
+    ordered_human_fields: list.map(([title, name, value]) => ({ title, name, value })),
+  };
+}
+
+test('parseNetlifyPayload liest Kopfdaten und Felder in Reihenfolge', () => {
+  const p = parseNetlifyPayload(beispiel());
+  assert.equal(p.netlifyId, 'abc123');
+  assert.equal(p.formName, 'anfrage');
+  assert.equal(p.receivedAt, '2026-12-09T18:06:52.000Z');
+  assert.deepEqual(p.fields[0], { key: 'subject', label: 'Subject', value: 'Neue Anfrage' });
+  assert.equal(p.fields[1].label, 'Name');
+});
+
+test('parseNetlifyPayload lässt ip, user_agent, referrer weg', () => {
+  const b = beispiel([['IP', 'ip', '1.2.3.4'], ['Referrer', 'referrer', 'x']]);
+  const p = parseNetlifyPayload(b);
+  assert.ok(!p.fields.some((f) => ['ip', 'user_agent', 'referrer'].includes(f.key)));
+});
+
+test('parseNetlifyPayload kürzt Werte auf 5000 und Felder auf 60', () => {
+  const p = parseNetlifyPayload(beispiel([['Nachricht', 'nachricht', 'x'.repeat(6000)]]));
+  assert.equal(p.fields.find((f) => f.key === 'nachricht').value.length, 5000);
+  const viele = beispiel(Array.from({ length: 100 }, (_, i) => [`F${i}`, `f${i}`, 'a']));
+  assert.equal(parseNetlifyPayload(viele).fields.length, 60);
+});
+
+test('parseNetlifyPayload Rückfall auf data und tolerant bei fehlenden Teilen', () => {
+  const p = parseNetlifyPayload({ id: 'z', data: { name: 'Anna', plz: 85586, ip: '1' } });
+  assert.deepEqual(p.fields, [
+    { key: 'name', label: 'name', value: 'Anna' },
+    { key: 'plz', label: 'plz', value: '85586' },
+  ]);
+  assert.ok(!Number.isNaN(Date.parse(p.receivedAt)));
+  assert.doesNotThrow(() => parseNetlifyPayload({}));
+  assert.doesNotThrow(() => parseNetlifyPayload(null));
+  assert.deepEqual(parseNetlifyPayload({}).fields, []);
+});
+
+test('normalize ordnet Felder zu', () => {
+  const n = normalize(parseNetlifyPayload(beispiel()).fields);
+  assert.equal(n.name, 'TESTANFRAGE bitte ignorieren');
+  assert.equal(n.email, 'test@example.com');
+  assert.equal(n.datumText, '12.6.2027 – 13.6.2027');
+  assert.equal(n.gaeste, 150);
+  assert.equal(n.anlass, 'Firmenfeier');
+  assert.equal(n.strasseHausnr, 'Hauptstr. 11b');
+  assert.equal(n.plz, '85586');
+  assert.equal(n.ort, 'Poing');
+  assert.deepEqual(n.bars, ['Schwarze Bar', 'Chrombar']);
+  assert.deepEqual(n.getraenke, ['Cocktails', 'Kaffee']);
+  assert.equal(n.branding, 'ja');
+  assert.deepEqual(n.weitere, [{ label: 'Budget', value: '500' }]);
+});
+
+test('normalize: ältere Bezeichnungen, Groß-/Kleinschreibung, leere Werte', () => {
+  const n = normalize([
+    { key: 'a', label: 'name oder firma', value: 'Kalb Media GmbH' },
+    { key: 'b', label: 'E Mail', value: 'a@b.de' },
+    { key: 'c', label: 'VERANSTALTUNGSADRESSE', value: 'Am Messesee 1, Riem' },
+    { key: 'd', label: 'Telefon', value: '–' },
+    { key: 'e', label: 'Gäste', value: 'ca. 80' },
+    { key: 'f', label: 'Bar', value: '' },
+    { key: 'g', label: 'Sprache', value: 'de' },
+  ]);
+  assert.equal(n.name, 'Kalb Media GmbH');
+  assert.equal(n.email, 'a@b.de');
+  assert.equal(n.adresseFreitext, 'Am Messesee 1, Riem');
+  assert.equal(n.telefon, '');
+  assert.equal(n.gaeste, 80);
+  assert.deepEqual(n.bars, []);
+  assert.equal(n.sprache, 'de');
+  assert.deepEqual(n.weitere, []);
+  assert.equal(normalize([]).gaeste, null);
+  assert.doesNotThrow(() => normalize(undefined));
+});
+
+test('parseDateRange', () => {
+  assert.deepEqual(parseDateRange('19.12.2026'), { start: '2026-12-19', end: null });
+  assert.deepEqual(parseDateRange('29.1.2027 – 31.1.2027'), { start: '2027-01-29', end: '2027-01-31' });
+  assert.deepEqual(parseDateRange('29.1.2027 - 31.1.2027'), { start: '2027-01-29', end: '2027-01-31' });
+  assert.deepEqual(parseDateRange('2026-11-23'), { start: '2026-11-23', end: null });
+  for (const t of ['–', 'bald', '31.02.2027', '', null]) {
+    assert.deepEqual(parseDateRange(t), { start: null, end: null });
+  }
+});
+
+test('splitStreet', () => {
+  assert.deepEqual(splitStreet('Hauptstr. 11b'), { strasse: 'Hauptstr.', hausnummer: '11b' });
+  assert.deepEqual(splitStreet('Maffeistraße 6 - 8'), { strasse: 'Maffeistraße', hausnummer: '6 - 8' });
+  assert.deepEqual(splitStreet('Dieselstraße 6/8'), { strasse: 'Dieselstraße', hausnummer: '6/8' });
+  assert.deepEqual(splitStreet('Edenholzhausen 1'), { strasse: 'Edenholzhausen', hausnummer: '1' });
+  assert.deepEqual(splitStreet('Am Messesee'), { strasse: 'Am Messesee', hausnummer: '' });
+  assert.deepEqual(splitStreet(''), { strasse: '', hausnummer: '' });
+});
+
+test('guessKind', () => {
+  for (const n of ['Garrett Leight B.V.', 'Kalb Media GmbH', 'AIL Leasing München AG', 'Markt e.V.']) {
+    assert.equal(guessKind(n), 'company', n);
+  }
+  assert.equal(guessKind('Willy Gottbehüt'), 'private');
+  assert.equal(guessKind(''), 'private');
+});
+
+test('splitPersonName', () => {
+  assert.deepEqual(splitPersonName('Dr. Katharina-Lisette Brunner'), { vorname: 'Dr. Katharina-Lisette', nachname: 'Brunner' });
+  assert.deepEqual(splitPersonName('Willy'), { vorname: '', nachname: 'Willy' });
+});
+
+test('suggestProjectName', () => {
+  assert.equal(suggestProjectName('Garrett Leight B.V.', 'Messe'), 'Garrett Leight B.V. - Messe');
+  assert.equal(suggestProjectName('Willy', ''), 'Willy');
+});
+
+const VORLAGEN = [
+  { id: 199, name: 'Schwarze Bar' }, { id: 200, name: 'WohnBar' }, { id: 196, name: 'HolzBar urban' },
+  { id: 194, name: 'HolzBar groß' }, { id: 195, name: 'HolzBar klein' }, { id: 197, name: 'Kaffee' },
+  { id: 300, name: 'Chrombar' },
+];
+
+test('suggestTemplate', () => {
+  const s = (bars, getraenke = [], gaeste = null, t = VORLAGEN) => suggestTemplate({ bars, getraenke, gaeste }, t);
+  assert.equal(s(['Schwarze Bar']), 199);
+  assert.equal(s(['Wohnbar']), 200);
+  assert.equal(s(['Holzbar Urban']), 196);
+  assert.equal(s(['Holzbar Rustikal'], [], 100), 194);
+  assert.equal(s(['Holzbar Rustikal'], [], 99), 195);
+  assert.equal(s(['Holzbar Rustikal']), null);
+  assert.equal(s([], ['Kaffee']), 197);
+  assert.equal(s(['Chrombar']), 300);
+  assert.equal(s(['Chrombar'], [], null, VORLAGEN.filter((v) => v.id !== 300)), null);
+  assert.equal(s(['Schwarze Bar', 'Wohnbar']), null);
+  assert.equal(s(['Schwarze Bar'], [], null, VORLAGEN.filter((v) => v.id !== 199)), null);
+  assert.equal(s(['Schwarze Bar'], ['Kaffee']), 199);
+  assert.equal(s([], ['Cocktails']), null);
+});
