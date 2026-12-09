@@ -224,3 +224,15 @@ test('Detail nennt Link zum Projekt und wer den Status gesetzt hat', async () =>
   P.db.prepare('UPDATE anfragen SET fortschritt = ? WHERE id = ?').run(JSON.stringify({ kundeId: 5, projektId: 813 }), c);
   assert.equal((await admin.call('GET', `/api/anfragen/${c}`)).json.rentmanUrl, 'https://munichflavour.rentmanapp.com/#/projects/813/details');
 });
+
+test('Detail einer angelegten Anfrage nennt die Erledigen-Liste', async () => {
+  const mehr = insert({ status: 'angelegt', felder: [f('Name', 'Erika Muster'), f('Datum', '12.-13.6.2027')] });
+  P.db.prepare('UPDATE anfragen SET rentman_project_id = 812, fortschritt = ? WHERE id = ?').run(JSON.stringify({ projektId: 812 }), mehr);
+  assert.deepEqual((await admin.call('GET', `/api/anfragen/${mehr}`)).json.todo,
+    ['Notiz im Projekt ausfüllen', 'Zeitraum bis 13.06.2027 anpassen', 'Ort setzen']);
+  const gespeichert = insert({ status: 'angelegt' });
+  P.db.prepare('UPDATE anfragen SET fortschritt = ? WHERE id = ?').run(JSON.stringify({ projektId: 5, ort: true, todo: ['Notiz im Projekt ausfüllen', 'Zeitraum bis 14.06.2027 anpassen'] }), gespeichert);
+  assert.deepEqual((await admin.call('GET', `/api/anfragen/${gespeichert}`)).json.todo, ['Notiz im Projekt ausfüllen', 'Zeitraum bis 14.06.2027 anpassen']);
+  const offen = insert();
+  assert.equal((await admin.call('GET', `/api/anfragen/${offen}`)).json.todo, null);
+});

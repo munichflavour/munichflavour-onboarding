@@ -193,6 +193,7 @@ test('nach Anlegen Link und Erledigen-Liste sichtbar', async () => {
     await page.waitForSelector('#rmResult');
     assert.equal(await page.locator('#rmResult h3').innerText(), 'In Rentman angelegt');
     assert.ok((await page.locator('#rmResult').innerText()).includes('2701'));
+    assert.match(await page.locator('#rmResult .anf-muted').first().innerText(), /^von Chef.* am /);
     const link = page.locator('#rmResult a', { hasText: 'Projekt in Rentman öffnen' });
     assert.equal(await link.getAttribute('href'), 'https://munichflavour.rentmanapp.com/#/projects/500/details');
     assert.equal(await page.locator('#rmResult .anf-todo-title').textContent(), 'In Rentman noch erledigen');
@@ -213,6 +214,9 @@ test('nach Anlegen Link und Erledigen-Liste sichtbar', async () => {
     await page.waitForSelector('#rmDone');
     assert.ok((await page.locator('#rmDone').innerText()).includes('2701'));
     assert.ok((await page.locator('#rmDone').innerText()).includes('Chef'));
+    assert.equal(await page.locator('#rmDone .anf-todo-title').textContent(), 'In Rentman noch erledigen');
+    assert.deepEqual(await page.locator('#rmDone .anf-todo li').allInnerTexts(),
+      ['Notiz im Projekt ausfüllen', 'Zeitraum bis 13.06.2027 anpassen', 'Ort setzen']);
     assert.equal(await page.locator('#rmDone a', { hasText: 'Projekt in Rentman öffnen' }).getAttribute('href'),
       'https://munichflavour.rentmanapp.com/#/projects/500/details');
     await context.close();

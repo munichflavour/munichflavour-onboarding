@@ -187,13 +187,26 @@ async function runCreate(db, id, input, userId, rw) {
 
   try {
     delete f.unsicher;
+    f.todo = todoOf(input, row);   // für später geöffnete Anfragen
     db.prepare(`UPDATE anfragen SET status = 'angelegt', status_by = ?, status_at = ?, rentman_project_id = ?,
       rentman_project_number = ?, fortschritt = ? WHERE id = ?`)
       .run(userId, new Date().toISOString(), f.projektId, f.projektNummer == null ? null : String(f.projektNummer), JSON.stringify(f), id);
   } finally { laufend.delete(id); }
-  return { status: 200, body: { projektId: f.projektId, projektNummer: f.projektNummer, url: rw.projectUrl(f.projektId), todo: todoOf(input, row) } };
+  return { status: 200, body: { projektId: f.projektId, projektNummer: f.projektNummer, url: rw.projectUrl(f.projektId), todo: f.todo } };
+}
+
+// Liste für eine schon angelegte Anfrage: gespeicherte, sonst (ältere Anfragen) aus den Formularfeldern abgeleitet
+function todoStored(row, fortschritt) {
+  if (fortschritt && Array.isArray(fortschritt.todo)) return fortschritt.todo;
+  const todo = ['Notiz im Projekt ausfüllen'];
+  let felder = [];
+  try { felder = JSON.parse(row.felder); } catch { /* leer */ }
+  const { start, end } = parse.parseDateRange(parse.normalize(felder).datumText);
+  if (end && end !== start) todo.push(`Zeitraum bis ${deDate(end)} anpassen`);
+  if (!(fortschritt && fortschritt.ort)) todo.push('Ort setzen');
+  return todo;
 }
 
 const isRunning = id => laufend.has(Number(id));
 
-module.exports = { runCreate, isRunning };
+module.exports = { runCreate, isRunning, todoStored };

@@ -304,9 +304,12 @@
     return h('div', { id: 'rmResult', class: 'anf-card anf-done' },
       h('div', { class: 'anf-done-head' }, icon('check', 22), h('h3', { text: 'In Rentman angelegt' })),
       h('p', { class: 'anf-big', text: 'Projekt ' + (res.projektNummer != null ? res.projektNummer : res.projektId) }),
-      projectLink(res.url),
+      byWhom(), projectLink(res.url), todoList(res.todo));
+  }
+  function todoList(todo) {
+    return h('div', null,
       h('div', { class: 'anf-todo-title', text: 'In Rentman noch erledigen' }),
-      h('ul', { class: 'anf-todo' }, (res.todo || []).map(function (t) { return h('li', { text: t }); })));
+      h('ul', { class: 'anf-todo' }, (todo || []).map(function (t) { return h('li', { text: t }); })));
   }
   function projectLink(url) {
     if (!url) return null;
@@ -323,7 +326,7 @@
     return h('div', { id: 'rmDone', class: 'anf-card anf-done' },
       h('div', { class: 'anf-done-head' }, icon('check', 22), h('h3', { text: 'In Rentman angelegt' })),
       h('p', { class: 'anf-big', text: 'Projekt ' + (a.rentman_project_number || a.rentman_project_id || '') }),
-      byWhom(), projectLink(S.d.rentmanUrl));
+      byWhom(), projectLink(S.d.rentmanUrl), Array.isArray(S.d.todo) ? todoList(S.d.todo) : null);
   }
   function rejectedBox() {
     var f = S.d.anfrage.fortschritt;
@@ -623,6 +626,7 @@
         S.result = r.data;
         S.d.anfrage.status = 'angelegt';
         renderDetail();
+        loadDetail(id);   // holt „von … am …“
         var res = document.getElementById('rmResult');
         if (res) res.scrollIntoView({ block: 'nearest' });
         return;

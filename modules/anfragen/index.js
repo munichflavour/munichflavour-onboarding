@@ -4,7 +4,7 @@ const express = require('express');
 const { migrate } = require('./schema');
 const parse = require('./parse');
 const rentman = require('./rentmanWrite');
-const { runCreate, isRunning } = require('./create');
+const { runCreate, isRunning, todoStored } = require('./create');
 
 const TZ = 'Europe/Berlin';
 const MAX_FELDER = 60;
@@ -127,6 +127,7 @@ function mount(app, db, { requireAdmin }) {
     const von = row.status_by ? db.prepare('SELECT full_name, username FROM users WHERE id = ?').get(row.status_by) : null;
     res.json({
       anfrage, felder, normalisiert: n, rentmanFehler, rentmanUrl,
+      todo: row.status === 'angelegt' ? todoStored(row, anfrage.fortschritt) : null,
       statusVon: von ? (von.full_name || von.username) : null,
       vorschlag: { projektname: parse.suggestProjectName(n.name, n.anlass), art, vorname: person.vorname, nachname: person.nachname,
         start, end, strasse: street.strasse, hausnummer: street.hausnummer, plz: n.plz, ort: n.ort, vorlageId },
