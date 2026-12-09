@@ -61,7 +61,7 @@ Widersprüchen gilt das Konzept.
 
 ---
 
-### Aufgabe 1: Signaturprüfung
+### Task 1: Signaturprüfung
 
 **Dateien:** Create `modules/anfragen/signature.js`, Test `test/anfragen-signature.test.js`
 
@@ -82,7 +82,7 @@ Netlify schickt im Kopf `X-Webhook-Signature` ein JWS (HS256), dessen Nutzlast `
 - [ ] **Schritt 4:** `npm test` → alle grün.
 - [ ] **Schritt 5:** Commit „Anfragen: Netlify-Signatur prüfen“.
 
-### Aufgabe 2: Auslesen und Vorschläge (reine Funktionen)
+### Task 2: Auslesen und Vorschläge (reine Funktionen)
 
 **Dateien:** Create `modules/anfragen/parse.js`, Test `test/anfragen-parse.test.js`
 
@@ -131,7 +131,7 @@ Netlify schickt im Kopf `X-Webhook-Signature` ein JWS (HS256), dessen Nutzlast `
 - [ ] **Schritt 4:** `npm test` → grün.
 - [ ] **Schritt 5:** Commit „Anfragen: Meldung auslesen, Datum, Adresse, Vorschläge“.
 
-### Aufgabe 3: Tabelle und Eingang
+### Task 3: Tabelle und Eingang
 
 **Dateien:** Create `modules/anfragen/schema.js`, `modules/anfragen/incoming.js`; Modify `server.js` (vor
 `app.use('/buchhaltung', ...)`, Zeile ~304); Test `test/anfragen-eingang.test.js` (echtes Portal über
@@ -165,7 +165,7 @@ schon vorhandene `netlify_id` → 200 ohne Push; neu → 200, speichern, `notify
 - [ ] **Schritt 4:** `npm test` → grün, auch alle bestehenden Tests.
 - [ ] **Schritt 5:** Commit „Anfragen: Eingang von Netlify“.
 
-### Aufgabe 4: Rentman-Schreibmodul
+### Task 4: Rentman-Schreibmodul
 
 **Dateien:** Create `modules/anfragen/rentmanWrite.js`, Test `test/anfragen-rentman.test.js` (Rentman per
 `globalThis.fetch` ersetzen wie in `test/catering-rentman-food.test.js`)
@@ -197,7 +197,7 @@ schon vorhandene `netlify_id` → 200 ohne Push; neu → 200, speichern, `notify
 - [ ] **Schritt 4:** `npm test` → grün.
 - [ ] **Schritt 5:** Commit „Anfragen: Rentman-Schreibzugang ohne Löschen“.
 
-### Aufgabe 5: Admin-API Liste, Ansicht, Ablehnen, von Hand anlegen
+### Task 5: Admin-API Liste, Ansicht, Ablehnen, von Hand anlegen
 
 **Dateien:** Create `modules/anfragen/index.js` (`mount`), Modify `server.js` (nach dem Catering-Block),
 Test `test/anfragen-api.test.js` (echtes Portal)
@@ -224,7 +224,7 @@ Test `test/anfragen-api.test.js` (echtes Portal)
 - [ ] **Schritt 4:** `npm test` → grün.
 - [ ] **Schritt 5:** Commit „Anfragen: Admin-API“.
 
-### Aufgabe 6: Projekt anlegen mit Sperre und Wiederaufnahme
+### Task 6: Projekt anlegen mit Sperre und Wiederaufnahme
 
 **Dateien:** Create `modules/anfragen/create.js`; Modify `modules/anfragen/index.js`; Test `test/anfragen-create.test.js`
 
@@ -262,7 +262,7 @@ Prüfungen vorher (400): Projektname nicht leer, `start` gültiges Datum, `vorla
 - [ ] **Schritt 4:** `npm test` → grün.
 - [ ] **Schritt 5:** Commit „Anfragen: Projekt in Rentman anlegen“.
 
-### Aufgabe 7: Startseite, Programm-Kachel, Push-Ziel
+### Task 7: Startseite, Programm-Kachel, Push-Ziel
 
 **Dateien:** Modify `public/js/admin.js` (`PROGRAMS`, `loadHome`, `renderAttention`), `public/sw.js`
 (`STATIC_CACHE` auf `mf-portal-static-v23`); Test `test/portal-programme.test.js` oder neuer
@@ -278,7 +278,7 @@ Prüfungen vorher (400): Projektname nicht leer, `start` gültiges Datum, `vorla
 - [ ] **Schritt 4:** Test grün, `npm test` grün.
 - [ ] **Schritt 5:** Commit „Anfragen: Startseite und Programmliste“.
 
-### Aufgabe 8: Oberfläche Liste und Detail
+### Task 8: Oberfläche Liste und Detail
 
 **Dateien:** Create `modules/anfragen/web/index.html`, `anfragen.js`, `anfragen.css`; Modify
 `modules/anfragen/index.js` (statische Seite unter `/anfragen` nur für Admins, sonst Weiterleitung zum Login);
@@ -304,7 +304,7 @@ Hand anlegen“, „Ablehnen / Spam“ und „Wieder öffnen“. Alle Kundenanga
 - [ ] **Schritt 4:** Tests grün; Screenshots am Handy und Desktop in Hell und Dunkel selbst ansehen.
 - [ ] **Schritt 5:** Commit „Anfragen: Oberfläche“.
 
-### Aufgabe 9: Einrichtungsanleitung
+### Task 9: Einrichtungsanleitung
 
 **Dateien:** Create `docs/anfragen-einrichtung.md`; Modify `README.md` (Abschnitt Umgebungsvariablen:
 `ANFRAGEN_WEBHOOK_SECRET`), `CLAUDE.md` (Tabelle „Aufbau“: Zeile Anfragen, `/anfragen/`, `/api/anfragen/*`)
@@ -316,7 +316,7 @@ Hand anlegen“, „Ablehnen / Spam“ und „Wieder öffnen“. Alle Kundenanga
   Bezeichnungen in Netlify vor dem Schreiben in der Netlify-Dokumentation nachsehen.
 - [ ] **Schritt 2:** Commit „Anfragen: Einrichtung beschreiben“.
 
-### Aufgabe 10: Abnahme mit echten Daten (mit dem Inhaber)
+### Task 10: Abnahme mit echten Daten (mit dem Inhaber)
 
 Nicht automatisierbar, nach dem Veröffentlichen und nur mit Zustimmung des Inhabers:
 - [ ] Erste echte Netlify-Meldung im Log ansehen (nur Feldnamen und Kopfzeilen, keine Inhalte loggen):
