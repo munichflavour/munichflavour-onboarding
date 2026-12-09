@@ -137,6 +137,8 @@ E-Mails:
    der Hälfte der Projekte der Kunde selbst, sonst ein eigener Ort-Kontakt mit Besuchsadresse, meist im
    Kontaktordner „Veranstaltungsorte“ (`/folders/35`), z. B. „Messe München“. In der Detailansicht wählt der Admin:
    - **Wie Kunde:** Ort = der Kunde des Projekts.
+     **(Claude: Wird der Kunde dabei neu angelegt, bekommt er die Adresse aus der Anfrage als Besuchsadresse.
+     Bei einem vorhandenen Kunden wird seine Adresse nicht geändert.)**
    - **Vorhandenen Ort:** Suche in Rentman-Kontakten nach Name oder Adresse. Das Portal schlägt Treffer vor, deren
      Besuchsadresse zu Straße und PLZ der Anfrage passt.
    - **Neuen Ort anlegen:** Name, Straße, Hausnummer, PLZ, Stadt (vorausgefüllt aus der Anfrage, Name leer), als
