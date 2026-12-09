@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Buchhaltung</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="noindex">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .lock-wrap { max-width: 420px; margin: 24px auto; }
+    .lock-icon { display: flex; justify-content: center; margin-bottom: 10px; color: var(--text-secondary); }
+    .lock-card h2 { text-align: center; font-size: 18px; margin-bottom: 6px; }
+    .lock-card p { text-align: center; color: var(--text-secondary); font-size: 14px; margin-bottom: 18px; }
+    .hdr-link { color: var(--text); text-decoration: none; border: 1.5px solid var(--border-strong); border-radius: 8px; font-size: 14px; padding: 8px 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    <div class="header-title"><h1>Buchhaltung</h1><div class="header-sub">Admin</div></div>
+    <a href="/zurueck" class="hdr-link">Zurück</a>
+  </header>
+  <main>
+    <div class="lock-wrap">
+      <form class="card lock-card" id="form" autocomplete="off">
+        <div class="lock-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+        <h2>Passwort erforderlich</h2>
+        <p>Die Buchhaltung ist zusätzlich mit einem Passwort geschützt. Es gilt, bis du dich abmeldest.</p>
+        <div class="alert alert-error hidden" id="err" role="alert"></div>
+        <div class="form-group">
+          <label for="pw">Passwort</label>
+          <input type="password" id="pw" autofocus autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200">
+        </div>
+        <button class="btn btn-primary btn-full" id="go" type="submit">Entsperren</button>
+      </form>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    $('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const err = $('err'); err.classList.add('hidden');
+      $('go').disabled = true;
+      try {
+        const res = await fetch('/api/buchhaltung/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) { location.reload(); return; }
+        if (res.status === 401 && !data.error) { location.href = '/login.html'; return; }
+        err.textContent = data.error || 'Das hat nicht geklappt. Bitte erneut versuchen.';
+        err.classList.remove('hidden');
+        $('pw').value = ''; $('pw').focus();
+      } catch { err.textContent = 'Keine Verbindung zum Server.'; err.classList.remove('hidden'); }
+      finally { $('go').disabled = false; }
+    });
+  </script>
+</body>
+</html>
