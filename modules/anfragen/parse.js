@@ -154,6 +154,26 @@ function splitFirmaPerson(name) {
   return fa ? { firma: a, person: b } : { firma: b, person: a };
 }
 
+// Text für die Projektnotiz in Rentman, im Aufbau der Vorlagen-Notiz. Rentman lässt Notizen über die API
+// nicht schreiben, der Admin kopiert den Text. Leere Angaben entfallen, die Überschriften bleiben.
+function noteText(n) {
+  const ort = n.strasseHausnr ? [n.strasseHausnr, [n.plz, n.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+    : n.adresseFreitext || [n.plz, n.ort].filter(Boolean).join(' ');
+  const hinweise = [
+    n.bars.length ? `Bar: ${n.bars.join(', ')}` : '',
+    n.getraenke.length ? `Getränke: ${n.getraenke.join(', ')}` : '',
+    n.branding ? `Branding: ${n.branding}` : '',
+    ...n.weitere.map(w => `${w.label}: ${w.value}`),
+  ];
+  if (n.nachricht) hinweise.push('Nachricht des Kunden:', n.nachricht.replace(/\r\n?/g, '\n'));
+  const teil = (titel, zeilen) => [titel, ...zeilen.filter(Boolean)].join('\n');
+  return [
+    teil('Personenanzahl ca.', [n.gaeste != null ? String(n.gaeste) : '']),
+    teil('Event', [n.anlass, [n.datumText, n.uhrzeit].filter(Boolean).join(', '), ort]),
+    teil('Hinweise', hinweise),
+  ].join('\n\n');
+}
+
 function splitPersonName(name) {
   const t = String(name || '').trim().replace(/\s+/g, ' ');
   const i = t.lastIndexOf(' ');
@@ -200,5 +220,5 @@ function suggestTemplate({ bars, getraenke, gaeste } = {}, templates) {
 
 module.exports = {
   parseNetlifyPayload, normalize, parseDateRange, splitStreet, guessKind,
-  splitPersonName, splitFirmaPerson, suggestProjectName, suggestTemplate, BAR_TEMPLATES,
+  splitPersonName, splitFirmaPerson, noteText, suggestProjectName, suggestTemplate, BAR_TEMPLATES,
 };

@@ -109,7 +109,7 @@ fieldset.anf-warn > p { margin-bottom: 10px; }
 .anf-done-head h3 { font-size: 17px; color: var(--text); }
 .anf-big { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
 .anf-done .btn { margin-bottom: 4px; }
-.anf-todo-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-secondary); margin: 18px 0 8px; }
+.anf-todo-title, .anf-notiz-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-secondary); margin: 18px 0 8px; }
 .anf-todo { list-style: none; margin: 0; padding: 0; }
 .anf-todo li { position: relative; padding: 10px 0 10px 30px; border-top: 1px solid var(--border); font-size: 15px; }
 .anf-todo li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 16px; height: 16px;
@@ -124,3 +124,7 @@ fieldset.anf-warn > p { margin-bottom: 10px; }
 }
 .anf-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 #handForm { max-width: 860px; }
+
+/* Notiz für Rentman zum Kopieren */
+.anf-notiz { width: 100%; box-sizing: border-box; margin: 8px 0 10px; padding: 12px; font: inherit; font-size: 14px; line-height: 1.45;
+  color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); resize: vertical; }

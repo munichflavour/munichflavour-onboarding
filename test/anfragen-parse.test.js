@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   parseNetlifyPayload, normalize, parseDateRange, splitStreet, guessKind,
-  splitPersonName, suggestProjectName, suggestTemplate, splitFirmaPerson,
+  splitPersonName, suggestProjectName, suggestTemplate, splitFirmaPerson, noteText,
 } = require('../modules/anfragen/parse');
 
 function beispiel(extra = []) {
@@ -177,4 +177,22 @@ test('splitFirmaPerson trennt Firma und Person im Namensfeld', () => {
   for (const n of ['Muster GmbH', 'Erika Muster', 'Muster, Erika', 'Müller-Lüdenscheidt GmbH', 'A GmbH, B GmbH', '', 'Muster GmbH, ']) {
     assert.equal(splitFirmaPerson(n), null, n);
   }
+});
+
+test('noteText: Notiz im Aufbau der Vorlage, leere Angaben entfallen', () => {
+  const n = normalize([
+    { label: 'Name', value: 'Beispiel Technik GmbH, Anna Muster' }, { label: 'Anlass', value: 'Sommerfest' },
+    { label: 'Datum', value: '12.06.2027' }, { label: 'Uhrzeit', value: '18:00' }, { label: 'Gäste', value: '150' },
+    { label: 'Straße und Hausnummer', value: 'Musterstraße 12' }, { label: 'PLZ', value: '80331' }, { label: 'Ort', value: 'München' },
+    { label: 'Bar', value: 'Schwarze Bar' }, { label: 'Getränke', value: 'Cocktails, Kaffee' }, { label: 'Branding', value: 'ja' },
+    { label: 'Nachricht', value: 'Bitte alkoholfrei.\nDanke' }, { label: 'Budget', value: '500' },
+  ]);
+  assert.equal(noteText(n), [
+    'Personenanzahl ca.', '150', '',
+    'Event', 'Sommerfest', '12.06.2027, 18:00', 'Musterstraße 12, 80331 München', '',
+    'Hinweise', 'Bar: Schwarze Bar', 'Getränke: Cocktails, Kaffee', 'Branding: ja', 'Budget: 500',
+    'Nachricht des Kunden:', 'Bitte alkoholfrei.', 'Danke',
+  ].join('\n'));
+  const leer = noteText(normalize([{ label: 'Name', value: 'Erika' }]));
+  assert.equal(leer, 'Personenanzahl ca.\n\nEvent\n\nHinweise');
 });

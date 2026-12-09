@@ -129,7 +129,7 @@ function mount(app, db, { requireAdmin }) {
     try { if (projektId) rentmanUrl = rentman.projectUrl(projektId); } catch { /* ohne Link */ }
     const von = row.status_by ? db.prepare('SELECT full_name, username FROM users WHERE id = ?').get(row.status_by) : null;
     res.json({
-      anfrage, felder, normalisiert: n, rentmanFehler, rentmanUrl,
+      anfrage, felder, normalisiert: n, rentmanFehler, rentmanUrl, notiz: parse.noteText(n),
       todo: row.status === 'angelegt' ? todoStored(row, anfrage.fortschritt) : null,
       statusVon: von ? (von.full_name || von.username) : null,
       vorschlag: { projektname: parse.suggestProjectName(kundeName, n.anlass), art, vorname: person.vorname, nachname: person.nachname,
