@@ -1,0 +1,418 @@
+'use strict';
+// Oberfläche /anfragen/: Liste, Detail, Anlegen in Rentman (Attrappe), Handy (390 px) und Desktop (1280 px).
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+process.env.RENTMAN_API = 'test-token';
+const { startPortal } = require('./portal-helpers');
+const rentmanWrite = require('../modules/anfragen/rentmanWrite');
+
+const SCREENS = path.join(__dirname, '..', '.superpowers', 'sdd', '2026-12-09-anfragen-rentman', 'screens');
+const WIDTHS = [390, 1280];
+const TEMPLATES = [{ id: 199, name: 'Schwarze Bar' }, { id: 200, name: 'WohnBar' }, { id: 197, name: 'Kaffee' }, { id: 300, name: 'Chrombar' }];
+
+let portal, browser, cookie;
+const realFetch = globalThis.fetch;
+let rentmanCalls = [];
+let contacts = [];
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+
+// Rentman-Attrappe im Testprozess (das Portal läuft im selben Prozess)
+function installRentman() {
+  let nextContact = 100;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(String(url));
+    if (u.host !== 'api.rentman.net') return realFetch(url, opts);
+    const call = { method: opts.method || 'GET', path: u.pathname, query: Object.fromEntries(u.searchParams), body: opts.body ? JSON.parse(opts.body) : undefined };
+    rentmanCalls.push(call);
+    const p = call.path;
+    if (call.method === 'GET' && p === '/projecttemplates') return json({ data: TEMPLATES });
+    if (call.method === 'GET' && p === '/contacts') {
+      const rows = call.query.email_1 ? contacts.filter(c => c.email_1 === call.query.email_1) : contacts;
+      return json({ data: rows });
+    }
+    if (call.method === 'GET' && /^\/contacts\/\d+\/contactpersons$/.test(p)) return json({ data: [{ id: 41, firstname: 'Paula', lastname: 'Planer', email: 'p@example.com' }] });
+    if (call.method === 'POST' && p === '/contacts') return json({ data: { id: nextContact++ } });
+    if (call.method === 'POST' && /^\/contacts\/\d+\/contactpersons$/.test(p)) return json({ data: { id: 201 } });
+    if (call.method === 'POST' && p === '/projects/:createFromTemplate') return json({ data: { path: '/projects/500' } });
+    let m;
+    if (call.method === 'PUT' && (m = p.match(/^\/projects\/(\d+)$/))) return json({ data: { id: Number(m[1]), number: 2701, name: call.body.name } });
+    if (call.method === 'POST' && /^\/projects\/\d+\/:set(Client|Location)$/.test(p)) return json({ data: {} });
+    return json({ error: 'unbekannt' }, 404);
+  };
+}
+const writes = () => rentmanCalls.filter(c => c.method !== 'GET');
+
+const f = (label, value) => ({ key: label, label, value });
+const BEISPIEL = [
+  f('Name', 'TESTANFRAGE bitte ignorieren'), f('E-Mail', 'test@example.com'), f('Telefon', '0171 2345678'),
+  f('Datum', '12.6.2027 – 13.6.2027'), f('Uhrzeit', '18:00'), f('Gäste', '150'), f('Anlass', 'Firmenfeier'),
+  f('Straße und Hausnummer', 'Hauptstr. 11b'), f('PLZ', '85586'), f('Ort', 'Poing'),
+  f('Bar', 'Schwarze Bar'), f('Getränke', 'Cocktails, Kaffee'), f('Branding', 'ja'),
+  f('Nachricht', 'Wir freuen uns.\nZweite Zeile der Nachricht.'), f('Aufmerksam durch', 'Instagram'), f('Sprache', 'Deutsch'),
+  f('Budget', '500'),
+];
+function insert({ felder = BEISPIEL, status = 'neu', fortschritt = null, quelle = 'netlify' } = {}) {
+  return Number(portal.db.prepare('INSERT INTO anfragen (quelle, eingang_at, felder, status, fortschritt) VALUES (?, ?, ?, ?, ?)')
+    .run(quelle, new Date().toISOString(), JSON.stringify(felder), status, fortschritt ? JSON.stringify(fortschritt) : null).lastInsertRowid);
+}
+const rowOf = id => portal.db.prepare('SELECT * FROM anfragen WHERE id = ?').get(id);
+
+async function open(width, hash = '', theme = 'dark') {
+  const [name, ...rest] = cookie.split('=');
+  const context = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 } });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }, { name: 'mf_theme', value: theme, url: portal.base }]);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`${portal.base}/anfragen/${hash}`);
+  return { context, page, errors };
+}
+const openDetail = async (width, id, theme) => {
+  const o = await open(width, `#${id}`, theme);
+  await o.page.waitForSelector('#detail .anf-sec');
+  return o;
+};
+const waitForm = async page => {
+  await page.waitForSelector('#rmForm[data-bereit="1"]');
+  await page.waitForSelector('#rmForm select#vorlage option[value="199"]', { state: 'attached' });
+};
+
+before(async () => {
+  portal = await startPortal();
+  portal.addUser('chef', 'geheim-passwort-1', 'admin', 'Chef');
+  const c = portal.client();
+  assert.equal((await c.login('chef', 'geheim-passwort-1')).status, 200);
+  cookie = c.cookie;
+  installRentman();
+  browser = await chromium.launch();
+  fs.mkdirSync(SCREENS, { recursive: true });
+});
+after(async () => {
+  globalThis.fetch = realFetch;
+  if (browser) await browser.close();
+  if (portal) await portal.close();
+});
+beforeEach(() => { rentmanWrite._reset(); rentmanCalls = []; contacts = []; });
+
+test('Detail zeigt alle Felder der Beispielanfrage inklusive Weitere Angaben', async () => {
+  const id = insert();
+  for (const width of WIDTHS) {
+    const { context, page, errors } = await openDetail(width, id);
+    const head = await page.locator('#detail .anf-head h2').innerText();
+    assert.equal(head, 'Firmenfeier · 12.06.2027 bis 13.06.2027 (2 Tage)');
+    assert.match(await page.locator('#detail .anf-head .anf-meta').innerText(), /^Eingang \d\d\.\d\d\.\d{4}, \d\d:\d\d · Neu$/);
+    const titles = await page.locator('#detail .anf-sec h3').allInnerTexts();
+    assert.deepEqual(titles.map(t => t.toUpperCase()), ['VERANSTALTUNG', 'WÜNSCHE', 'NACHRICHT DES KUNDEN', 'KUNDE', 'WEITERE ANGABEN']);
+    const text = await page.locator('#detail .anf-info').innerText();
+    for (const v of ['12.6.2027 – 13.6.2027', '18:00', '150', 'Firmenfeier', 'Hauptstr. 11b', '85586 Poing', 'Schwarze Bar',
+      'Cocktails, Kaffee', 'ja', 'Zweite Zeile der Nachricht.', 'TESTANFRAGE bitte ignorieren', 'Privat', 'test@example.com',
+      '0171 2345678', 'Deutsch', 'Instagram', 'Budget', '500']) {
+      assert.ok(text.includes(v), `fehlt: ${v}`);
+    }
+    // Projektname und Startdatum vorgeschlagen
+    await waitForm(page);
+    assert.equal(await page.inputValue('#projektname'), 'TESTANFRAGE bitte ignorieren - Firmenfeier');
+    assert.equal(await page.inputValue('#start'), '2027-06-12');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test('leere Angaben erscheinen als Strich, ohne Weitere Angaben', async () => {
+  const id = insert({ felder: [f('Name', 'Erika Muster'), f('Datum', '19.12.2026'), f('Uhrzeit', '–')] });
+  const { context, page } = await openDetail(390, id);
+  assert.equal(await page.locator('#detail .anf-sec h3', { hasText: 'Weitere Angaben' }).count(), 0);
+  const uhrzeit = page.locator('#detail .anf-row', { hasText: 'Uhrzeit' }).locator('dd');
+  assert.equal(await uhrzeit.innerText(), '–');
+  assert.equal(await page.locator('#detail .anf-head h2').innerText(), 'Anfrage · 19.12.2026');
+  await context.close();
+});
+
+test('Feld mit <img src=x onerror=...> erscheint als Text', async () => {
+  const bad = '<img src=x onerror="window.__xss=1">';
+  const id = insert({ felder: [f('Name', bad), f('Anlass', bad), f('Nachricht', bad), f(bad, bad)] });
+  const { context, page } = await openDetail(1280, id);
+  await waitForm(page);
+  assert.equal(await page.locator('#detail img').count(), 0);
+  assert.equal(await page.evaluate(() => window.__xss), undefined);
+  const text = await page.locator('#detail').innerText();
+  assert.ok(text.includes(bad));
+  assert.equal(await page.inputValue('#projektname'), `${bad} - ${bad}`);
+  // auch in der Liste nur Text
+  await page.goto(`${portal.base}/anfragen/`);
+  await page.waitForSelector('#list .list-row');
+  assert.equal(await page.locator('#list img').count(), 0);
+  assert.equal(await page.evaluate(() => window.__xss), undefined);
+  await context.close();
+});
+
+test('Vorlage vorausgewählt bei Schwarze Bar', async () => {
+  const id = insert();
+  for (const width of WIDTHS) {
+    const { context, page } = await openDetail(width, id);
+    await waitForm(page);
+    assert.equal(await page.inputValue('#vorlage'), '199');
+    assert.equal(await page.isEnabled('#anlegenBtn'), true);
+    await context.close();
+  }
+});
+
+test('Anlegen ohne Vorlage nicht möglich', async () => {
+  const felder = BEISPIEL.map(x => (x.label === 'Bar' ? f('Bar', 'Schwarze Bar, Chrombar') : x));
+  const id = insert({ felder });
+  for (const width of WIDTHS) {
+    const { context, page } = await openDetail(width, id);
+    await waitForm(page);
+    assert.ok((await page.locator('#detail .anf-info').innerText()).includes('mehrere Bars, im Gespräch klären'));
+    assert.equal(await page.inputValue('#vorlage'), '');
+    assert.equal(await page.isDisabled('#anlegenBtn'), true);
+    await page.waitForSelector('#rmHint:has-text("Bitte eine Vorlage wählen.")');
+    await page.selectOption('#vorlage', '300');
+    assert.equal(await page.isEnabled('#anlegenBtn'), true);
+    await page.selectOption('#vorlage', '');
+    assert.equal(await page.isDisabled('#anlegenBtn'), true);
+    await context.close();
+  }
+  assert.equal(writes().length, 0);
+  assert.equal(rowOf(id).status, 'neu');
+});
+
+test('nach Anlegen Link und Erledigen-Liste sichtbar', async () => {
+  for (const width of WIDTHS) {
+    rentmanCalls = [];
+    const id = insert();
+    const { context, page } = await openDetail(width, id);
+    await waitForm(page);
+    await page.waitForSelector('#rmForm input[name="kunde"][value="neu"]:checked');
+    await page.click('#anlegenBtn');
+    await page.waitForSelector('#rmResult');
+    assert.equal(await page.locator('#rmResult h3').innerText(), 'In Rentman angelegt');
+    assert.ok((await page.locator('#rmResult').innerText()).includes('2701'));
+    assert.match(await page.locator('#rmResult .anf-muted').first().innerText(), /^von Chef.* am /);
+    const link = page.locator('#rmResult a', { hasText: 'Projekt in Rentman öffnen' });
+    assert.equal(await link.getAttribute('href'), 'https://munichflavour.rentmanapp.com/#/projects/500/details');
+    assert.equal(await page.locator('#rmResult .anf-todo-title').textContent(), 'In Rentman noch erledigen');
+    assert.deepEqual(await page.locator('#rmResult .anf-todo li').allInnerTexts(),
+      ['Notiz im Projekt ausfüllen', 'Zeitraum bis 13.06.2027 anpassen', 'Ort setzen']);
+    if (width === 390) await page.screenshot({ path: path.join(SCREENS, 'anfragen-angelegt-390-dunkel.png'), fullPage: true });
+    assert.equal(rowOf(id).status, 'angelegt');
+    const neu = writes().find(c => c.path === '/contacts');
+    assert.equal(neu.body.name, 'TESTANFRAGE bitte ignorieren');
+    assert.equal(neu.body.type, 'private');
+    assert.equal(neu.body.firstname, 'TESTANFRAGE bitte');
+    assert.equal(neu.body.surname, 'ignorieren');
+    assert.equal(neu.body.email_1, 'test@example.com');
+    assert.equal(writes().find(c => c.path === '/projects/:createFromTemplate').body.template, 199);
+    assert.equal(writes().find(c => c.path === '/projects/:createFromTemplate').body.start_date, '2027-06-12');
+    // später geöffnet: angelegt mit Nummer, Link und wer
+    await page.reload();
+    await page.waitForSelector('#rmDone');
+    assert.ok((await page.locator('#rmDone').innerText()).includes('2701'));
+    assert.ok((await page.locator('#rmDone').innerText()).includes('Chef'));
+    assert.equal(await page.locator('#rmDone .anf-todo-title').textContent(), 'In Rentman noch erledigen');
+    assert.deepEqual(await page.locator('#rmDone .anf-todo li').allInnerTexts(),
+      ['Notiz im Projekt ausfüllen', 'Zeitraum bis 13.06.2027 anpassen', 'Ort setzen']);
+    assert.equal(await page.locator('#rmDone a', { hasText: 'Projekt in Rentman öffnen' }).getAttribute('href'),
+      'https://munichflavour.rentmanapp.com/#/projects/500/details');
+    await context.close();
+  }
+});
+
+test('vorhandener Kunde mit Ansprechpartner und neuer Ort', async () => {
+  contacts = [{ id: 77, displayname: 'Kalb Media GmbH', type: 'company', email_1: 'info@kalb.de', phone_1: '089 1',
+    visit_street: 'Hauptstr.', visit_number: '11b', visit_postalcode: '85586', visit_city: 'Poing' }];
+  const felder = BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Kalb Media GmbH') : x.label === 'E-Mail' ? f('E-Mail', 'info@kalb.de') : x));
+  const id = insert({ felder });
+  const { context, page } = await openDetail(1280, id);
+  await waitForm(page);
+  await page.check('#rmForm input[name="kunde"][value="77"]');
+  await page.waitForSelector('#rmForm .anf-diff');   // Telefon weicht ab
+  await page.waitForSelector('#rmForm input[name="ap"][value="41"]');
+  await page.check('#rmForm input[name="ap"][value="41"]');
+  await page.check('#rmForm input[name="ort"][value="neu"]');
+  assert.equal(await page.inputValue('#ortStrasse'), 'Hauptstr.');
+  assert.equal(await page.inputValue('#ortHausnummer'), '11b');
+  assert.equal(await page.inputValue('#ortPlz'), '85586');
+  assert.equal(await page.inputValue('#ortOrt'), 'Poing');
+  await page.fill('#ortName', 'Halle Poing');
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  assert.deepEqual(writes().map(c => `${c.method} ${c.path}`), ['POST /projects/:createFromTemplate', 'PUT /projects/500',
+    'POST /projects/500/:setClient', 'POST /contacts', 'POST /projects/500/:setLocation']);
+  assert.equal(writes()[2].body.contact_person, '/contactpersons/41');
+  assert.equal(writes()[3].body.name, 'Halle Poing');
+  assert.deepEqual(await page.locator('#rmResult .anf-todo li').allInnerTexts(), ['Notiz im Projekt ausfüllen', 'Zeitraum bis 13.06.2027 anpassen']);
+  await context.close();
+});
+
+test('vorhandener Ort über die Suche', async () => {
+  contacts = [{ id: 90, displayname: 'Messe München', type: 'company', visit_street: 'Am Messesee', visit_number: '1', visit_postalcode: '81829', visit_city: 'München' }];
+  const id = insert();
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.check('#rmForm input[name="ort"][value="vorhanden"]');
+  await page.fill('#ortSuche', 'messe');
+  await page.click('#ortSucheBtn');
+  await page.waitForSelector('#rmForm input[name="ortId"][value="90"]');
+  await page.check('#rmForm input[name="ortId"][value="90"]');
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  const loc = writes().find(c => /:setLocation$/.test(c.path));
+  assert.equal(loc.body.location, '/contacts/90');
+  await context.close();
+});
+
+test('hängende Anfrage: zeigt Bestand, fragt nach dem unsicheren Schritt und setzt fort', async () => {
+  const id = insert({ status: 'in_arbeit', fortschritt: { kundeId: 100, unsicher: { schritt: 'projektId' } } });
+  for (const width of WIDTHS) {
+    const { context, page } = await openDetail(width, id);
+    await waitForm(page);
+    const box = page.locator('#rmBestand');
+    await box.waitFor();
+    const t = await box.innerText();
+    assert.ok(t.includes('Kunde (ID 100)'), t);
+    assert.ok(t.includes('wiederverwendet'), t);
+    assert.ok((await page.locator('#rmUnsicher').innerText()).includes('Projekt'));
+    assert.equal(await page.locator('#anlegenBtn').innerText(), 'Fortsetzen');
+    assert.equal(await page.isDisabled('#anlegenBtn'), true);   // erst bestätigen
+    if (width === 390) await page.screenshot({ path: path.join(SCREENS, 'anfragen-fortsetzen-390-dunkel.png'), fullPage: true });
+    if (width === 1280) {
+      await page.check('#rmUnsicher input[value="gefunden"]');
+      await page.fill('#unsicherId', '500');
+      await page.click('#anlegenBtn');
+      await page.waitForSelector('#rmResult');
+      assert.deepEqual(writes().map(c => `${c.method} ${c.path}`), ['PUT /projects/500', 'POST /projects/500/:setClient']);
+      assert.equal(rowOf(id).status, 'angelegt');
+    }
+    await context.close();
+  }
+});
+
+test('Fehler beim Anlegen zeigt Hinweis und Bestätigung, danach Fortsetzen', async () => {
+  const id = insert();
+  const install = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(String(url));
+    if (u.host === 'api.rentman.net' && u.pathname === '/projects/:createFromTemplate') {
+      rentmanCalls.push({ method: 'POST', path: u.pathname });
+      return json({ error: 'kaputt' }, 500);
+    }
+    return install(url, opts);
+  };
+  try {
+    const { context, page } = await openDetail(1280, id);
+    await waitForm(page);
+    await page.click('#anlegenBtn');
+    await page.waitForSelector('#rmError');
+    assert.match(await page.locator('#rmError').innerText(), /Rentman hat das Anlegen nicht abgeschlossen/);
+    await page.waitForSelector('#rmUnsicher');
+    assert.equal(await page.locator('#anlegenBtn').innerText(), 'Fortsetzen');
+    globalThis.fetch = install;
+    await page.check('#rmUnsicher input[value="nicht"]');
+    await page.click('#anlegenBtn');
+    await page.waitForSelector('#rmResult');
+    assert.equal(rowOf(id).status, 'angelegt');
+    // Kunde nur einmal angelegt
+    assert.equal(writes().filter(c => c.path === '/contacts').length, 1);
+    await context.close();
+  } finally { globalThis.fetch = install; }
+});
+
+test('Liste: Reiter, Zähler, Ablehnen und Wieder öffnen', async () => {
+  for (const width of WIDTHS) {
+    const id = insert();
+    const { context, page } = await open(width);
+    await page.waitForSelector('#list .list-row');
+    const woche = (await (await realFetch(`${portal.base}/api/anfragen`, { headers: { cookie } })).json()).woche;
+    assert.equal(await page.locator('#woche').innerText(), `Diese Woche: ${woche} ${woche === 1 ? 'Anfrage' : 'Anfragen'}`);
+    assert.equal(await page.locator('#handBtn').innerText(), 'Anfrage von Hand anlegen');
+    const row = page.locator(`#list .list-row[href="#${id}"]`);
+    assert.ok((await row.innerText()).includes('Firmenfeier'));
+    assert.ok((await row.innerText()).includes('150 Gäste'));
+    if (width === 390) {
+      await row.click();
+      await page.waitForSelector('#detail .anf-sec');
+      await page.click('#ablehnenBtn');
+      await page.waitForSelector('#rmDone:has-text("Abgelehnt")');
+      assert.equal(rowOf(id).status, 'abgelehnt');
+      await page.click('#oeffnenBtn');
+      await page.waitForSelector('#rmForm');
+      assert.equal(rowOf(id).status, 'neu');
+      await page.click('#ablehnenBtn');
+      await page.waitForSelector('#oeffnenBtn');
+      await page.click('#zurListe');
+      await page.waitForSelector('#list');
+      await page.click('.tab-btn[data-tab="erledigt"]');
+      await page.waitForSelector(`#list .list-row[href="#${id}"]`);
+      assert.ok((await page.locator(`#list .list-row[href="#${id}"]`).innerText()).includes('Abgelehnt'));
+    }
+    await context.close();
+  }
+});
+
+test('Anfrage von Hand anlegen', async () => {
+  const { context, page } = await open(390);
+  await page.waitForSelector('#handBtn');
+  await page.click('#handBtn');
+  await page.waitForSelector('#handForm');
+  await page.fill('#hand-Name', 'Willy Gottbehüt');
+  await page.fill('#hand-Datum', '19.12.2026');
+  await page.fill('#hand-Anlass', 'Geburtstag');
+  await page.click('#handSave');
+  await page.waitForSelector('#detail .anf-sec');
+  assert.equal(await page.locator('#detail .anf-head h2').innerText(), 'Geburtstag · 19.12.2026');
+  assert.ok((await page.locator('#detail .anf-head .anf-meta').innerText()).includes('von Hand angelegt'));
+  const id = Number(new URL(page.url()).hash.slice(1));
+  assert.equal(rowOf(id).quelle, 'hand');
+  await context.close();
+});
+
+test('bei 390 px keine waagrechte Scrollleiste', async () => {
+  const id = insert();
+  const { context, page } = await open(390);
+  await page.waitForSelector('#list .list-row');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await page.goto(`${portal.base}/anfragen/#${id}`);
+  await page.waitForSelector('#detail .anf-sec');
+  await waitForm(page);
+  for (const art of ['neu', 'vorhanden', 'kunde']) {
+    await page.check(`#rmForm input[name="ort"][value="${art}"]`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, art);
+  }
+  await page.check('#rmForm input[name="art"][value="company"]');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
+
+test('Hell und Dunkel: keine festen Farbwerte in anfragen.css', async () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'modules', 'anfragen', 'web', 'anfragen.css'), 'utf8');
+  const ohneVar = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/var\([^)]*\)/g, '');
+  assert.equal(/#[0-9a-f]{3,6}\b/i.test(ohneVar), false, 'fester Farbwert (#...)');
+  assert.equal(/rgba?\(/i.test(ohneVar), false, 'fester Farbwert (rgb)');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'modules', 'anfragen', 'web', 'index.html'), 'utf8');
+  assert.ok(html.indexOf('/js/theme.js') > 0 && html.indexOf('/js/theme.js') < html.indexOf('/css/style.css'));
+  assert.equal(/\u2014/.test(css + html + fs.readFileSync(path.join(__dirname, '..', 'modules', 'anfragen', 'web', 'anfragen.js'), 'utf8')), false, 'Gedankenstrich');
+});
+
+test('Hell und Dunkel: Bildschirmfotos', async () => {
+  const id = insert();
+  for (const theme of ['dark', 'light']) {
+    for (const width of WIDTHS) {
+      const name = `${width}-${theme === 'dark' ? 'dunkel' : 'hell'}`;
+      const { context, page } = await open(width, '', theme);
+      await page.waitForSelector('#list .list-row');
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), theme);
+      await page.screenshot({ path: path.join(SCREENS, `anfragen-liste-${name}.png`), fullPage: true });
+      await page.goto(`${portal.base}/anfragen/#${id}`);
+      await page.waitForSelector('#detail .anf-sec');
+      await waitForm(page);
+      await page.screenshot({ path: path.join(SCREENS, `anfragen-detail-${name}.png`), fullPage: true });
+      await context.close();
+    }
+  }
+});

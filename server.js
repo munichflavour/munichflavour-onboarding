@@ -290,7 +290,7 @@ function checkSessionUser(req, res, next) {
   req.session.role = user.role;
   if (user.must_change_password) {
     const p = req.originalUrl.split('?')[0];
-    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering)(\/|$)/.test(p);
+    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen)(\/|$)/.test(p);
     if (guarded && !MUST_CHANGE_ALLOWED.has(p) && !p.startsWith('/api/invite/')) {
       // Seitenaufrufe (nicht die APIs der Programme) landen auf der Seite zum Passwort ändern.
       if (req.method === 'GET' && !p.includes('/api/')) return res.redirect(MUST_CHANGE_PAGE);
@@ -299,6 +299,14 @@ function checkSessionUser(req, res, next) {
   }
   next();
 }
+
+// Anfragen von der Website (Netlify-Webhook): signiert, ohne Cookie und Origin, daher vor Body-Parsern und CSRF.
+const pushNeueAnfrage = (a) => sendPushToAdmins(a.title, a.body, a.url);
+require('./modules/anfragen/incoming').mountIncoming(app, db, {
+  secret: () => process.env.ANFRAGEN_WEBHOOK_SECRET,
+  notify: a => (app.locals.anfragenNotify || pushNeueAnfrage)(a),
+  formName: process.env.ANFRAGEN_FORM_NAME || 'anfrage',
+});
 
 // Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen
 app.use('/buchhaltung', sessionMiddleware, checkSessionUser, require('./modules/buchhaltung/proxy')({ db }));
@@ -454,6 +462,9 @@ require('./modules/catering').mount(app, db, {
   mayUse: req => mayUseProgram(req, 'catering'),
   denyPage: (req, res) => denyProgramPage(req, res, 'catering'),
 });
+
+// ===== ANFRAGEN (modules/anfragen, nur Admins) =====
+require('./modules/anfragen').mount(app, db, { requireAdmin });
 
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));

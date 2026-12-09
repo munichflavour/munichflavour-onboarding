@@ -46,6 +46,8 @@ Der Server läuft danach auf **http://localhost:3000**
 | `SESSION_SECRET` | Secret für Session-Cookies. Wird bei Produktiveinsatz empfohlen; ohne gesetzte Variable erzeugt der Server beim ersten Start automatisch ein zufälliges Secret und speichert es in der Datenbank. |
 | `COOKIE_SECURE=true` | Nur setzen, wenn die App wirklich ausschließlich über **HTTPS** erreichbar ist (z.B. hinter einem Reverse Proxy mit TLS). Läuft die App per HTTP im lokalen Netz (Standardfall laut Installationsanleitung oben), **nicht** setzen – sonst funktioniert der Login nicht, weil der Browser das Session-Cookie verwirft. |
 | `TRUST_PROXY=1` | Setzen, wenn die App hinter einem Reverse Proxy (nginx, Heroku, Render, …) mit HTTPS-Terminierung läuft – sonst erkennt Express HTTPS-Anfragen nicht korrekt. |
+| `ANFRAGEN_WEBHOOK_SECRET` | Geheimnis (JWS, HS256), mit dem Netlify die Website-Anfragen an `/api/anfragen/eingang` signiert. Pflicht für die Anfragen; ohne Wert antwortet der Eingang mit 503. Muss in Netlify identisch eingetragen sein. Einrichtung: [`docs/anfragen-einrichtung.md`](docs/anfragen-einrichtung.md). |
+| `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, dessen Anfragen angenommen werden (Standard `anfrage`). Andere Formulare werden ignoriert. |
 
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)
 
@@ -127,8 +129,9 @@ erweitert (versionierte Migrationen); bestehende Tabellen und Daten werden nicht
 **Einrichtung auf Railway:**
 1. **Datensicherung und Speicher pruefen:** Die Datenbank `db/` muss im Portal-Dienst auf einem **Volume** liegen (sonst gehen
    Portal- und Kalkulator-Daten bei jedem Deploy verloren). Vor dem ersten Deploy `db/onboarding.db` sichern.
-2. Im **Portal-Dienst** unter **Variables**: `RENTMAN_API` = Rentman-Token (am besten ein eigener Rentman-Benutzer mit nur Leserechten;
-   der Kalkulator liest ausschliesslich und aendert nichts in Rentman). Es ist derselbe Token wie beim Kartengenerator, aber die
+2. Im **Portal-Dienst** unter **Variables**: `RENTMAN_API` = Rentman-Token (am besten ein eigener Rentman-Benutzer). Der Kalkulator
+   liest nur. Die Anfragen (`/anfragen/`) nutzen denselben Token und legen Kunden, Orte und Projekte an, der Benutzer braucht
+   deshalb Lese- und Schreibrechte, aber keine Löschrechte. Es ist derselbe Token wie beim Kartengenerator, aber die
    Variable muss im Portal-Dienst **zusaetzlich** gesetzt werden, die Dienste teilen keine Variablen.
 3. Branch nach `main` bringen (Pull Request). Railway installiert die neuen Pakete (`decimal.js`, `pdfkit`) beim Deploy selbst.
 4. Im Portal **Kalkulator > Speisen > Salate (Kugler) anlegen** (einmalig), Werte pruefen, dann eine Testbestellung anlegen.
