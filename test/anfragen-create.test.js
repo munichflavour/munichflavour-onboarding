@@ -80,8 +80,8 @@ test('legt neuen Kunden, Projekt, Name und Kunde in dieser Reihenfolge an', asyn
     assert.equal(fr.calls[0].body.visit_street, undefined);
     assert.deepEqual(fr.calls[2].body, { template: 7, start_date: '2027-06-12' });
     assert.equal(fr.calls[3].body.name, 'Erika Muster - Geburtstag');
-    assert.equal(fr.calls[4].body.client, '/contacts/100');
-    assert.equal(fr.calls[4].body.contact_person, '/contactpersons/200');
+    assert.equal(fr.calls[4].body.client, 100);
+    assert.equal(fr.calls[4].body.contact_person, 200);
     assert.equal(r.json.projektId, 500);
     assert.equal(r.json.projektNummer, 2701);
     assert.equal(r.json.url, 'https://munichflavour.rentmanapp.com/#/projects/500/details');
@@ -106,8 +106,8 @@ test('vorhandener Kunde: kein POST /contacts', async () => {
     assert.equal(fr.count('POST', '/contacts'), 0);
     assert.equal(fr.count('POST', /contactpersons/), 0);
     const sc = fr.calls.find(c => c.path === '/projects/500/:setClient');
-    assert.equal(sc.body.client, '/contacts/42');
-    assert.equal(sc.body.contact_person, '/contactpersons/9');
+    assert.equal(sc.body.client, 42);
+    assert.equal(sc.body.contact_person, 9);
   } finally { fr.restore(); }
 });
 
@@ -217,7 +217,7 @@ test('ort kunde mit neuem Kunden: Besuchsadresse am Kunden, setLocation mit Kund
     assert.equal(c.body.visit_street, 'Leopoldstraße'); assert.equal(c.body.visit_number, '5');
     assert.equal(c.body.visit_postalcode, '80802'); assert.equal(c.body.visit_city, 'München');
     const sl = fr.calls.find(x => x.path === '/projects/500/:setLocation');
-    assert.equal(sl.body.location, '/contacts/100');
+    assert.equal(sl.body.location, 100);
     assert.equal(fr.count('POST', '/contacts'), 1);
     assert.deepEqual(r.json.todo, ['Notiz im Projekt ausfüllen']);
     assert.equal(prog(id).ort, true);
@@ -236,7 +236,7 @@ test('ort neu: Kontakt im Ordner 35', async () => {
     assert.equal(c.body.name, 'Schloss Test');
     assert.equal(c.body.visit_street, 'Weg'); assert.equal(c.body.visit_city, 'München');
     const sl = fr.calls.find(x => x.path === '/projects/500/:setLocation');
-    assert.equal(sl.body.location, '/contacts/100');
+    assert.equal(sl.body.location, 100);
     assert.equal(fr.calls.at(-1).path, '/projects/500/:setLocation');
     const p = prog(id);
     assert.equal(p.ortId, 100); assert.equal(p.ort, true);
@@ -250,7 +250,7 @@ test('ort vorhanden: setLocation mit dieser ID', async () => {
     const r = await anlegen(id, basis({ kunde: { id: 42 }, ort: { art: 'vorhanden', id: 61 } }));
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.equal(fr.count('POST', '/contacts'), 0);
-    assert.equal(fr.calls.find(x => x.path === '/projects/500/:setLocation').body.location, '/contacts/61');
+    assert.equal(fr.calls.find(x => x.path === '/projects/500/:setLocation').body.location, 61);
   } finally { fr.restore(); }
 });
 

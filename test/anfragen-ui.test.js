@@ -244,7 +244,7 @@ test('vorhandener Kunde mit Ansprechpartner und neuer Ort', async () => {
   await page.waitForSelector('#rmResult');
   assert.deepEqual(writes().map(c => `${c.method} ${c.path}`), ['POST /projects/:createFromTemplate', 'PUT /projects/500',
     'POST /projects/500/:setClient', 'POST /contacts', 'POST /projects/500/:setLocation']);
-  assert.equal(writes()[2].body.contact_person, '/contactpersons/41');
+  assert.equal(writes()[2].body.contact_person, 41);
   assert.equal(writes()[3].body.name, 'Halle Poing');
   assert.deepEqual(await page.locator('#rmResult .anf-todo li').allInnerTexts(), ['Notiz im Projekt ausfüllen', 'Zeitraum bis 13.06.2027 anpassen']);
   await context.close();
@@ -263,7 +263,7 @@ test('vorhandener Ort über die Suche', async () => {
   await page.click('#anlegenBtn');
   await page.waitForSelector('#rmResult');
   const loc = writes().find(c => /:setLocation$/.test(c.path));
-  assert.equal(loc.body.location, '/contacts/90');
+  assert.equal(loc.body.location, 90);
   await context.close();
 });
 

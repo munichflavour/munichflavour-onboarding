@@ -56,21 +56,21 @@ test('renameProject liefert die Projektnummer', async () => {
   });
 });
 
-test('setClient schickt copy_data true', async () => {
+test('setClient schickt Nummern statt Pfade und copy_data true', async () => {
   await withApi(() => ({ data: {} }), async (r, calls) => {
     await r.setClient(3109, 11, 22);
     assert.equal(calls[0].path, '/projects/3109/:setClient');
-    assert.deepEqual(calls[0].body, { client: '/contacts/11', contact_person: '/contactpersons/22', copy_data: true });
+    assert.deepEqual(calls[0].body, { client: 11, contact_person: 22, copy_data: true });
     await r.setClient(3109, 11, null);
-    assert.deepEqual(calls[1].body, { client: '/contacts/11', copy_data: true });
+    assert.deepEqual(calls[1].body, { client: 11, copy_data: true });
   });
 });
 
-test('setLocation schickt copy_data false', async () => {
+test('setLocation schickt Nummer statt Pfad und copy_data false', async () => {
   await withApi(() => ({ data: {} }), async (r, calls) => {
     await r.setLocation(3109, 12);
     assert.equal(calls[0].path, '/projects/3109/:setLocation');
-    assert.deepEqual(calls[0].body, { location: '/contacts/12', copy_data: false });
+    assert.deepEqual(calls[0].body, { location: 12, copy_data: false });
   });
 });
 
