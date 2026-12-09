@@ -300,6 +300,14 @@ function checkSessionUser(req, res, next) {
   next();
 }
 
+// Anfragen von der Website (Netlify-Webhook): signiert, ohne Cookie und Origin, daher vor Body-Parsern und CSRF.
+const pushNeueAnfrage = (a) => sendPushToAdmins(a.title, a.body, a.url);
+require('./modules/anfragen/incoming').mountIncoming(app, db, {
+  secret: () => process.env.ANFRAGEN_WEBHOOK_SECRET,
+  notify: a => (app.locals.anfragenNotify || pushNeueAnfrage)(a),
+  formName: process.env.ANFRAGEN_FORM_NAME || 'anfrage',
+});
+
 // Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen
 app.use('/buchhaltung', sessionMiddleware, checkSessionUser, require('./modules/buchhaltung/proxy')({ db }));
 
