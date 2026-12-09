@@ -74,3 +74,11 @@ test('2 offene Anfragen zeigen Eintrag, Klick führt nach /anfragen/', async () 
   assert.match(new URL(page.url()).pathname, /^\/anfragen\//);
   await context.close();
 });
+
+test('Programmkacheln: Schloss bei Buchhaltung, nicht bei Finanzen', async () => {
+  const { context, page } = await openAdmin();
+  const kachel = t => page.locator('#programList .prog-card', { has: page.locator('.prog-title', { hasText: new RegExp(`^${t}\\s*$`) }) });
+  assert.equal(await kachel('Buchhaltung').locator('.prog-title svg').count(), 1);
+  assert.equal(await kachel('Finanzen').locator('.prog-title svg').count(), 0);
+  await context.close();
+});

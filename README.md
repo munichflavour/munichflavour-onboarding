@@ -58,7 +58,7 @@ Das Portal prueft Anmeldung und Freigabe und reicht die Anfrage an den Kartengen
 Alle anderen werden abgewiesen. Der
 Kartengenerator selbst akzeptiert im Webbetrieb nur Anfragen mit dem gemeinsamen Token (`KARTEN_TOKEN`) und hat keine
 oeffentliche Adresse. Karten werden als PDF heruntergeladen (kein Ordnerdialog im Webbetrieb).
-Im Portal erscheint die Seite im dunklen Design der App (Kopfleiste mit Logo, Name und Knopf **← Zurück** ueber `/zurueck`). Das wird am
+Im Portal erscheint die Seite im dunklen Design der App (Kopfleiste mit Logo, Name und Knopf **← Zum Portal** über `/zurueck`). Das wird am
 Pfad `/karten/` erkannt; im lokalen Betrieb (Mac/Windows) bleibt die Oberflaeche unveraendert.
 
 **Einrichtung auf Railway** (das Portal bleibt unveraendert, nur Variablen kommen dazu):
@@ -108,7 +108,8 @@ Ohne `BUCHHALTUNG_URL` oder `BUCHHALTUNG_TOKEN` zeigt `/buchhaltung/` nur den Hi
 **Passwortschutz der Buchhaltung (wie beim Catering-Kalkulator):** Ist im Portal-Dienst die Variable `BUCHHALTUNG_PASSWORT`
 gesetzt, sehen Admins beim Oeffnen der Buchhaltung (auch Finanzen) zuerst eine Passwortabfrage. Das Entsperren gilt fuer die
 Sitzung (nach dem Abmelden wieder gesperrt), nach 5 Fehlversuchen gibt es 15 Minuten Pause. Ohne Passwort erreichbar bleiben
-die Scan-Seite (Admins und Mitarbeiter) und der Auslagen-Zaehler der Admin-Startseite. Ohne die Variable gibt es keine Abfrage;
+die Scan-Seite (Admins und Mitarbeiter), der Auslagen-Zaehler der Admin-Startseite und die Finanzen (`/buchhaltung/finanzen`
+mit ihrer API und der Beleg-Ansicht). Ohne die Variable gibt es keine Abfrage;
 ein eingebautes Passwort gibt es nicht. Code: `modules/buchhaltung/lock.js`, Pruefung im Proxy.
 
 ## Catering-Kalkulator im Portal (Admins und freigegebene Mitarbeiter)
