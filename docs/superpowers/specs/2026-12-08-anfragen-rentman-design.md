@@ -138,7 +138,8 @@ E-Mails:
    **(Claude: Zuordnung Schwarze Bar zu „Schwarze Bar“, Wohnbar zu „WohnBar“, Holzbar Urban zu „HolzBar urban“;
    keine Bar, aber Kaffee angekreuzt zu „Kaffee“)**. Holzbar Rustikal hängt von der Gästezahl ab: ab 100 Gästen
    „HolzBar groß“ (mindestens 2 Barkeeper), darunter „HolzBar klein“ (1 Barkeeper); ohne Gästezahl kein Vorschlag. Bei mehreren Bars kein Vorschlag, die Bars stehen als Hinweis daneben. Die Zuordnung steht an einer
-   Stelle im Code, damit sie leicht änderbar ist.
+   Stelle im Code, damit sie leicht änderbar ist. Für eine Bar ohne feste Zuordnung gilt: Gibt es eine Vorlage mit
+   demselben Namen (Groß-/Kleinschreibung und Leerzeichen egal, z. B. „Chrombar“), wird diese vorgeschlagen.
 6. **Kunde.** Vor dem Anlegen sucht das Portal in Rentman nach vorhandenen Kontakten (gleiche E-Mail, sonst
    gleicher Name) und zeigt Treffer an. Der Admin wählt: vorhandenen Kontakt nehmen oder neuen anlegen.
    **(Claude: Art Firma oder Privat wird geraten, Firma wenn der Name GmbH, AG, UG, KG, e.V., B.V., Ltd, Inc.,
