@@ -189,7 +189,6 @@ Gedankenstriche, Handy (390 px) und Desktop. Nach Änderungen in `public/` `STAT
 
 - Knopf „Notiz kopieren“ mit fertig ausgefülltem Text im Aufbau der Vorlagen-Notiz, falls das Abtippen stört.
 - Notiz automatisch schreiben, falls Rentman das in der API anbietet (Anfrage über die Public Roadmap).
-
 - Automatischer Abgleich mit dem Postfach (nur lesend, auf `anfragen@` beschränkt), falls im Wochenvergleich
   Anfragen fehlen.
 - Enddatum setzen, falls die API es später erlaubt.
