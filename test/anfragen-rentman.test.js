@@ -66,11 +66,11 @@ test('setClient schickt Nummern statt Pfade und copy_data true', async () => {
   });
 });
 
-test('setLocation schickt Nummer statt Pfad und copy_data false', async () => {
+test('setLocation schickt Nummer, copy_data false und lässt Strecke und Fahrzeit berechnen', async () => {
   await withApi(() => ({ data: {} }), async (r, calls) => {
     await r.setLocation(3109, 12);
     assert.equal(calls[0].path, '/projects/3109/:setLocation');
-    assert.deepEqual(calls[0].body, { location: 12, copy_data: false });
+    assert.deepEqual(calls[0].body, { location: 12, copy_data: false, apply_distances: true });
   });
 });
 

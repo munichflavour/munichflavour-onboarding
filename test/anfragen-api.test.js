@@ -104,6 +104,7 @@ test('Detail enthält Vorschlag Projektname Kunde - Anlass', async () => {
     assert.equal(v.strasse, 'Leopoldstraße'); assert.equal(v.hausnummer, '5');
     assert.equal(v.plz, '80802'); assert.equal(v.ort, 'München');
     assert.equal(v.vorlageId, 7);
+    assert.match(r.json.notiz, /^Personenanzahl ca\.\n80\n\nEvent\nSommerfest\n/);
     assert.equal((await admin.call('GET', '/api/anfragen/999999')).status, 404);
   } finally { restore(); }
 });

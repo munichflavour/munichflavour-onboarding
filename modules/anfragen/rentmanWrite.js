@@ -183,7 +183,7 @@ async function setClient(projectId, contactId, contactPersonId) {
 }
 
 async function setLocation(projectId, contactId) {
-  await request('POST', `/projects/${num(projectId)}/:setLocation`, { location: num(contactId), copy_data: false });
+  await request('POST', `/projects/${num(projectId)}/:setLocation`, { location: num(contactId), copy_data: false, apply_distances: true });   // Strecke und Fahrzeit vom Lager berechnen
 }
 
 const projectUrl = projectId => `${APP}/#/projects/${num(projectId)}/details`;

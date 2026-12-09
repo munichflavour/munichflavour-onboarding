@@ -395,6 +395,28 @@ test('Firma und Person im Namen: vorhandene Firma, Person wird erkannt oder neu 
   await context.close();
 });
 
+test('Notiz kopieren nach dem Anlegen und beim späteren Öffnen', async () => {
+  const id = insert();
+  const { context, page } = await openDetail(390, id);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: portal.base });
+  await waitForm(page);
+  await page.check('#rmForm input[name="ort"][value="keiner"]');
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult #notizText');
+  const text = await page.inputValue('#notizText');
+  assert.match(text, /^Personenanzahl ca\.\n150\n\nEvent\nFirmenfeier\n/);
+  assert.match(text, /Nachricht des Kunden:\nWir freuen uns\.\nZweite Zeile der Nachricht\.$/);
+  await page.click('#notizKopieren');
+  await page.waitForFunction(() => document.getElementById('notizKopieren').textContent.includes('Kopiert'));
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
+  await page.reload();
+  await page.waitForSelector('#rmDone #notizText');
+  assert.equal(await page.inputValue('#notizText'), text);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await page.screenshot({ path: path.join(SCREENS, 'anfragen-notiz-390-dunkel.png'), fullPage: true });
+  await context.close();
+});
+
 test('hängende Anfrage: zeigt Bestand, fragt nach dem unsicheren Schritt und setzt fort', async () => {
   const id = insert({ status: 'in_arbeit', fortschritt: { kundeId: 100, unsicher: { schritt: 'projektId' } } });
   for (const width of WIDTHS) {

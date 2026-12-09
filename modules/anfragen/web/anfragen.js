@@ -10,6 +10,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     external: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
     alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -304,7 +305,7 @@
     return h('div', { id: 'rmResult', class: 'anf-card anf-done' },
       h('div', { class: 'anf-done-head' }, icon('check', 22), h('h3', { text: 'In Rentman angelegt' })),
       h('p', { class: 'anf-big', text: 'Projekt ' + (res.projektNummer != null ? res.projektNummer : res.projektId) }),
-      byWhom(), projectLink(res.url), todoList(res.todo));
+      byWhom(), projectLink(res.url), todoList(res.todo), notizBox());
   }
   function todoList(todo) {
     return h('div', null,
@@ -321,12 +322,30 @@
     if (a.status_at) t.push('am ' + stamp(a.status_at));
     return t.length ? h('p', { class: 'anf-muted', text: t.join(' ') }) : null;
   }
+  // Rentman lässt die Projektnotiz nicht über die API schreiben: fertiger Text zum Kopieren.
+  function notizBox() {
+    if (!S.d.notiz) return null;
+    var area = h('textarea', { id: 'notizText', class: 'anf-notiz', attrs: { readonly: true, rows: 9, 'aria-label': 'Notiz für Rentman' } });
+    area.value = S.d.notiz;
+    var label = h('span', { text: 'Notiz kopieren' });
+    var btn = h('button', { id: 'notizKopieren', class: 'btn btn-secondary btn-full', attrs: { type: 'button' } }, icon('copy', 18), label);
+    var done = function () { label.textContent = 'Kopiert'; setTimeout(function () { label.textContent = 'Notiz kopieren'; }, 2500); };
+    btn.addEventListener('click', function () {
+      var fallback = function () { area.focus(); area.select(); try { if (document.execCommand('copy')) done(); } catch (e) { /* Text bleibt markiert */ } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(area.value).then(done, fallback);
+      else fallback();
+    });
+    return h('div', { class: 'anf-notiz-box' },
+      h('h4', { class: 'anf-notiz-title', text: 'Notiz für Rentman' }),
+      h('p', { class: 'anf-help', text: 'Rentman lässt Notizen nicht automatisch eintragen. Kopieren und im Projekt unter Notizen einfügen.' }),
+      area, btn);
+  }
   function doneBox() {
     var a = S.d.anfrage;
     return h('div', { id: 'rmDone', class: 'anf-card anf-done' },
       h('div', { class: 'anf-done-head' }, icon('check', 22), h('h3', { text: 'In Rentman angelegt' })),
       h('p', { class: 'anf-big', text: 'Projekt ' + (a.rentman_project_number || a.rentman_project_id || '') }),
-      byWhom(), projectLink(S.d.rentmanUrl), Array.isArray(S.d.todo) ? todoList(S.d.todo) : null);
+      byWhom(), projectLink(S.d.rentmanUrl), Array.isArray(S.d.todo) ? todoList(S.d.todo) : null, notizBox());
   }
   function rejectedBox() {
     var f = S.d.anfrage.fortschritt;
