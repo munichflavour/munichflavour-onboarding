@@ -108,6 +108,10 @@ test('parseDateRange', () => {
   assert.deepEqual(parseDateRange('19.12.2026'), { start: '2026-12-19', end: null });
   assert.deepEqual(parseDateRange('29.1.2027 – 31.1.2027'), { start: '2027-01-29', end: '2027-01-31' });
   assert.deepEqual(parseDateRange('29.1.2027 - 31.1.2027'), { start: '2027-01-29', end: '2027-01-31' });
+  for (const t of ['12.-13.6.2027', '12. - 13.6.2027', '12.–13.6.2027', '12. – 13.6.2027', '12.-13.06.2027']) {
+    assert.deepEqual(parseDateRange(t), { start: '2027-06-12', end: '2027-06-13' }, t);
+  }
+  assert.deepEqual(parseDateRange('28.-30.12.2026'), { start: '2026-12-28', end: '2026-12-30' });
   assert.deepEqual(parseDateRange('2026-11-23'), { start: '2026-11-23', end: null });
   for (const t of ['–', 'bald', '31.02.2027', '', null]) {
     assert.deepEqual(parseDateRange(t), { start: null, end: null });

@@ -111,6 +111,14 @@ function isoDate(d, m, y) {
 }
 
 function parseDateRange(text) {
+  text = String(text == null ? '' : text);
+  // Kurzform „12.-13.6.2027“: Tag, Bindestrich, Tag.Monat.Jahr
+  const kurz = text.match(/(?<![\d.])(\d{1,2})\.\s*[-–]\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (kurz) {
+    const start = isoDate(+kurz[1], +kurz[3], +kurz[4]);
+    const end = isoDate(+kurz[2], +kurz[3], +kurz[4]);
+    if (start) return { start, end };
+  }
   const found = [];
   const re = /(\d{1,2})\.(\d{1,2})\.(\d{4})|(\d{4})-(\d{2})-(\d{2})/g;
   let m;
