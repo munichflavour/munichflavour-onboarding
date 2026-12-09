@@ -22,7 +22,7 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 | Catering-Kalkulator | `modules/catering/` | im Portal-Dienst | `/catering/`, `/api/catering/*` |
 | Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst | `/anfragen/`, `/api/anfragen/*` |
 | Kartengenerator (Python) | `tools/cocktailkarte/` | eigener Railway-Dienst, nur intern erreichbar | `/karten/` (Proxy in `server.js`) |
-| Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`) |
+| Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`, Passwortabfrage `lock.js` mit `BUCHHALTUNG_PASSWORT`) |
 
 - Datenbank: SQLite `db/onboarding.db` (better-sqlite3), Sitzungen in connect-sqlite3. In Tests setzt
   `PORTAL_DATA_DIR` einen eigenen Ordner.

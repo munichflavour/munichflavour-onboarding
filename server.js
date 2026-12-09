@@ -456,6 +456,9 @@ app.use('/karten', (req, res) => {
   else req.pipe(pr);
 });
 
+// ===== BUCHHALTUNG: Passwortschutz (modules/buchhaltung/lock.js, Variable BUCHHALTUNG_PASSWORT) =====
+require('./modules/buchhaltung/lock').mountLock(app, { requireAdmin });
+
 // ===== CATERING-KALKULATOR (modules/catering, Admins und freigegebene Mitarbeiter) =====
 require('./modules/catering').mount(app, db, {
   requireAdmin,
