@@ -36,6 +36,7 @@ const ICON_PATHS = {
   bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/>',
   chart: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>',
+  inbox: '<path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13"/><path d="M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5a3.5 3.5 0 0 1-7 0z"/>',
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/>',
 };
 function icon(name, size) {
@@ -45,6 +46,7 @@ function icon(name, size) {
 
 // Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr.
 const PROGRAMS = [
+  { icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/' },
   { icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen (passwortgeschützt)', href: '/catering/', locked: true },
   { icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
   { icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
@@ -86,8 +88,8 @@ const INACTIVE_DAYS = 60;
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps, auslagen] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadDocuments()]);
-  homeData = { announcements: ann?.ok ? ann.data : [], employees: emps?.ok ? emps.data : [], auslagen };
+  const [ann, emps, auslagen, anfragen] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadAnfragenCount(), loadDocuments()]);
+  homeData = { announcements: ann?.ok ? ann.data : [], employees: emps?.ok ? emps.data : [], auslagen, anfragen };
   renderAttention();
 }
 
@@ -99,6 +101,15 @@ async function loadAuslagenCount() {
     if (!r.ok) return null;
     const d = await r.json();
     return Number.isInteger(d.offen) && Number.isInteger(d.totalCents) ? d : null;
+  } catch { return null; }
+}
+// Neue Anfragen von der Website. Antwortet der Server nicht, bleibt der Punkt einfach weg.
+async function loadAnfragenCount() {
+  try {
+    const r = await fetch('/api/anfragen/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return Number.isInteger(d.neu) ? d.neu : null;
   } catch { return null; }
 }
 const euro = cents => `${(cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EUR`;
@@ -121,6 +132,9 @@ function renderAttention() {
   const ausl = homeData.auslagen;
   if (ausl && ausl.offen > 0) items.push({ icon: 'receipt', title: `${ausl.offen} ${ausl.offen === 1 ? 'Auslage' : 'Auslagen'} offen`,
     sub: `${euro(ausl.totalCents)} an Mitarbeiter zurücküberweisen.`, action: "location.href='/buchhaltung/#auslagen'" });
+  const neu = homeData.anfragen;
+  if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'neue Anfrage' : 'neue Anfragen'}`,
+    sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
   const emps = homeData.employees;
   const never = emps.filter(e => !e.last_login_at && daysSince(e.created_at) >= NEVER_LOGGED_IN_HINT_DAYS).map(e => e.full_name);
   if (never.length) items.push({ icon: 'users', title: `${never.length} ${never.length === 1 ? 'Mitarbeiter hat' : 'Mitarbeiter haben'} sich noch nie angemeldet`,
