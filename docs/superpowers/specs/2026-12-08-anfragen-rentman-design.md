@@ -45,7 +45,9 @@ Anfrage, wählt die Vorlage und legt das Projekt mit einem Klick an.
   „29.1.2027 – 31.1.2027“), Uhrzeit (Freitext, z. B. „ca. 17 - 22 Uhr“), Gäste, Anlass, Veranstaltungsadresse
   (Freitext, z. B. „München“), Bar (Mehrfachauswahl: Schwarze Bar, Holzbar Urban, Holzbar Rustikal, Wohnbar, ...),
   Getränke (Mehrfachauswahl: Cocktails, Kaffee, Getränke), Branding (ja/nein), Nachricht, Aufmerksam durch, Sprache.
-  Leere Felder kommen als „–“.
+  Leere Felder kommen als „–“. Der Inhaber passt das Formular an: Die Veranstaltungsadresse wird in Straße,
+  Hausnummer, PLZ und Ort aufgeteilt. Die genauen Feldnamen stehen erst nach der Änderung fest. Bis dahin (und für
+  alte Anfragen) kommt die Adresse als ein Freitextfeld; beides muss funktionieren.
 - Rentman: Die Public API kann Projekte aus Vorlagen anlegen (`POST /projects/:createFromTemplate` mit `template`
   und `start_date`), Kunden setzen (`POST /projects/{id}/:setClient` mit `client`, `contact_person`, `copy_data`),
   Kontakte und Ansprechpartner anlegen (`POST /contacts`, `POST /contacts/{id}/contactpersons`), den Projektnamen
@@ -127,10 +129,22 @@ E-Mails:
 7. **Projekt anlegen.** Ein Klick, dann in dieser Reihenfolge: Kontakt anlegen (falls neu), Projekt aus Vorlage
    mit Startdatum anlegen, Projektname setzen, Kunde (und Ansprechpartner) setzen mit `copy_data: true`.
    Keine Notiz, keine Aufgabe. Die Vorlage bringt Zeiten, Funktionen und eine Notiz mit leeren Überschriften
-   („Personenanzahl ca.“, „Event“, „Hinweise“) mit; die füllen die Admins selbst aus. Die Veranstaltungsadresse
-   wird nicht als Rentman-Ort gesetzt (ein Ort muss in Rentman ein Kontakt sein, im Formular ist sie Freitext).
+   („Personenanzahl ca.“, „Event“, „Hinweise“) mit; die füllen die Admins selbst aus. Danach wird der Ort
+   gesetzt, wenn einer gewählt ist (Punkt 7a).
    Das Enddatum mehrtägiger Anfragen lässt sich über die API nicht setzen; das Portal weist nach dem Anlegen
    darauf hin („Enddatum 31.01.2027 in Rentman eintragen“).
+7a. **Ort.** Ein Ort ist in Rentman ein Kontakt (`POST /projects/{id}/:setLocation`). Bisher ist der Ort bei etwa
+   der Hälfte der Projekte der Kunde selbst, sonst ein eigener Ort-Kontakt mit Besuchsadresse, meist im
+   Kontaktordner „Veranstaltungsorte“ (`/folders/35`), z. B. „Messe München“. In der Detailansicht wählt der Admin:
+   - **Wie Kunde:** Ort = der Kunde des Projekts.
+   - **Vorhandenen Ort:** Suche in Rentman-Kontakten nach Name oder Adresse. Das Portal schlägt Treffer vor, deren
+     Besuchsadresse zu Straße und PLZ der Anfrage passt.
+   - **Neuen Ort anlegen:** Name, Straße, Hausnummer, PLZ, Stadt (vorausgefüllt aus der Anfrage, Name leer), als
+     Kontakt Typ Firma im Ordner „Veranstaltungsorte“ mit Besuchsadresse.
+   - **Keiner:** Ort bleibt leer, wird in Rentman von Hand gesetzt.
+   **(Claude: Voreinstellung „Keiner“, weil aus der Anfrage nicht erkennbar ist, ob die Feier beim Kunden
+   stattfindet. Bei `setLocation` `copy_data: false`, damit das Steuerschema des Kunden bleibt.)** Ein neuer Ort
+   ist wie ein neuer Kunde Teil der Wiederaufnahme nach Fehlern (Punkt 9): nie doppelt anlegen.
 8. **Ergebnis.** Die Anfrage ist danach „In Rentman angelegt“, mit Projektnummer, Link zum Projekt in Rentman
    (Konto `munichflavour.rentmanapp.com`, genaues Linkformat am echten Projekt prüfen),
    wer und wann. Ein zweites Anlegen ist gesperrt (auch bei gleichzeitigem Klick, Sperre in der Datenbank).
@@ -176,7 +190,7 @@ Gedankenstriche, Handy (390 px) und Desktop. Nach Änderungen in `public/` `STAT
 
 - Automatischer Abgleich mit dem Postfach (nur lesend, auf `anfragen@` beschränkt), falls im Wochenvergleich
   Anfragen fehlen.
-- Ort als Rentman-Kontakt setzen, Enddatum setzen, falls die API es später erlaubt.
+- Enddatum setzen, falls die API es später erlaubt.
 
 ## Dem Umsetzenden überlassen
 
