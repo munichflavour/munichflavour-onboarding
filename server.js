@@ -463,6 +463,9 @@ require('./modules/catering').mount(app, db, {
   denyPage: (req, res) => denyProgramPage(req, res, 'catering'),
 });
 
+// ===== ANFRAGEN (modules/anfragen, nur Admins) =====
+require('./modules/anfragen').mount(app, db, { requireAdmin });
+
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
 app.post('/api/push/subscribe', requireAuth, (req, res) => {

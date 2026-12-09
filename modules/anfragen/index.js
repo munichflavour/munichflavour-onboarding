@@ -1,0 +1,151 @@
+// Admin-API der Anfragen: Liste, Ansicht, Rentman-Suche, Ablehnen und Anlegen von Hand.
+const express = require('express');
+const { migrate } = require('./schema');
+const parse = require('./parse');
+const rentman = require('./rentmanWrite');
+
+const TZ = 'Europe/Berlin';
+const MAX_FELDER = 60;
+const MAX_WERT = 5000;
+const MAX_LABEL = 200;
+
+const berlinParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+  hour: 'numeric', minute: 'numeric', second: 'numeric', weekday: 'short',
+});
+function partsOf(ms) {
+  const o = {};
+  for (const p of berlinParts.formatToParts(new Date(ms))) o[p.type] = p.value;
+  return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour, mi: +o.minute, s: +o.second, wd: o.weekday };
+}
+// Unterschied Berliner Wanduhr zu UTC in Millisekunden zu einem Zeitpunkt
+function offsetAt(ms) {
+  const p = partsOf(ms);
+  return Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s) - Math.floor(ms / 1000) * 1000;
+}
+// Montag 00:00 Uhr Berliner Zeit der laufenden Woche als ISO-Zeichenkette (UTC)
+function weekStartIso(nowMs = Date.now()) {
+  const p = partsOf(nowMs);
+  const back = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.wd);
+  const wall = Date.UTC(p.y, p.m - 1, p.d - back);   // Montag 00:00 als Wanduhr
+  let t = wall - offsetAt(wall);
+  t = wall - offsetAt(t);
+  return new Date(t).toISOString();
+}
+
+function parseJson(text, fallback) {
+  try { return JSON.parse(text); } catch { return fallback; }
+}
+
+function rentmanFail(res, err) {
+  const s = err && err.status;
+  const status = s === 503 ? 503 : (s >= 400 && s < 600 && s !== 401 && s !== 403) ? s : 502;
+  const msg = status === 503 ? 'Rentman ist nicht eingerichtet.' : 'Rentman antwortet gerade nicht. Bitte später erneut versuchen.';
+  res.status(status).json({ error: msg });
+}
+
+function mount(app, db, { requireAdmin }) {
+  migrate(db);
+  const router = express.Router();
+  router.use(requireAdmin);
+
+  const byId = db.prepare('SELECT * FROM anfragen WHERE id = ?');
+  const summary = (row) => {
+    const n = parse.normalize(parseJson(row.felder, []));
+    return { id: row.id, eingang_at: row.eingang_at, status: row.status, anlass: n.anlass, datumText: n.datumText,
+      gaeste: n.gaeste, name: n.name, quelle: row.quelle };
+  };
+  const load = (req, res) => {
+    const row = byId.get(Number(req.params.id));
+    if (!row) { res.status(404).json({ error: 'Anfrage nicht gefunden.' }); return null; }
+    return row;
+  };
+
+  router.get('/', (req, res) => {
+    const erledigt = req.query.status === 'erledigt';
+    const rows = db.prepare(`SELECT * FROM anfragen WHERE status IN (${erledigt ? "'angelegt','abgelehnt'" : "'neu','in_arbeit'"})
+      ORDER BY eingang_at DESC, id DESC`).all();
+    const woche = db.prepare('SELECT COUNT(*) c FROM anfragen WHERE eingang_at >= ?').get(weekStartIso()).c;
+    res.json({ anfragen: rows.map(summary), woche });
+  });
+
+  router.get('/count', (req, res) => {
+    res.json({ neu: db.prepare("SELECT COUNT(*) c FROM anfragen WHERE status IN ('neu','in_arbeit')").get().c });
+  });
+
+  router.get('/vorlagen', async (req, res) => {
+    try { res.json(await rentman.listTemplates()); } catch (err) { rentmanFail(res, err); }
+  });
+
+  router.get('/kontakte/:id/personen', async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: 'Nicht gefunden.' });
+    try { res.json(await rentman.listContactPersons(req.params.id)); } catch (err) { rentmanFail(res, err); }
+  });
+
+  router.post('/', (req, res) => {
+    const felder = req.body && req.body.felder;
+    if (!Array.isArray(felder) || !felder.length) return res.status(400).json({ error: 'Bitte mindestens ein Feld ausfüllen.' });
+    if (felder.length > MAX_FELDER) return res.status(400).json({ error: `Höchstens ${MAX_FELDER} Felder möglich.` });
+    const clean = [];
+    for (const f of felder) {
+      const label = f && typeof f.label === 'string' ? f.label.trim().slice(0, MAX_LABEL) : '';
+      if (!label) return res.status(400).json({ error: 'Jedes Feld braucht eine Bezeichnung.' });
+      const value = f.value == null ? '' : String(f.value).slice(0, MAX_WERT);
+      clean.push({ key: label, label, value });
+    }
+    const id = Number(db.prepare("INSERT INTO anfragen (quelle, eingang_at, felder, created_by) VALUES ('hand', ?, ?, ?)")
+      .run(new Date().toISOString(), JSON.stringify(clean), req.session.userId).lastInsertRowid);
+    res.json({ id });
+  });
+
+  router.get('/:id(\\d+)', async (req, res) => {
+    const row = load(req, res); if (!row) return;
+    const felder = parseJson(row.felder, []);
+    const n = parse.normalize(felder);
+    const art = parse.guessKind(n.name);
+    const person = art === 'private' ? parse.splitPersonName(n.name) : { vorname: '', nachname: '' };
+    const { start, end } = parse.parseDateRange(n.datumText);
+    const street = n.strasseHausnr ? parse.splitStreet(n.strasseHausnr)
+      : { strasse: n.adresseFreitext || '', hausnummer: '' };
+    let vorlageId = null, rentmanFehler = false;
+    try { vorlageId = parse.suggestTemplate({ bars: n.bars, getraenke: n.getraenke, gaeste: n.gaeste }, await rentman.listTemplates()); }
+    catch { rentmanFehler = true; }
+    const { felder: _f, ...anfrage } = row;
+    anfrage.fortschritt = row.fortschritt ? parseJson(row.fortschritt, null) : null;
+    res.json({
+      anfrage, felder, normalisiert: n, rentmanFehler,
+      vorschlag: { projektname: parse.suggestProjectName(n.name, n.anlass), art, vorname: person.vorname, nachname: person.nachname,
+        start, end, strasse: street.strasse, hausnummer: street.hausnummer, plz: n.plz, ort: n.ort, vorlageId },
+    });
+  });
+
+  router.get('/:id(\\d+)/kunden', async (req, res) => {
+    const row = load(req, res); if (!row) return;
+    const n = parse.normalize(parseJson(row.felder, []));
+    try { res.json(await rentman.findContacts({ email: n.email, name: n.name })); } catch (err) { rentmanFail(res, err); }
+  });
+
+  router.get('/:id(\\d+)/orte', async (req, res) => {
+    const row = load(req, res); if (!row) return;
+    const n = parse.normalize(parseJson(row.felder, []));
+    const street = n.strasseHausnr ? parse.splitStreet(n.strasseHausnr).strasse : n.adresseFreitext;
+    try {
+      res.json(await rentman.findLocations({ street, postalcode: n.plz, query: String(req.query.q || '').slice(0, 100) }));
+    } catch (err) { rentmanFail(res, err); }
+  });
+
+  // Nur ein einziger Schritt je Statuswechsel, damit zwei Admins sich nicht überschreiben.
+  const change = (from, to, msg) => (req, res) => {
+    const row = load(req, res); if (!row) return;
+    const r = db.prepare('UPDATE anfragen SET status = ?, status_by = ?, status_at = ? WHERE id = ? AND status = ?')
+      .run(to, req.session.userId, new Date().toISOString(), row.id, from);
+    if (!r.changes) return res.status(409).json({ error: msg });
+    res.json({ ok: true, status: to });
+  };
+  router.post('/:id(\\d+)/ablehnen', change('neu', 'abgelehnt', 'Nur neue Anfragen können abgelehnt werden.'));
+  router.post('/:id(\\d+)/oeffnen', change('abgelehnt', 'neu', 'Nur abgelehnte Anfragen können wieder geöffnet werden.'));
+
+  app.use('/api/anfragen', router);
+}
+
+module.exports = { mount, weekStartIso };

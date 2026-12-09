@@ -1,0 +1,196 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startPortal } = require('./portal-helpers');
+
+process.env.RENTMAN_API = 'test-token';
+const rentmanWrite = require('../modules/anfragen/rentmanWrite');
+
+let P, admin, emp, adminId;
+test.before(async () => {
+  P = await startPortal();
+  adminId = P.addUser('chef', 'passwort-chef-1', 'admin');
+  P.addUser('mitarbeiter', 'passwort-mit-1', 'employee');
+  admin = P.client(); emp = P.client();
+  await admin.login('chef', 'passwort-chef-1');
+  await emp.login('mitarbeiter', 'passwort-mit-1');
+});
+test.after(() => P.close());
+test.beforeEach(() => rentmanWrite._reset());
+
+function stubRentman(handler) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    const u = new URL(String(url));
+    if (u.host !== 'api.rentman.net') return real(url, opts);
+    const r = await handler(u);
+    return r instanceof Response ? r : new Response(JSON.stringify(r), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  return () => { globalThis.fetch = real; };
+}
+
+const f = (label, value) => ({ key: label, label, value });
+function insert({ felder, status = 'neu', eingang = new Date().toISOString(), quelle = 'netlify' } = {}) {
+  return Number(P.db.prepare('INSERT INTO anfragen (quelle, eingang_at, felder, status) VALUES (?, ?, ?, ?)')
+    .run(quelle, eingang, JSON.stringify(felder || [f('Name', 'Erika Muster')]), status).lastInsertRowid);
+}
+const statusOf = id => P.db.prepare('SELECT * FROM anfragen WHERE id = ?').get(id);
+
+test('Mitarbeiter bekommt 403 auf alle Routen', async () => {
+  const routes = [
+    ['GET', '/api/anfragen'], ['GET', '/api/anfragen/count'], ['GET', '/api/anfragen/vorlagen'],
+    ['GET', '/api/anfragen/1'], ['GET', '/api/anfragen/1/kunden'], ['GET', '/api/anfragen/1/orte?q=x'],
+    ['GET', '/api/anfragen/kontakte/1/personen'], ['POST', '/api/anfragen/1/ablehnen'],
+    ['POST', '/api/anfragen/1/oeffnen'], ['POST', '/api/anfragen', { felder: [] }],
+  ];
+  for (const [m, p, b] of routes) assert.equal((await emp.call(m, p, b)).status, 403, `${m} ${p}`);
+  const anon = P.client();
+  assert.equal((await anon.call('GET', '/api/anfragen')).status, 403);
+});
+
+test('Liste neu und erledigt trennt richtig', async () => {
+  P.db.exec('DELETE FROM anfragen');
+  const a = insert({ status: 'neu', eingang: '2026-12-01T10:00:00Z', felder: [f('Name', 'A'), f('Anlass', 'Feier'), f('Datum', '12.06.2027'), f('Gäste', '50')] });
+  const b = insert({ status: 'in_arbeit', eingang: '2026-12-02T10:00:00Z' });
+  const c = insert({ status: 'angelegt', eingang: '2026-12-03T10:00:00Z' });
+  const d = insert({ status: 'abgelehnt', eingang: '2026-12-04T10:00:00Z' });
+  const neu = await admin.call('GET', '/api/anfragen?status=neu');
+  assert.equal(neu.status, 200);
+  assert.deepEqual(neu.json.anfragen.map(x => x.id), [b, a]);
+  assert.equal(typeof neu.json.woche, 'number');
+  const first = neu.json.anfragen[1];
+  assert.equal(first.name, 'A'); assert.equal(first.anlass, 'Feier');
+  assert.equal(first.datumText, '12.06.2027'); assert.equal(first.gaeste, 50);
+  assert.equal(first.quelle, 'netlify'); assert.equal(first.status, 'neu');
+  const erl = await admin.call('GET', '/api/anfragen?status=erledigt');
+  assert.deepEqual(erl.json.anfragen.map(x => x.id), [d, c]);
+});
+
+test('Wochenzähler zählt Montag 00:00 Berliner Zeit mit, Sonntag davor nicht', async () => {
+  P.db.exec('DELETE FROM anfragen');
+  // Montag, 7. Dezember 2026, 00:00 Berlin (MEZ) = Sonntag 23:00 UTC
+  const real = Date;
+  const fixed = new real('2026-12-09T12:00:00Z').getTime();
+  globalThis.Date = class extends real { constructor(...a) { if (a.length) super(...a); else super(fixed); } static now() { return fixed; } };
+  try {
+    insert({ eingang: '2026-12-06T22:59:59Z' });   // Sonntag 23:59:59 Berlin
+    insert({ eingang: '2026-12-06T23:00:00Z' });   // Montag 00:00:00 Berlin
+    insert({ eingang: '2026-12-08T09:00:00Z', status: 'abgelehnt' });
+    const r = await admin.call('GET', '/api/anfragen?status=neu');
+    assert.equal(r.json.woche, 2);
+  } finally { globalThis.Date = real; }
+});
+
+test('count liefert Zahl neuer Anfragen', async () => {
+  P.db.exec('DELETE FROM anfragen');
+  insert({ status: 'neu' }); insert({ status: 'in_arbeit' }); insert({ status: 'angelegt' }); insert({ status: 'abgelehnt' });
+  const r = await admin.call('GET', '/api/anfragen/count');
+  assert.deepEqual(r.json, { neu: 2 });
+});
+
+test('Detail enthält Vorschlag Projektname Kunde - Anlass', async () => {
+  const restore = stubRentman(() => ({ data: [{ id: 7, name: 'Schwarze Bar' }, { id: 8, name: 'WohnBar' }] }));
+  try {
+    const id = insert({ felder: [f('Name', 'Muster GmbH'), f('Anlass', 'Sommerfest'), f('Datum', '12.06.2027 bis 13.06.2027'),
+      f('Straße und Hausnummer', 'Leopoldstraße 5'), f('PLZ', '80802'), f('Ort', 'München'), f('Gäste', '80'), f('Bar', 'Schwarze Bar')] });
+    const r = await admin.call('GET', `/api/anfragen/${id}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.json.anfrage.id, id);
+    assert.ok(Array.isArray(r.json.felder));
+    assert.equal(r.json.normalisiert.anlass, 'Sommerfest');
+    const v = r.json.vorschlag;
+    assert.equal(v.projektname, 'Muster GmbH - Sommerfest');
+    assert.equal(v.art, 'company');
+    assert.equal(v.start, '2027-06-12'); assert.equal(v.end, '2027-06-13');
+    assert.equal(v.strasse, 'Leopoldstraße'); assert.equal(v.hausnummer, '5');
+    assert.equal(v.plz, '80802'); assert.equal(v.ort, 'München');
+    assert.equal(v.vorlageId, 7);
+    assert.equal((await admin.call('GET', '/api/anfragen/999999')).status, 404);
+  } finally { restore(); }
+});
+
+test('Detail antwortet auch wenn Rentman nicht erreichbar ist', async () => {
+  const restore = stubRentman(() => new Response('{}', { status: 500 }));
+  try {
+    const id = insert({ felder: [f('Name', 'Erika Muster'), f('Anlass', 'Geburtstag')] });
+    const r = await admin.call('GET', `/api/anfragen/${id}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.json.vorschlag.vorlageId, null);
+    assert.equal(r.json.rentmanFehler, true);
+    assert.equal(r.json.vorschlag.vorname, 'Erika'); assert.equal(r.json.vorschlag.nachname, 'Muster');
+  } finally { restore(); }
+});
+
+test('Rentman-Routen: Vorlagen, Kunden, Orte, Personen', async () => {
+  const restore = stubRentman((u) => {
+    if (u.pathname === '/projecttemplates') return { data: [{ id: 3, name: 'Vorlage' }] };
+    if (u.pathname.endsWith('/contactpersons')) return { data: [{ id: 1, firstname: 'A', lastname: 'B', email: 'x@y.de' }] };
+    if (u.pathname === '/contacts') return { data: [{ id: 5, displayname: 'Muster GmbH', type: 'company', email_1: 'a@b.de', visit_street: 'Hauptstr.', visit_number: '1', visit_postalcode: '80331', visit_city: 'München' }] };
+    return { data: [] };
+  });
+  try {
+    const id = insert({ felder: [f('Name', 'Muster GmbH'), f('E-Mail', 'a@b.de')] });
+    assert.deepEqual((await admin.call('GET', '/api/anfragen/vorlagen')).json, [{ id: 3, name: 'Vorlage' }]);
+    const k = await admin.call('GET', `/api/anfragen/${id}/kunden`);
+    assert.equal(k.status, 200); assert.equal(k.json[0].id, 5);
+    const o = await admin.call('GET', `/api/anfragen/${id}/orte?q=muster`);
+    assert.equal(o.status, 200); assert.equal(o.json[0].id, 5);
+    const p = await admin.call('GET', '/api/anfragen/kontakte/5/personen');
+    assert.equal(p.json[0].id, 1);
+    assert.equal((await admin.call('GET', '/api/anfragen/999999/kunden')).status, 404);
+  } finally { restore(); }
+});
+
+test('Rentman-Fehler wird als deutscher Text ohne Token weitergegeben', async () => {
+  const restore = stubRentman(() => new Response('{}', { status: 500 }));
+  try {
+    const r = await admin.call('GET', '/api/anfragen/vorlagen');
+    assert.ok(r.status >= 400);
+    assert.ok(r.json.error);
+    assert.ok(!r.text.includes('test-token'));
+  } finally { restore(); }
+});
+
+test('Ablehnen setzt Status, wer und wann; Öffnen setzt zurück', async () => {
+  const id = insert();
+  assert.equal((await admin.call('POST', `/api/anfragen/${id}/oeffnen`)).status, 409);
+  const r = await admin.call('POST', `/api/anfragen/${id}/ablehnen`);
+  assert.equal(r.status, 200);
+  const row = statusOf(id);
+  assert.equal(row.status, 'abgelehnt'); assert.equal(row.status_by, adminId); assert.ok(row.status_at);
+  assert.equal((await admin.call('POST', `/api/anfragen/${id}/ablehnen`)).status, 409);
+  assert.equal((await admin.call('POST', `/api/anfragen/${id}/oeffnen`)).status, 200);
+  assert.equal(statusOf(id).status, 'neu');
+});
+
+test('angelegte Anfrage kann nicht abgelehnt werden (409)', async () => {
+  const a = insert({ status: 'angelegt' }), b = insert({ status: 'in_arbeit' });
+  assert.equal((await admin.call('POST', `/api/anfragen/${a}/ablehnen`)).status, 409);
+  assert.equal((await admin.call('POST', `/api/anfragen/${b}/ablehnen`)).status, 409);
+  assert.equal(statusOf(a).status, 'angelegt'); assert.equal(statusOf(b).status, 'in_arbeit');
+  assert.equal((await admin.call('POST', '/api/anfragen/999999/ablehnen')).status, 404);
+});
+
+test('von Hand angelegt erscheint in der Liste mit quelle hand', async () => {
+  let pushed = 0;
+  P.app.locals.anfragenNotify = () => { pushed++; };
+  const r = await admin.call('POST', '/api/anfragen', { felder: [{ label: 'Name', value: 'Hans Hand' }, { label: 'Anlass', value: 'Hochzeit' }] });
+  assert.equal(r.status, 200);
+  const row = statusOf(r.json.id);
+  assert.equal(row.quelle, 'hand'); assert.equal(row.created_by, adminId); assert.equal(row.status, 'neu');
+  assert.equal(JSON.parse(row.felder)[0].key, 'Name');
+  const list = await admin.call('GET', '/api/anfragen?status=neu');
+  const item = list.json.anfragen.find(x => x.id === r.json.id);
+  assert.equal(item.quelle, 'hand'); assert.equal(item.name, 'Hans Hand');
+  assert.equal(pushed, 0);
+});
+
+test('von Hand: ungültige Eingaben und Kürzung', async () => {
+  assert.equal((await admin.call('POST', '/api/anfragen', {})).status, 400);
+  assert.equal((await admin.call('POST', '/api/anfragen', { felder: [] })).status, 400);
+  assert.equal((await admin.call('POST', '/api/anfragen', { felder: [{ label: '', value: 'x' }] })).status, 400);
+  const many = Array.from({ length: 61 }, (_, i) => ({ label: 'L' + i, value: 'x' }));
+  assert.equal((await admin.call('POST', '/api/anfragen', { felder: many })).status, 400);
+  const r = await admin.call('POST', '/api/anfragen', { felder: [{ label: 'Nachricht', value: 'x'.repeat(6000) }] });
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(statusOf(r.json.id).felder)[0].value.length, 5000);
+});
