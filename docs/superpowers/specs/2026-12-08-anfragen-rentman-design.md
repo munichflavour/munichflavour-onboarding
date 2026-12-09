@@ -1,6 +1,6 @@
 # Anfragen aus dem Website-Formular als Rentman-Projekt anlegen
 
-Stand: 8.12.2026. Ergebnis eines Gesprächs mit dem Inhaber. Was ausdrücklich so entschieden wurde, steht ohne
+Stand: 9.12.2026. Ergebnis eines Gesprächs mit dem Inhaber. Was ausdrücklich so entschieden wurde, steht ohne
 Zusatz. Was Claude festgelegt hat und der Inhaber noch prüfen kann, ist mit **(Claude)** markiert.
 
 ## Warum
@@ -21,6 +21,8 @@ Anfrage, wählt die Vorlage und legt das Projekt mit einem Klick an.
 - Kein Angebot, keine Artikel, keine Preise im Projekt.
 - Nur eine Vorlage pro Projekt. Mehrere angekreuzte Bars bedeuten: Der Kunde ist unsicher, das wird im Gespräch
   geklärt.
+- Keine Notiz und keine Aufgabe in Rentman. Die Projektnotiz (sie steht später auf Angebot und Lieferschein)
+  tragen die Admins weiterhin selbst ein. Die Rentman-API kann Projektnotizen nicht schreiben (siehe Tests).
 - Kein Zugriff des Portals auf das Microsoft-365-Postfach. Die E-Mails sortiert eine Outlook-Regel (siehe unten).
 - Kein automatischer Abgleich zwischen E-Mails und Portal (kann später ergänzt werden, siehe „Später“).
 - Mitarbeiter haben keinen Zugriff. Keine Freigabe über `user_programs`.
@@ -47,13 +49,13 @@ Anfrage, wählt die Vorlage und legt das Projekt mit einem Klick an.
 - Rentman: Die Public API kann Projekte aus Vorlagen anlegen (`POST /projects/:createFromTemplate` mit `template`
   und `start_date`), Kunden setzen (`POST /projects/{id}/:setClient` mit `client`, `contact_person`, `copy_data`),
   Kontakte und Ansprechpartner anlegen (`POST /contacts`, `POST /contacts/{id}/contactpersons`), den Projektnamen
-  ändern (`PUT /projects/{id}`) und Aufgaben an Projekten anlegen (`POST /projects/{id}/tasks`, Feld `details`).
+  ändern (`PUT /projects/{id}`). Projektnotizen (Reiter „Notizen“) gibt es in der API nicht.
   Vorlagen liest `GET /projecttemplates` (heute: Ape, BetonBar, Brotzeit Bar, HolzBar groß, HolzBar klein,
   HolzBar urban, Kaffee, Ohne Bar, Schwarze Bar, WohnBar). Grenzen: 10 Anfragen pro Sekunde, 50.000 pro Tag.
   OpenAPI-Beschreibung: https://api.rentman.net/ (Redoc, Version 1.21.0).
 - Rentman-Schlüssel: Es gibt pro Rentman-Benutzer nur einen gültigen Schlüssel (ein neuer macht den alten
   ungültig). Der vorhandene Schlüssel (`RENTMAN_API`, Schreibweise egal) wird auch von Catering-Kalkulator und
-  Kartengenerator genutzt. Lesen ist geprüft, Schreiben noch nicht.
+  Kartengenerator genutzt. Lesen und Schreiben sind geprüft.
 - Projektnamen in Rentman: meist der Kunde („Kalb Media GmbH“), teils mit Zusatz („Niessing Schmuck - Betonbar“).
 - Portal: Express, SQLite (better-sqlite3), Module nach dem Muster `modules/catering` (`mount(app, db, {...})`).
   `csrfProtection` in `server.js` lehnt jedes POST ohne passenden Origin ab, und `express.json` parst den Body
@@ -103,7 +105,7 @@ E-Mails:
    Art (Firma oder Privatperson), Ansprechpartner (Vorname, Nachname, nur bei Firma), E-Mail, Telefon,
    Startdatum, Projektname. Die übrigen Angaben (Enddatum, Uhrzeit, Gäste, Anlass, Veranstaltungsadresse, Bars,
    Getränke, Branding, Nachricht, Aufmerksam durch, Sprache) werden angezeigt und gehen als Text in die
-   Projektnotiz (Punkt 7). Die Originaldaten der Anfrage bleiben unverändert gespeichert.
+   Detailansicht. Die Originaldaten der Anfrage bleiben unverändert gespeichert.
 5. **Vorlage.** Auswahlfeld mit allen Vorlagen aus Rentman (live gelesen, kurz zwischengespeichert). Der Admin
    muss eine Vorlage wählen, sonst kein Anlegen. Vorschlag nur, wenn genau eine Bar angekreuzt ist
    **(Claude: Zuordnung Schwarze Bar zu „Schwarze Bar“, Wohnbar zu „WohnBar“, Holzbar Urban zu „HolzBar urban“;
@@ -118,16 +120,17 @@ E-Mails:
    zusätzlich ein Ansprechpartner, Name leer lassen, wenn unbekannt.)**
    **(Claude: Bei einem vorhandenen Kontakt werden dessen Daten in Rentman nicht überschrieben. Weichen E-Mail
    oder Telefon aus der Anfrage ab, zeigt das Portal das als Hinweis an, und die Angaben aus der Anfrage stehen in
-   der Notiz. Bei einer Firma wählt der Admin einen vorhandenen Ansprechpartner oder „neuen Ansprechpartner aus der
+   der Detailansicht. Bei einer Firma wählt der Admin einen vorhandenen Ansprechpartner oder „neuen Ansprechpartner aus der
    Anfrage anlegen“ (`POST /contacts/{id}/contactpersons`). Weitere Schreibaufrufe auf Kontakte gibt es nicht.)**
 7. **Projekt anlegen.** Ein Klick, dann in dieser Reihenfolge: Kontakt anlegen (falls neu), Projekt aus Vorlage
-   mit Startdatum anlegen, Projektname setzen, Kunde (und Ansprechpartner) setzen mit `copy_data: true`, Notiz
-   anlegen. **(Claude: Die Notiz ist eine Aufgabe am Projekt „Kundenanfrage von der Website“ mit allen Angaben im
-   Feld `details`, weil die API kein freies Notizfeld am Projekt hat. Die Veranstaltungsadresse wird nicht als
-   Rentman-Ort gesetzt, weil ein Ort in Rentman ein Kontakt sein muss und die Adresse im Formular Freitext ist; sie
-   steht in der Notiz. Das Enddatum mehrtägiger Anfragen lässt sich über die API nicht setzen; es steht in der
-   Notiz und wird in Rentman von Hand angepasst.)**
-8. **Ergebnis.** Die Anfrage ist danach „In Rentman angelegt“, mit Projektnummer, Link zum Projekt in Rentman,
+   mit Startdatum anlegen, Projektname setzen, Kunde (und Ansprechpartner) setzen mit `copy_data: true`.
+   Keine Notiz, keine Aufgabe. Die Vorlage bringt Zeiten, Funktionen und eine Notiz mit leeren Überschriften
+   („Personenanzahl ca.“, „Event“, „Hinweise“) mit; die füllen die Admins selbst aus. Die Veranstaltungsadresse
+   wird nicht als Rentman-Ort gesetzt (ein Ort muss in Rentman ein Kontakt sein, im Formular ist sie Freitext).
+   Das Enddatum mehrtägiger Anfragen lässt sich über die API nicht setzen; das Portal weist nach dem Anlegen
+   darauf hin („Enddatum 31.01.2027 in Rentman eintragen“).
+8. **Ergebnis.** Die Anfrage ist danach „In Rentman angelegt“, mit Projektnummer, Link zum Projekt in Rentman
+   (Konto `munichflavour.rentmanapp.com`, genaues Linkformat am echten Projekt prüfen),
    wer und wann. Ein zweites Anlegen ist gesperrt (auch bei gleichzeitigem Klick, Sperre in der Datenbank).
 9. **Fehler mittendrin.** Bricht ein Schritt ab, zeigt das Portal klar, was schon in Rentman angelegt wurde (mit
    Link) und was fehlt. Bereits angelegte Teile werden gespeichert, damit ein erneuter Versuch sie nicht doppelt
@@ -145,8 +148,10 @@ E-Mails:
   den nötigen POST- und PUT-Aufrufen. `modules/catering/rentman.js` bleibt nur lesend. Es gibt keine
   Löschfunktion. Derselbe Rentman-Schlüssel wird genutzt (Rentman erlaubt nur einen pro Benutzer). Ein getrennter
   Schlüssel bräuchte einen eigenen Rentman-Benutzer.
-- Ob der Schlüssel Schreibrechte hat, wird bei der Einrichtung einmal mit einer echten Test-Anfrage geprüft, nach
-  Rücksprache mit dem Inhaber. Das Test-Projekt entfernt der Inhaber danach selbst in Rentman.
+- Schreibrechte des Schlüssels sind geprüft (9.12.2026): Projekt aus Vorlage anlegen, umbenennen, Kontakt
+  anlegen und ändern, Kunde setzen funktionieren. Das Startdatum landet mit den Zeiten der Vorlage im Projekt
+  (Vorlage „Ohne Bar“: 17:00 bis 23:30). Die Projektnotiz eines Kontakts wird beim Setzen des Kunden über die API
+  nicht ins Projekt übernommen (getestet), daher kein Umweg darüber.
 - Eingangsdaten sind fremde Eingaben: Länge begrenzen, in der Oberfläche nur als Text ausgeben.
 
 ## Design
@@ -163,6 +168,9 @@ Gedankenstriche, Handy (390 px) und Desktop. Nach Änderungen in `public/` `STAT
 4. Einmal eine Test-Anfrage über das Formular schicken und ein Test-Projekt anlegen.
 
 ## Später, nicht jetzt
+
+- Knopf „Notiz kopieren“ mit fertig ausgefülltem Text im Aufbau der Vorlagen-Notiz, falls das Abtippen stört.
+- Notiz automatisch schreiben, falls Rentman das in der API anbietet (Anfrage über die Public Roadmap).
 
 - Automatischer Abgleich mit dem Postfach (nur lesend, auf `anfragen@` beschränkt), falls im Wochenvergleich
   Anfragen fehlen.
