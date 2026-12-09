@@ -107,9 +107,28 @@ E-Mails:
    Art (Firma oder Privatperson), Ansprechpartner (Vorname, Nachname, nur bei Firma), E-Mail, Telefon,
    Startdatum, Projektname. Der Projektname wird vorgeschlagen: Kunde, und wenn ein Anlass gewählt ist, dazu der
    Anlass **(Claude: Schreibweise „Kunde - Anlass“ wie bei bestehenden Projekten, z. B. „Garrett Leight B.V. -
-   Messe“; ohne Anlass oder bei „–“ nur der Kunde)**. Der Vorschlag ist änderbar. Die übrigen Angaben (Enddatum,
-   Uhrzeit, Gäste, Anlass, Veranstaltungsadresse, Bars, Getränke, Branding, Nachricht, Aufmerksam durch, Sprache)
-   werden angezeigt. Die Originaldaten der Anfrage bleiben unverändert gespeichert.
+   Messe“; ohne Anlass oder bei „–“ nur der Kunde)**. Der Vorschlag ist änderbar. Die Originaldaten der Anfrage
+   bleiben unverändert gespeichert.
+
+   **Aufbau (mit dem Inhaber abgestimmt).** Die Ansicht muss alles zeigen, was der Kunde angegeben hat, gut
+   gegliedert, damit das Projekt in Rentman danach fertig gebaut werden kann:
+
+   ```
+   Messe · 29.01.2027 bis 31.01.2027 (3 Tage)
+   Eingang 08.12.2026, 16:54 · Neu
+   VERANSTALTUNG   Datum, Uhrzeit, Gäste, Anlass, Adresse
+   WÜNSCHE         Bar (bei mehreren: „mehrere Bars, im Gespräch klären“), Getränke, Branding
+   NACHRICHT DES KUNDEN   vollständig
+   KUNDE           Name, Firma/Privat, E-Mail, Telefon, Sprache, Aufmerksam durch
+   IN RENTMAN ANLEGEN   Projektname, Kunde (vorhanden/neu), Vorlage, Ort, Knopf
+   ```
+
+   - Jedes Feld der Netlify-Meldung wird angezeigt. Felder, die das Portal nicht kennt (z. B. später neu ins
+     Formular aufgenommene), erscheinen in einem Abschnitt „Weitere Angaben“ mit ihrem Feldnamen.
+   - Leere Angaben erscheinen als „–“.
+   - Am Handy alles untereinander; am Desktop die Anfrage links, „In Rentman anlegen“ rechts.
+   - Nach dem Anlegen eine Liste „In Rentman noch erledigen“: Notiz ausfüllen; bei mehrtägigen Anfragen
+     „Zeitraum bis TT.MM.JJJJ anpassen“; „Ort setzen“, wenn „Keiner“ gewählt war.
 5. **Vorlage.** Auswahlfeld mit allen Vorlagen aus Rentman (live gelesen, kurz zwischengespeichert). Der Admin
    muss eine Vorlage wählen, sonst kein Anlegen. Vorschlag nur, wenn genau eine Bar angekreuzt ist
    **(Claude: Zuordnung Schwarze Bar zu „Schwarze Bar“, Wohnbar zu „WohnBar“, Holzbar Urban zu „HolzBar urban“;
@@ -131,8 +150,9 @@ E-Mails:
    Keine Notiz, keine Aufgabe. Die Vorlage bringt Zeiten, Funktionen und eine Notiz mit leeren Überschriften
    („Personenanzahl ca.“, „Event“, „Hinweise“) mit; die füllen die Admins selbst aus. Danach wird der Ort
    gesetzt, wenn einer gewählt ist (Punkt 7a).
-   Das Enddatum mehrtägiger Anfragen lässt sich über die API nicht setzen; das Portal weist nach dem Anlegen
-   darauf hin („Enddatum 31.01.2027 in Rentman eintragen“).
+   Der Zeitraum mehrtägiger Anfragen lässt sich über die API nicht setzen (nur das Startdatum beim Anlegen; Projekt-,
+   Unterprojekt- und Materialzeiträume sind nicht schreibbar). Das Portal weist nach dem Anlegen darauf hin.
+   Material lässt sich über die API ebenfalls nicht ins Projekt schreiben; es kommt nur über die Vorlage.
 7a. **Ort.** Ein Ort ist in Rentman ein Kontakt (`POST /projects/{id}/:setLocation`). Bisher ist der Ort bei etwa
    der Hälfte der Projekte der Kunde selbst, sonst ein eigener Ort-Kontakt mit Besuchsadresse, meist im
    Kontaktordner „Veranstaltungsorte“ (`/folders/35`), z. B. „Messe München“. In der Detailansicht wählt der Admin:
