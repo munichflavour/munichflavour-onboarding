@@ -47,14 +47,14 @@ function icon(name, size) {
 // Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr.
 const PROGRAMS = [
   { icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/' },
-  { icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen (passwortgeschützt)', href: '/catering/', locked: true },
+  { icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen (passwortgeschützt)', href: '/catering/', locked: true, hidden: true },   // vorerst ausgeblendet, zum Einblenden hidden entfernen
   { icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
   { icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
   { icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen' },
 ];
 
 function renderPrograms() {
-  document.getElementById('programList').innerHTML = PROGRAMS.map(p => `
+  document.getElementById('programList').innerHTML = PROGRAMS.filter(p => !p.hidden).map(p => `
     <a class="prog-card" href="${escHtml(p.href)}">
       <span class="prog-icon">${icon(p.icon, 20)}</span>
       <span class="prog-info"><span class="prog-title">${escHtml(p.title)}${p.locked ? ` <span style="display:inline-flex;vertical-align:middle;">${icon('lock',14)}</span>` : ''}</span><span class="prog-text">${escHtml(p.text)}</span></span>
