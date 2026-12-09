@@ -237,7 +237,7 @@ document.addEventListener('keydown', e => {
 });
 
 function pushStatusText(enabled) {
-  return enabled ? 'Aktiv: Mitarbeiter werden benachrichtigt' : 'Pausiert: es gehen keine Benachrichtigungen raus';
+  return enabled ? 'Aktiv: Mitarbeiter werden benachrichtigt' : 'Pausiert: Mitarbeiter bekommen keine Benachrichtigungen. Deine eigenen kommen weiter.';
 }
 async function loadPushSetting() {
   const r = await apiFetch('/api/admin/settings');
