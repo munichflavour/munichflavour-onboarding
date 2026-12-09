@@ -45,12 +45,13 @@ Anfrage, wählt die Vorlage und legt das Projekt mit einem Klick an.
   „29.1.2027 – 31.1.2027“), Uhrzeit (Freitext, z. B. „ca. 17 - 22 Uhr“), Gäste, Anlass, Veranstaltungsadresse
   (Freitext, z. B. „München“), Bar (Mehrfachauswahl: Schwarze Bar, Holzbar Urban, Holzbar Rustikal, Wohnbar, ...),
   Getränke (Mehrfachauswahl: Cocktails, Kaffee, Getränke), Branding (ja/nein), Nachricht, Aufmerksam durch, Sprache.
-  Leere Felder kommen als „–“. Seit 9.12.2026 fragt das Formular Straße, Hausnummer, PLZ und Ort als Pflichtfelder
-  ab und baut daraus „Veranstaltungsadresse“ zusammen, z. B. „Lorenz-Maier-Str. 7, 85652 Pliening“. In der
-  Netlify-Meldung steht bisher nur dieses zusammengebaute Feld. Claude hat vorgeschlagen, die vier Felder zusätzlich
-  einzeln mitzuschicken (Antwort offen). Das Portal nimmt Einzelfelder, wenn vorhanden; sonst zerlegt es
-  „Straße Nr., PLZ Ort“ (Hausnummern wie „14a“, „6 - 8“, „6/8“ beachten; nicht sicher zerlegbar heißt: Straße
-  komplett ins Straßenfeld). Alte Anfragen haben nur Freitext. Das Ergebnis ist vor dem Anlegen korrigierbar.
+  Leere Felder kommen als „–“. Seit 9.12.2026 (Testanfrage vom 9.12., 19:06) kommt die Adresse in Pflichtfeldern:
+  „Straße und Hausnummer“ (ein Feld, z. B. „Hauptstr. 11b“), „PLZ“ („85586“), „Ort“ („Poing“); die Bezeichnungen
+  stammen aus der E-Mail, die technischen Feldnamen im Payload sind am echten Webhook zu prüfen. Das Portal trennt
+  die Hausnummer am Ende ab (z. B. „11b“, „6 - 8“, „6/8“; nicht sicher trennbar heißt: alles ins Straßenfeld),
+  korrigierbar vor dem Anlegen. Ältere Anfragen haben nur „Veranstaltungsadresse“ als Freitext; auch das muss gehen.
+  Neu im Formular ist die Bar „Chrombar“, für die es in Rentman (noch) keine Vorlage gibt: kein Vorschlag, bis eine
+  passende Vorlage existiert oder der Inhaber eine nennt.
 - Rentman: Die Public API kann Projekte aus Vorlagen anlegen (`POST /projects/:createFromTemplate` mit `template`
   und `start_date`), Kunden setzen (`POST /projects/{id}/:setClient` mit `client`, `contact_person`, `copy_data`),
   Kontakte und Ansprechpartner anlegen (`POST /contacts`, `POST /contacts/{id}/contactpersons`), den Projektnamen
