@@ -258,3 +258,15 @@ test('E-Mail wird auch ohne Beachtung von Groß und Klein gefunden', async () =>
     assert.deepEqual((await r.findContacts({ email: 'INFO@Mueller.de', name: 'zzz' })).map(x => x.id), [1]);
   });
 });
+
+test('4xx: Rentmans Meldung landet gekürzt und ohne Schlüssel in err.detail', async () => {
+  await withApi(() => new Response(JSON.stringify({ code: 400, message: 'Validation failed', errors: [{ field: 'client', message: 'Invalid reference' }] }), { status: 400, headers: { 'content-type': 'application/json' } }), async (r) => {
+    await assert.rejects(r.setClient(3116, 6772), e => e.status === 400 && /Validation failed/.test(e.detail) && /client/.test(e.detail) && /Invalid reference/.test(e.detail));
+  });
+  await withApi(() => new Response(`Bad ${TOKEN} ` + 'x'.repeat(2000), { status: 400 }), async (r) => {
+    await assert.rejects(r.setClient(1, 2), e => e.detail.length <= 300 && !e.detail.includes(TOKEN) && !e.message.includes(TOKEN));
+  });
+  await withApi(() => new Response('', { status: 404 }), async (r) => {
+    await assert.rejects(r.setClient(1, 2), e => e.status === 404 && e.detail === '');
+  });
+});
