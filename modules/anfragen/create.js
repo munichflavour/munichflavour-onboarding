@@ -42,6 +42,7 @@ function validate(input) {
   else if (!k.neu || typeof k.neu !== 'object' || !text(k.neu.name)) return 'Bitte einen Namen für den neuen Kunden eingeben.';
   else if (k.neu.type != null && !['company', 'private'].includes(k.neu.type)) return 'Bitte Firma oder Privatperson wählen.';
   const a = input.ansprechpartner;
+  if (k.id == null && (k.neu.type || 'company') === 'company' && a == null) return 'Bitte einen Ansprechpartner für den Firmenkunden eingeben.';
   if (a != null) {
     if (typeof a !== 'object') return 'Ansprechpartner ist ungültig.';
     if (a.id != null) { if (!posInt(a.id)) return 'Ansprechpartner ist ungültig.'; }

@@ -189,6 +189,7 @@ test('nach Anlegen Link und Erledigen-Liste sichtbar', async () => {
     const { context, page } = await openDetail(width, id);
     await waitForm(page);
     await page.waitForSelector('#rmForm input[name="kunde"][value="neu"]:checked');
+    await page.check('#rmForm input[name="ort"][value="keiner"]');
     await page.click('#anlegenBtn');
     await page.waitForSelector('#rmResult');
     assert.equal(await page.locator('#rmResult h3').innerText(), 'In Rentman angelegt');
@@ -267,6 +268,94 @@ test('vorhandener Ort über die Suche', async () => {
   await context.close();
 });
 
+const ortGewaehlt = page => page.locator('#rmForm input[name="ort"]:checked').getAttribute('value');
+
+test('Ort-Vorschlag: bekannte Adresse wählt den vorhandenen Ort', async () => {
+  contacts = [{ id: 90, displayname: 'Eventhalle Poing', type: 'company', visit_street: 'Hauptstraße', visit_number: '11b', visit_postalcode: '85586', visit_city: 'Poing' }];
+  const id = insert();
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  assert.equal(await ortGewaehlt(page), 'vorhanden');
+  assert.equal(await page.locator('#rmForm input[name="ortId"]:checked').getAttribute('value'), '90');
+  assert.match(await page.locator('#ortVorschlag').innerText(), /Eventhalle Poing/);
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  assert.equal(writes().find(c => /:setLocation$/.test(c.path)).body.location, 90);
+  assert.equal(writes().filter(c => c.path === '/contacts').length, 1);   // nur der Kunde
+  await context.close();
+});
+
+test('Ort-Vorschlag: ohne Adresse Keiner', async () => {
+  const felder = BEISPIEL.filter(x => !['Straße und Hausnummer', 'PLZ', 'Ort'].includes(x.label));
+  const id = insert({ felder });
+  const { context, page } = await openDetail(1280, id);
+  await waitForm(page);
+  assert.equal(await ortGewaehlt(page), 'keiner');
+  assert.match(await page.locator('#ortVorschlag').innerText(), /keine Adresse/);
+  await context.close();
+});
+
+test('Ort-Vorschlag: unbekannte Adresse legt neuen Ort an, Name vorbelegt', async () => {
+  const id = insert();
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  assert.equal(await ortGewaehlt(page), 'neu');
+  assert.equal(await page.inputValue('#ortName'), 'Hauptstr. 11b, Poing');
+  assert.match(await page.locator('#ortVorschlag').innerText(), /noch nicht/);
+  await context.close();
+});
+
+test('Ort-Vorschlag: vorhandener Kunde mit gleicher Adresse ergibt Wie Kunde', async () => {
+  contacts = [{ id: 77, displayname: 'Kalb Media GmbH', type: 'company', email_1: 'info@kalb.de', phone_1: '089 1',
+    visit_street: 'Hauptstr.', visit_number: '11b', visit_postalcode: '85586', visit_city: 'Poing' }];
+  const felder = BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Kalb Media GmbH') : x.label === 'E-Mail' ? f('E-Mail', 'info@kalb.de') : x));
+  const id = insert({ felder });
+  const { context, page } = await openDetail(1280, id);
+  await waitForm(page);
+  await page.check('#rmForm input[name="kunde"][value="77"]');
+  await page.waitForSelector('#rmForm input[name="ort"][value="kunde"]:checked');
+  assert.match(await page.locator('#ortVorschlag').innerText(), /Adresse des Kunden/);
+  await context.close();
+});
+
+test('Ort-Vorschlag: eigene Wahl bleibt, auch wenn sich der Kunde ändert', async () => {
+  const id = insert();
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  assert.equal(await ortGewaehlt(page), 'neu');
+  await page.waitForSelector('#ortVorschlag');
+  await page.check('#rmForm input[name="ort"][value="keiner"]');
+  await page.check('#rmForm input[name="art"][value="company"]');
+  assert.equal(await ortGewaehlt(page), 'keiner');
+  assert.equal(await page.locator('#ortVorschlag').count(), 0);
+  await context.close();
+});
+
+test('Firmenkunde: Ansprechpartner ist Pflicht, neu und vorhanden', async () => {
+  // neuer Firmenkunde
+  let id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Muster Events GmbH') : x)) });
+  let { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.check('#rmForm input[name="art"][value="company"]');
+  assert.equal(await page.isDisabled('#anlegenBtn'), true);
+  assert.match(await page.locator('#rmHint').innerText(), /Ansprechpartner/);
+  await page.fill('#apNachname', 'Muster');
+  assert.equal(await page.isDisabled('#anlegenBtn'), false);
+  await context.close();
+  // vorhandener Firmenkunde: ohne Auswahl kein Anlegen, „Ohne Ansprechpartner“ gibt es nicht
+  contacts = [{ id: 77, displayname: 'Kalb Media GmbH', type: 'company', email_1: 'info@kalb.de' }];
+  id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Kalb Media GmbH') : x.label === 'E-Mail' ? f('E-Mail', 'info@kalb.de') : x)) });
+  ({ context, page } = await openDetail(1280, id));
+  await waitForm(page);
+  await page.check('#rmForm input[name="kunde"][value="77"]');
+  await page.waitForSelector('#rmForm input[name="ap"][value="41"]');
+  assert.equal(await page.locator('#rmForm input[name="ap"][value=""]').count(), 0);
+  assert.equal(await page.isDisabled('#anlegenBtn'), true);
+  await page.check('#rmForm input[name="ap"][value="41"]');
+  assert.equal(await page.isDisabled('#anlegenBtn'), false);
+  await context.close();
+});
+
 test('hängende Anfrage: zeigt Bestand, fragt nach dem unsicheren Schritt und setzt fort', async () => {
   const id = insert({ status: 'in_arbeit', fortschritt: { kundeId: 100, unsicher: { schritt: 'projektId' } } });
   for (const width of WIDTHS) {
@@ -282,6 +371,7 @@ test('hängende Anfrage: zeigt Bestand, fragt nach dem unsicheren Schritt und se
     assert.equal(await page.isDisabled('#anlegenBtn'), true);   // erst bestätigen
     if (width === 390) await page.screenshot({ path: path.join(SCREENS, 'anfragen-fortsetzen-390-dunkel.png'), fullPage: true });
     if (width === 1280) {
+      await page.check('#rmForm input[name="ort"][value="keiner"]');
       await page.check('#rmUnsicher input[value="gefunden"]');
       await page.fill('#unsicherId', '500');
       await page.click('#anlegenBtn');
@@ -307,6 +397,7 @@ test('Fehler beim Anlegen zeigt Hinweis und Bestätigung, danach Fortsetzen', as
   try {
     const { context, page } = await openDetail(1280, id);
     await waitForm(page);
+    await page.check('#rmForm input[name="ort"][value="keiner"]');
     await page.click('#anlegenBtn');
     await page.waitForSelector('#rmError');
     assert.match(await page.locator('#rmError').innerText(), /Rentman hat das Anlegen nicht abgeschlossen/);

@@ -146,8 +146,11 @@ async function listContactPersons(contactId) {
 
 async function createContact({ type, name, firstname, surname, email, phone, folder, visit } = {}) {
   const v = visit || {};
-  const body = { type, name, firstname, surname, email_1: email, phone_1: phone, folder,
-    visit_street: v.street, visit_number: v.number, visit_postalcode: v.postalcode, visit_city: v.city };
+  const body = { type, name, firstname, surname, email_1: email, phone_1: phone, folder };
+  // Besuchs-, Post- und Rechnungsadresse sind beim Anlegen immer gleich.
+  for (const art of ['visit', 'mailing', 'invoice']) {
+    Object.assign(body, { [`${art}_street`]: v.street, [`${art}_number`]: v.number, [`${art}_postalcode`]: v.postalcode, [`${art}_city`]: v.city });
+  }
   Object.keys(body).forEach(k => body[k] === undefined && delete body[k]);
   const res = await request('POST', '/contacts', body);
   contactsCache = null;

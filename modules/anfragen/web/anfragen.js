@@ -33,7 +33,7 @@
   ];
 
   var view = document.getElementById('view');
-  var S = { tab: 'neu', id: null, d: null, form: null, vorlagen: null, kunden: null, personen: {}, orte: null,
+  var S = { tab: 'neu', id: null, d: null, form: null, vorlagen: null, kunden: null, personen: {}, orte: null, orteAuto: null,
     busy: false, error: null, result: null, seq: 0 };
 
   // ===== Hilfen =====
@@ -201,7 +201,7 @@
   // ----- Detail -----
   function showDetail(id) {
     if (S.id !== id) {
-      S.id = id; S.d = null; S.form = null; S.kunden = null; S.personen = {}; S.orte = null;
+      S.id = id; S.d = null; S.form = null; S.kunden = null; S.personen = {}; S.orte = null; S.orteAuto = null;
       S.error = null; S.result = null; S.busy = false;
     }
     clear(view);
@@ -223,7 +223,7 @@
       if (!S.form) S.form = initForm(r.data);
       renderDetail();
       var st = r.data.anfrage.status;
-      if (st === 'neu' || st === 'in_arbeit') { loadVorlagen(); if (S.kunden == null || S.kunden === 'fehler') loadKunden(); }
+      if (st === 'neu' || st === 'in_arbeit') { loadVorlagen(); if (S.kunden == null || S.kunden === 'fehler') loadKunden(); if (S.orteAuto == null) loadOrteAuto(); }
     });
   }
 
@@ -235,7 +235,7 @@
       kVorname: v.vorname || '', kNachname: v.nachname || '', kEmail: d.normalisiert.email || '', kTelefon: d.normalisiert.telefon || '',
       ap: '', apVorname: '', apNachname: '',
       ort: 'keiner', ortId: '', ortSuche: '', ortName: '', ortStrasse: v.strasse || '', ortHausnummer: v.hausnummer || '',
-      ortPlz: v.plz || '', ortOrt: v.ort || '', unsicher: '', unsicherId: '',
+      ortPlz: v.plz || '', ortOrt: v.ort || '', ortManuell: false, unsicher: '', unsicherId: '',
     };
   }
 
@@ -404,9 +404,10 @@
   }
 
   function formBox() {
+    applyOrtVorschlag();
     var a = S.d.anfrage, f = a.fortschritt, F = S.form, n = S.d.normalisiert;
     var unsicher = f && f.unsicher && f.unsicher.schritt;
-    var form = h('form', { id: 'rmForm', class: 'anf-card', attrs: { novalidate: true, 'data-bereit': S.vorlagen && S.vorlagen !== 'laedt' && S.kunden && S.kunden !== 'laedt' ? '1' : null } });
+    var form = h('form', { id: 'rmForm', class: 'anf-card', attrs: { novalidate: true, 'data-bereit': S.vorlagen && S.vorlagen !== 'laedt' && S.kunden && S.kunden !== 'laedt' && S.orteAuto && S.orteAuto !== 'laedt' ? '1' : null } });
     form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
     add(form, h('h3', { class: 'anf-h3', text: 'In Rentman anlegen' }));
     if (a.status === 'in_arbeit') add(form, h('p', { class: 'anf-muted', text: 'Das Anlegen wurde nicht abgeschlossen. Mit „Fortsetzen“ geht es an der Stelle weiter.' }));
@@ -477,9 +478,9 @@
       if (F.art === 'company') {
         add(sub, h('div', { class: 'anf-subtitle', text: 'Ansprechpartner' }));
         add(sub, h('div', { class: 'anf-two' }, field('Vorname', 'apVorname', 'apVorname'), field('Nachname', 'apNachname', 'apNachname')));
-        add(sub, h('div', { class: 'anf-help', text: 'Leer lassen, wenn unbekannt. Bekommt E-Mail und Telefon aus der Anfrage.' }));
+        add(sub, h('div', { class: 'anf-help', text: 'Pflicht bei Firmen. Bekommt E-Mail und Telefon aus der Anfrage.' }));
       }
-      if (F.ort === 'kunde') add(sub, h('div', { class: 'anf-help', text: 'Der neue Kunde bekommt die Adresse aus der Anfrage als Besuchsadresse.' }));
+      if (F.ort === 'kunde') add(sub, h('div', { class: 'anf-help', text: 'Der neue Kunde bekommt die Adresse aus der Anfrage als Besuchs-, Post- und Rechnungsadresse.' }));
       add(fs, sub);
     }
     return fs;
@@ -496,7 +497,6 @@
     });
     add(box, radio('ap', 'neu', F.ap === 'neu', 'Neuen Ansprechpartner aus der Anfrage anlegen', null, function () { F.ap = 'neu'; renderPanel(); }));
     if (F.ap === 'neu') add(box, h('div', { class: 'anf-two' }, field('Vorname', 'apVorname', 'apVorname'), field('Nachname', 'apNachname', 'apNachname')));
-    add(box, radio('ap', '', F.ap === '', 'Ohne Ansprechpartner', null, function () { F.ap = ''; renderPanel(); }));
     return box;
   }
 
@@ -524,7 +524,8 @@
   function ortBlock() {
     var F = S.form;
     var fs = h('fieldset', { class: 'anf-fs' }, h('legend', { text: 'Ort der Veranstaltung' }));
-    var pick = function (v) { return function () { F.ort = v; renderPanel(); if (v === 'vorhanden' && S.orte == null) searchOrte(); }; };
+    if (!F.ortManuell && S.ortGrund) add(fs, h('p', { id: 'ortVorschlag', class: 'anf-help', text: 'Vorschlag: ' + S.ortGrund }));
+    var pick = function (v) { return function () { F.ort = v; F.ortManuell = true; renderPanel(); if (v === 'vorhanden' && S.orte == null) searchOrte(); }; };
     add(fs, radio('ort', 'keiner', F.ort === 'keiner', 'Keiner', 'setzt ihr später in Rentman', pick('keiner')));
     add(fs, radio('ort', 'kunde', F.ort === 'kunde', 'Wie Kunde', 'der Kunde ist auch der Ort', pick('kunde')));
     if (F.ort === 'kunde' && F.kunde && F.kunde !== 'neu') add(fs, h('div', { class: 'anf-sub anf-help', text: 'Die Adresse des vorhandenen Kunden in Rentman bleibt unverändert.' }));
@@ -542,7 +543,7 @@
         S.orte.forEach(function (o) {
           var v = o.visit || {};
           var adr = [[v.street, v.number].filter(Boolean).join(' '), [v.postalcode, v.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-          add(sub, radio('ortId', String(o.id), F.ortId === String(o.id), o.name || ('Kontakt ' + o.id), adr || null, function () { F.ortId = String(o.id); updateButton(); }));
+          add(sub, radio('ortId', String(o.id), F.ortId === String(o.id), o.name || ('Kontakt ' + o.id), adr || null, function () { F.ortId = String(o.id); F.ortManuell = true; updateButton(); }));
         });
       }
       add(fs, sub);
@@ -568,7 +569,9 @@
     if (!F.projektname.trim()) return 'Bitte einen Projektnamen eingeben.';
     if (!F.kunde) return 'Bitte einen Kunden wählen oder einen neuen anlegen.';
     if (F.kunde === 'neu' && !F.kName.trim()) return 'Bitte einen Namen für den neuen Kunden eingeben.';
-    if (F.kunde !== 'neu' && F.ap === 'neu' && !F.apVorname.trim() && !F.apNachname.trim()) return 'Bitte einen Namen für den Ansprechpartner eingeben.';
+    var firma = F.kunde === 'neu' ? F.art === 'company' : (S.kunden || []).some(function (k) { return String(k.id) === F.kunde && k.type === 'company'; });
+    if (firma && F.kunde !== 'neu' && !F.ap) return 'Bitte einen Ansprechpartner wählen oder neu anlegen.';
+    if (firma && (F.kunde === 'neu' || F.ap === 'neu') && !F.apVorname.trim() && !F.apNachname.trim()) return 'Bitte einen Namen für den Ansprechpartner eingeben.';
     if (!F.start) return 'Bitte ein Startdatum wählen.';
     if (!F.vorlageId) return 'Bitte eine Vorlage wählen.';
     if (F.ort === 'vorhanden' && !F.ortId) return 'Bitte einen vorhandenen Ort wählen.';
@@ -591,7 +594,7 @@
     if (F.kunde === 'neu') {
       b.kunde = { neu: { type: F.art, name: t(F.kName), email: t(F.kEmail), phone: t(F.kTelefon) } };
       if (F.art === 'private') { b.kunde.neu.firstname = t(F.kVorname); b.kunde.neu.surname = t(F.kNachname); }
-      if (F.art === 'company' && (t(F.apVorname) || t(F.apNachname))) {
+      if (F.art === 'company') {
         b.ansprechpartner = { neu: { firstname: t(F.apVorname), lastname: t(F.apNachname), email: t(F.kEmail), phone: t(F.kTelefon) } };
       }
     } else {
@@ -686,6 +689,48 @@
     S.personen[k.id] = 'laedt';
     api('GET', API + '/kontakte/' + k.id + '/personen').then(function (r) {
       S.personen[k.id] = r.ok && Array.isArray(r.data) ? r.data : 'fehler';
+      renderPanel();
+    });
+  }
+  // Vorschlag für den Ort aus der Adresse der Anfrage. Gilt, bis jemand selbst einen Ort wählt.
+  function ortVorschlag() {
+    var v = S.d.vorschlag, n = S.d.normalisiert, F = S.form;
+    var strasse = [v.strasse, v.hausnummer].filter(Boolean).join(' ').trim();
+    if (!strasse && !v.plz && !n.adresseFreitext) return { art: 'keiner', grund: 'In der Anfrage steht keine Adresse. Den Ort setzt ihr später in Rentman.' };
+    if (S.orteAuto == null || S.orteAuto === 'laedt') return null;
+    if (S.orteAuto === 'fehler') return { art: 'keiner', grund: 'Die Suche nach der Adresse in Rentman hat nicht geklappt. Bitte selbst wählen.' };
+    if (F.kunde && F.kunde !== 'neu' && S.orteAuto.some(function (o) { return String(o.id) === F.kunde; })) {
+      return { art: 'kunde', grund: 'Die Veranstaltung ist an der Adresse des Kunden.' };
+    }
+    if (S.orteAuto.length) {
+      var o = S.orteAuto[0];
+      return { art: 'vorhanden', id: String(o.id), grund: 'Diese Adresse gibt es in Rentman schon als „' + (o.name || ('Kontakt ' + o.id)) + '“.' };
+    }
+    var name = strasse ? [strasse, v.ort || v.plz].filter(Boolean).join(', ') : n.adresseFreitext;
+    return { art: 'neu', name: String(name || '').slice(0, 200),
+      grund: 'Diese Adresse gibt es in Rentman noch nicht. Trag als Name am besten den Namen der Location ein.' };
+  }
+  function applyOrtVorschlag() {
+    var F = S.form;
+    if (!F || F.ortManuell) return;
+    var s = ortVorschlag();
+    if (!s) return;
+    S.ortGrund = s.grund;
+    if (s.art === 'vorhanden') {
+      if (!Array.isArray(S.orte)) S.orte = S.orteAuto;
+      F.ortId = s.id;
+    }
+    if (s.art === 'neu' && F.ort !== 'neu' && !F.ortName) F.ortName = s.name;
+    F.ort = s.art;
+  }
+  function loadOrteAuto() {
+    var id = S.id, v = S.d.vorschlag;
+    S.ortGrund = null;
+    if (!v.strasse || !v.plz) { S.orteAuto = []; renderPanel(); return; }   // ohne Straße und PLZ kein Adressvergleich
+    S.orteAuto = 'laedt';
+    api('GET', API + '/' + id + '/orte').then(function (r) {
+      if (S.id !== id) return;
+      S.orteAuto = r.ok && Array.isArray(r.data) ? r.data : 'fehler';
       renderPanel();
     });
   }
