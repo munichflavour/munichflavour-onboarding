@@ -44,6 +44,13 @@ test('Programmliste enthält Anfragen an erster Stelle', async () => {
   await context.close();
 });
 
+test('Catering-Kalkulator ist in der Programmliste vorerst ausgeblendet', async () => {
+  const { context, page } = await openAdmin();
+  const titles = await page.locator('#programList .prog-title').allInnerTexts();
+  assert.deepEqual(titles.map(t => t.trim()), ['Anfragen', 'Kartengenerator', 'Buchhaltung', 'Finanzen']);
+  await context.close();
+});
+
 test('ohne neue Anfragen kein Eintrag', async () => {
   const { context, page } = await openAdmin();
   assert.equal(await page.locator('#attentionList .att-title', { hasText: 'Anfrage' }).count(), 0);
