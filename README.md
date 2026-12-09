@@ -58,7 +58,7 @@ Das Portal prueft Anmeldung und Freigabe und reicht die Anfrage an den Kartengen
 Alle anderen werden abgewiesen. Der
 Kartengenerator selbst akzeptiert im Webbetrieb nur Anfragen mit dem gemeinsamen Token (`KARTEN_TOKEN`) und hat keine
 oeffentliche Adresse. Karten werden als PDF heruntergeladen (kein Ordnerdialog im Webbetrieb).
-Im Portal erscheint die Seite im dunklen Design der App (Kopfleiste mit Logo, Name und Knopf **← Zurück** ueber `/zurueck`). Das wird am
+Im Portal erscheint die Seite im dunklen Design der App (Kopfleiste mit Logo, Name und Knopf **← Zum Portal** über `/zurueck`). Das wird am
 Pfad `/karten/` erkannt; im lokalen Betrieb (Mac/Windows) bleibt die Oberflaeche unveraendert.
 
 **Einrichtung auf Railway** (das Portal bleibt unveraendert, nur Variablen kommen dazu):

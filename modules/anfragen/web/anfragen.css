@@ -8,8 +8,13 @@
 .anf-h2 { font-size: 20px; margin-bottom: 6px; }
 .anf-h3 { font-size: 17px; margin-bottom: 12px; }
 
-/* Kopf der Seite: Zurück-Knopf mit Text auf dem Desktop, am Handy nur Pfeil (wie Abmelden) */
+/* Kopf der Seite: Knopf "Zum Portal" immer mit Pfeil und Text, auch am Handy (eindeutiges Ziel) */
 header a.anf-back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+header a.anf-back .logout-ico { display: block; width: 18px; height: 18px; }
+@media (max-width: 480px) {
+  header a.anf-back.logout-btn { width: auto; padding: 0 12px 0 8px; display: inline-flex; }
+  header a.anf-back.logout-btn .logout-text { display: inline; }
+}
 
 /* ===== Liste ===== */
 .anf-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
