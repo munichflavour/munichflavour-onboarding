@@ -1,0 +1,126 @@
+/* Anfragen: nur Variablen aus /css/style.css, damit Hell und Dunkel stimmen. */
+.anf-main { max-width: 1180px; }
+.anf-ico { display: inline-flex; flex-shrink: 0; }
+.anf-muted { color: var(--text-secondary); font-size: 14px; }
+.anf-help { color: var(--text-secondary); font-size: 13px; margin-top: 6px; }
+.anf-help:empty { display: none; }
+.anf-mt { margin-top: 10px; }
+.anf-h2 { font-size: 20px; margin-bottom: 6px; }
+.anf-h3 { font-size: 17px; margin-bottom: 12px; }
+
+/* Kopf der Seite: Zurück-Knopf mit Text auf dem Desktop, am Handy nur Pfeil (wie Abmelden) */
+header a.anf-back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+
+/* ===== Liste ===== */
+.anf-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.anf-woche { font-size: 15px; font-weight: 600; }
+.anf-list .list-row { align-items: center; min-height: var(--min-touch); }
+.anf-list .anf-ico { color: var(--text-tertiary); }
+.anf-row-sub { font-size: 14px; color: var(--text-secondary); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anf-list .list-row-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.anf-chips { display: inline-flex; gap: 6px; }
+.anf-chip { display: inline-block; font-size: 12px; line-height: 18px; padding: 1px 8px; border-radius: 999px;
+  border: 1px solid var(--border-strong); color: var(--text-secondary); white-space: nowrap; }
+.anf-chip.is-ok { color: var(--success-text); border-color: currentColor; }
+.anf-chip.is-warn { color: var(--warn-text); background: var(--warn-bg); border-color: transparent; }
+.anf-empty { padding: 32px 12px; text-align: center; color: var(--text-secondary); background: var(--surface);
+  border: 1px dashed var(--border); border-radius: var(--radius); }
+
+/* ===== Detail ===== */
+.anf-back-list { margin-bottom: 14px; }
+.anf-head { margin-bottom: 16px; }
+.anf-head h2 { font-size: 22px; line-height: 1.3; overflow-wrap: anywhere; }
+.anf-meta { color: var(--text-secondary); font-size: 14px; margin-top: 4px; }
+.anf-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 960px) {
+  .anf-grid { grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); gap: 24px; }
+}
+.anf-info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.anf-sec { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+.anf-sec .section-title { margin: 0 0 8px; }
+.anf-dl { margin: 0; }
+.anf-row { display: grid; grid-template-columns: minmax(92px, 32%) minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.anf-row:first-child { border-top: none; padding-top: 2px; }
+.anf-row dt { color: var(--text-secondary); font-size: 14px; }
+.anf-row dd { margin: 0; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+.anf-row dd a { color: var(--text); }
+.anf-note { display: block; margin-top: 4px; font-size: 13px; color: var(--warn-text); }
+.anf-msg { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ===== In Rentman anlegen ===== */
+.anf-rm { min-width: 0; }
+.anf-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+.anf-rm .form-group { margin-bottom: 14px; }
+.anf-fs { border: none; padding: 0; margin: 0 0 16px; min-width: 0; }
+.anf-fs > legend { display: block; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-secondary); margin-bottom: 8px; padding: 0; }
+.anf-fs > .anf-help { margin: 0 0 8px; }
+
+/* Auswahlfeld mit Pfeil (style.css blendet den Standardpfeil aus) */
+.anf-select { position: relative; }
+.anf-select select { padding-right: 40px; cursor: pointer; }
+.anf-select::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; margin-top: -6px;
+  border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary); transform: rotate(45deg); pointer-events: none; }
+
+/* Optionen als große Tippflächen */
+.anf-opt { display: flex; align-items: center; gap: 12px; min-height: var(--min-touch); padding: 10px 12px; margin: 0 0 6px;
+  background: var(--surface-2); border: 1.5px solid transparent; border-radius: var(--radius-sm); cursor: pointer;
+  text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 500; color: var(--text); }
+.anf-opt:has(input:checked) { border-color: var(--text); }
+.anf-opt input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--text); }
+.anf-opt input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.anf-opt-text { display: flex; flex-direction: column; min-width: 0; }
+.anf-opt-title { overflow-wrap: anywhere; }
+.anf-opt-sub { font-size: 13px; font-weight: 400; color: var(--text-secondary); overflow-wrap: anywhere; }
+
+.anf-sub { margin: 4px 0 10px 14px; padding-left: 14px; border-left: 2px solid var(--border); }
+.anf-subtitle { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); margin: 10px 0 8px; }
+.anf-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.anf-seg .anf-opt { margin: 0; }
+.anf-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.anf-two-street { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.anf-two-city { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+@media (max-width: 420px) {
+  .anf-two:not(.anf-two-street):not(.anf-two-city) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+.anf-search { display: flex; gap: 8px; margin-bottom: 10px; }
+.anf-search input { flex: 1; min-width: 0; }
+.anf-search .btn { padding: 0 14px; flex-shrink: 0; }
+@media (max-width: 480px) { .anf-hide-sm { display: none; } }
+
+.anf-warn { background: var(--warn-bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 12px 14px; margin: 0 0 14px; font-size: 14px; min-width: 0; }
+.anf-warn-title { font-weight: 700; color: var(--warn-text); margin-bottom: 6px; padding: 0; }
+fieldset.anf-warn > p { margin-bottom: 10px; }
+.anf-warn .anf-opt { background: var(--surface); }
+.anf-diff { margin-top: 4px; }
+.anf-list-plain { list-style: none; margin: 0 0 8px; padding: 0; }
+.anf-list-plain li { padding: 2px 0; }
+.anf-list-plain a { color: var(--text); }
+
+.anf-linkbtn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; min-height: 0; }
+.anf-rm .alert { margin-bottom: 12px; }
+.anf-reject { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.anf-reject .anf-help { margin: 0; }
+.anf-reject .btn-sm { min-height: var(--min-touch); }
+
+/* Ergebnis */
+.anf-done-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; color: var(--success-text); }
+.anf-done-head h3 { font-size: 17px; color: var(--text); }
+.anf-big { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
+.anf-done .btn { margin-bottom: 4px; }
+.anf-todo-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-secondary); margin: 18px 0 8px; }
+.anf-todo { list-style: none; margin: 0; padding: 0; }
+.anf-todo li { position: relative; padding: 10px 0 10px 30px; border-top: 1px solid var(--border); font-size: 15px; }
+.anf-todo li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 16px; height: 16px;
+  border: 1.5px solid var(--border-strong); border-radius: 4px; }
+#rmDone .btn-secondary { margin-top: 12px; }
+
+/* Von Hand */
+.anf-hand-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; margin-top: 16px; }
+@media (min-width: 760px) {
+  .anf-hand-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .anf-hand-grid .form-group:has(textarea) { grid-column: 1 / -1; }
+}
+.anf-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+#handForm { max-width: 860px; }

@@ -1,0 +1,702 @@
+// Anfragen: Liste (Neu/Erledigt), Detailansicht und „In Rentman anlegen“. Nur für Admins.
+// Alle Angaben aus Anfragen und Rentman werden ausschließlich als Text gesetzt (textContent), nie als HTML.
+(function () {
+  'use strict';
+
+  var API = '/api/anfragen';
+  var ICON_PATHS = {
+    back: '<path d="M15 18l-6-6 6-6"/>',
+    chevron: '<path d="M9 6l6 6-6 6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    external: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  };
+  var STATUS = { neu: 'Neu', in_arbeit: 'In Arbeit', angelegt: 'In Rentman angelegt', abgelehnt: 'Abgelehnt' };
+  var CHIP = { in_arbeit: ['In Arbeit', 'is-warn'], angelegt: ['Angelegt', 'is-ok'], abgelehnt: ['Abgelehnt', ''] };
+  // Schritte mit eigener Rentman-ID (Bestätigung mit ID möglich) und wie sie heißen
+  var ID_SCHRITTE = { kundeId: 'Kunde', ansprechpartnerId: 'Ansprechpartner', projektId: 'Projekt', ortId: 'Ort' };
+  var SCHRITT_TEXT = { kundeId: 'ob der Kunde angelegt wurde', ansprechpartnerId: 'ob der Ansprechpartner angelegt wurde',
+    projektId: 'ob das Projekt angelegt wurde', name: 'ob der Projektname gesetzt wurde',
+    kunde: 'ob der Kunde am Projekt gesetzt wurde', ortId: 'ob der Ort angelegt wurde', ort: 'ob der Ort am Projekt gesetzt wurde' };
+  // Felder beim Erfassen von Hand: wie im Website-Formular
+  var HAND_FELDER = [
+    { label: 'Name', id: 'Name', hint: 'Name oder Firma' }, { label: 'E-Mail', id: 'EMail', mode: 'email' },
+    { label: 'Telefon', id: 'Telefon', mode: 'tel' }, { label: 'Datum', id: 'Datum', hint: 'z. B. 12.6.2027 oder 12.6.2027 – 13.6.2027' },
+    { label: 'Uhrzeit', id: 'Uhrzeit' }, { label: 'Gäste', id: 'Gaeste', mode: 'numeric' }, { label: 'Anlass', id: 'Anlass' },
+    { label: 'Straße und Hausnummer', id: 'Strasse' }, { label: 'PLZ', id: 'PLZ', mode: 'numeric' }, { label: 'Ort', id: 'Ort' },
+    { label: 'Bar', id: 'Bar', hint: 'mehrere mit Komma trennen' }, { label: 'Getränke', id: 'Getraenke', hint: 'mehrere mit Komma trennen' },
+    { label: 'Branding', id: 'Branding' }, { label: 'Nachricht', id: 'Nachricht', area: true },
+    { label: 'Aufmerksam durch', id: 'Aufmerksam' }, { label: 'Sprache', id: 'Sprache' },
+  ];
+
+  var view = document.getElementById('view');
+  var S = { tab: 'neu', id: null, d: null, form: null, vorlagen: null, kunden: null, personen: {}, orte: null,
+    busy: false, error: null, result: null, seq: 0 };
+
+  // ===== Hilfen =====
+  function icon(name, size) {
+    var s = size || 18;
+    var span = document.createElement('span');
+    span.className = 'anf-ico';
+    span.setAttribute('aria-hidden', 'true');
+    // Nur feste Pfade aus ICON_PATHS, nie Daten
+    span.innerHTML = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON_PATHS[name] + '</svg>';
+    return span;
+  }
+  // h('div', {class, id, text, attrs:{}, on:{}}, kinder...)
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    var p = props || {};
+    if (p.class) el.className = p.class;
+    if (p.id) el.id = p.id;
+    if (p.text != null) el.textContent = String(p.text);
+    if (p.attrs) Object.keys(p.attrs).forEach(function (k) { if (p.attrs[k] != null && p.attrs[k] !== false) el.setAttribute(k, p.attrs[k] === true ? '' : String(p.attrs[k])); });
+    if (p.on) Object.keys(p.on).forEach(function (k) { el.addEventListener(k, p.on[k]); });
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+  }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+  function api(method, url, body) {
+    var opts = { method: method, credentials: 'same-origin', headers: {} };
+    if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    return fetch(url, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (r.status === 403 && data && data.error === 'Kein Zugriff') { location.href = '/login.html'; }
+        return { ok: r.ok, status: r.status, data: data };
+      });
+    }, function () {
+      return { ok: false, status: 0, data: { error: 'Keine Verbindung. Bitte später erneut versuchen.' } };
+    });
+  }
+
+  function dateDe(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : ''; }
+  function stamp(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  function dayCount(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000) + 1; }
+  function zeitraum(v, datumText) {
+    if (v.start && v.end && v.end !== v.start) return dateDe(v.start) + ' bis ' + dateDe(v.end) + ' (' + dayCount(v.start, v.end) + ' Tage)';
+    if (v.start) return dateDe(v.start);
+    return datumText || 'Datum offen';
+  }
+  var dash = function (v) { return v == null || String(v).trim() === '' ? '–' : String(v); };
+  var lower = function (s) { return String(s || '').trim().toLowerCase(); };
+  var digits = function (s) { return String(s || '').replace(/\D/g, ''); };
+
+  // ===== Ansichten =====
+  function go(hash) { if (location.hash.slice(1) === hash) route(); else location.hash = hash; }
+  function route() {
+    var hash = decodeURIComponent(location.hash.slice(1));
+    S.seq++;
+    if (/^\d+$/.test(hash)) return showDetail(Number(hash));
+    S.id = null;
+    if (hash === 'von-hand') return showHand();
+    showList(hash === 'erledigt' ? 'erledigt' : 'neu');
+  }
+
+  // ----- Liste -----
+  function showList(tab) {
+    S.tab = tab;
+    var seq = S.seq;
+    clear(view);
+    var woche = h('div', { id: 'woche', class: 'anf-woche', text: ' ' });
+    var top = h('div', { class: 'anf-top' }, woche,
+      h('button', { id: 'handBtn', class: 'btn btn-primary', attrs: { type: 'button' }, on: { click: function () { go('von-hand'); } } },
+        icon('plus'), 'Anfrage von Hand anlegen'));
+    var tabs = h('nav', { class: 'tabs', attrs: { 'aria-label': 'Anfragen' } },
+      ['neu', 'erledigt'].map(function (t) {
+        return h('button', { class: 'tab-btn' + (t === tab ? ' active' : ''), text: t === 'neu' ? 'Neu' : 'Erledigt',
+          attrs: { type: 'button', 'data-tab': t, 'aria-pressed': String(t === tab) },
+          on: { click: function () { go(t === 'erledigt' ? 'erledigt' : ''); } } });
+      }));
+    var list = h('div', { id: 'list', class: 'anf-list' }, h('p', { class: 'anf-muted', text: 'Wird geladen …' }));
+    add(view, [top, tabs, list]);
+    api('GET', API + '?status=' + tab).then(function (r) {
+      if (seq !== S.seq) return;
+      clear(list);
+      if (!r.ok) { add(list, h('div', { class: 'alert alert-error', text: r.data.error || 'Die Anfragen konnten nicht geladen werden.' })); return; }
+      var n = r.data.woche;
+      woche.textContent = 'Diese Woche: ' + n + ' ' + (n === 1 ? 'Anfrage' : 'Anfragen');
+      if (!r.data.anfragen.length) {
+        add(list, h('p', { class: 'anf-empty', text: tab === 'neu' ? 'Keine neuen Anfragen.' : 'Noch keine erledigten Anfragen.' }));
+        return;
+      }
+      r.data.anfragen.forEach(function (a) { add(list, listRow(a)); });
+    });
+  }
+
+  function listRow(a) {
+    var sub = [a.name || 'Ohne Namen'];
+    if (a.gaeste != null) sub.push(a.gaeste + ' Gäste');
+    var chips = h('span', { class: 'anf-chips' });
+    if (CHIP[a.status]) add(chips, h('span', { class: 'anf-chip ' + CHIP[a.status][1], text: CHIP[a.status][0] }));
+    if (a.quelle === 'hand') add(chips, h('span', { class: 'anf-chip', text: 'von Hand' }));
+    return h('a', { class: 'list-row anf-row-link', attrs: { href: '#' + a.id } },
+      h('span', { class: 'list-row-info' },
+        h('span', { class: 'list-row-title', text: (a.anlass || 'Anfrage') + ' · ' + (a.datumText || 'Datum offen') }),
+        h('span', { class: 'anf-row-sub', text: sub.join(' · ') }),
+        h('span', { class: 'list-row-sub' }, 'Eingang ' + stamp(a.eingang_at), chips)),
+      icon('chevron', 20));
+  }
+
+  // ----- Von Hand anlegen -----
+  function showHand() {
+    clear(view);
+    var err = h('div', { id: 'handError', class: 'alert alert-error hidden', attrs: { role: 'alert' } });
+    var fields = HAND_FELDER.map(function (f) {
+      var id = 'hand-' + f.id;
+      var input = f.area
+        ? h('textarea', { id: id, attrs: { rows: 5, maxlength: 5000 } })
+        : h('input', { id: id, attrs: { type: 'text', inputmode: f.mode === 'numeric' ? 'numeric' : f.mode, autocomplete: 'off', maxlength: 5000 } });
+      input.dataset.label = f.label;
+      return h('div', { class: 'form-group' }, h('label', { text: f.label, attrs: { for: id } }), input,
+        f.hint ? h('div', { class: 'anf-help', text: f.hint }) : null);
+    });
+    var save = h('button', { id: 'handSave', class: 'btn btn-primary', text: 'Anfrage speichern', attrs: { type: 'submit' } });
+    var form = h('form', { id: 'handForm', class: 'anf-card', attrs: { novalidate: true } },
+      h('h2', { class: 'anf-h2', text: 'Anfrage von Hand anlegen' }),
+      h('p', { class: 'anf-muted', text: 'Für eine Anfrage, die nicht automatisch angekommen ist. Sie wird als „von Hand angelegt“ gekennzeichnet.' }),
+      h('div', { class: 'anf-hand-grid' }, fields), err,
+      h('div', { class: 'anf-actions' }, save,
+        h('a', { class: 'btn btn-secondary', text: 'Abbrechen', attrs: { href: '#' } })));
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var felder = [];
+      form.querySelectorAll('input, textarea').forEach(function (el) {
+        if (el.value.trim()) felder.push({ label: el.dataset.label, value: el.value.trim() });
+      });
+      if (!document.getElementById('hand-Name').value.trim()) {
+        err.textContent = 'Bitte einen Namen eingeben.'; err.classList.remove('hidden');
+        document.getElementById('hand-Name').focus();
+        return;
+      }
+      save.disabled = true;
+      api('POST', API, { felder: felder }).then(function (r) {
+        save.disabled = false;
+        if (!r.ok) { err.textContent = r.data.error || 'Speichern hat nicht geklappt.'; err.classList.remove('hidden'); return; }
+        location.hash = String(r.data.id);
+      });
+    });
+    add(view, [backButton(), form]);
+    document.getElementById('hand-Name').focus();
+  }
+
+  function backButton() {
+    return h('button', { id: 'zurListe', class: 'btn btn-secondary btn-sm anf-back-list', attrs: { type: 'button' },
+      on: { click: function () { go(S.tab === 'erledigt' ? 'erledigt' : ''); } } },
+    icon('back', 16), 'Alle Anfragen');
+  }
+
+  // ----- Detail -----
+  function showDetail(id) {
+    if (S.id !== id) {
+      S.id = id; S.d = null; S.form = null; S.kunden = null; S.personen = {}; S.orte = null;
+      S.error = null; S.result = null; S.busy = false;
+    }
+    clear(view);
+    add(view, [backButton(), h('div', { id: 'detail' }, h('p', { class: 'anf-muted', text: 'Wird geladen …' }))]);
+    loadDetail(id);
+  }
+
+  function loadDetail(id) {
+    var seq = S.seq;
+    return api('GET', API + '/' + id).then(function (r) {
+      if (seq !== S.seq || S.id !== id) return;
+      var box = document.getElementById('detail');
+      if (!r.ok) {
+        clear(box);
+        add(box, h('div', { class: 'alert alert-error', text: r.status === 404 ? 'Diese Anfrage gibt es nicht.' : (r.data.error || 'Die Anfrage konnte nicht geladen werden.') }));
+        return;
+      }
+      S.d = r.data;
+      if (!S.form) S.form = initForm(r.data);
+      renderDetail();
+      var st = r.data.anfrage.status;
+      if (st === 'neu' || st === 'in_arbeit') { loadVorlagen(); if (S.kunden == null || S.kunden === 'fehler') loadKunden(); }
+    });
+  }
+
+  function initForm(d) {
+    var v = d.vorschlag;
+    return {
+      projektname: v.projektname || '', start: v.start || '', vorlageId: v.vorlageId ? String(v.vorlageId) : '',
+      kunde: null, art: v.art === 'company' ? 'company' : 'private', kName: d.normalisiert.name || '',
+      kVorname: v.vorname || '', kNachname: v.nachname || '', kEmail: d.normalisiert.email || '', kTelefon: d.normalisiert.telefon || '',
+      ap: '', apVorname: '', apNachname: '',
+      ort: 'keiner', ortId: '', ortSuche: '', ortName: '', ortStrasse: v.strasse || '', ortHausnummer: v.hausnummer || '',
+      ortPlz: v.plz || '', ortOrt: v.ort || '', unsicher: '', unsicherId: '',
+    };
+  }
+
+  function renderDetail() {
+    var d = S.d, a = d.anfrage, n = d.normalisiert;
+    var box = document.getElementById('detail');
+    clear(box);
+    var meta = 'Eingang ' + stamp(a.eingang_at) + ' · ' + (STATUS[a.status] || a.status);
+    if (a.quelle === 'hand') meta += ' · von Hand angelegt';
+    var head = h('div', { class: 'anf-head' },
+      h('h2', { text: (n.anlass || 'Anfrage') + ' · ' + zeitraum(d.vorschlag, n.datumText) }),
+      h('div', { class: 'anf-meta', text: meta }));
+    var grid = h('div', { class: 'anf-grid' }, infoColumn(d), h('aside', { id: 'rm', class: 'anf-rm', attrs: { 'aria-label': 'In Rentman anlegen' } }));
+    add(box, [head, grid]);
+    renderPanel();
+  }
+
+  function section(title, rows, extra) {
+    return h('section', { class: 'anf-sec' }, h('h3', { class: 'section-title', text: title }),
+      rows ? h('dl', { class: 'anf-dl' }, rows.map(function (r) {
+        return h('div', { class: 'anf-row' }, h('dt', { text: r[0] }), r[1] instanceof Node ? h('dd', {}, r[1]) : h('dd', { text: dash(r[1]) }));
+      })) : null, extra);
+  }
+
+  function infoColumn(d) {
+    var n = d.normalisiert;
+    var adresse = [n.strasseHausnr, [n.plz, n.ort].filter(Boolean).join(' '), n.adresseFreitext].filter(Boolean).join('\n');
+    var bar = n.bars.length > 1
+      ? h('span', {}, n.bars.join(', '), h('span', { class: 'anf-note', text: 'mehrere Bars, im Gespräch klären' }))
+      : n.bars.join(', ');
+    var mail = n.email ? h('a', { text: n.email, attrs: { href: 'mailto:' + n.email } }) : '';
+    var tel = n.telefon ? h('a', { text: n.telefon, attrs: { href: 'tel:' + n.telefon.replace(/[^\d+]/g, '') } }) : '';
+    var secs = [
+      section('Veranstaltung', [['Datum', n.datumText], ['Uhrzeit', n.uhrzeit], ['Gäste', n.gaeste], ['Anlass', n.anlass], ['Adresse', adresse]]),
+      section('Wünsche', [['Bar', bar], ['Getränke', n.getraenke.join(', ')], ['Branding', n.branding]]),
+      section('Nachricht des Kunden', null, h('p', { class: 'anf-msg', text: dash(n.nachricht) })),
+      section('Kunde', [['Name', n.name], ['Firma oder privat', d.vorschlag.art === 'company' ? 'Firma' : 'Privat'], ['E-Mail', mail],
+        ['Telefon', tel], ['Sprache', n.sprache], ['Aufmerksam durch', n.aufmerksamDurch]]),
+    ];
+    if (n.weitere.length) secs.push(section('Weitere Angaben', n.weitere.map(function (w) { return [w.label || 'Ohne Bezeichnung', w.value]; })));
+    return h('div', { class: 'anf-info' }, secs);
+  }
+
+  // ===== Rentman-Bereich =====
+  function hasIds(f) { return !!f && Object.keys(ID_SCHRITTE).some(function (k) { return f[k]; }); }
+
+  function renderPanel() {
+    var rm = document.getElementById('rm');
+    if (!rm || !S.d) return;
+    var focus = document.activeElement && rm.contains(document.activeElement) ? focusKey(document.activeElement) : null;
+    clear(rm);
+    var a = S.d.anfrage;
+    if (S.result) add(rm, resultBox(S.result));
+    else if (a.status === 'angelegt') add(rm, doneBox());
+    else if (a.status === 'abgelehnt') add(rm, rejectedBox());
+    else add(rm, formBox());
+    if (focus) { var el = rm.querySelector(focus); if (el) el.focus(); }
+  }
+  function focusKey(el) {
+    if (el.id) return '#' + el.id;
+    if (el.name && el.value != null) return 'input[name="' + el.name + '"][value="' + String(el.value).replace(/"/g, '') + '"]';
+    return null;
+  }
+
+  function resultBox(res) {
+    return h('div', { id: 'rmResult', class: 'anf-card anf-done' },
+      h('div', { class: 'anf-done-head' }, icon('check', 22), h('h3', { text: 'In Rentman angelegt' })),
+      h('p', { class: 'anf-big', text: 'Projekt ' + (res.projektNummer != null ? res.projektNummer : res.projektId) }),
+      projectLink(res.url),
+      h('div', { class: 'anf-todo-title', text: 'In Rentman noch erledigen' }),
+      h('ul', { class: 'anf-todo' }, (res.todo || []).map(function (t) { return h('li', { text: t }); })));
+  }
+  function projectLink(url) {
+    if (!url) return null;
+    return h('a', { class: 'btn btn-primary btn-full', attrs: { href: url, target: '_blank', rel: 'noopener' } }, 'Projekt in Rentman öffnen', icon('external', 16));
+  }
+  function byWhom() {
+    var a = S.d.anfrage, t = [];
+    if (S.d.statusVon) t.push('von ' + S.d.statusVon);
+    if (a.status_at) t.push('am ' + stamp(a.status_at));
+    return t.length ? h('p', { class: 'anf-muted', text: t.join(' ') }) : null;
+  }
+  function doneBox() {
+    var a = S.d.anfrage;
+    return h('div', { id: 'rmDone', class: 'anf-card anf-done' },
+      h('div', { class: 'anf-done-head' }, icon('check', 22), h('h3', { text: 'In Rentman angelegt' })),
+      h('p', { class: 'anf-big', text: 'Projekt ' + (a.rentman_project_number || a.rentman_project_id || '') }),
+      byWhom(), projectLink(S.d.rentmanUrl));
+  }
+  function rejectedBox() {
+    var f = S.d.anfrage.fortschritt;
+    return h('div', { id: 'rmDone', class: 'anf-card' },
+      h('h3', { class: 'anf-h3', text: 'Abgelehnt' }), byWhom(),
+      h('p', { class: 'anf-muted', text: 'In Rentman wurde dadurch nichts geändert.' }),
+      hasIds(f) ? bestandBox(f) : null,
+      errorBox(),
+      h('button', { id: 'oeffnenBtn', class: 'btn btn-secondary btn-full', text: 'Wieder öffnen', attrs: { type: 'button' }, on: { click: reopen } }));
+  }
+
+  function bestandBox(f) {
+    var items = [];
+    if (f.kundeId) items.push(h('li', { text: 'Kunde (ID ' + f.kundeId + ')' }));
+    if (f.ansprechpartnerId) items.push(h('li', { text: 'Ansprechpartner (ID ' + f.ansprechpartnerId + ')' }));
+    if (f.projektId) {
+      var label = 'Projekt ' + (f.projektNummer != null ? f.projektNummer : '(ID ' + f.projektId + ')');
+      items.push(h('li', {}, S.d.rentmanUrl ? h('a', { text: label, attrs: { href: S.d.rentmanUrl, target: '_blank', rel: 'noopener' } }) : label));
+    }
+    if (f.ortId) items.push(h('li', { text: 'Ort (ID ' + f.ortId + ')' }));
+    var wirkungslos = [];
+    if (f.kundeId) wirkungslos.push('Kunde');
+    if (f.ansprechpartnerId) wirkungslos.push('Ansprechpartner');
+    if (f.projektId) wirkungslos.push('Vorlage', 'Startdatum');
+    if (f.name) wirkungslos.push('Projektname');
+    if (f.ortId || f.ort) wirkungslos.push('Ort');
+    var satz = wirkungslos.length > 1 ? wirkungslos.slice(0, -1).join(', ') + ' und ' + wirkungslos[wirkungslos.length - 1] : wirkungslos[0];
+    return h('div', { id: 'rmBestand', class: 'anf-warn' },
+      h('div', { class: 'anf-warn-title', text: 'Schon in Rentman' }),
+      h('ul', { class: 'anf-list-plain' }, items),
+      h('p', { text: 'Schon angelegte Teile werden wiederverwendet, nichts wird doppelt angelegt.' + (satz ? ' Änderungen an ' + satz + ' wirken sich nicht mehr aus.' : '') }));
+  }
+
+  function unsicherBox(schritt) {
+    var F = S.form;
+    var mitId = !!ID_SCHRITTE[schritt];
+    var opts;
+    if (mitId) {
+      opts = [
+        radio('unsicher', 'gefunden', F.unsicher === 'gefunden', 'In Rentman gefunden', null, function () { F.unsicher = 'gefunden'; renderPanel(); }),
+        F.unsicher === 'gefunden' ? h('div', { class: 'anf-sub form-group' },
+          h('label', { text: 'Rentman-ID von ' + ID_SCHRITTE[schritt], attrs: { for: 'unsicherId' } }),
+          textInput('unsicherId', 'unsicherId', { inputmode: 'numeric', placeholder: 'z. B. 1234' })) : null,
+        radio('unsicher', 'nicht', F.unsicher === 'nicht', 'Nicht angelegt', 'wird jetzt angelegt', function () { F.unsicher = 'nicht'; renderPanel(); }),
+      ];
+    } else {
+      opts = [radio('unsicher', 'geprueft', F.unsicher === 'geprueft', 'Ich habe in Rentman nachgesehen', 'der Schritt wird noch einmal ausgeführt', function () { F.unsicher = 'geprueft'; renderPanel(); })];
+    }
+    return h('fieldset', { id: 'rmUnsicher', class: 'anf-warn' },
+      h('legend', { class: 'anf-warn-title', text: 'Bitte zuerst in Rentman prüfen' }),
+      h('p', { text: 'Beim letzten Versuch ist unklar geblieben, ' + (SCHRITT_TEXT[schritt] || 'was schon angelegt ist') + '. Bitte in Rentman nachsehen.' }),
+      opts);
+  }
+
+  function errorBox() {
+    return S.error ? h('div', { id: 'rmError', class: 'alert alert-error', text: S.error, attrs: { role: 'alert' } }) : null;
+  }
+
+  // Ein Optionsfeld mit Beschriftung, groß genug zum Tippen
+  function radio(name, value, checked, title, sub, onPick) {
+    var input = h('input', { attrs: { type: 'radio', name: name, value: value, checked: checked } });
+    input.addEventListener('change', function () { if (input.checked) onPick(); });
+    return h('label', { class: 'anf-opt' }, input, h('span', { class: 'anf-opt-text' },
+      h('span', { class: 'anf-opt-title', text: title }), sub ? h('span', { class: 'anf-opt-sub', text: sub }) : null));
+  }
+  function textInput(id, key, attrs) {
+    var input = h('input', { id: id, attrs: Object.assign({ type: 'text', autocomplete: 'off' }, attrs || {}) });
+    input.value = S.form[key] || '';
+    input.addEventListener('input', function () { S.form[key] = input.value; updateButton(); });
+    return input;
+  }
+  function field(label, id, key, attrs, help) {
+    return h('div', { class: 'form-group' }, h('label', { text: label, attrs: { for: id } }), textInput(id, key, attrs),
+      help ? h('div', { class: 'anf-help', text: help }) : null);
+  }
+
+  function formBox() {
+    var a = S.d.anfrage, f = a.fortschritt, F = S.form, n = S.d.normalisiert;
+    var unsicher = f && f.unsicher && f.unsicher.schritt;
+    var form = h('form', { id: 'rmForm', class: 'anf-card', attrs: { novalidate: true, 'data-bereit': S.vorlagen && S.vorlagen !== 'laedt' && S.kunden && S.kunden !== 'laedt' ? '1' : null } });
+    form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+    add(form, h('h3', { class: 'anf-h3', text: 'In Rentman anlegen' }));
+    if (a.status === 'in_arbeit') add(form, h('p', { class: 'anf-muted', text: 'Das Anlegen wurde nicht abgeschlossen. Mit „Fortsetzen“ geht es an der Stelle weiter.' }));
+    if (hasIds(f)) add(form, bestandBox(f));
+    if (unsicher) add(form, unsicherBox(unsicher));
+
+    add(form, field('Projektname', 'projektname', 'projektname', { maxlength: 200 }));
+    add(form, kundeBlock(n));
+
+    var start = h('input', { id: 'start', attrs: { type: 'date' } });
+    start.value = F.start;
+    start.addEventListener('input', function () { F.start = start.value; updateButton(); });
+    var end = S.d.vorschlag.end;
+    add(form, h('div', { class: 'form-group' }, h('label', { text: 'Startdatum', attrs: { for: 'start' } }), start,
+      end && end !== S.d.vorschlag.start ? h('div', { class: 'anf-help', text: 'Die Anfrage geht bis ' + dateDe(end) + '. Den Zeitraum passt du danach in Rentman an.' }) : null));
+
+    add(form, vorlageBlock(n));
+    add(form, ortBlock());
+    add(form, errorBox());
+    add(form, h('p', { id: 'rmHint', class: 'anf-help', attrs: { 'aria-live': 'polite' } }));
+    add(form, h('button', { id: 'anlegenBtn', class: 'btn btn-primary btn-full', attrs: { type: 'submit' },
+      text: S.busy ? 'Wird in Rentman angelegt …' : (a.status === 'in_arbeit' ? 'Fortsetzen' : 'Projekt in Rentman anlegen') }));
+    add(form, h('div', { class: 'anf-reject' },
+      h('button', { id: 'ablehnenBtn', class: 'btn btn-secondary btn-sm', text: 'Ablehnen / Spam', attrs: { type: 'button', disabled: S.busy }, on: { click: reject } }),
+      h('span', { class: 'anf-help', text: 'Nur im Portal, in Rentman passiert nichts.' })));
+    setTimeout(updateButton);
+    return form;
+  }
+
+  function kundeBlock(n) {
+    var F = S.form;
+    var fs = h('fieldset', { class: 'anf-fs' }, h('legend', { text: 'Kunde' }));
+    if (S.kunden == null || S.kunden === 'laedt') { add(fs, h('p', { class: 'anf-muted', text: 'Suche in Rentman nach vorhandenen Kontakten …' })); return fs; }
+    if (S.kunden === 'fehler') {
+      add(fs, h('div', { class: 'alert alert-error' }, 'Die Suche in Rentman hat nicht geklappt. ',
+        h('button', { class: 'anf-linkbtn', text: 'Erneut suchen', attrs: { type: 'button' }, on: { click: loadKunden } })));
+    } else if (S.kunden.length) {
+      add(fs, h('p', { class: 'anf-help', text: S.kunden.length === 1 ? 'In Rentman gibt es einen passenden Kontakt:' : 'In Rentman gibt es passende Kontakte:' }));
+      S.kunden.forEach(function (k) {
+        var sub = [k.type === 'company' ? 'Firma' : k.type === 'private' ? 'Privat' : '', k.email, k.visit && k.visit.city].filter(Boolean).join(' · ');
+        add(fs, radio('kunde', String(k.id), F.kunde === String(k.id), k.name || ('Kontakt ' + k.id), sub, function () { F.kunde = String(k.id); F.ap = ''; renderPanel(); loadPersonen(k); }));
+      });
+    } else {
+      add(fs, h('p', { class: 'anf-help', text: 'Kein passender Kontakt in Rentman gefunden.' }));
+    }
+    add(fs, radio('kunde', 'neu', F.kunde === 'neu', 'Neuen Kunden anlegen', 'mit den Angaben aus der Anfrage', function () { F.kunde = 'neu'; renderPanel(); }));
+
+    var hit = F.kunde && F.kunde !== 'neu' && Array.isArray(S.kunden) ? S.kunden.find(function (k) { return String(k.id) === F.kunde; }) : null;
+    if (hit) {
+      var diff = [];
+      if (n.email && lower(hit.email) !== lower(n.email)) diff.push('E-Mail' + (hit.email ? ' (' + hit.email + ')' : ' (keine)'));
+      if (n.telefon && digits(hit.phone) !== digits(n.telefon)) diff.push('Telefon' + (hit.phone ? ' (' + hit.phone + ')' : ' (keins)'));
+      if (diff.length) add(fs, h('p', { class: 'anf-warn anf-diff', text: 'In Rentman steht eine andere Angabe: ' + diff.join(', ') + '. Rentman wird nicht geändert, die Angaben aus der Anfrage stehen unter Kunde.' }));
+      if (hit.type === 'company') add(fs, apBlock(hit));
+    }
+    if (F.kunde === 'neu') {
+      var sub = h('div', { class: 'anf-sub' });
+      add(sub, h('div', { class: 'anf-seg', attrs: { role: 'radiogroup', 'aria-label': 'Art des Kunden' } },
+        radio('art', 'company', F.art === 'company', 'Firma', null, function () { F.art = 'company'; renderPanel(); }),
+        radio('art', 'private', F.art === 'private', 'Privat', null, function () {
+          F.art = 'private';
+          if (!F.kVorname && !F.kNachname) { var t = F.kName.trim().replace(/\s+/g, ' '), i = t.lastIndexOf(' '); F.kVorname = i < 0 ? '' : t.slice(0, i); F.kNachname = i < 0 ? t : t.slice(i + 1); }
+          renderPanel();
+        })));
+      add(sub, field(F.art === 'company' ? 'Firmenname' : 'Name', 'kName', 'kName', { maxlength: 200 }));
+      if (F.art === 'private') add(sub, h('div', { class: 'anf-two' }, field('Vorname', 'kVorname', 'kVorname'), field('Nachname', 'kNachname', 'kNachname')));
+      add(sub, h('div', { class: 'anf-two' }, field('E-Mail', 'kEmail', 'kEmail', { inputmode: 'email' }), field('Telefon', 'kTelefon', 'kTelefon', { inputmode: 'tel' })));
+      if (F.art === 'company') {
+        add(sub, h('div', { class: 'anf-subtitle', text: 'Ansprechpartner' }));
+        add(sub, h('div', { class: 'anf-two' }, field('Vorname', 'apVorname', 'apVorname'), field('Nachname', 'apNachname', 'apNachname')));
+        add(sub, h('div', { class: 'anf-help', text: 'Leer lassen, wenn unbekannt. Bekommt E-Mail und Telefon aus der Anfrage.' }));
+      }
+      if (F.ort === 'kunde') add(sub, h('div', { class: 'anf-help', text: 'Der neue Kunde bekommt die Adresse aus der Anfrage als Besuchsadresse.' }));
+      add(fs, sub);
+    }
+    return fs;
+  }
+
+  function apBlock(hit) {
+    var F = S.form;
+    var box = h('div', { class: 'anf-sub' }, h('div', { class: 'anf-subtitle', text: 'Ansprechpartner' }));
+    var list = S.personen[hit.id];
+    if (list === undefined || list === 'laedt') add(box, h('p', { class: 'anf-muted', text: 'Ansprechpartner werden geladen …' }));
+    else if (list === 'fehler') add(box, h('p', { class: 'anf-help', text: 'Ansprechpartner konnten nicht geladen werden.' }));
+    else list.forEach(function (p) {
+      add(box, radio('ap', String(p.id), F.ap === String(p.id), [p.firstname, p.lastname].filter(Boolean).join(' ') || ('Person ' + p.id), p.email || null, function () { F.ap = String(p.id); renderPanel(); }));
+    });
+    add(box, radio('ap', 'neu', F.ap === 'neu', 'Neuen Ansprechpartner aus der Anfrage anlegen', null, function () { F.ap = 'neu'; renderPanel(); }));
+    if (F.ap === 'neu') add(box, h('div', { class: 'anf-two' }, field('Vorname', 'apVorname', 'apVorname'), field('Nachname', 'apNachname', 'apNachname')));
+    add(box, radio('ap', '', F.ap === '', 'Ohne Ansprechpartner', null, function () { F.ap = ''; renderPanel(); }));
+    return box;
+  }
+
+  function vorlageBlock(n) {
+    var F = S.form;
+    var sel = h('select', { id: 'vorlage' });
+    add(sel, h('option', { text: S.vorlagen === 'fehler' ? 'Vorlagen nicht geladen' : Array.isArray(S.vorlagen) ? 'Bitte wählen' : 'Vorlagen werden geladen …', attrs: { value: '' } }));
+    if (Array.isArray(S.vorlagen)) {
+      S.vorlagen.slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name), 'de'); }).forEach(function (t) {
+        add(sel, h('option', { text: t.name, attrs: { value: String(t.id) } }));
+      });
+    }
+    sel.value = F.vorlageId;
+    if (Array.isArray(S.vorlagen) && sel.value !== F.vorlageId) F.vorlageId = '';   // Vorlage gibt es nicht (mehr)
+    sel.addEventListener('change', function () { F.vorlageId = sel.value; updateButton(); });
+    var hint = null;
+    if (n.bars.length > 1) hint = 'Bars laut Anfrage: ' + n.bars.join(', ') + '. Mehrere Bars, im Gespräch klären.';
+    else if (S.d.vorschlag.vorlageId && F.vorlageId === String(S.d.vorschlag.vorlageId)) hint = 'Vorschlag nach der Anfrage.';
+    return h('div', { class: 'form-group' }, h('label', { text: 'Vorlage', attrs: { for: 'vorlage' } }), h('div', { class: 'anf-select' }, sel),
+      hint ? h('div', { class: 'anf-help', text: hint }) : null,
+      S.vorlagen === 'fehler' ? h('div', { class: 'alert alert-error anf-mt' }, 'Die Vorlagen aus Rentman konnten nicht geladen werden. ',
+        h('button', { class: 'anf-linkbtn', text: 'Erneut laden', attrs: { type: 'button' }, on: { click: function () { S.vorlagen = null; loadVorlagen(); } } })) : null);
+  }
+
+  function ortBlock() {
+    var F = S.form;
+    var fs = h('fieldset', { class: 'anf-fs' }, h('legend', { text: 'Ort der Veranstaltung' }));
+    var pick = function (v) { return function () { F.ort = v; renderPanel(); if (v === 'vorhanden' && S.orte == null) searchOrte(); }; };
+    add(fs, radio('ort', 'keiner', F.ort === 'keiner', 'Keiner', 'setzt ihr später in Rentman', pick('keiner')));
+    add(fs, radio('ort', 'kunde', F.ort === 'kunde', 'Wie Kunde', 'der Kunde ist auch der Ort', pick('kunde')));
+    if (F.ort === 'kunde' && F.kunde && F.kunde !== 'neu') add(fs, h('div', { class: 'anf-sub anf-help', text: 'Die Adresse des vorhandenen Kunden in Rentman bleibt unverändert.' }));
+    add(fs, radio('ort', 'vorhanden', F.ort === 'vorhanden', 'Vorhandener Ort', 'in Rentman suchen', pick('vorhanden')));
+    if (F.ort === 'vorhanden') {
+      var sub = h('div', { class: 'anf-sub' });
+      var q = textInput('ortSuche', 'ortSuche', { type: 'search', placeholder: 'Name oder Adresse', 'aria-label': 'Ort suchen' });
+      q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); searchOrte(); } });
+      add(sub, h('div', { class: 'anf-search' }, q,
+        h('button', { id: 'ortSucheBtn', class: 'btn btn-secondary', attrs: { type: 'button', 'aria-label': 'Suchen' }, on: { click: searchOrte } }, icon('search'), h('span', { class: 'anf-hide-sm', text: 'Suchen' }))));
+      if (S.orte === 'laedt') add(sub, h('p', { class: 'anf-muted', text: 'Suche läuft …' }));
+      else if (S.orte === 'fehler') add(sub, h('p', { class: 'anf-help', text: 'Die Suche in Rentman hat nicht geklappt. Bitte erneut suchen.' }));
+      else if (Array.isArray(S.orte)) {
+        if (!S.orte.length) add(sub, h('p', { class: 'anf-help', text: 'Keine passenden Orte gefunden.' }));
+        S.orte.forEach(function (o) {
+          var v = o.visit || {};
+          var adr = [[v.street, v.number].filter(Boolean).join(' '), [v.postalcode, v.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+          add(sub, radio('ortId', String(o.id), F.ortId === String(o.id), o.name || ('Kontakt ' + o.id), adr || null, function () { F.ortId = String(o.id); updateButton(); }));
+        });
+      }
+      add(fs, sub);
+    }
+    add(fs, radio('ort', 'neu', F.ort === 'neu', 'Neuer Ort', 'wird im Ordner Veranstaltungsorte angelegt', pick('neu')));
+    if (F.ort === 'neu') {
+      add(fs, h('div', { class: 'anf-sub' },
+        field('Name des Orts', 'ortName', 'ortName', { maxlength: 200, placeholder: 'z. B. Messe München' }),
+        h('div', { class: 'anf-two anf-two-street' }, field('Straße', 'ortStrasse', 'ortStrasse'), field('Hausnummer', 'ortHausnummer', 'ortHausnummer')),
+        h('div', { class: 'anf-two anf-two-city' }, field('PLZ', 'ortPlz', 'ortPlz', { inputmode: 'numeric' }), field('Stadt', 'ortOrt', 'ortOrt'))));
+    }
+    return fs;
+  }
+
+  // ===== Prüfen und Absenden =====
+  function missing() {
+    var F = S.form, f = S.d.anfrage.fortschritt;
+    var unsicher = f && f.unsicher && f.unsicher.schritt;
+    if (unsicher) {
+      if (!F.unsicher) return 'Bitte zuerst bestätigen, was du in Rentman gefunden hast.';
+      if (F.unsicher === 'gefunden' && !/^\d+$/.test(F.unsicherId.trim())) return 'Bitte die Rentman-ID eingeben.';
+    }
+    if (!F.projektname.trim()) return 'Bitte einen Projektnamen eingeben.';
+    if (!F.kunde) return 'Bitte einen Kunden wählen oder einen neuen anlegen.';
+    if (F.kunde === 'neu' && !F.kName.trim()) return 'Bitte einen Namen für den neuen Kunden eingeben.';
+    if (F.kunde !== 'neu' && F.ap === 'neu' && !F.apVorname.trim() && !F.apNachname.trim()) return 'Bitte einen Namen für den Ansprechpartner eingeben.';
+    if (!F.start) return 'Bitte ein Startdatum wählen.';
+    if (!F.vorlageId) return 'Bitte eine Vorlage wählen.';
+    if (F.ort === 'vorhanden' && !F.ortId) return 'Bitte einen vorhandenen Ort wählen.';
+    if (F.ort === 'neu' && !F.ortName.trim()) return 'Bitte einen Namen für den neuen Ort eingeben.';
+    return '';
+  }
+  function updateButton() {
+    var btn = document.getElementById('anlegenBtn');
+    var hint = document.getElementById('rmHint');
+    if (!btn || !S.form) return;
+    var m = missing();
+    btn.disabled = S.busy || !!m;
+    if (hint) hint.textContent = S.busy ? '' : m;
+  }
+
+  function body() {
+    var F = S.form, n = S.d.normalisiert, v = S.d.vorschlag, a = S.d.anfrage;
+    var t = function (s) { return String(s || '').trim(); };
+    var b = { projektname: t(F.projektname), start: F.start, vorlageId: Number(F.vorlageId), ansprechpartner: null };
+    if (F.kunde === 'neu') {
+      b.kunde = { neu: { type: F.art, name: t(F.kName), email: t(F.kEmail), phone: t(F.kTelefon) } };
+      if (F.art === 'private') { b.kunde.neu.firstname = t(F.kVorname); b.kunde.neu.surname = t(F.kNachname); }
+      if (F.art === 'company' && (t(F.apVorname) || t(F.apNachname))) {
+        b.ansprechpartner = { neu: { firstname: t(F.apVorname), lastname: t(F.apNachname), email: t(F.kEmail), phone: t(F.kTelefon) } };
+      }
+    } else {
+      b.kunde = { id: Number(F.kunde) };
+      var hit = (S.kunden || []).find(function (k) { return String(k.id) === F.kunde; });
+      if (hit && hit.type === 'company') {
+        if (F.ap === 'neu') b.ansprechpartner = { neu: { firstname: t(F.apVorname), lastname: t(F.apNachname), email: n.email || '', phone: n.telefon || '' } };
+        else if (F.ap) b.ansprechpartner = { id: Number(F.ap) };
+      }
+    }
+    if (F.ort === 'kunde') b.ort = { art: 'kunde', strasse: v.strasse || '', hausnummer: v.hausnummer || '', plz: v.plz || '', ort: v.ort || '' };
+    else if (F.ort === 'vorhanden') b.ort = { art: 'vorhanden', id: Number(F.ortId) };
+    else if (F.ort === 'neu') b.ort = { art: 'neu', name: t(F.ortName), strasse: t(F.ortStrasse), hausnummer: t(F.ortHausnummer), plz: t(F.ortPlz), ort: t(F.ortOrt) };
+    else b.ort = { art: 'keiner' };
+    if (a.status === 'in_arbeit') b.fortsetzen = true;
+    var f = a.fortschritt;
+    if (f && f.unsicher && F.unsicher) {
+      b.bestaetigt = { schritt: f.unsicher.schritt, vorhandeneId: F.unsicher === 'gefunden' ? Number(F.unsicherId.trim()) : null };
+    }
+    return b;
+  }
+
+  function submit() {
+    if (S.busy || missing()) { updateButton(); return; }
+    var id = S.id;
+    S.busy = true; S.error = null;
+    renderPanel();
+    api('POST', API + '/' + id + '/anlegen', body()).then(function (r) {
+      if (S.id !== id) return;
+      S.busy = false;
+      if (r.ok) {
+        S.result = r.data;
+        S.d.anfrage.status = 'angelegt';
+        renderDetail();
+        var res = document.getElementById('rmResult');
+        if (res) res.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      S.error = r.data.error || 'Das Anlegen hat nicht geklappt.';
+      S.form.unsicher = ''; S.form.unsicherId = '';
+      if (r.data.fortschritt) S.d.anfrage.fortschritt = r.data.fortschritt;
+      // Stand neu laden (Status, Fortschritt, Link); die Eingaben im Formular bleiben
+      loadDetail(id).then(function () {
+        var err = document.getElementById('rmError');
+        if (err) err.scrollIntoView({ block: 'nearest' });
+      });
+    });
+  }
+
+  function reject() {
+    var id = S.id;
+    S.error = null;
+    api('POST', API + '/' + id + '/ablehnen').then(function (r) {
+      if (S.id !== id) return;
+      if (!r.ok) S.error = r.data.error || 'Ablehnen hat nicht geklappt.';
+      loadDetail(id);
+    });
+  }
+  function reopen() {
+    var id = S.id;
+    S.error = null;
+    api('POST', API + '/' + id + '/oeffnen').then(function (r) {
+      if (S.id !== id) return;
+      if (!r.ok) S.error = r.data.error || 'Wieder öffnen hat nicht geklappt.';
+      loadDetail(id);
+    });
+  }
+
+  // ===== Rentman lesen =====
+  function loadVorlagen() {
+    if (Array.isArray(S.vorlagen) || S.vorlagen === 'laedt') return;
+    S.vorlagen = 'laedt';
+    api('GET', API + '/vorlagen').then(function (r) {
+      S.vorlagen = r.ok && Array.isArray(r.data) ? r.data : 'fehler';
+      renderPanel();
+    });
+  }
+  function loadKunden() {
+    var id = S.id;
+    S.kunden = 'laedt';
+    renderPanel();
+    api('GET', API + '/' + id + '/kunden').then(function (r) {
+      if (S.id !== id) return;
+      S.kunden = r.ok && Array.isArray(r.data) ? r.data : 'fehler';
+      if (S.form && !S.form.kunde && Array.isArray(S.kunden) && !S.kunden.length) S.form.kunde = 'neu';
+      renderPanel();
+    });
+  }
+  function loadPersonen(k) {
+    if (k.type !== 'company' || Array.isArray(S.personen[k.id]) || S.personen[k.id] === 'laedt') return;
+    S.personen[k.id] = 'laedt';
+    api('GET', API + '/kontakte/' + k.id + '/personen').then(function (r) {
+      S.personen[k.id] = r.ok && Array.isArray(r.data) ? r.data : 'fehler';
+      renderPanel();
+    });
+  }
+  function searchOrte() {
+    var id = S.id;
+    S.orte = 'laedt';
+    renderPanel();
+    api('GET', API + '/' + id + '/orte?q=' + encodeURIComponent(S.form.ortSuche.trim())).then(function (r) {
+      if (S.id !== id) return;
+      S.orte = r.ok && Array.isArray(r.data) ? r.data : 'fehler';
+      if (Array.isArray(S.orte) && !S.orte.some(function (o) { return String(o.id) === S.form.ortId; })) S.form.ortId = '';
+      renderPanel();
+    });
+  }
+
+  window.addEventListener('hashchange', route);
+  route();
+})();

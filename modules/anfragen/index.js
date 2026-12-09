@@ -1,4 +1,5 @@
 // Admin-API der Anfragen: Liste, Ansicht, Rentman-Suche, Ablehnen und Anlegen von Hand.
+const path = require('path');
 const express = require('express');
 const { migrate } = require('./schema');
 const parse = require('./parse');
@@ -47,6 +48,13 @@ function rentmanFail(res, err) {
 
 function mount(app, db, { requireAdmin }) {
   migrate(db);
+  // Seite nur für Admins; alle anderen (auch nicht angemeldet) landen beim Login.
+  const pageGate = (req, res, next) => {
+    if (!req.session || !req.session.userId || req.session.role !== 'admin') return res.redirect('/login.html');
+    next();
+  };
+  app.use('/anfragen', pageGate, express.static(path.join(__dirname, 'web')));
+
   const router = express.Router();
   router.use(requireAdmin);
 
@@ -113,8 +121,13 @@ function mount(app, db, { requireAdmin }) {
     catch { rentmanFehler = true; }
     const { felder: _f, ...anfrage } = row;
     anfrage.fortschritt = row.fortschritt ? parseJson(row.fortschritt, null) : null;
+    const projektId = row.rentman_project_id || (anfrage.fortschritt && anfrage.fortschritt.projektId);
+    let rentmanUrl = null;
+    try { if (projektId) rentmanUrl = rentman.projectUrl(projektId); } catch { /* ohne Link */ }
+    const von = row.status_by ? db.prepare('SELECT full_name, username FROM users WHERE id = ?').get(row.status_by) : null;
     res.json({
-      anfrage, felder, normalisiert: n, rentmanFehler,
+      anfrage, felder, normalisiert: n, rentmanFehler, rentmanUrl,
+      statusVon: von ? (von.full_name || von.username) : null,
       vorschlag: { projektname: parse.suggestProjectName(n.name, n.anlass), art, vorname: person.vorname, nachname: person.nachname,
         start, end, strasse: street.strasse, hausnummer: street.hausnummer, plz: n.plz, ort: n.ort, vorlageId },
     });

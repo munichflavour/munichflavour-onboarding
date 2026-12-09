@@ -194,3 +194,33 @@ test('von Hand: ungültige Eingaben und Kürzung', async () => {
   assert.equal(r.status, 200);
   assert.equal(JSON.parse(statusOf(r.json.id).felder)[0].value.length, 5000);
 });
+
+test('Seite /anfragen/ nur für Admins, sonst Weiterleitung zum Login', async () => {
+  const anon = P.client();
+  for (const c of [anon, emp]) {
+    const r = await c.call('GET', '/anfragen/');
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get('location'), '/login.html');
+    const js = await c.call('GET', '/anfragen/anfragen.js');
+    assert.equal(js.status, 302);
+  }
+  const ok = await admin.call('GET', '/anfragen/');
+  assert.equal(ok.status, 200);
+  assert.match(ok.text, /<title>Anfragen<\/title>/);
+  assert.equal((await admin.call('GET', '/anfragen')).status, 301);
+});
+
+test('Detail nennt Link zum Projekt und wer den Status gesetzt hat', async () => {
+  P.db.prepare("UPDATE users SET full_name = 'Chef Koch' WHERE id = ?").run(adminId);
+  const a = insert();
+  assert.equal((await admin.call('POST', `/api/anfragen/${a}/ablehnen`)).status, 200);
+  const r = await admin.call('GET', `/api/anfragen/${a}`);
+  assert.equal(r.json.statusVon, 'Chef Koch');
+  assert.equal(r.json.rentmanUrl, null);
+  const b = insert({ status: 'angelegt' });
+  P.db.prepare('UPDATE anfragen SET rentman_project_id = 812, rentman_project_number = ? WHERE id = ?').run('2701', b);
+  assert.equal((await admin.call('GET', `/api/anfragen/${b}`)).json.rentmanUrl, 'https://munichflavour.rentmanapp.com/#/projects/812/details');
+  const c = insert({ status: 'in_arbeit' });
+  P.db.prepare('UPDATE anfragen SET fortschritt = ? WHERE id = ?').run(JSON.stringify({ kundeId: 5, projektId: 813 }), c);
+  assert.equal((await admin.call('GET', `/api/anfragen/${c}`)).json.rentmanUrl, 'https://munichflavour.rentmanapp.com/#/projects/813/details');
+});

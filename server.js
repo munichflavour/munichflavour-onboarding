@@ -290,7 +290,7 @@ function checkSessionUser(req, res, next) {
   req.session.role = user.role;
   if (user.must_change_password) {
     const p = req.originalUrl.split('?')[0];
-    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering)(\/|$)/.test(p);
+    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen)(\/|$)/.test(p);
     if (guarded && !MUST_CHANGE_ALLOWED.has(p) && !p.startsWith('/api/invite/')) {
       // Seitenaufrufe (nicht die APIs der Programme) landen auf der Seite zum Passwort ändern.
       if (req.method === 'GET' && !p.includes('/api/')) return res.redirect(MUST_CHANGE_PAGE);
