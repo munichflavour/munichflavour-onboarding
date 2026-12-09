@@ -49,7 +49,7 @@ const PROGRAMS = [
   { icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/' },
   { icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen (passwortgeschützt)', href: '/catering/', locked: true, hidden: true },   // vorerst ausgeblendet, zum Einblenden hidden entfernen
   { icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
-  { icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
+  { icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/', locked: true },
   { icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen' },
 ];
 

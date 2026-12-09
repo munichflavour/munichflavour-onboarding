@@ -25,15 +25,15 @@ test.after(async () => { delete process.env.BUCHHALTUNG_PASSWORT; target.close()
 
 test('gesperrt: Seiten zeigen die Passwortabfrage, API 423, die App sieht nichts', async () => {
   seen.length = 0;
-  for (const p of ['/buchhaltung/', '/buchhaltung/finanzen']) {
+  for (const p of ['/buchhaltung/', '/buchhaltung/index.html']) {
     const r = await admin.call('GET', p, undefined, { headers: { accept: 'text/html,application/xhtml+xml' } });
     assert.equal(r.status, 200, p);
     assert.match(r.text, /Passwort erforderlich/);
     assert.match(r.text, /\/api\/buchhaltung\/unlock/);
     assert.equal(r.headers.get('cache-control'), 'no-store');
   }
-  const js = await admin.call('GET', '/buchhaltung/app.js');
-  assert.equal(js.status, 423);
+  const ohneHtml = await admin.call('GET', '/buchhaltung/');   // kein Seitenaufruf (z. B. Service Worker): 423 statt Sperrseite
+  assert.equal(ohneHtml.status, 423);
   const api = await admin.call('GET', '/buchhaltung/api/documents');
   assert.equal(api.status, 423);
   assert.equal(api.json.locked, true);
@@ -46,6 +46,33 @@ test('ohne Passwort erreichbar: Scan (Admin und Mitarbeiter) und Auslagen-Zähle
   assert.equal((await admin.call('GET', '/buchhaltung/api/auslagen/count')).status, 200);
   assert.equal((await emp.call('GET', '/buchhaltung/scan')).status, 200);
   assert.deepEqual(seen, ['/scan', '/api/auslagen/count', '/scan']);
+});
+
+test('Finanzen ohne Passwort: Seite, App-Dateien, Finanz-API und Beleg-Ansicht; die Buchhaltung bleibt zu', async () => {
+  seen.length = 0;
+  const html = { headers: { accept: 'text/html' } };
+  const offen = [
+    ['GET', '/buchhaltung/finanzen'], ['GET', '/buchhaltung/finanzen/'], ['GET', '/buchhaltung/app.js'], ['GET', '/buchhaltung/finance-view.js'],
+    ['GET', '/buchhaltung/icon-192.png'], ['GET', '/buchhaltung/auth/me'], ['GET', '/buchhaltung/api/settings'], ['GET', '/buchhaltung/api/finanzen'],
+    ['POST', '/buchhaltung/api/finanzen/settings'], ['POST', '/buchhaltung/api/finanzen/reason-category'],
+    ['GET', '/buchhaltung/api/documents/12/file'], ['POST', '/buchhaltung/api/documents/12/category'],
+  ];
+  for (const [m, p] of offen) {
+    const r = await admin.call(m, p, m === 'POST' ? {} : undefined, html);
+    assert.equal(r.status, 200, `${m} ${p}`);
+  }
+  assert.equal(seen.length, offen.length);
+  const zu = [
+    ['GET', '/buchhaltung/'], ['GET', '/buchhaltung/index.html'], ['GET', '/buchhaltung/api/documents'], ['GET', '/buchhaltung/api/months'],
+    ['GET', '/buchhaltung/api/backup'], ['POST', '/buchhaltung/api/settings'], ['GET', '/buchhaltung/api/documents/12'],
+    ['POST', '/buchhaltung/api/documents/12/approve'], ['GET', '/buchhaltung/api/finanzen/../documents'],
+  ];
+  seen.length = 0;
+  for (const [m, p] of zu) {
+    const r = await admin.call(m, p, m === 'POST' ? {} : undefined, html);
+    assert.ok(r.status === 423 || /Passwort erforderlich/.test(r.text), `${m} ${p} -> ${r.status}`);
+  }
+  assert.deepEqual(seen, []);
 });
 
 test('Entsperren: falsches Passwort 401, Mitarbeiter 403, richtiges öffnet die App für die Sitzung', async () => {

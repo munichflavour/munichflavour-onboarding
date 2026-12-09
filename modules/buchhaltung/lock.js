@@ -1,7 +1,8 @@
 // Zusätzlicher Passwortschutz für die Buchhaltung (wie beim Catering-Kalkulator).
 // Aktiv, sobald im Portal-Dienst die Variable BUCHHALTUNG_PASSWORT gesetzt ist. Es gibt kein eingebautes Passwort,
 // im Repository steht also nichts. Das Entsperren gilt für die Sitzung (nach dem Abmelden wieder gesperrt).
-// Ohne Passwort erreichbar bleiben die Scan-Seite (Admins und Mitarbeiter) und der Auslagen-Zähler der Admin-Startseite.
+// Ohne Passwort erreichbar bleiben die Scan-Seite (Admins und Mitarbeiter), der Auslagen-Zähler der Admin-Startseite
+// und die Finanzen (Liste in proxy.js, finanzenAllowed).
 const crypto = require('crypto');
 const path = require('path');
 const { createLimiter } = require('../catering/lock');
