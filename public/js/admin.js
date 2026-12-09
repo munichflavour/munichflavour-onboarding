@@ -82,7 +82,6 @@ function showTab(tab) {
 // ===== STARTSEITE =====
 // Oben nur, was gerade zu tun ist; darunter häufige Aktionen, die Programme und das Neueste.
 let homeData = { announcements: [], employees: [] };
-const NEVER_LOGGED_IN_HINT_DAYS = 3;   // frisch angelegte Mitarbeiter nicht sofort als Problem melden
 const INACTIVE_DAYS = 60;
 
 async function loadHome() {
@@ -136,9 +135,6 @@ function renderAttention() {
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
   const emps = homeData.employees;
-  const never = emps.filter(e => !e.last_login_at && daysSince(e.created_at) >= NEVER_LOGGED_IN_HINT_DAYS).map(e => e.full_name);
-  if (never.length) items.push({ icon: 'users', title: `${never.length} ${never.length === 1 ? 'Mitarbeiter hat' : 'Mitarbeiter haben'} sich noch nie angemeldet`,
-    sub: `${namesText(never)}. Zugangsdaten prüfen oder neu schicken.`, action: "showTab('employees')" });
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
   if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
     sub: namesText(inactive), action: "showTab('employees')" });
