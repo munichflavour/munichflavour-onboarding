@@ -173,13 +173,14 @@ async function renameProject(projectId, name) {
 }
 
 async function setClient(projectId, contactId, contactPersonId) {
-  const body = { client: `/contacts/${num(contactId)}`, copy_data: true };
-  if (contactPersonId) body.contact_person = `/contactpersons/${num(contactPersonId)}`;
+  // Rentmans Aktionen (:setClient, :setLocation) wollen die reine Nummer, ein Pfad wie /contacts/12 ergibt 400.
+  const body = { client: num(contactId), copy_data: true };
+  if (contactPersonId) body.contact_person = num(contactPersonId);
   await request('POST', `/projects/${num(projectId)}/:setClient`, body);
 }
 
 async function setLocation(projectId, contactId) {
-  await request('POST', `/projects/${num(projectId)}/:setLocation`, { location: `/contacts/${num(contactId)}`, copy_data: false });
+  await request('POST', `/projects/${num(projectId)}/:setLocation`, { location: num(contactId), copy_data: false });
 }
 
 const projectUrl = projectId => `${APP}/#/projects/${num(projectId)}/details`;
