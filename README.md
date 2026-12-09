@@ -129,8 +129,9 @@ erweitert (versionierte Migrationen); bestehende Tabellen und Daten werden nicht
 **Einrichtung auf Railway:**
 1. **Datensicherung und Speicher pruefen:** Die Datenbank `db/` muss im Portal-Dienst auf einem **Volume** liegen (sonst gehen
    Portal- und Kalkulator-Daten bei jedem Deploy verloren). Vor dem ersten Deploy `db/onboarding.db` sichern.
-2. Im **Portal-Dienst** unter **Variables**: `RENTMAN_API` = Rentman-Token (am besten ein eigener Rentman-Benutzer mit nur Leserechten;
-   der Kalkulator liest ausschliesslich und aendert nichts in Rentman). Es ist derselbe Token wie beim Kartengenerator, aber die
+2. Im **Portal-Dienst** unter **Variables**: `RENTMAN_API` = Rentman-Token (am besten ein eigener Rentman-Benutzer). Der Kalkulator
+   liest nur. Die Anfragen (`/anfragen/`) nutzen denselben Token und legen Kunden, Orte und Projekte an, der Benutzer braucht
+   deshalb Lese- und Schreibrechte, aber keine Löschrechte. Es ist derselbe Token wie beim Kartengenerator, aber die
    Variable muss im Portal-Dienst **zusaetzlich** gesetzt werden, die Dienste teilen keine Variablen.
 3. Branch nach `main` bringen (Pull Request). Railway installiert die neuen Pakete (`decimal.js`, `pdfkit`) beim Deploy selbst.
 4. Im Portal **Kalkulator > Speisen > Salate (Kugler) anlegen** (einmalig), Werte pruefen, dann eine Testbestellung anlegen.
