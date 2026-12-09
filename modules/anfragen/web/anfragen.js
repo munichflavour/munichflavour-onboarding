@@ -231,9 +231,9 @@
     var v = d.vorschlag;
     return {
       projektname: v.projektname || '', start: v.start || '', vorlageId: v.vorlageId ? String(v.vorlageId) : '',
-      kunde: null, art: v.art === 'company' ? 'company' : 'private', kName: d.normalisiert.name || '',
+      kunde: null, art: v.art === 'company' ? 'company' : 'private', kName: v.firma || d.normalisiert.name || '',
       kVorname: v.vorname || '', kNachname: v.nachname || '', kEmail: d.normalisiert.email || '', kTelefon: d.normalisiert.telefon || '',
-      ap: '', apVorname: '', apNachname: '',
+      ap: '', apVorname: v.apVorname || '', apNachname: v.apNachname || '',
       ort: 'keiner', ortId: '', ortSuche: '', ortName: '', ortStrasse: v.strasse || '', ortHausnummer: v.hausnummer || '',
       ortPlz: v.plz || '', ortOrt: v.ort || '', ortManuell: false, unsicher: '', unsicherId: '',
     };
@@ -448,7 +448,7 @@
       add(fs, h('p', { class: 'anf-help', text: S.kunden.length === 1 ? 'In Rentman gibt es einen passenden Kontakt:' : 'In Rentman gibt es passende Kontakte:' }));
       S.kunden.forEach(function (k) {
         var sub = [k.type === 'company' ? 'Firma' : k.type === 'private' ? 'Privat' : '', k.email, k.visit && k.visit.city].filter(Boolean).join(' · ');
-        add(fs, radio('kunde', String(k.id), F.kunde === String(k.id), k.name || ('Kontakt ' + k.id), sub, function () { F.kunde = String(k.id); F.ap = ''; renderPanel(); loadPersonen(k); }));
+        add(fs, radio('kunde', String(k.id), F.kunde === String(k.id), k.name || ('Kontakt ' + k.id), sub, function () { F.kunde = String(k.id); F.ap = ''; apVorschlag(k); renderPanel(); loadPersonen(k); }));
       });
     } else {
       add(fs, h('p', { class: 'anf-help', text: 'Kein passender Kontakt in Rentman gefunden.' }));
@@ -684,11 +684,23 @@
       renderPanel();
     });
   }
+  // Ansprechpartner aus der Anfrage: vorhandene Person (Name oder E-Mail gleich) wählen, sonst neu vorausfüllen.
+  function apVorschlag(k) {
+    var F = S.form, v = S.d.vorschlag, list = S.personen[k.id];
+    if (!F || F.ap || F.kunde !== String(k.id) || !Array.isArray(list)) return;
+    var name = lower([v.apVorname, v.apNachname].join(' ').replace(/\s+/g, ' ').trim()), mail = lower(S.d.normalisiert.email);
+    var hit = list.find(function (p) {
+      return (name && lower([p.firstname, p.lastname].filter(Boolean).join(' ')) === name) || (mail && lower(p.email) === mail);
+    });
+    if (hit) F.ap = String(hit.id);
+    else if (name) F.ap = 'neu';
+  }
   function loadPersonen(k) {
     if (k.type !== 'company' || Array.isArray(S.personen[k.id]) || S.personen[k.id] === 'laedt') return;
     S.personen[k.id] = 'laedt';
     api('GET', API + '/kontakte/' + k.id + '/personen').then(function (r) {
       S.personen[k.id] = r.ok && Array.isArray(r.data) ? r.data : 'fehler';
+      apVorschlag(k);
       renderPanel();
     });
   }

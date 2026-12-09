@@ -108,6 +108,29 @@ test('Detail enthält Vorschlag Projektname Kunde - Anlass', async () => {
   } finally { restore(); }
 });
 
+test('Detail: Firma und Person im Namensfeld ergeben Firmenkunde mit Ansprechpartner', async () => {
+  const restore = stubRentman(() => ({ data: [] }));
+  try {
+    const id = insert({ felder: [f('Name', 'Beispiel Technik GmbH (TEST), Anna Muster'), f('Anlass', 'Sommerfest')] });
+    const v = (await admin.call('GET', `/api/anfragen/${id}`)).json.vorschlag;
+    assert.equal(v.art, 'company');
+    assert.equal(v.firma, 'Beispiel Technik GmbH (TEST)');
+    assert.equal(v.apVorname, 'Anna'); assert.equal(v.apNachname, 'Muster');
+    assert.equal(v.projektname, 'Beispiel Technik GmbH (TEST) - Sommerfest');
+  } finally { restore(); }
+});
+
+test('Kundensuche nutzt den Firmennamen ohne Person', async () => {
+  const restore = stubRentman(u => (u.pathname === '/contacts' && !u.searchParams.get('email_1')
+    ? { data: [{ id: 5, displayname: 'Beispiel Technik GmbH (TEST)', type: 'company' }] } : { data: [] }));
+  try {
+    const id = insert({ felder: [f('Name', 'Beispiel Technik GmbH (TEST), Anna Muster'), f('E-Mail', 'anna@example.com')] });
+    const k = await admin.call('GET', `/api/anfragen/${id}/kunden`);
+    assert.equal(k.status, 200);
+    assert.deepEqual(k.json.map(c => c.id), [5]);
+  } finally { restore(); }
+});
+
 test('Detail antwortet auch wenn Rentman nicht erreichbar ist', async () => {
   const restore = stubRentman(() => new Response('{}', { status: 500 }));
   try {

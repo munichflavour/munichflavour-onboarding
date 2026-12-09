@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   parseNetlifyPayload, normalize, parseDateRange, splitStreet, guessKind,
-  splitPersonName, suggestProjectName, suggestTemplate,
+  splitPersonName, suggestProjectName, suggestTemplate, splitFirmaPerson,
 } = require('../modules/anfragen/parse');
 
 function beispiel(extra = []) {
@@ -166,4 +166,15 @@ test('suggestTemplate', () => {
   assert.equal(s(['Schwarze Bar'], [], null, VORLAGEN.filter((v) => v.id !== 199)), null);
   assert.equal(s(['Schwarze Bar'], ['Kaffee']), 199);
   assert.equal(s([], ['Cocktails']), null);
+});
+
+test('splitFirmaPerson trennt Firma und Person im Namensfeld', () => {
+  assert.deepEqual(splitFirmaPerson('Beispiel Technik GmbH (TEST), Anna Muster'), { firma: 'Beispiel Technik GmbH (TEST)', person: 'Anna Muster' });
+  assert.deepEqual(splitFirmaPerson('Anna Muster, Beispiel Technik GmbH'), { firma: 'Beispiel Technik GmbH', person: 'Anna Muster' });
+  assert.deepEqual(splitFirmaPerson('Muster AG / Max Mustermann'), { firma: 'Muster AG', person: 'Max Mustermann' });
+  assert.deepEqual(splitFirmaPerson('Muster KG - Max Mustermann'), { firma: 'Muster KG', person: 'Max Mustermann' });
+  // nichts zu trennen
+  for (const n of ['Muster GmbH', 'Erika Muster', 'Muster, Erika', 'Müller-Lüdenscheidt GmbH', 'A GmbH, B GmbH', '', 'Muster GmbH, ']) {
+    assert.equal(splitFirmaPerson(n), null, n);
+  }
 });
