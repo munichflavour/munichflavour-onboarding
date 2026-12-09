@@ -201,8 +201,8 @@ function isPushEnabled() {
   return !row || row.value !== 'false';
 }
 
+// Ohne Pause-Prüfung: die Pause in der Glocke gilt nur für Mitarbeiter, Admins bekommen neue Anfragen und Auslagen immer.
 async function sendPushToAdmins(title, body, url = '/admin.html') {
-  if (!isPushEnabled()) return;
   const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'admin'`).all();
   const payload = JSON.stringify({ title, body, url });
   for (const sub of subs) {
