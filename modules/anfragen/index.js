@@ -3,6 +3,7 @@ const express = require('express');
 const { migrate } = require('./schema');
 const parse = require('./parse');
 const rentman = require('./rentmanWrite');
+const { runCreate } = require('./create');
 
 const TZ = 'Europe/Berlin';
 const MAX_FELDER = 60;
@@ -143,6 +144,11 @@ function mount(app, db, { requireAdmin }) {
     res.json({ ok: true, status: to });
   };
   router.post('/:id(\\d+)/ablehnen', change('neu', 'abgelehnt', 'Nur neue Anfragen können abgelehnt werden.'));
+  // Projekt in Rentman anlegen. runCreate sperrt synchron vor dem ersten Rentman-Aufruf.
+  router.post('/:id(\\d+)/anlegen', async (req, res) => {
+    const r = await runCreate(db, Number(req.params.id), req.body, req.session.userId, rentman);
+    res.status(r.status).json(r.body);
+  });
   router.post('/:id(\\d+)/oeffnen', change('abgelehnt', 'neu', 'Nur abgelehnte Anfragen können wieder geöffnet werden.'));
 
   app.use('/api/anfragen', router);
