@@ -143,6 +143,17 @@ function guessKind(name) {
   return COMPANY_RE.test(String(name || '')) ? 'company' : 'private';
 }
 
+// „Firma GmbH, Anna Muster“ (auch umgekehrt, mit ; / oder Gedankenstrich mit Leerzeichen):
+// genau zwei Teile, genau einer davon sieht nach Firma aus. Sonst null.
+function splitFirmaPerson(name) {
+  const parts = String(name || '').trim().split(/\s*[,;/]\s*|\s+[-–]\s+/);
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [a, b] = parts.map(t => t.replace(/\s+/g, ' ').trim());
+  const fa = guessKind(a) === 'company', fb = guessKind(b) === 'company';
+  if (fa === fb) return null;
+  return fa ? { firma: a, person: b } : { firma: b, person: a };
+}
+
 function splitPersonName(name) {
   const t = String(name || '').trim().replace(/\s+/g, ' ');
   const i = t.lastIndexOf(' ');
@@ -189,5 +200,5 @@ function suggestTemplate({ bars, getraenke, gaeste } = {}, templates) {
 
 module.exports = {
   parseNetlifyPayload, normalize, parseDateRange, splitStreet, guessKind,
-  splitPersonName, suggestProjectName, suggestTemplate, BAR_TEMPLATES,
+  splitPersonName, splitFirmaPerson, suggestProjectName, suggestTemplate, BAR_TEMPLATES,
 };

@@ -111,8 +111,11 @@ function mount(app, db, { requireAdmin }) {
     const row = load(req, res); if (!row) return;
     const felder = parseJson(row.felder, []);
     const n = parse.normalize(felder);
-    const art = parse.guessKind(n.name);
+    const fp = parse.splitFirmaPerson(n.name);   // „Firma GmbH, Anna Muster“
+    const kundeName = fp ? fp.firma : n.name;
+    const art = parse.guessKind(kundeName);
     const person = art === 'private' ? parse.splitPersonName(n.name) : { vorname: '', nachname: '' };
+    const ap = fp ? parse.splitPersonName(fp.person) : { vorname: '', nachname: '' };
     const { start, end } = parse.parseDateRange(n.datumText);
     const street = n.strasseHausnr ? parse.splitStreet(n.strasseHausnr)
       : { strasse: n.adresseFreitext || '', hausnummer: '' };
@@ -129,7 +132,8 @@ function mount(app, db, { requireAdmin }) {
       anfrage, felder, normalisiert: n, rentmanFehler, rentmanUrl,
       todo: row.status === 'angelegt' ? todoStored(row, anfrage.fortschritt) : null,
       statusVon: von ? (von.full_name || von.username) : null,
-      vorschlag: { projektname: parse.suggestProjectName(n.name, n.anlass), art, vorname: person.vorname, nachname: person.nachname,
+      vorschlag: { projektname: parse.suggestProjectName(kundeName, n.anlass), art, vorname: person.vorname, nachname: person.nachname,
+        firma: fp ? fp.firma : '', apVorname: ap.vorname, apNachname: ap.nachname,
         start, end, strasse: street.strasse, hausnummer: street.hausnummer, plz: n.plz, ort: n.ort, vorlageId },
     });
   });
@@ -137,7 +141,8 @@ function mount(app, db, { requireAdmin }) {
   router.get('/:id(\\d+)/kunden', async (req, res) => {
     const row = load(req, res); if (!row) return;
     const n = parse.normalize(parseJson(row.felder, []));
-    try { res.json(await rentman.findContacts({ email: n.email, name: n.name })); } catch (err) { rentmanFail(res, err); }
+    const fp = parse.splitFirmaPerson(n.name);
+    try { res.json(await rentman.findContacts({ email: n.email, name: fp ? fp.firma : n.name })); } catch (err) { rentmanFail(res, err); }
   });
 
   router.get('/:id(\\d+)/orte', async (req, res) => {

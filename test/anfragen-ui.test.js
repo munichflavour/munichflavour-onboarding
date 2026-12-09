@@ -356,6 +356,45 @@ test('Firmenkunde: Ansprechpartner ist Pflicht, neu und vorhanden', async () => 
   await context.close();
 });
 
+test('Firma und Person im Namen: neuer Firmenkunde mit Ansprechpartner vorausgefüllt', async () => {
+  const id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Beispiel Technik GmbH (TEST), Anna Muster') : x)) });
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.waitForSelector('#rmForm input[name="kunde"][value="neu"]:checked');
+  assert.equal(await page.locator('#rmForm input[name="art"]:checked').getAttribute('value'), 'company');
+  assert.equal(await page.inputValue('#kName'), 'Beispiel Technik GmbH (TEST)');
+  assert.equal(await page.inputValue('#apVorname'), 'Anna');
+  assert.equal(await page.inputValue('#apNachname'), 'Muster');
+  await page.check('#rmForm input[name="ort"][value="keiner"]');
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  const ap = writes().find(c => /\/contactpersons$/.test(c.path));
+  assert.equal(ap.body.firstname, 'Anna'); assert.equal(ap.body.lastname, 'Muster');
+  assert.equal(ap.body.email, 'test@example.com');
+  assert.equal(writes().find(c => c.path === '/contacts').body.name, 'Beispiel Technik GmbH (TEST)');
+  await context.close();
+});
+
+test('Firma und Person im Namen: vorhandene Firma, Person wird erkannt oder neu vorausgefüllt', async () => {
+  contacts = [{ id: 77, displayname: 'Kalb Media GmbH', type: 'company', email_1: 'info@kalb.de' }];
+  // Paula Planer (ID 41) gibt es bei der Firma schon
+  let id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Kalb Media GmbH, Paula Planer') : x)) });
+  let { context, page } = await openDetail(1280, id);
+  await waitForm(page);
+  await page.check('#rmForm input[name="kunde"][value="77"]');
+  await page.waitForSelector('#rmForm input[name="ap"][value="41"]:checked');
+  await context.close();
+  // Anna Muster gibt es noch nicht
+  id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Kalb Media GmbH, Anna Muster') : x)) });
+  ({ context, page } = await openDetail(1280, id));
+  await waitForm(page);
+  await page.check('#rmForm input[name="kunde"][value="77"]');
+  await page.waitForSelector('#rmForm input[name="ap"][value="neu"]:checked');
+  assert.equal(await page.inputValue('#apVorname'), 'Anna');
+  assert.equal(await page.inputValue('#apNachname'), 'Muster');
+  await context.close();
+});
+
 test('hängende Anfrage: zeigt Bestand, fragt nach dem unsicheren Schritt und setzt fort', async () => {
   const id = insert({ status: 'in_arbeit', fortschritt: { kundeId: 100, unsicher: { schritt: 'projektId' } } });
   for (const width of WIDTHS) {
