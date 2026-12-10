@@ -346,31 +346,12 @@ app.use(checkSessionUser);
 // ===== LOGIN RATE LIMITING =====
 // Einfacher In-Memory-Limiter: pro IP max. 5 Fehlversuche, danach 15 Minuten Sperre.
 // Reicht für den Einsatzzweck (kleines internes Team); kein zusätzlicher Dienst nötig.
-const loginAttempts = new Map();
-const LOGIN_MAX_ATTEMPTS = 5;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const loginLimiter = require('./modules/catering/lock').createLimiter(req => req.ip);
 function loginRateLimit(req, res, next) {
-  const key = req.ip;
-  const now = Date.now();
-  const entry = loginAttempts.get(key);
-  if (entry && entry.lockedUntil && entry.lockedUntil > now) {
-    const waitMin = Math.ceil((entry.lockedUntil - now) / 60000);
-    return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${waitMin} Minute(n) erneut versuchen.` });
-  }
+  const waitMin = loginLimiter.blockedMinutes(req);
+  if (waitMin) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${waitMin} Minute(n) erneut versuchen.` });
   next();
 }
-function recordLoginFailure(req) {
-  const key = req.ip;
-  const now = Date.now();
-  const entry = loginAttempts.get(key);
-  if (!entry || entry.windowStart + LOGIN_WINDOW_MS < now) {
-    loginAttempts.set(key, { count: 1, windowStart: now, lockedUntil: 0 });
-    return;
-  }
-  entry.count += 1;
-  if (entry.count >= LOGIN_MAX_ATTEMPTS) entry.lockedUntil = now + LOGIN_WINDOW_MS;
-}
-function clearLoginFailures(req) { loginAttempts.delete(req.ip); }
 // Zusätzlich je Benutzername (Groß/Klein egal): höchstens 20 Fehlversuche je Stunde, egal von welcher Adresse.
 // Schützt ein Konto auch dann, wenn jemand von vielen Adressen aus probiert.
 const nameAttempts = new Map();
@@ -392,9 +373,7 @@ function recordNameFailure(username) {
 }
 setInterval(() => {
   const now = Date.now();
-  for (const [key, entry] of loginAttempts) {
-    if (entry.windowStart + LOGIN_WINDOW_MS < now && entry.lockedUntil < now) loginAttempts.delete(key);
-  }
+  loginLimiter.prune(now);
   for (const [key, entry] of nameAttempts) {
     if (entry.windowStart + NAME_WINDOW_MS < now) nameAttempts.delete(key);
   }
@@ -579,11 +558,11 @@ app.post('/api/login', loginRateLimit, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
   const passwordOk = bcrypt.compareSync(password, user ? user.password_hash : DUMMY_PASSWORD_HASH);
   if (!user || !passwordOk) {
-    recordLoginFailure(req);
+    loginLimiter.fail(req);
     recordNameFailure(username);
     return res.status(401).json({ error: 'Ungültige Anmeldedaten' });
   }
-  clearLoginFailures(req);
+  loginLimiter.clear(req);
   nameAttempts.delete(nameKey(username));
   // Neue Sitzungs-ID beim Anmelden, damit eine vorher untergeschobene Sitzung nicht weiterlebt.
   req.session.regenerate(err => {

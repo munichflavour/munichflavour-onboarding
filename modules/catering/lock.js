@@ -28,10 +28,10 @@ function check(password, override) {
   return crypto.timingSafeEqual(hash(password), expected(override));
 }
 
-// Begrenzung der Fehlversuche (je Benutzer und Adresse), damit das Passwort nicht durchprobiert werden kann
-function createLimiter() {
+// Begrenzung der Fehlversuche, damit das Passwort nicht durchprobiert werden kann: 5 Fehlversuche, dann 15 Minuten Sperre.
+// Gezählt wird je Benutzer und Adresse; key ändert das (der Portal-Login zählt je Adresse).
+function createLimiter(key = req => `${req.session.userId}|${req.ip}`) {
   const tries = new Map();
-  const key = req => `${req.session.userId}|${req.ip}`;
   return {
     blockedMinutes(req) {
       const e = tries.get(key(req));
@@ -45,6 +45,10 @@ function createLimiter() {
       if (e.count >= MAX_FAILS) e.lockedUntil = now + WINDOW_MS;
     },
     clear(req) { tries.delete(key(req)); },
+    // Abgelaufene Einträge entfernen (Fenster vorbei und nicht gesperrt), damit die Liste nicht wächst.
+    prune(now = Date.now()) {
+      for (const [k, e] of tries) if (e.start + WINDOW_MS < now && e.lockedUntil < now) tries.delete(k);
+    },
   };
 }
 
