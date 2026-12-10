@@ -408,9 +408,12 @@ function emptyState(iconName, text) {
 // ===== ANKÜNDIGUNGEN =====
 async function loadAnnouncements() {
   let res;
-  try { res = await fetch('/api/announcements'); } catch (err) { return; }
+  // Scheitert das Laden, steht ein Hinweis da, damit Pflicht-Ankündigungen nicht still fehlen.
+  const failed = show => document.getElementById('annError').classList.toggle('hidden', !show);
+  try { res = await fetch('/api/announcements'); } catch (err) { failed(true); return; }
   if (res.status === 401) { window.location.href = '/login.html'; return; }
-  if (!res.ok) return;
+  if (!res.ok) { failed(true); return; }
+  failed(false);
   const data = await res.json();
   allAnnouncements = data;
   // Ohne Verbindung liefert die App den letzten Stand aus dem Zwischenspeicher. Das sagen wir

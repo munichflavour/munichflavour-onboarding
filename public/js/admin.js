@@ -306,10 +306,13 @@ let employeesById = {};
 
 async function loadEmployees() {
   const r = await apiFetch('/api/admin/employees');
-  if (!r) return;
-  employeesById = Object.fromEntries(r.data.map(e => [e.id, e]));
   document.getElementById('empLoading').classList.add('hidden');
   const list = document.getElementById('employeeList');
+  if (!r?.ok) {
+    list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Die Mitarbeiter konnten nicht geladen werden. Bitte die Seite neu laden.</div>';
+    return;
+  }
+  employeesById = Object.fromEntries(r.data.map(e => [e.id, e]));
   if (!r.data.length) {
     list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Noch keine Mitarbeiter angelegt.</div>';
     return;
@@ -620,7 +623,9 @@ async function saveFolder() {
 }
 async function deleteFolder(id, name) {
   if (!confirm(`Ordner „${name}" und alle enthaltenen Dokumente löschen?`)) return;
-  await apiFetch(`/api/admin/folders/${id}`,{method:'DELETE'}); loadDocuments();
+  const r = await apiFetch(`/api/admin/folders/${id}`,{method:'DELETE'});
+  if (!r?.ok) alert(r?.data?.error || 'Fehler beim Löschen');
+  loadDocuments();
 }
 
 // ===== DOKUMENT BEARBEITEN =====
@@ -704,7 +709,9 @@ async function uploadDocument() {
 }
 async function deleteDocument(id,name) {
   if (!confirm(`„${name}" löschen?`)) return;
-  await apiFetch(`/api/admin/documents/${id}`,{method:'DELETE'}); loadDocuments();
+  const r = await apiFetch(`/api/admin/documents/${id}`,{method:'DELETE'});
+  if (!r?.ok) alert(r?.data?.error || 'Fehler beim Löschen');
+  loadDocuments();
 }
 
 // Drag & drop
@@ -889,7 +896,8 @@ async function saveAccessCode() {
 }
 async function deleteAccessCode(id) {
   if (!confirm('Code löschen?')) return;
-  await apiFetch(`/api/admin/access-codes/${id}`, { method:'DELETE' });
+  const r = await apiFetch(`/api/admin/access-codes/${id}`, { method:'DELETE' });
+  if (!r?.ok) alert(r?.data?.error || 'Fehler beim Löschen');
   loadAccessCodes();
 }
 
