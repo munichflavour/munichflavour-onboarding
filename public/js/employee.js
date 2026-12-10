@@ -491,6 +491,14 @@ function urlBase64ToUint8Array(b64) {
   return Uint8Array.from([...atob(base64)].map(c => c.charCodeAt(0)));
 }
 
+// Gehört das Browser-Abo zum aktuellen Schlüssel des Servers? Nach neuen Schlüsseln kämen sonst keine Mitteilungen an.
+function sameServerKey(sub, key) {
+  const old = sub.options && sub.options.applicationServerKey;
+  if (!old) return false;
+  const a = new Uint8Array(old), b = urlBase64ToUint8Array(key);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
 async function currentSubscription() {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
@@ -518,8 +526,8 @@ async function initPush() {
   try {
     const sub = await currentSubscription();
     // Abo beim Server auffrischen (falls es dort nach einem Gerätewechsel fehlt).
-    if (sub) await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
-    renderPushState(!!sub);
+    const saved = sub && await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
+    renderPushState(!!(saved && saved.ok));
   } catch (e) {
     document.getElementById('pushMenu').classList.add('hidden');
   }
@@ -554,8 +562,15 @@ async function toggleOwnPush(wantOn) {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { renderPushState(false); return; }
     const { key } = await fetch('/api/push/vapid-public-key').then(r => r.json());
-    const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
-    await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
+    let sub = existing;
+    if (sub && !sameServerKey(sub, key)) {
+      await fetch('/api/push/subscribe', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+    const saved = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
+    if (!saved.ok) throw new Error('nicht gespeichert');
     renderPushState(true);
   } catch (err) {
     renderPushState(false);

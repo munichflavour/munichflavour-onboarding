@@ -899,6 +899,13 @@ function urlBase64ToUint8Array(b64) {
   const base64=(b64+pad).replace(/-/g,'+').replace(/_/g,'/');
   return Uint8Array.from([...atob(base64)].map(c=>c.charCodeAt(0)));
 }
+// Gehört das Browser-Abo zum aktuellen Schlüssel des Servers? Nach neuen Schlüsseln kämen sonst keine Mitteilungen an.
+function sameServerKey(sub, key) {
+  const old = sub.options && sub.options.applicationServerKey;
+  if (!old) return false;
+  const a = new Uint8Array(old), b = urlBase64ToUint8Array(key);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
 // Eigene Benachrichtigungen auf diesem Gerät (Abo im Browser).
 function ownPushSupported() {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -918,8 +925,8 @@ async function initOwnPush() {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (sub && Notification.permission === 'granted') {
-      setOwnPushState(true, 'Du bekommst hier Benachrichtigungen.');
-      await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+      const r = await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+      setOwnPushState(r.ok, r.ok ? 'Du bekommst hier Benachrichtigungen.' : 'Nicht gespeichert. Bitte erneut einschalten.');
     } else if (Notification.permission === 'denied') {
       setOwnPushState(false, 'Im Browser blockiert. Bitte in den Einstellungen erlauben.');
     } else {
@@ -947,8 +954,15 @@ async function toggleOwnPush(on) {
       return;
     }
     const { key } = await fetch('/api/push/vapid-public-key').then(r => r.json());
-    const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
-    await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+    let sub = existing;
+    if (sub && !sameServerKey(sub, key)) {
+      await fetch('/api/push/subscribe', { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+    const saved = await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+    if (!saved.ok) throw new Error('Nicht gespeichert. Bitte erneut versuchen.');
     setOwnPushState(true, 'Du bekommst hier Benachrichtigungen.');
   } catch (err) {
     setOwnPushState(!on, `Fehler: ${err.message}`);
