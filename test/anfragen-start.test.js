@@ -44,10 +44,10 @@ test('Programmliste enthält Anfragen an erster Stelle', async () => {
   await context.close();
 });
 
-test('Catering-Kalkulator ist in der Programmliste vorerst ausgeblendet', async () => {
+test('Programmliste zeigt auch den Catering-Kalkulator', async () => {
   const { context, page } = await openAdmin();
   const titles = await page.locator('#programList .prog-title').allInnerTexts();
-  assert.deepEqual(titles.map(t => t.trim()), ['Anfragen', 'Kartengenerator', 'Buchhaltung', 'Finanzen']);
+  assert.deepEqual(titles.map(t => t.trim()), ['Anfragen', 'Catering-Kalkulator', 'Kartengenerator', 'Buchhaltung', 'Finanzen']);
   await context.close();
 });
 
@@ -78,7 +78,7 @@ test('2 offene Anfragen zeigen Eintrag, Klick führt nach /anfragen/', async () 
 test('Programmkacheln: Schloss hinter allen passwortgeschützten Programmen', async () => {
   const { context, page } = await openAdmin();
   const kachel = t => page.locator('#programList .prog-card', { has: page.locator('.prog-title', { hasText: new RegExp(`^${t}\\s*$`) }) });
-  for (const t of ['Anfragen', 'Buchhaltung', 'Finanzen']) {
+  for (const t of ['Anfragen', 'Catering-Kalkulator', 'Buchhaltung', 'Finanzen']) {
     assert.equal(await kachel(t).locator('.prog-lock').count(), 1, t);
     assert.equal(await kachel(t).locator('.prog-lock').getAttribute('aria-label'), 'passwortgeschützt');
   }
