@@ -162,3 +162,14 @@ test('Passwort zurücksetzen löscht die Push-Abos des Mitarbeiters, andere blei
   assert.equal(count(id), 0);
   assert.equal(count(other), 1);
 });
+
+// Q16: Beim Löschen eines Mitarbeiters verschwinden auch seine Einladungen (benutzte und offene).
+test('Mitarbeiter löschen entfernt auch seine Einladungen', async () => {
+  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Testperson Weg', username: 'test.weg' });
+  const id = (await employee('test.weg')).id;
+  assert.equal((await P.client().call('POST', '/api/invite/accept', { token: res.json.invite.token, password: 'TestWeg123456' })).status, 200);
+  await admin.call('POST', `/api/admin/employees/${id}/reset`);
+  assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM invites WHERE user_id = ?').get(id).n, 2);
+  assert.equal((await admin.call('DELETE', `/api/admin/employees/${id}`)).status, 200);
+  assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM invites WHERE user_id = ?').get(id).n, 0);
+});

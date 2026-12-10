@@ -762,6 +762,7 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM announcement_reads WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM user_programs WHERE user_id = ?').run(req.params.id);
+  db.prepare('DELETE FROM invites WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
