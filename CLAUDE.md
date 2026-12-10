@@ -66,7 +66,8 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   Grund `--on-color`. Offene Punkte (Admin-Startseite, Punkt an der Glocke) in Orange `--attention` und
   `--attention-border`. Das weiße Logo wird im hellen Modus per Filter schwarz.
 - Maße: `--radius 14px`, `--radius-sm 10px`, `--min-touch 48px`.
-- Icons als schlichte SVG-Linien (`ICON_PATHS` in `admin.js` und `employee.js`), keine Emojis.
+- Icons als schlichte SVG-Linien (`ICON_PATHS` in `public/js/icons.js`, gemeinsam für Admin und Mitarbeiter), keine Emojis.
+  Gemeinsame Hilfsfunktionen (`escHtml`, `attachmentLinks`, `logout` usw.) stehen in `public/js/shared.js`.
 - Passwortgeschützte Programme tragen in den Programmlisten `locked: true` und zeigen dadurch ein Schloss
   hinter dem Titel (`.prog-lock`, Test in `test/anfragen-start.test.js`).
 - Überschriften in normaler Schreibweise, Texte aus Sicht der Nutzer, kurz und konkret.

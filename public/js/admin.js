@@ -6,43 +6,8 @@ let uploadFolderId = null;
 let selectedFiles = [];
 let editingEmpId = null;
 
-const NEW_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000; // 7 Tage
-function isNew(dateStr) { return (Date.now() - Date.parse(dateStr + 'Z')) < NEW_THRESHOLD_MS; }
-
-// ===== NEUTRALE ICONS (einfarbige Strichzeichnungen statt bunter Emojis) =====
-const ICON_PATHS = {
-  x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  clip: '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
-  file: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/>',
-  filePlus: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/><path d="M9 14h6M12 11v6"/>',
-  folderPlus: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M12 11v4M10 13h4"/>',
-  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-  trash: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
-  bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
-  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/>',
-  megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h2l10 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 9.5a3 3 0 0 1 0 5"/>',
-  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  eye: '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>',
-  receipt: '<path d="M6 2h12v19l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
-  layout: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 13h8M8 16h5"/>',
-  chevronDown: '<path d="M6 9l6 6 6-6"/>',
-  upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
-  alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>',
-  userPlus: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M19 8v6M16 11h6"/>',
-  bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
-  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/>',
-  chart: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>',
-  inbox: '<path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13"/><path d="M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5a3.5 3.5 0 0 1-7 0z"/>',
-  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/>',
-};
-function icon(name, size) {
-  size = size || 18;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;flex-shrink:0;">${ICON_PATHS[name] || ''}</svg>`;
-}
+// Icons aus icons.js; im Admin-Bereich mittig ausgerichtet und nicht schrumpfend.
+function icon(name, size) { return svgIcon(name, size, 'style="vertical-align:middle;flex-shrink:0;"'); }
 
 // Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr.
 const PROGRAMS = [
@@ -196,14 +161,6 @@ function renderRecentDocs() {
       <span class="prog-arrow">›</span></a>`).join('');
 }
 
-// Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
-// nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
-async function logout() {
-  await endPushOnThisDevice();
-  await fetch('/api/logout', { method:'POST' }).catch(() => {});
-  await clearOfflineDocs();
-  window.location.href = '/login.html';
-}
 // Abmelden beendet auch die Mitteilungen auf diesem Gerät (Abo beim Server löschen und im Browser kündigen).
 async function endPushOnThisDevice() {
   try {
@@ -746,13 +703,6 @@ async function loadAnnouncementsAdmin() {
 
 // Anhänge für die neue Ankündigung: hochgeladene Dateien (annFiles) und vorhandene Dokumente (annDocIds).
 let annFiles = [], annDocIds = [];
-function attachmentLinks(list) {
-  if (!list || !list.length) return '';
-  return `<div class="att-list">${list.map(a => {
-    const href = `/view.html?${a.kind === 'upload' ? 'att' : 'id'}=${a.id}&name=${encodeURIComponent(a.name)}`;
-    return `<a class="att" href="${href}" title="${escHtml(a.name)}">${icon('clip', 16)}<span>${escHtml(a.name)}</span></a>`;
-  }).join('')}</div>`;
-}
 function fillAnnDocPick() {
   const sel = document.getElementById('annDocPick');
   const folderName = new Map(docData.folders.map(f => [f.id, f.name]));
@@ -903,11 +853,6 @@ async function deleteAccessCode(id) {
 }
 
 // ===== PUSH =====
-function urlBase64ToUint8Array(b64) {
-  const pad='='.repeat((4-b64.length%4)%4);
-  const base64=(b64+pad).replace(/-/g,'+').replace(/_/g,'/');
-  return Uint8Array.from([...atob(base64)].map(c=>c.charCodeAt(0)));
-}
 // Gehört das Browser-Abo zum aktuellen Schlüssel des Servers? Nach neuen Schlüsseln kämen sonst keine Mitteilungen an.
 function sameServerKey(sub, key) {
   const old = sub.options && sub.options.applicationServerKey;
@@ -979,8 +924,6 @@ async function toggleOwnPush(on) {
     input.disabled = false;
   }
 }
-
-function escHtml(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 // Init
 (async () => {

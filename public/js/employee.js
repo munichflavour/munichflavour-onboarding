@@ -3,7 +3,6 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 // Startseite für Mitarbeiter. Reihenfolge nach Nutzen: Suche, was bestätigt werden muss,
 // Schnellzugriff (Beleg, Überstunden, Codes), was neu ist, Ankündigungen, Ablage.
 
-const NEW_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000; // 7 Tage
 const NEW_LIST_LIMIT = 3;
 const ANN_LIST_LIMIT = 2;
 
@@ -13,37 +12,8 @@ let searchTimeout = null;
 let searchActive = false;
 let newExpanded = false, announcementsExpanded = false;
 
-// ===== ICONS (gleiche Strichstärke wie im Admin-Bereich) =====
-const ICON_PATHS = {
-  clip: '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
-  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  back: '<path d="M15 18l-6-6 6-6"/>',
-  chevron: '<path d="M9 6l6 6-6 6"/>',
-  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/>',
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
-  file: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/>',
-  fileText: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/>',
-  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
-  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/>',
-  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
-  audio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
-  archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
-  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/>',
-  upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
-  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
-  bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
-  menu: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
-  inbox: '<path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
-  wifiOff: '<path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.5a10 10 0 0 1 5-2.7M19 12.5a10 10 0 0 0-2.3-1.6"/><circle cx="12" cy="20" r="1"/>',
-};
-function icon(name, size) {
-  size = size || 18;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
-}
+// ===== ICONS (aus icons.js, gleiche Strichstärke wie im Admin-Bereich) =====
+function icon(name, size) { return svgIcon(name, size, 'aria-hidden="true"'); }
 function applyIcons(root) {
   (root || document).querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 }
@@ -230,10 +200,6 @@ async function loadDocuments() {
   renderBrowser();
 }
 
-function isNew(dateStr) {
-  return (Date.now() - Date.parse(dateStr + 'Z')) < NEW_THRESHOLD_MS;
-}
-
 // Leere Ordner (auch solche, die nur leere Unterordner enthalten) bringen Mitarbeitern nichts.
 function folderHasContent(id) {
   if (allDocuments.some(d => d.folder_id === id)) return true;
@@ -294,7 +260,7 @@ function renderBrowser() {
   const files = allDocuments.filter(d => d.folder_id === currentFolderId);
   const fileList = document.getElementById('fileList');
   if (!files.length && !subFolders.length) {
-    fileList.innerHTML = emptyState('inbox', currentFolderId ? 'Dieser Ordner ist leer.' : 'Noch keine Dokumente vorhanden.');
+    fileList.innerHTML = emptyState('inboxEmpty', currentFolderId ? 'Dieser Ordner ist leer.' : 'Noch keine Dokumente vorhanden.');
   } else {
     fileList.innerHTML = files.map(doc => fileItemHtml(doc)).join('');
   }
@@ -450,14 +416,6 @@ function renderAnnouncements() {
   more.classList.toggle('hidden', rest.length <= ANN_LIST_LIMIT);
   more.textContent = announcementsExpanded ? 'Weniger' : `Alle ${rest.length} anzeigen`;
 }
-// Anhänge einer Ankündigung als antippbare Kacheln. Hochgeladene Dateien über view.html?att=, Dokumente über view.html?id=.
-function attachmentLinks(list) {
-  if (!list || !list.length) return '';
-  return `<div class="att-list">${list.map(a => {
-    const href = `/view.html?${a.kind === 'upload' ? 'att' : 'id'}=${a.id}&name=${encodeURIComponent(a.name)}`;
-    return `<a class="att" href="${href}" title="${escHtml(a.name)}">${icon('clip', 16)}<span>${escHtml(a.name)}</span></a>`;
-  }).join('')}</div>`;
-}
 function toggleAnnouncements() { announcementsExpanded = !announcementsExpanded; renderAnnouncements(); }
 
 async function confirmAnnouncement(id, btn) {
@@ -487,12 +445,6 @@ function initOfflineBanner() {
 // auf der Startseite, solange nichts eingeschaltet ist (7 Tage ausblendbar).
 const PUSH_HINT_DISMISS_KEY = 'pushReminderDismissedUntil';
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-
-function urlBase64ToUint8Array(b64) {
-  const pad = '='.repeat((4 - b64.length % 4) % 4);
-  const base64 = (b64 + pad).replace(/-/g, '+').replace(/_/g, '/');
-  return Uint8Array.from([...atob(base64)].map(c => c.charCodeAt(0)));
-}
 
 // Gehört das Browser-Abo zum aktuellen Schlüssel des Servers? Nach neuen Schlüsseln kämen sonst keine Mitteilungen an.
 function sameServerKey(sub, key) {
@@ -593,14 +545,6 @@ function dismissPushHint() {
   try { localStorage.setItem(PUSH_HINT_DISMISS_KEY, String(Date.now() + NEW_THRESHOLD_MS)); } catch (e) {}
 }
 
-// Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
-// nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
-async function logout() {
-  await endPushOnThisDevice();
-  await fetch('/api/logout', { method: 'POST' }).catch(() => {});
-  await clearOfflineDocs();
-  window.location.href = '/login.html';
-}
 // Abmelden beendet auch die Mitteilungen auf diesem Gerät (Abo beim Server löschen und im Browser kündigen).
 async function endPushOnThisDevice() {
   try {
@@ -629,8 +573,6 @@ async function apiFetch(url, opts) {
     return null; // offline / Netzwerkfehler: Aufrufer zeigt ggf. zwischengespeicherte Inhalte
   }
 }
-
-function escHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
 init();
 

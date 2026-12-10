@@ -1,7 +1,5 @@
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-function escHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-
 function goBack() {
   if (history.length > 1) { history.back(); return; }
   fetch('/api/me').then(r => r.json()).then(me => {
