@@ -192,8 +192,11 @@ function renderRecentDocs() {
 // nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
 async function logout() {
   await fetch('/api/logout', { method:'POST' }).catch(() => {});
-  if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
+  await clearOfflineDocs();
   window.location.href = '/login.html';
+}
+async function clearOfflineDocs() {
+  if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
 }
 
 async function apiFetch(url, opts = {}) {
@@ -203,6 +206,8 @@ async function apiFetch(url, opts = {}) {
   } catch (err) {
     return null; // offline / Netzwerkfehler
   }
+  // Abgemeldet (Sitzung abgelaufen): offline gespeicherte Dokumente wie beim Abmelden löschen
+  if (res.status === 401) await clearOfflineDocs();
   if (res.status === 401 || res.status === 403) { window.location.href = '/login.html'; return null; }
   const ct = res.headers.get('content-type') || '';
   const data = ct.includes('application/json') ? await res.json() : {};
