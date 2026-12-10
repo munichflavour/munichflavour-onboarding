@@ -25,19 +25,22 @@ after(async () => {
   if (portal) await portal.close();
 });
 
-async function logoutFlow(user, pagePath, ready) {
+async function logoutFlow(user, pagePath, ready, { hang = false } = {}) {
   const [name, ...rest] = cookies[user].split('=');
   const context = await browser.newContext({ serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
   await context.addInitScript(endpoint => {
-    const sub = { endpoint, unsubscribe: async () => { await window.__reportUnsubscribe(); return true; } };
+    const hang = endpoint.hang;
+    const sub = { endpoint: endpoint.url, unsubscribe: async () => { await window.__reportUnsubscribe(); if (hang) await new Promise(() => {}); return true; } };
     const reg = { pushManager: { getSubscription: async () => sub } };
     if (navigator.serviceWorker) {
       navigator.serviceWorker.register = async () => reg;
       navigator.serviceWorker.getRegistration = async () => reg;
     }
-  }, ENDPOINT);
+  }, { url: ENDPOINT, hang });
   const page = await context.newPage();
+  // Hängendes Netz: die Anfrage zum Löschen des Abos bekommt nie eine Antwort.
+  if (hang) await page.route('**/api/push/subscribe', route => { if (route.request().method() !== 'DELETE') return route.continue(); });
   let unsubscribed = false;
   await page.exposeFunction('__reportUnsubscribe', () => { unsubscribed = true; });
   const calls = [];
@@ -49,9 +52,11 @@ async function logoutFlow(user, pagePath, ready) {
   await page.goto(portal.base + pagePath);
   await page.waitForSelector(ready);
   await page.click('.logout-btn');
-  await page.waitForURL('**/login.html');
+  const t = Date.now();
+  await page.waitForURL('**/login.html', { timeout: hang ? 8000 : 30000 });
+  const ms = Date.now() - t;
   await context.close();
-  return { calls, unsubscribed };
+  return { calls, unsubscribed, ms };
 }
 
 for (const [user, pagePath, ready] of [['test.eins', '/employee.html', '#headerSub'], ['chef', '/admin.html', '#programList > *']]) {
@@ -65,3 +70,15 @@ for (const [user, pagePath, ready] of [['test.eins', '/employee.html', '#headerS
     assert.ok(out > del, 'erst das Abo löschen, dann abmelden');
   });
 }
+
+// M6: Hängt das Beenden des Abos (schlechtes Netz), meldet der Knopf nach höchstens 3 Sekunden trotzdem ab.
+test('Abmelden klappt auch, wenn das Beenden des Push-Abos hängt', async () => {
+  const c = portal.client();
+  assert.equal((await c.login('test.eins', 'pw-eins-12345')).status, 200);
+  cookies['test.eins'] = c.cookie;
+  const { calls, ms } = await logoutFlow('test.eins', '/employee.html', '#headerSub', { hang: true });
+  assert.ok(calls.some(x => x.path === '/api/logout'), 'POST /api/logout fehlt');
+  assert.ok(ms < 6000, `Abmelden dauerte ${ms} ms`);
+  const me = await c.call('GET', '/api/me');
+  assert.equal(me.status, 401, 'Sitzung beendet');
+});

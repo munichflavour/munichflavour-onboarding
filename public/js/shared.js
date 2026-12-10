@@ -25,8 +25,10 @@ function attachmentLinks(list) {
 
 // Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
 // nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
+// Das Beenden des Push-Abos wartet höchstens 3 Sekunden, damit Abmelden bei schlechtem Netz nicht hängen bleibt.
+const LOGOUT_PUSH_WAIT_MS = 3000;
 async function logout() {
-  await endPushOnThisDevice();
+  await Promise.race([endPushOnThisDevice(), new Promise(r => setTimeout(r, LOGOUT_PUSH_WAIT_MS))]);
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   await clearOfflineDocs();
   window.location.href = '/login.html';
