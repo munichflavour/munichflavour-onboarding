@@ -767,9 +767,13 @@ app.get('/api/overtime', requireAuth, (req, res) => {
 app.put('/api/admin/employees/:id/overtime', requireAdmin, async (req, res) => {
   const user = db.prepare(`SELECT id, full_name FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
-  const hours = Number(req.body.hours);
+  // Nur Zahl oder nicht-leerer Zahl-Text: Number('') wäre sonst still 0. Bemerkung nur als Text.
+  const raw = req.body.hours;
+  const hours = typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN;
   if (!Number.isFinite(hours)) return res.status(400).json({ error: 'Ungültiger Stundenwert' });
-  const note = (req.body.note || '').trim() || null;
+  const rawNote = req.body.note;
+  if (rawNote != null && typeof rawNote !== 'string') return res.status(400).json({ error: 'Ungültige Bemerkung' });
+  const note = (rawNote || '').trim() || null;
   db.prepare(`
     INSERT INTO overtime_balances (user_id, hours, updated_at) VALUES (?, ?, datetime('now'))
     ON CONFLICT(user_id) DO UPDATE SET hours = excluded.hours, updated_at = excluded.updated_at
