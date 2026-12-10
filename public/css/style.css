@@ -987,3 +987,6 @@ a.att:hover { border-color: var(--border-strong); }
 @media (min-width: 1700px) {
   main { max-width: 1440px; }
 }
+
+/* Schloss hinter passwortgeschützten Programmen */
+.prog-lock { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--text-secondary); }

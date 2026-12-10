@@ -31,6 +31,7 @@ const ICON_PATHS = {
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/>',
   upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
   bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
@@ -50,7 +51,7 @@ function applyIcons(root) {
 // Programme, die der Admin einzelnen Mitarbeitern freigeben kann (Schlüssel wie im Server).
 const PROGRAM_TILES = {
   karten: { icon: 'menu', title: 'Kartengenerator', sub: 'Speisen- und Getränkekarten', href: '/karten/' },
-  catering: { icon: 'calc', title: 'Catering-Kalkulator', sub: 'Mengen und Einkaufslisten', href: '/catering/' },
+  catering: { icon: 'calc', title: 'Catering-Kalkulator', sub: 'Mengen und Einkaufslisten', href: '/catering/', locked: true },
 };
 
 async function init() {
@@ -120,7 +121,7 @@ function renderProgramTiles(programs) {
     const p = PROGRAM_TILES[k];
     return `<a class="tile program-tile" href="${p.href}">
       <span class="icon-badge">${icon(p.icon)}</span>
-      <span><span class="tile-title">${escHtml(p.title)}</span><span class="tile-sub" style="display:block;">${escHtml(p.sub)}</span></span>
+      <span><span class="tile-title">${escHtml(p.title)}${p.locked ? `<span class="prog-lock" role="img" aria-label="passwortgeschützt" title="passwortgeschützt">${icon('lock', 14)}</span>` : ''}</span><span class="tile-sub" style="display:block;">${escHtml(p.sub)}</span></span>
     </a>`;
   }).join('');
   document.getElementById('programsSection').classList.toggle('hidden', !list.length);

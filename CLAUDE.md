@@ -66,6 +66,8 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   Grund `--on-color`. Das weiße Logo wird im hellen Modus per Filter schwarz.
 - Maße: `--radius 14px`, `--radius-sm 10px`, `--min-touch 48px`.
 - Icons als schlichte SVG-Linien (`ICON_PATHS` in `admin.js` und `employee.js`), keine Emojis.
+- Passwortgeschützte Programme tragen in den Programmlisten `locked: true` und zeigen dadurch ein Schloss
+  hinter dem Titel (`.prog-lock`, Test in `test/anfragen-start.test.js`).
 - Überschriften in normaler Schreibweise, Texte aus Sicht der Nutzer, kurz und konkret.
 - Nach Änderungen an Dateien in `public/` die Cache-Version `STATIC_CACHE` in `public/sw.js` erhöhen,
   sonst sehen Handys die alte Ansicht.

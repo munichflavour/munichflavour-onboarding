@@ -75,10 +75,31 @@ test('2 offene Anfragen zeigen Eintrag, Klick führt nach /anfragen/', async () 
   await context.close();
 });
 
-test('Programmkacheln: Schloss bei Buchhaltung, nicht bei Finanzen', async () => {
+test('Programmkacheln: Schloss hinter allen passwortgeschützten Programmen', async () => {
   const { context, page } = await openAdmin();
   const kachel = t => page.locator('#programList .prog-card', { has: page.locator('.prog-title', { hasText: new RegExp(`^${t}\\s*$`) }) });
-  assert.equal(await kachel('Buchhaltung').locator('.prog-title svg').count(), 1);
-  assert.equal(await kachel('Finanzen').locator('.prog-title svg').count(), 0);
+  for (const t of ['Anfragen', 'Buchhaltung', 'Finanzen']) {
+    assert.equal(await kachel(t).locator('.prog-lock').count(), 1, t);
+    assert.equal(await kachel(t).locator('.prog-lock').getAttribute('aria-label'), 'passwortgeschützt');
+  }
+  assert.equal(await kachel('Kartengenerator').locator('.prog-lock').count(), 0);
+  await context.close();
+});
+
+test('Mitarbeiter-Kacheln: Schloss beim Catering-Kalkulator, nicht beim Kartengenerator', async () => {
+  const id = portal.addUser('mia', 'geheim-passwort-2', 'employee', 'Mia');
+  portal.db.prepare('INSERT INTO user_programs (user_id, program) VALUES (?, ?), (?, ?)').run(id, 'karten', id, 'catering');
+  const c = portal.client();
+  assert.equal((await c.login('mia', 'geheim-passwort-2')).status, 200);
+  const [name, ...rest] = c.cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  await page.goto(`${portal.base}/employee.html`);
+  await page.waitForSelector('#programTiles .program-tile');
+  const tile = href => page.locator(`#programTiles a[href="${href}"]`);
+  assert.equal(await tile('/catering/').locator('.prog-lock').count(), 1);
+  assert.equal(await tile('/catering/').locator('.prog-lock').getAttribute('aria-label'), 'passwortgeschützt');
+  assert.equal(await tile('/karten/').locator('.prog-lock').count(), 0);
   await context.close();
 });
