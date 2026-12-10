@@ -34,7 +34,9 @@ test('lange Ankündigung: Mitteilung höchstens 200 Zeichen, gekürzt mit …', 
   P.db.prepare('DELETE FROM push_subscriptions').run();
 });
 
-test('Abo weg (401, 403, 404, 410): wird gelöscht; anderer Fehler: Logzeile nur mit Statuscode', async () => {
+// M2: 401/403 deuten eher auf ein Problem beim Portal (z. B. VAPID-Signatur) als auf ein abgelaufenes Abo hin:
+// nur loggen, nicht löschen.
+test('Abo weg (404, 410): wird gelöscht; anderer Fehler (auch 401, 403): Logzeile nur mit Statuscode', async () => {
   for (const code of [401, 403, 404, 410, 500]) addSub(empId, `https://fcm.googleapis.com/fcm/send/s${code}`);
   addSub(empId, 'https://fcm.googleapis.com/fcm/send/ok');
   answer = sub => {
@@ -49,10 +51,11 @@ test('Abo weg (401, 403, 404, 410): wird gelöscht; anderer Fehler: Logzeile nur
   let r;
   try { r = await P.push.sendPushToUser(empId, 'Titel', 'Text'); } finally { console.error = realErr; answer = () => Promise.resolve({}); }
   assert.deepEqual(r, { gesendet: 1, fehler: 5 });
-  assert.deepEqual(subsOf(empId), ['https://fcm.googleapis.com/fcm/send/s500', 'https://fcm.googleapis.com/fcm/send/ok']);
-  assert.equal(logs.length, 1);
-  assert.match(logs[0], /500/);
-  assert.doesNotMatch(logs[0], /fcm|geheim|Titel|Text/);
+  assert.deepEqual(subsOf(empId), ['https://fcm.googleapis.com/fcm/send/s401', 'https://fcm.googleapis.com/fcm/send/s403',
+    'https://fcm.googleapis.com/fcm/send/s500', 'https://fcm.googleapis.com/fcm/send/ok']);
+  assert.equal(logs.length, 3);
+  for (const code of ['401', '403', '500']) assert.ok(logs.some(l => l.includes(code)), `Logzeile mit ${code}`);
+  for (const l of logs) assert.doesNotMatch(l, /fcm|geheim|Titel|Text/);
   P.db.prepare('DELETE FROM push_subscriptions').run();
 });
 

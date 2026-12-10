@@ -202,10 +202,11 @@ function isPushEnabled() {
 }
 
 // Versand an alle Geräte gleichzeitig, jedes mit Zeitlimit: ein Push-Dienst, der nicht antwortet, hält die anderen
-// nicht auf. Abos, die der Push-Dienst nicht mehr annimmt (401, 403, 404, 410), werden gelöscht; andere Fehler
-// kommen ins Log, nur mit Statuscode (ohne Adresse und Inhalt). Ergebnis: { gesendet, fehler }.
+// nicht auf. Abos, die es beim Push-Dienst nicht mehr gibt (404, 410), werden gelöscht; andere Fehler kommen ins
+// Log, nur mit Statuscode (ohne Adresse und Inhalt). 401/403 meinen meist ein Problem auf Portal-Seite (z. B.
+// VAPID-Signatur wegen Uhrzeit abgelehnt): dann würde Löschen alle Abos auf einmal kosten. Ergebnis: { gesendet, fehler }.
 const PUSH_TIMEOUT_MS = 10000;
-const PUSH_GONE = new Set([401, 403, 404, 410]);
+const PUSH_GONE = new Set([404, 410]);
 async function sendToSubscriptions(subs, payload) {
   const results = await Promise.allSettled(subs.map(sub =>
     Promise.resolve().then(() => webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { timeout: PUSH_TIMEOUT_MS }))
