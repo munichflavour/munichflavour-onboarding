@@ -135,6 +135,8 @@ zuerst eine Passwortabfrage. Ohne Passwort sind Seite, Dateien und API gesperrt 
 kein zweiter Railway-Dienst und kein Proxy noetig. Seine Daten liegen in derselben SQLite-Datenbank wie das Portal
 (`db/onboarding.db`), in eigenen Tabellen (`catering_*`, `rentman_cache`). Sie werden beim Start automatisch angelegt oder
 erweitert (versionierte Migrationen); bestehende Tabellen und Daten werden nicht veraendert.
+Einige Tabellen der gestrichenen Zutaten und Rezepturen werden nicht mehr benutzt, ihre Daten bleiben erhalten
+(Liste in `modules/catering/schema.js`).
 
 **Einrichtung auf Railway:**
 1. **Datensicherung und Speicher pruefen:** Die Datenbank `db/` muss im Portal-Dienst auf einem **Volume** liegen (sonst gehen

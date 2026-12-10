@@ -33,4 +33,3 @@ Für Admins und für Mitarbeiter, denen ein Admin den Kalkulator freigegeben hat
 - "Rentman ist nicht angebunden": Die Variable `RENTMAN_API` fehlt im Portal-Dienst.
 - "Die Rentman-Verbindung ist derzeit nicht verfügbar": später erneut versuchen. Bereits gespeicherte Bestellungen sind davon nicht betroffen.
 - Bei Datenproblemen zeigt die versteckte Seite `/catering/#/rentman` die Projektliste, Admins sehen dort auch die Rohdaten eines Projekts (nur für die Fehlersuche, nicht in der Navigation).
-- Ebenfalls nur über die Adresse erreichbar sind die früheren Seiten für Zutaten und Rezepturen (`#/zutaten`, `#/rezepte`). Sie werden für die Bestellungen nicht gebraucht.
