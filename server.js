@@ -774,7 +774,7 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
 app.get('/api/overtime', requireAuth, (req, res) => {
   const row = db.prepare('SELECT hours, updated_at FROM overtime_balances WHERE user_id = ?').get(req.session.userId);
   if (!row) return res.json(null);
-  const history = db.prepare('SELECT hours, note, created_at FROM overtime_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 10').all(req.session.userId);
+  const history = db.prepare('SELECT hours, note, created_at FROM overtime_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 10').all(req.session.userId);
   res.json({ ...row, history });
 });
 app.put('/api/admin/employees/:id/overtime', requireAdmin, async (req, res) => {
