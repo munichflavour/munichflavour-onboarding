@@ -255,7 +255,12 @@ const annUpload = multer({
 const cookieSecure = process.env.COOKIE_SECURE === 'true' || process.env.COOKIE_SECURE === '1';
 // Hinter einem Reverse Proxy (z.B. nginx, Heroku, Render) nötig, damit Express req.secure
 // korrekt erkennt und "secure" Cookies gesetzt werden. Per Env-Var aktivierbar.
+// Railway steht immer als Proxy davor: ohne trust proxy hätten alle dieselbe IP und teilten sich die Anmeldesperre.
 if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
+else if (process.env.RAILWAY_ENVIRONMENT) {
+  app.set('trust proxy', 1);
+  console.log('Railway erkannt: trust proxy ist eingeschaltet (TRUST_PROXY nicht gesetzt).');
+}
 
 const sessionMiddleware = session({
   store: new SQLiteStore({ db: 'sessions.db', dir: dbDir }),
@@ -357,12 +362,37 @@ function recordLoginFailure(req) {
   if (entry.count >= LOGIN_MAX_ATTEMPTS) entry.lockedUntil = now + LOGIN_WINDOW_MS;
 }
 function clearLoginFailures(req) { loginAttempts.delete(req.ip); }
+// Zusätzlich je Benutzername (Groß/Klein egal): höchstens 20 Fehlversuche je Stunde, egal von welcher Adresse.
+// Schützt ein Konto auch dann, wenn jemand von vielen Adressen aus probiert.
+const nameAttempts = new Map();
+const NAME_MAX_ATTEMPTS = 20;
+const NAME_WINDOW_MS = 60 * 60 * 1000;
+const nameKey = username => String(username).trim().toLowerCase();
+function nameLockedMinutes(username) {
+  const entry = nameAttempts.get(nameKey(username));
+  const now = Date.now();
+  if (!entry || entry.windowStart + NAME_WINDOW_MS < now || entry.count < NAME_MAX_ATTEMPTS) return 0;
+  return Math.ceil((entry.windowStart + NAME_WINDOW_MS - now) / 60000);
+}
+function recordNameFailure(username) {
+  const key = nameKey(username);
+  const now = Date.now();
+  const entry = nameAttempts.get(key);
+  if (!entry || entry.windowStart + NAME_WINDOW_MS < now) nameAttempts.set(key, { count: 1, windowStart: now });
+  else entry.count += 1;
+}
 setInterval(() => {
   const now = Date.now();
   for (const [key, entry] of loginAttempts) {
     if (entry.windowStart + LOGIN_WINDOW_MS < now && entry.lockedUntil < now) loginAttempts.delete(key);
   }
+  for (const [key, entry] of nameAttempts) {
+    if (entry.windowStart + NAME_WINDOW_MS < now) nameAttempts.delete(key);
+  }
 }, 60 * 60 * 1000).unref();
+// Unbekannte Benutzernamen werden gegen diesen Prüfwert verglichen, damit die Antwort gleich lange dauert
+// wie bei einem falschen Passwort (sonst ließe sich an der Zeit erkennen, welche Namen es gibt).
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
 
 function requireAuth(req, res, next) {
   if (!req.session.userId) return res.status(401).json({ error: 'Nicht angemeldet' });
@@ -509,12 +539,17 @@ app.post('/api/login', loginRateLimit, (req, res) => {
   const { username, password } = req.body || {};
   if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
   if (!username || !password) return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
+  const nameWait = nameLockedMinutes(username);
+  if (nameWait) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${nameWait} Minute(n) erneut versuchen.` });
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
-  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+  const passwordOk = bcrypt.compareSync(password, user ? user.password_hash : DUMMY_PASSWORD_HASH);
+  if (!user || !passwordOk) {
     recordLoginFailure(req);
+    recordNameFailure(username);
     return res.status(401).json({ error: 'Ungültige Anmeldedaten' });
   }
   clearLoginFailures(req);
+  nameAttempts.delete(nameKey(username));
   // Neue Sitzungs-ID beim Anmelden, damit eine vorher untergeschobene Sitzung nicht weiterlebt.
   req.session.regenerate(err => {
     if (err) return res.status(500).json({ error: 'Anmeldung fehlgeschlagen' });

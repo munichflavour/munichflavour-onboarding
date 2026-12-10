@@ -183,7 +183,7 @@ Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF).
 - Jede Anfrage prüft die Sitzung gegen die Datenbank: Wird ein Mitarbeiter gelöscht oder sein Passwort geändert, ist er sofort abgemeldet (auch in Buchhaltung, Kalkulator und Kartengenerator).
 - Beim Abmelden löscht das Portal die offline gespeicherten Dokumente auf dem Gerät.
 - Hochgeladene Dateien werden beim Ansehen nie als Seite des Portals ausgeführt (Schutz bei HTML- oder SVG-Dateien). Dateinamen mit Umlauten und Gedankenstrichen bleiben erhalten; früher verstümmelte Namen werden beim Start einmalig repariert.
-- Die Anmeldesperre nach 5 Fehlversuchen gilt je IP-Adresse. Hinter einem Proxy (Railway) muss dafür `TRUST_PROXY=1` gesetzt sein, sonst teilen sich alle Benutzer eine Sperre.
+- Die Anmeldesperre nach 5 Fehlversuchen gilt je IP-Adresse, zusätzlich sperren 20 Fehlversuche je Stunde einen Benutzernamen. Hinter einem Proxy muss dafür `TRUST_PROXY=1` gesetzt sein, sonst teilen sich alle Benutzer eine Sperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein.
 
 ## App auf iPhone installieren (iOS)
 
