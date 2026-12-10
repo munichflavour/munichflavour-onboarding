@@ -287,35 +287,44 @@ async function loadEmployees() {
     list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Noch keine Mitarbeiter angelegt.</div>';
     return;
   }
-  list.innerHTML = r.data.map(emp => {
+  // Am PC eine Tabelle (Spaltenköpfe in .emp-head), am Handy je Wert eine kleine Beschriftung (.emp-label).
+  const head = `<div class="emp-head" aria-hidden="true"><span>Name</span><span>Überstunden</span><span>Programme</span><span>Anmeldung</span><span></span></div>`;
+  list.innerHTML = head + r.data.map(emp => {
     const initials = emp.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
     const hasOvertime = emp.overtime_hours !== null && emp.overtime_hours !== undefined;
     const overtimeText = hasOvertime ? formatOvertimeHours(emp.overtime_hours) + ' Std.' : 'Nicht erfasst';
+    const programs = (emp.programs || []).map(k => (EMPLOYEE_PROGRAMS.find(p => p.key === k) || { title: k }).title).sort((a, b) => a.localeCompare(b, 'de'));
+    const login = employeeLoginStatus(emp);
+    const name = escHtml(JSON.stringify(emp.full_name));
+    const who = escHtml(emp.full_name);
     return `<div class="employee-row" style="cursor:default;">
-      <div class="employee-avatar">${escHtml(initials)}</div>
-      <div class="employee-info">
-        <div class="employee-name">${escHtml(emp.full_name)}</div>
-        <div class="employee-username">@${escHtml(emp.username)}</div>
-        <div class="employee-overtime">${icon('clock',12)} ${overtimeText}</div>
-        ${emp.programs && emp.programs.length ? `<div class="employee-overtime">${icon('grid',12)} ${escHtml(emp.programs.map(k => (EMPLOYEE_PROGRAMS.find(p => p.key === k) || { title: k }).title).join(', '))}</div>` : ''}
-        <div class="employee-overtime">${employeeLoginStatus(emp)}</div>
+      <div class="emp-person">
+        <div class="employee-avatar" aria-hidden="true">${escHtml(initials)}</div>
+        <div class="employee-info">
+          <div class="employee-name">${escHtml(emp.full_name)}</div>
+          <div class="employee-username">@${escHtml(emp.username)}</div>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;flex-shrink:0;">
-        <button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" onclick="openOvertimeModal(${emp.id},${escHtml(JSON.stringify(emp.full_name))},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>
-        <button class="btn btn-secondary btn-sm" title="Bearbeiten und Programme freigeben" onclick="openEditEmpModal(${emp.id},${escHtml(JSON.stringify(emp.full_name))})">${icon('edit',16)}</button>
-        <button class="btn btn-danger btn-sm" title="Mitarbeiter löschen" onclick="deleteEmployee(${emp.id},${escHtml(JSON.stringify(emp.full_name))})">${icon('trash',16)}</button>
+      <div class="emp-cell" data-col="overtime"><span class="emp-label">Überstunden</span><span class="emp-value${hasOvertime ? '' : ' emp-muted'}">${overtimeText}</span></div>
+      <div class="emp-cell" data-col="programs"><span class="emp-label">Programme</span><span class="emp-value">${programs.length ? programs.map(t => `<span class="emp-chip">${escHtml(t)}</span>`).join('') : '<span class="emp-muted">Keine</span>'}</span></div>
+      <div class="emp-cell" data-col="login"><span class="emp-label">Anmeldung</span><span class="emp-value emp-${login.tone}">${login.text}</span></div>
+      <div class="emp-actions">
+        <button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" aria-label="Überstunden: ${who}" onclick="openOvertimeModal(${emp.id},${name},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>
+        <button class="btn btn-secondary btn-sm" title="Bearbeiten und Programme freigeben" aria-label="Bearbeiten: ${who}" onclick="openEditEmpModal(${emp.id},${name})">${icon('edit',16)}</button>
+        <button class="btn btn-danger btn-sm" title="Mitarbeiter löschen" aria-label="Löschen: ${who}" onclick="deleteEmployee(${emp.id},${name})">${icon('trash',16)}</button>
       </div>
     </div>`;
   }).join('');
 }
 
 // Anmeldestatus in der Mitarbeiterliste: offene Einladung, abgelaufener Link oder letzte Anmeldung.
-function employeeLoginStatus(emp) {
+// tone: ok (meldet sich an), wait (muss noch etwas tun), danger (Admin muss handeln).
+function employeeLoginStatus(emp) {   // Startpasswort: muss beim nächsten Login ein eigenes setzen
   const day = d => new Date(d.replace(' ', 'T') + 'Z').toLocaleDateString('de-DE');
-  if (emp.invite_expires_at) return `Einladung offen bis ${day(emp.invite_expires_at)}`;
-  if (!emp.password_set) return '<span style="color:var(--danger-text)">Link abgelaufen, bitte Passwort zurücksetzen</span>';
-  if (emp.must_change_password) return 'Vergibt beim nächsten Login ein neues Passwort';
-  return emp.last_login_at ? 'Zuletzt angemeldet: ' + day(emp.last_login_at) : 'Noch nie angemeldet';
+  if (emp.invite_expires_at) return { tone: 'wait', text: `Einladung offen bis ${day(emp.invite_expires_at)}` };
+  if (!emp.password_set) return { tone: 'danger', text: 'Link abgelaufen, bitte Passwort zurücksetzen' };
+  if (emp.must_change_password) return { tone: 'wait', text: 'Startpasswort, noch nicht geändert' };
+  return emp.last_login_at ? { tone: 'ok', text: 'Zuletzt angemeldet: ' + day(emp.last_login_at) } : { tone: 'wait', text: 'Noch nie angemeldet' };
 }
 
 function formatOvertimeHours(hours) {

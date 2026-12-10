@@ -463,6 +463,33 @@ canvas.sig-pad {
 .employee-username { font-size: 13px; color: var(--text-secondary); }
 .employee-overtime { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
 
+/* Mitarbeiterliste: am Handy Name und Knöpfe oben, darunter je Wert eine Zeile mit Beschriftung;
+   am PC (ab 900 px) eine Tabelle mit Spaltenköpfen (.emp-head) */
+#employeeList .employee-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+#employeeList .emp-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#employeeList .employee-name { white-space: normal; overflow-wrap: anywhere; }
+#employeeList .emp-actions { display: flex; gap: 8px; justify-content: flex-end; grid-column: 2; grid-row: 1; }
+#employeeList .emp-cell { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; font-size: 13px; padding-left: 52px; min-width: 0; }
+.emp-label { flex: 0 0 88px; font-size: 12px; color: var(--text-tertiary); }
+.emp-value { min-width: 0; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
+.emp-muted { color: var(--text-tertiary); }
+.emp-danger { color: var(--danger-text); }
+.emp-chip { display: inline-block; font-size: 12px; line-height: 1.4; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+.emp-head { display: none; }
+@media (min-width: 900px) {
+  #employeeList .employee-row, #employeeList .emp-head {
+    grid-template-columns: minmax(180px, 1.3fr) minmax(100px, .6fr) minmax(160px, 1.1fr) minmax(180px, 1.3fr) 152px;
+    gap: 16px;
+  }
+  #employeeList .emp-head { display: grid; padding: 10px 16px; border-bottom: 1px solid var(--gray-mid);
+    font-size: 12px; font-weight: 600; color: var(--text-tertiary); }
+  #employeeList .emp-cell { grid-column: auto; padding-left: 0; font-size: 14px; }
+  #employeeList .emp-actions { grid-column: auto; grid-row: auto; }
+  #employeeList .emp-label { display: none; }
+  #employeeList .employee-row { padding: 12px 16px; }
+}
+
 .employee-progress { text-align: right; flex-shrink: 0; }
 .progress-fraction { font-size: 14px; font-weight: 600; }
 .progress-mini-bar { width: 80px; }
