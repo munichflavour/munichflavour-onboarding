@@ -6,13 +6,15 @@ const express = require('express');
 const { migrate } = require('./schema');
 const rentman = require('./rentman');
 const { UNITS } = require('./units');
-const { MODES } = require('./calc');
 const { createAudit } = require('./audit');
 const { ApiError } = require('./validate');
 const { createMasterdataRouter } = require('./routes/masterdata');
 const { createDishesRouter } = require('./routes/dishes');
 const { createOrdersRouter } = require('./routes/orders');
 const lock = require('./lock');
+
+// Kalkulationsarten der früheren Rezeptur-Rechnung (gestrichen, V8). Bleibt nur, damit /status gleich antwortet.
+const MODES = ['fest', 'pro_person', 'anteil', 'buffet', 'gramm_pro_person', 'manuell'];
 
 // Beispielprojekte nur für Oberfläche und Tests, nie als echte Daten ausgeben.
 const SAMPLE_PROJECTS = [
