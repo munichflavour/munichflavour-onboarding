@@ -1009,6 +1009,8 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+  const cateringWarnung = require('./modules/catering/lock').startupWarning();
+  if (cateringWarnung) console.warn(cateringWarnung);
   // Mitarbeiter-Anleitung aus dem Repository unter Dokumente, „Anleitungen“ ablegen bzw. ersetzen (modules/anleitung.js).
   const { syncAnleitung } = require('./modules/anleitung');
   syncAnleitung({

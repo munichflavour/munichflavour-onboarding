@@ -120,8 +120,8 @@ Architektur und Entscheidungen: [`docs/catering-kalkulator-bestandsaufnahme.md`]
 **Passwortschutz (solange der Kalkulator in Entwicklung ist):** Wer angemeldet ist und Zugang hat, sieht beim Oeffnen des Kalkulators
 zuerst eine Passwortabfrage. Ohne Passwort sind Seite, Dateien und API gesperrt (HTTP 423). Das Entsperren gilt fuer die Sitzung
 (nach Abmelden wieder gesperrt; im Kalkulator sperrt der Knopf 🔒 sofort). Nach 5 Fehlversuchen gibt es eine Pause von 15 Minuten.
-- **Eigenes Passwort (empfohlen):** Im Portal-Dienst die Variable `CATERING_PASSWORT` setzen. Dann steht das Passwort nicht im Repository.
-- Ohne diese Variable gilt ein eingebautes Standardpasswort. Im Code steht davon nur der Hash (`modules/catering/lock.js`), das Passwort selbst wurde dem Auftraggeber direkt mitgeteilt.
+- **`CATERING_PASSWORT` muss gesetzt sein.** Im Portal-Dienst die Variable mit einem eigenen Passwort setzen.
+- Ohne diese Variable gilt ein eingebautes Standardpasswort. Sein Prüfwert steht im Repository (`modules/catering/lock.js`) und ließe sich durchprobieren. Fehlt die Variable, schreibt das Portal beim Start eine Warnung ins Log.
 - **Abfrage abschalten** (wenn der Kalkulator fertig ist): Im Portal-Dienst die Variable `CATERING_OHNE_PASSWORT` auf `1` setzen. Die Pruefung von Anmeldung und Freigabe bleibt bestehen.
 - Das ist ein zusaetzlicher Riegel, kein Ersatz fuer die Admin-Anmeldung. Der Schutz der Daten bleibt die Anmeldung mit Freigabe.
 

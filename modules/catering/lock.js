@@ -47,4 +47,10 @@ function createLimiter() {
   };
 }
 
-module.exports = { check, enabled, createLimiter, hash, DEFAULT_HASH };
+// Hinweis fürs Log beim Start: Ohne CATERING_PASSWORT gilt das eingebaute Passwort, dessen Prüfwert im Repository steht.
+function startupWarning() {
+  if (!enabled() || process.env.CATERING_PASSWORT) return null;
+  return 'WARNUNG: CATERING_PASSWORT ist nicht gesetzt. Der Catering-Kalkulator nutzt das eingebaute Passwort. Bitte im Portal-Dienst ein eigenes setzen.';
+}
+
+module.exports = { check, enabled, createLimiter, hash, DEFAULT_HASH, startupWarning };
