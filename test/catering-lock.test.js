@@ -17,6 +17,7 @@ test('Ohne Passwort bleibt alles gesperrt: Seite zeigt nur die Passwortabfrage, 
     assert.equal(page.status, 200);
     const html = page.buffer.toString('utf8');
     assert.match(html, /Passwort erforderlich/);
+    assert.match(html, /noch in Entwicklung und deshalb passwortgeschützt/);
     assert.ok(!html.includes('CAT.start'), 'die eigentliche App darf nicht ausgeliefert werden');
     assert.match(page.headers.get('cache-control'), /no-store/);
     for (const f of ['/catering/core.js', '/catering/view-orders.js', '/catering/catering.css']) assert.equal((await t.adminLocked('GET', f)).status, 423, f);

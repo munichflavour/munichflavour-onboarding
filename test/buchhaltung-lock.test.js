@@ -56,7 +56,7 @@ test('Finanzen brauchen dasselbe Passwort: Seite zeigt die Passwortabfrage, Fina
     const r = await admin.call('GET', p, undefined, html);
     assert.equal(r.status, 200, p);
     assert.match(r.text, /Passwort erforderlich/);
-    assert.match(r.text, /Buchhaltung, Finanzen und Anfragen/);
+    assert.match(r.text, /Buchhaltung, Finanzen und Anfragen sind noch in Entwicklung und deshalb passwortgeschützt/);
   }
   const zu = [
     ['GET', '/buchhaltung/api/finanzen'], ['GET', '/buchhaltung/api/settings'], ['POST', '/buchhaltung/api/finanzen/settings'],

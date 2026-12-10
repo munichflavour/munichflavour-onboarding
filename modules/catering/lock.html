@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/css/style.css">
   <style>
     .lock-wrap { max-width: 420px; margin: 24px auto; }
-    .lock-icon { font-size: 40px; text-align: center; margin-bottom: 8px; }
+    .lock-icon { display: flex; justify-content: center; margin-bottom: 10px; color: var(--text-secondary); }
     .lock-card h2 { text-align: center; font-size: 18px; margin-bottom: 6px; }
     .lock-card p { text-align: center; color: var(--gray-dark); font-size: 14px; margin-bottom: 18px; }
   </style>
@@ -24,7 +24,7 @@
   <main>
     <div class="lock-wrap">
       <form class="card lock-card" id="form" autocomplete="off">
-        <div class="lock-icon">🔒</div>
+        <div class="lock-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
         <h2>Passwort erforderlich</h2>
         <p>Der Catering-Kalkulator ist noch in Entwicklung und deshalb passwortgeschützt.</p>
         <div class="alert alert-error hidden" id="err"></div>
