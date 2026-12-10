@@ -352,10 +352,11 @@ function loginRateLimit(req, res, next) {
   if (waitMin) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${waitMin} Minute(n) erneut versuchen.` });
   next();
 }
-// Zusätzlich je Benutzername (Groß/Klein egal): höchstens 20 Fehlversuche je Stunde, egal von welcher Adresse.
-// Schützt ein Konto auch dann, wenn jemand von vielen Adressen aus probiert.
+// Zusätzlich je Benutzername (Groß/Klein egal): höchstens 100 Fehlversuche je Stunde, egal von welcher Adresse.
+// Schützt ein Konto auch dann, wenn jemand von vielen Adressen aus probiert. Bewusst hoch: Bei 5 Versuchen je
+// Adresse und 15 Minuten bräuchte jemand mindestens 5 Adressen gleichzeitig, um z. B. den Admin auszusperren.
 const nameAttempts = new Map();
-const NAME_MAX_ATTEMPTS = 20;
+const NAME_MAX_ATTEMPTS = 100;
 const NAME_WINDOW_MS = 60 * 60 * 1000;
 const nameKey = username => String(username).trim().toLowerCase();
 function nameLockedMinutes(username) {
@@ -369,7 +370,10 @@ function recordNameFailure(username) {
   const now = Date.now();
   const entry = nameAttempts.get(key);
   if (!entry || entry.windowStart + NAME_WINDOW_MS < now) nameAttempts.set(key, { count: 1, windowStart: now });
-  else entry.count += 1;
+  else if (++entry.count === NAME_MAX_ATTEMPTS) {
+    // Einmal je Sperre, ohne Passwort; der Name gekürzt, damit das Log nicht volläuft.
+    console.warn(`Anmeldung für Benutzername "${key.slice(0, 64)}" nach ${NAME_MAX_ATTEMPTS} Fehlversuchen für eine Stunde gesperrt.`);
+  }
 }
 setInterval(() => {
   const now = Date.now();

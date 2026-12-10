@@ -19,6 +19,8 @@ test.before(async () => {
 });
 test.after(() => { delete process.env.RAILWAY_ENVIRONMENT; return P.close(); });
 
+const addTestUser = (username, password) => P.db.prepare("INSERT INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, 'employee')")
+  .run(username, bcrypt.hashSync(password, 4), username);
 const loginFrom = (ip, username, password) =>
   P.client().call('POST', '/api/login', { username, password }, { headers: { 'x-forwarded-for': ip } });
 
@@ -33,14 +35,26 @@ test('Sperre je IP: fünf Fehlversuche sperren nur diese Adresse', async () => {
   assert.equal((await loginFrom('203.0.113.2', 'anna.test', 'richtiges-passwort-1')).status, 200, 'andere Adresse nicht gesperrt');
 });
 
-test('Sperre je Benutzername: nach 20 Fehlversuchen aus wechselnden Adressen 429, egal welche Schreibweise', async () => {
-  for (let i = 0; i < 20; i++) {
-    const r = await loginFrom(`198.51.100.${i + 1}`, i % 2 ? 'ANNA.test' : 'anna.test', 'falsch');
-    assert.equal(r.status, 401, `Versuch ${i + 1}`);
-  }
-  const locked = await loginFrom('198.51.100.200', 'anna.test', 'richtiges-passwort-1');
-  assert.equal(locked.status, 429);
-  assert.match(locked.json.error, /Zu viele Fehlversuche/);
+// I1: 100 je Stunde, damit wenige Adressen den Admin nicht aussperren können (bei 5 je Adresse und 15 Minuten
+// braucht es dafür mindestens 5 Adressen gleichzeitig). Beim Eintreten der Sperre steht einmal eine Logzeile im Log.
+test('Sperre je Benutzername: erst nach 100 Fehlversuchen aus wechselnden Adressen 429, einmal im Log', async () => {
+  addTestUser('erik.test', 'richtiges-passwort-5');
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (...a) => { warnings.push(a.join(' ')); };
+  try {
+    for (let i = 0; i < 100; i++) {
+      const r = await loginFrom(`198.51.100.${i + 1}`, i % 2 ? 'ERIK.test' : 'erik.test', 'falsch');
+      assert.equal(r.status, 401, `Versuch ${i + 1}`); // auch nach 20 noch nicht gesperrt
+    }
+    const locked = await loginFrom('198.51.100.200', 'erik.test', 'richtiges-passwort-5');
+    assert.equal(locked.status, 429);
+    assert.match(locked.json.error, /Zu viele Fehlversuche/);
+    await loginFrom('198.51.100.202', 'erik.test', 'falsch');
+  } finally { console.warn = realWarn; }
+  const lines = warnings.filter(l => /erik\.test/.test(l));
+  assert.equal(lines.length, 1, 'genau eine Logzeile');
+  assert.doesNotMatch(lines[0], /falsch|richtiges-passwort/);
   // andere Namen bleiben frei
   assert.equal((await loginFrom('198.51.100.201', 'jemand.anders', 'falsch')).status, 401);
 });
@@ -59,8 +73,6 @@ test('unbekannter Benutzername braucht etwa so lange wie ein falsches Passwort',
 });
 
 // T1: Erfolgreiche Anmeldung setzt den Zähler der Adresse zurück, nach 15 Minuten ist die Sperre vorbei.
-const addTestUser = (username, password) => P.db.prepare("INSERT INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, 'employee')")
-  .run(username, bcrypt.hashSync(password, 4), username);
 
 test('Anmeldung mit richtigem Passwort vor dem 5. Fehlversuch setzt den Zähler zurück', async () => {
   addTestUser('carla.test', 'richtiges-passwort-3');
