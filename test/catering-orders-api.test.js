@@ -561,3 +561,24 @@ test('Brotzeit Hausbau: Katalog nur auf Knopfdruck, und die Rückrechnung ergibt
     assert.equal(res.status, 200);
   } finally { t.close(); }
 });
+
+// Q10: „Automatisch verteilen“ betrifft nur Gläser und Brote. Dessert-Zeilen und Zeilen ohne Speise behalten ihre Zahl;
+// betroffene Zeilen ohne Portionen pro Person werden weiter geleert (nichts raten, keine alten Zahlen stehen lassen).
+test('Automatisch verteilen: Dessert und Zeilen ohne Speise behalten ihre Zahl von Hand', async () => {
+  const t = await setup();
+  try {
+    const c = await brotzeitCatalog(t);
+    const dessert = (await t.admin('POST', '/api/catering/dishes', { name: 'Testdessert', category: 'dessert', ingredients: zutat('30', '100', 'Creme'), garnish: [] })).json;
+    const o = (await t.admin('POST', '/api/catering/orders', { name: 'Mit Dessert', guests: 20, glassesPerPerson: '2', brotzeitPerPerson: '1',
+      lines: [{ rentmanName: 'Salat A' }, { rentmanName: 'Lachs-Meerrettich' }, { rentmanName: 'Testdessert' }, { rentmanName: 'Unbekannte Speise' }] })).json;
+    assert.deepEqual(o.lines.map(l => l.dishId), [c.salat.id, c.b3.id, dessert.id, null]);
+    const body = { name: o.name, guests: '25', glassesPerPerson: '2', brotzeitPerPerson: '1', autoSplit: true, rev: o.rev,
+      lines: o.lines.map((l, i) => ({ rentmanName: l.rentmanName, dishId: l.dishId, glasses: ['1', '1', '33', '12'][i] })) };
+    const again = (await t.admin('PUT', `/api/catering/orders/${o.id}`, body)).json;
+    assert.deepEqual(again.lines.map(l => l.glasses), ['50', '25', '33', '12']);
+    // Ohne Brote pro Person: die Brotzeile wird geleert, Dessert und Zeile ohne Speise bleiben
+    const ohne = (await t.admin('PUT', `/api/catering/orders/${o.id}`, { ...body, brotzeitPerPerson: '', rev: again.rev,
+      lines: again.lines.map(l => ({ rentmanName: l.rentmanName, dishId: l.dishId, glasses: l.glasses })) })).json;
+    assert.deepEqual(ohne.lines.map(l => l.glasses), ['50', null, '33', '12']);
+  } finally { t.close(); }
+});

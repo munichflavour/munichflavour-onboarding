@@ -6,7 +6,7 @@ const V = require('../validate');
 const { ApiError } = V;
 const rentman = require('../rentman');
 const { normName, suggest, autoMatch } = require('../match');
-const { computeOrder, autoSplit } = require('../order-calc');
+const { computeOrder, autoSplit, categoryOf, CATEGORIES } = require('../order-calc');
 const { loadDish } = require('./dishes');
 const { renderOrderPdf } = require('../pdf');
 
@@ -71,6 +71,7 @@ function createOrdersRouter(db, audit) {
 
   // Automatische Verteilung: Gäste x Portionen pro Person gleichmäßig auf die Zeilen der jeweiligen Speisenart.
   // Gilt nur, solange die Bestellung im Modus "automatisch" ist; sobald jemand eine Zahl von Hand ändert, bleibt sie stehen.
+  // Andere Arten (Dessert) und Zeilen ohne Speise verteilt sie nicht, dort bleibt die eingetragene Zahl.
   function applySplit(id) {
     const o = db.prepare('SELECT * FROM catering_orders WHERE id = ?').get(id);
     if (!o || !o.auto_split) return;
@@ -79,7 +80,9 @@ function createOrdersRouter(db, audit) {
     const lines = rows.map(l => ({ dish: l.dish_id ? (dishes.get(l.dish_id) || dishes.set(l.dish_id, loadDish(db, l.dish_id)).get(l.dish_id)) : null }));
     const parts = autoSplit({ guests: o.guests, glassesPerPerson: o.glasses_per_person, brotzeitPerPerson: o.brotzeit_per_person, lines });
     const upd = db.prepare('UPDATE catering_order_lines SET glasses = ? WHERE id = ?');
-    rows.forEach((l, i) => upd.run(parts[i], l.id));
+    // Nur Zeilen der verteilten Arten (Gläser, Brote) anfassen: Dessert und Zeilen ohne Speise behalten ihre Zahl von Hand.
+    // Betroffene Zeilen ohne Portionen pro Person werden geleert (null), damit keine alte Zahl stehen bleibt.
+    rows.forEach((l, i) => { if (lines[i].dish && CATEGORIES[categoryOf(lines[i].dish)]) upd.run(parts[i], l.id); });
   }
 
   // ---- Rentman: Blöcke und Speisen eines Projekts ----
