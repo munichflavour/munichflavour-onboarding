@@ -406,10 +406,10 @@ test('Änderung der Auswahl durch den Benutzer überschreibt die automatische Zu
 test('Garnitur mit Lieferant: Lieferant wird gespeichert und die Einkaufsliste danach aufgeteilt', async () => {
   const t = await setup();
   try {
-    const kugler = (await t.admin('POST', '/api/catering/suppliers', { name: 'Kugler' })).json;
+    const eigener = (await t.admin('POST', '/api/catering/suppliers', { name: 'Testlieferant' })).json;
     const markt = (await t.admin('POST', '/api/catering/suppliers', { name: 'Großmarkt' })).json;
-    const body = { name: 'Wurstsalat', ingredients: [{ name: 'Wurstsalat', qtyPerPortion: '40', unit: 'g', packSize: '900', articleNo: '3271', supplierId: kugler.id }],
-      garnish: [{ name: 'Radieschen', qtyPerGlass: '0,5', unit: 'stk', supplierId: markt.id }, { name: 'Dill', qtyPerGlass: '2', unit: 'g', supplierId: kugler.id }] };
+    const body = { name: 'Wurstsalat', ingredients: [{ name: 'Wurstsalat', qtyPerPortion: '40', unit: 'g', packSize: '900', articleNo: '3271', supplierId: eigener.id }],
+      garnish: [{ name: 'Radieschen', qtyPerGlass: '0,5', unit: 'stk', supplierId: markt.id }, { name: 'Dill', qtyPerGlass: '2', unit: 'g', supplierId: eigener.id }] };
     // Der Lieferant ist freiwillig, ein unbekannter Lieferant aber nicht erlaubt
     assert.equal((await t.admin('POST', '/api/catering/dishes', { ...body, garnish: [{ name: 'Dill', unit: 'g', supplierId: 9999 }] })).status, 400);
     const frei = await t.admin('POST', '/api/catering/dishes', { ...body, name: 'Ohne Lieferant', garnish: [{ name: 'Dill', qtyPerGlass: '2', unit: 'g' }] });
@@ -419,17 +419,17 @@ test('Garnitur mit Lieferant: Lieferant wird gespeichert und die Einkaufsliste d
     const d = (await t.admin('POST', '/api/catering/dishes', body)).json;
     assert.equal(d.garnish[0].supplierId, markt.id);
     assert.equal(d.garnish[0].supplierName, 'Großmarkt');
-    assert.equal(d.ingredients[0].supplierName, 'Kugler');
+    assert.equal(d.ingredients[0].supplierName, 'Testlieferant');
     assert.equal(d.missingSupplier, false);
     const o = (await t.admin('POST', '/api/catering/orders', { name: 'Aufgeteilt', guests: 10, glassesPerPerson: 2 })).json;
     const saved = (await t.admin('PUT', `/api/catering/orders/${o.id}`, { name: o.name, guests: '10', glassesPerPerson: '2', rev: o.rev,
       lines: [{ rentmanName: 'Wurstsalat', dishId: d.id, glasses: '20' }] })).json;
     const by = n => saved.computed.shopping.find(s => s.name === n);
-    assert.equal(by('Wurstsalat').supplier, 'Kugler');
+    assert.equal(by('Wurstsalat').supplier, 'Testlieferant');
     assert.equal(by('Radieschen').supplier, 'Großmarkt');
-    assert.equal(by('Dill').supplier, 'Kugler');
+    assert.equal(by('Dill').supplier, 'Testlieferant');
     assert.equal(saved.computed.complete, true);
-    // eine Seite je Lieferant: Großmarkt, Kugler
+    // eine Seite je Lieferant: Großmarkt, Testlieferant
     const res = await t.admin('GET', `/api/catering/orders/${o.id}/pdf`, undefined, true);
     const pages = (res.buffer.toString('latin1').match(/\/Type \/Page\b/g) || []).length;
     assert.equal(pages, 2);
@@ -456,7 +456,7 @@ test('Bestehende Speisen werden bei der Migration zur ersten Zutat', async () =>
   db.exec('CREATE TABLE catering_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   for (let i = 0; i < 5; i++) db.exec(MIGRATIONS[i]);
   db.prepare("INSERT INTO catering_meta VALUES ('schema_version', '5')").run();
-  db.exec("INSERT INTO catering_suppliers (name) VALUES ('Kugler')");
+  db.exec("INSERT INTO catering_suppliers (name) VALUES ('Testlieferant')");
   db.exec("INSERT INTO catering_dishes (name, supplier_id, article_no, fill_grams, step_grams) VALUES ('Penne', 1, '360', '58', '1000'), ('Ohne Menge', NULL, NULL, NULL, NULL)");
   db.exec("INSERT INTO catering_orders (name, guests, glasses_per_person) VALUES ('Alt', '50', '2.6')");
   assert.equal(migrate(db), MIGRATIONS.length);
