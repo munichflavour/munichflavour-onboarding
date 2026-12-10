@@ -14,6 +14,14 @@ if (location.pathname.indexOf('/karten') === 0) {
   var mfLight = mfPref === 'light' || (mfPref === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
   if (mfLight) document.documentElement.classList.add('portal-light');
   document.querySelector('meta[name=theme-color]').content = mfLight ? '#f4f4f5' : '#000000';
+  /* Schalter "Darstellung" aus dem Portal (wie in allen Programmen links neben "Zum Portal").
+     theme.js setzt data-theme, hier wird daraus die Klasse portal-light. */
+  new MutationObserver(function () {
+    document.documentElement.classList.toggle('portal-light', document.documentElement.getAttribute('data-theme') === 'light');
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  ['/js/theme.js', '/js/theme-menu.js'].forEach(function (src) {
+    var sc = document.createElement('script'); sc.src = src; sc.async = false; document.head.appendChild(sc);
+  });
 }
 </script>
 <style>
@@ -87,6 +95,9 @@ h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute
 html.portal{--ink:#fff;--muted:rgba(255,255,255,.55);--line:rgba(255,255,255,.1);--bg:#000;--soft:#161616;--soft2:#1f1f1f;
   --warn:rgba(255,214,10,.1);--warnb:rgba(255,214,10,.45);--err:#ff453a;--ok:#30d158;--okbg:rgba(48,209,88,.1);
   --pf:#fff;--pb:#000;--pstrong:rgba(255,255,255,.4);--phover:rgba(255,255,255,.1);--pbtnhover:#e5e5e5;color-scheme:dark;accent-color:var(--pf)}
+/* Namen wie im Portal, für den Schalter "Darstellung" (public/js/theme-menu.js im Portal) */
+html.portal{--text:var(--pf);--text-secondary:var(--muted);--text-tertiary:var(--muted);--border:var(--line);--header-btn-line:var(--pstrong);
+  --hover:var(--phover);--surface:var(--soft);--surface-2:var(--soft2);--radius:14px;--radius-sm:10px;--min-touch:48px}
 /* Heller Modus im Portal (Darstellung aus dem Portal, Cookie mf_theme) */
 html.portal.portal-light{--ink:#111;--muted:rgba(0,0,0,.6);--line:rgba(0,0,0,.12);--bg:#f4f4f5;--soft:#fff;--soft2:#ececef;
   --warn:#fff1cc;--warnb:#e5c36a;--err:#c4271d;--ok:#1e7a36;--okbg:#e6f4ea;
@@ -96,8 +107,16 @@ html.portal body{background:var(--pb);color:var(--pf)}
 html.portal .portal-header{display:flex;align-items:center;gap:14px;background:var(--pb);color:var(--pf);padding:12px 20px;position:sticky;top:0;z-index:100;border-bottom:1px solid var(--line)}
 .portal-header img{height:44px;width:44px;object-fit:contain}
 .portal-header .ph-title{flex:1;min-width:0;line-height:1.3}
-.portal-header .ph-title b{display:block;font-size:17px;font-weight:700}
+.portal-header .ph-title b{display:block;font-size:17px;font-weight:700;hyphens:auto;overflow-wrap:anywhere}
 .portal-header .ph-title span{font-size:12px;color:var(--muted)}
+/* Schalter "Darstellung": nicht wie die Hauptknöpfe der Seite aussehen */
+html.portal .portal-header .theme-menu-btn{background:transparent;color:var(--pf);border:1px solid var(--pstrong);min-height:48px;padding:0}
+html.portal .portal-header .theme-menu-btn:hover,html.portal .portal-header .theme-menu-btn[aria-expanded=true]{background:var(--phover)}
+html.portal .portal-header .theme-option{background:var(--soft2);color:var(--pf);border:1.5px solid transparent;border-radius:10px;font-size:15px;font-weight:400;min-height:48px;padding:8px 12px 8px 40px;display:flex}
+html.portal .portal-header .theme-option[aria-checked=true]{border-color:var(--pf)}
+html.portal .portal-header .theme-option:hover{background:var(--soft2)}
+.portal-header a.portal-back svg{width:18px;height:18px;flex-shrink:0}
+.portal-header a.portal-back{padding:8px 14px 8px 10px}
 .portal-header a{display:inline-flex;align-items:center;gap:6px;color:var(--pf);text-decoration:none;border:1px solid var(--pstrong);border-radius:14px;font-size:14px;padding:8px 14px;min-height:48px;white-space:nowrap}
 .portal-header a:hover{background:var(--phover)}
 html.portal h1{display:none}
@@ -173,7 +192,7 @@ html.portal .stand button{padding:4px 12px;font-size:13px;margin-left:8px}
 <header class="portal-header">
   <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
   <div class="ph-title"><b>Kartengenerator</b><span id="phName">Speisen- und Getränkekarten</span></div>
-  <a href="/zurueck">&larr; Zum Portal</a>
+  <a href="/zurueck" class="portal-back" aria-label="Zum Portal" title="Zum Portal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Zum Portal</span></a>
 </header>
 <main>
   <h1>MUNICH FLAVOUR</h1>

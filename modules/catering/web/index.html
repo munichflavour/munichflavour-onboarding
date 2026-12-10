@@ -13,8 +13,8 @@
   <header>
     <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
     <div class="header-title"><h1>Catering-Kalkulator</h1><div class="header-sub">Admin</div></div>
-    <button class="hdr-link" id="lockBtn" type="button" title="Kalkulator wieder sperren" style="background:none;cursor:pointer;margin-right:6px">🔒</button>
-    <a href="/zurueck" class="hdr-link">← Zum Portal</a>
+    <button class="logout-btn hdr-icon" id="lockBtn" type="button" aria-label="Kalkulator wieder sperren" title="Kalkulator wieder sperren"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+    <a href="/zurueck" class="logout-btn portal-back" aria-label="Zum Portal" title="Zum Portal"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="logout-text">Zum Portal</span></a>
   </header>
 
   <main>
@@ -26,6 +26,7 @@
     <div id="view"></div>
   </main>
 
+  <script src="/js/theme-menu.js"></script>
   <script src="/catering/core.js"></script>
   <script src="/catering/view-orders.js"></script>
   <script src="/catering/view-dishes.js"></script>

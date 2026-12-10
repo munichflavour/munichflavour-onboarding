@@ -8,13 +8,6 @@
 .anf-h2 { font-size: 20px; margin-bottom: 6px; }
 .anf-h3 { font-size: 17px; margin-bottom: 12px; }
 
-/* Kopf der Seite: Knopf "Zum Portal" immer mit Pfeil und Text, auch am Handy (eindeutiges Ziel) */
-header a.anf-back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
-header a.anf-back .logout-ico { display: block; width: 18px; height: 18px; }
-@media (max-width: 480px) {
-  header a.anf-back.logout-btn { width: auto; padding: 0 12px 0 8px; display: inline-flex; }
-  header a.anf-back.logout-btn .logout-text { display: inline; }
-}
 
 /* ===== Liste ===== */
 .anf-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
@@ -133,3 +126,4 @@ fieldset.anf-warn > p { margin-bottom: 10px; }
 /* Notiz für Rentman zum Kopieren */
 .anf-notiz { width: 100%; box-sizing: border-box; margin: 8px 0 10px; padding: 12px; font: inherit; font-size: 14px; line-height: 1.45;
   color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); resize: vertical; }
+@media (min-width: 1700px) { .anf-main { max-width: 1440px; } }

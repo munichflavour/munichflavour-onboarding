@@ -907,45 +907,14 @@ canvas.sig-pad {
 /* ===== Hidden ===== */
 .hidden { display: none !important; }
 
-/* ===== Darstellung (Hell/Dunkel) in der Kopfzeile ===== */
-.theme-menu { position: relative; }
-.theme-menu-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: var(--min-touch); height: var(--min-touch); padding: 0;
-  background: transparent; border: 1px solid var(--border-strong); border-radius: var(--radius);
-  color: var(--text); cursor: pointer;
-}
-.theme-menu-btn:hover, .theme-menu-btn[aria-expanded="true"] { background: var(--hover); }
-.theme-panel {
-  position: absolute; right: 0; top: calc(100% + 8px); z-index: 210;
-  width: min(280px, calc(100vw - 24px));
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0,0,0,0.25); padding: 14px;
-}
-@media (max-width: 600px) {
-  .theme-menu { position: static; }
-  .theme-panel { right: 12px; top: calc(100% + 6px); }
-}
-.theme-panel-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
-.theme-options { display: flex; flex-direction: column; gap: 6px; }
-.theme-option {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
-  width: 100%; min-height: var(--min-touch); padding: 8px 12px 8px 40px; position: relative;
-  background: var(--surface-2); border: 1.5px solid transparent; border-radius: var(--radius-sm);
-  color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer;
-}
-.theme-option::before {
-  content: ""; position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px;
-  border-radius: 50%; border: 2px solid var(--text-tertiary); box-sizing: border-box;
-}
-.theme-option[aria-checked="true"] { border-color: var(--text); }
-.theme-option[aria-checked="true"]::before { border: 6px solid var(--text); }
-.theme-option-sub { font-size: 12px; color: var(--text-secondary); }
-.theme-option:focus-visible, .theme-menu-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.theme-panel-note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
-.theme-panel-account { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
-.theme-panel-account .theme-option { width: 100%; padding-left: 12px; justify-content: center; }
-.theme-panel-account .theme-option::before, .theme-panel-account .theme-option::after { display: none; }
+/* Darstellung (Hell/Dunkel) in der Kopfzeile: Das Aussehen bringt public/js/theme-menu.js selbst mit,
+   damit der Schalter auch im Kartengenerator und in der Buchhaltung gleich aussieht. */
+
+/* "Zum Portal" in den Programmen: immer ganz rechts, gleicher Knopf wie Abmelden */
+header a.portal-back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+header a.portal-back .logout-ico { display: block; width: 18px; height: 18px; }
+/* Kleiner Symbolknopf in der Kopfzeile (z. B. Kalkulator sperren) */
+header .hdr-icon { width: var(--min-touch); padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* Kopfzeile am Handy: Abmelden nur als Symbol, damit Name und Schalter Platz haben */
 header .logout-btn .logout-ico { display: none; }
@@ -953,6 +922,8 @@ header .logout-btn .logout-ico { display: none; }
   header .logout-btn { width: var(--min-touch); padding: 0; display: flex; align-items: center; justify-content: center; }
   header .logout-btn .logout-ico { display: block; }
   header .logout-btn .logout-text { display: none; }
+  header a.portal-back.logout-btn { width: auto; padding: 0 12px 0 8px; display: inline-flex; }
+  header a.portal-back.logout-btn .logout-text { display: inline; }
 }
 
 /* Anhänge an Ankündigungen */
@@ -968,3 +939,24 @@ a.att:hover { border-color: var(--border-strong); }
 .att-remove:hover { color: var(--text); background: var(--hover); }
 .att-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .att-pick > * { flex: 1 1 200px; }
+
+/* ===== Große Bildschirme (ab 1100 px): breiter, Inhalte nebeneinander statt einer schmalen Spalte ===== */
+@media (min-width: 1100px) {
+  main { max-width: 1180px; padding: 28px 32px 48px; }
+  /* Admin Start: Aufmerksamkeit und Schnellaktionen oben, Programme und Neuestes darunter */
+  #view-home:not(.hidden) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
+  /* Ankündigungen und Codes: Formular links, Liste rechts */
+  #view-announcements:not(.hidden), #view-codes:not(.hidden) {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 24px; align-items: start;
+  }
+  #view-announcements > .card-header, #view-codes > .card-header { grid-column: 1 / -1; }
+  #view-announcements > .card, #view-codes > .card { position: sticky; top: 96px; margin-bottom: 0; }
+  /* Mitarbeiter-Start: Ankündigungen und Suche oben, darunter Schnellzugriff links und Dokumente rechts */
+  main:has(> #homeView) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
+  main:has(> #homeView) > * { grid-column: 1 / -1; }
+  main:has(> #homeView) > #homeView:not(.hidden) { grid-column: 1; }
+  main:has(> #homeView:not(.hidden)) > #browserView { grid-column: 2; }
+}
+@media (min-width: 1700px) {
+  main { max-width: 1440px; }
+}

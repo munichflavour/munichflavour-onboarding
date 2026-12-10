@@ -51,8 +51,14 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 - **Hell und Dunkel:** Jede Person wählt in der Kopfzeile unter „Darstellung“ Dunkel (Standard), Hell oder
   Automatisch (wie am Gerät). Gespeichert im Konto (`users.theme`, `PUT /api/me/theme`) und im Cookie
   `mf_theme`. `public/js/theme.js` steht in jeder Seite im `<head>` vor dem Stylesheet und setzt
-  `data-theme="light|dark"` am `<html>`, damit nichts aufblitzt. Den Schalter baut `public/js/theme-menu.js`.
+  `data-theme="light|dark"` am `<html>`, damit nichts aufblitzt. Den Schalter baut `public/js/theme-menu.js`
+  (bringt sein Aussehen selbst mit) in **jede** Kopfzeile: Portal, Anfragen, Catering, beide Passwortseiten,
+  Dokumentansicht, Kartengenerator und Buchhaltung (dort vom Buchhaltungs-Server im Portal-Betrieb eingefügt).
   Catering, Kartengenerator (`html.portal-light`) und Buchhaltung lesen dasselbe Cookie. PDFs bleiben unverändert.
+- **Kopfzeile der Programme:** Logo, Titel, eigene Knöpfe, dann „Darstellung“ und ganz rechts immer
+  `<a href="/zurueck" class="logout-btn portal-back">` mit Pfeil und „Zum Portal“ (Test `test/kopfzeile-ui.test.js`).
+- **Große Bildschirme:** ab 1100 px ist `main` 1180 px breit (ab 1700 px 1440 px), Admin-Start, Ankündigungen,
+  Codes und die Mitarbeiter-Startseite stehen zweispaltig (Abschnitt am Ende von `public/css/style.css`).
 - Farben nur über Variablen in `public/css/style.css`, keine festen Farbwerte in Seiten. Dunkel: `--bg #000`,
   `--surface #161616`, `--surface-2 #1f1f1f`. Hell (`:root[data-theme="light"]`): `--bg #f4f4f5`,
   `--surface #fff`, `--surface-2 #ececef`. `--white` und `--black` bedeuten Vordergrund und Hintergrund und
