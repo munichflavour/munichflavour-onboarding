@@ -97,8 +97,9 @@ function normalize(fields) {
     if (!value) continue;
     if (target === 'bars' || target === 'getraenke') out[target].push(...splitMulti(value));
     else if (target === 'gaeste') {
-      const m = value.match(/\d+/);
-      out.gaeste = m ? parseInt(m[0], 10) : null;
+      // Tausenderpunkte verstehen („ca. 1.000“), bei Spannen („150-200“) zählt die erste Zahl.
+      const m = value.match(/\d{1,3}(?:\.\d{3})+(?![\d.])|\d+/);
+      out.gaeste = m ? parseInt(m[0].replace(/\./g, ''), 10) : null;
     } else if (!out[target]) out[target] = value;
   }
   return out;
@@ -118,6 +119,14 @@ function parseDateRange(text) {
     const start = isoDate(+kurz[1], +kurz[3], +kurz[4]);
     const end = isoDate(+kurz[2], +kurz[3], +kurz[4]);
     if (start) return { start, end };
+  }
+  // Start ohne Jahr „12.6. - 13.6.2027“: Jahr vom Enddatum, über Silvester ein Jahr früher.
+  const ohneJahr = text.match(/(?<![\d.])(\d{1,2})\.(\d{1,2})\.\s*[-–]\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (ohneJahr) {
+    const [, d1, m1, d2, m2, y] = ohneJahr.map(Number);
+    const end = isoDate(d2, m2, y);
+    const start = isoDate(d1, m1, y) && end && isoDate(d1, m1, y) > end ? isoDate(d1, m1, y - 1) : isoDate(d1, m1, y);
+    if (start && end) return { start, end };
   }
   const found = [];
   const re = /(\d{1,2})\.(\d{1,2})\.(\d{4})|(\d{4})-(\d{2})-(\d{2})/g;
