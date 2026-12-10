@@ -63,7 +63,8 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   `--surface #161616`, `--surface-2 #1f1f1f`. Hell (`:root[data-theme="light"]`): `--bg #f4f4f5`,
   `--surface #fff`, `--surface-2 #ececef`. `--white` und `--black` bedeuten Vordergrund und Hintergrund und
   tauschen im hellen Modus (Hauptknöpfe sind also im Dunkeln weiß, im Hellen schwarz). Für Text auf farbigem
-  Grund `--on-color`. Das weiße Logo wird im hellen Modus per Filter schwarz.
+  Grund `--on-color`. Offene Punkte (Admin-Startseite, Punkt an der Glocke) in Orange `--attention` und
+  `--attention-border`. Das weiße Logo wird im hellen Modus per Filter schwarz.
 - Maße: `--radius 14px`, `--radius-sm 10px`, `--min-touch 48px`.
 - Icons als schlichte SVG-Linien (`ICON_PATHS` in `admin.js` und `employee.js`), keine Emojis.
 - Passwortgeschützte Programme tragen in den Programmlisten `locked: true` und zeigen dadurch ein Schloss

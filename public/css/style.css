@@ -30,6 +30,11 @@
   --on-color: #ffffff;
   --warn-bg: rgba(255,159,10,0.16);
   --warn-text: #ffc861;
+  --attention: #ff9f0a;                      /* offene Punkte auf der Admin-Startseite, Punkt an der Glocke */
+  --attention-border: rgba(255,159,10,0.45);
+  --shadow-pop: 0 12px 32px rgba(0,0,0,0.25); /* aufklappende Menüs */
+  --paper: #ffffff;                          /* PDF-Seiten bleiben in beiden Modi weiß */
+  --shadow-page: 0 2px 14px rgba(0,0,0,0.4);
   color-scheme: dark;
 }
 
@@ -54,6 +59,8 @@
   --success-text: #1e7a36;
   --warn-bg: #fff1cc;
   --warn-text: #7a5a00;
+  --attention: #b35900;
+  --attention-border: rgba(179,89,0,0.45);
   color-scheme: light;
 }
 /* Logo ist eine weiße Grafik: im hellen Modus schwarz anzeigen */

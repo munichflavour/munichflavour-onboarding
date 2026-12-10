@@ -270,7 +270,7 @@ async function suchen(e) {
       sperre(false); return;
     }
     if (projekte.length === 1) { await laden(projekte[0]); return; }
-    status(`${projekte.length} Projekte gefunden – bitte auswählen (das nächste Event steht oben):`);
+    status(`${projekte.length} Projekte gefunden. Bitte auswählen (das nächste Event steht oben):`);
     $('auswahl').innerHTML = '<div class="treffer">' + projekte.slice(0, 30).map(p =>
       `<button data-id="${p.id}"><span>${esc(p.name)}</span><small>Nr. ${p.nummer} &middot; ${datum(p.datum)}</small></button>`).join('') + '</div>';
     $('auswahl').querySelectorAll('button').forEach(b => b.onclick = () => laden(projekte.find(p => p.id == b.dataset.id)));

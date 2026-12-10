@@ -48,7 +48,7 @@ async function syncAnleitung({ db, uploadsDir, src, send = async () => {} }) {
   // wichtige Änderungen kündigt der Inhaber selbst an.
   if (result === 'neu') {
     try {
-      await send('📄 Neue Anleitung', `„${DOC_NAME}“ liegt unter Dokumente, ${FOLDER}.`);
+      await send('Neue Anleitung', `„${DOC_NAME}“ liegt unter Dokumente, ${FOLDER}.`);
     } catch (err) {
       console.error('Push zur Anleitung fehlgeschlagen:', err.message);
     }

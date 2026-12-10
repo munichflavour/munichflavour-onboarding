@@ -793,7 +793,7 @@ app.put('/api/admin/employees/:id/overtime', requireAdmin, async (req, res) => {
   `).run(user.id, hours);
   db.prepare('INSERT INTO overtime_history (user_id, hours, note) VALUES (?, ?, ?)').run(user.id, hours, note);
   const formatted = hours.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  sendPushToUser(user.id, '⏱ Überstunden aktualisiert', `Dein Überstunden-Stand wurde auf ${formatted} Std. aktualisiert.`);
+  sendPushToUser(user.id, 'Überstunden aktualisiert', `Dein Überstunden-Stand wurde auf ${formatted} Std. aktualisiert.`);
   res.json({ ok: true, hours });
 });
 
@@ -875,9 +875,9 @@ app.post('/api/admin/documents', requireAdmin, upload.array('files', 30), (req, 
   req.files.forEach(f => { f.originalname = repairName(f.originalname); });
   const ids = req.files.map(f => insert.run(folder_id||null, f.originalname, f.filename, description||'').lastInsertRowid);
   if (req.files.length === 1) {
-    sendPushToAllEmployees('📄 Neues Dokument', `„${req.files[0].originalname}" wurde hochgeladen.`);
+    sendPushToAllEmployees('Neues Dokument', `„${req.files[0].originalname}" wurde hochgeladen.`);
   } else {
-    sendPushToAllEmployees('📄 Neue Dokumente', `${req.files.length} neue Dokumente wurden hochgeladen.`);
+    sendPushToAllEmployees('Neue Dokumente', `${req.files.length} neue Dokumente wurden hochgeladen.`);
   }
   res.json({ ids });
 });
@@ -995,7 +995,7 @@ app.post('/api/admin/announcements', requireAdmin, annUpload.array('files', 10),
     return annId;
   })();
   const count = files.length + docIds.length;
-  sendPushToAllEmployees('📢 ' + t, (b || 'Neue Ankündigung im Portal.') + (count ? ` (${count === 1 ? '1 Anhang' : count + ' Anhänge'})` : ''));
+  sendPushToAllEmployees(t, (b || 'Neue Ankündigung im Portal.') + (count ? ` (${count === 1 ? '1 Anhang' : count + ' Anhänge'})` : ''));
   res.json({ id });
 });
 app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => {
