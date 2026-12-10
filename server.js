@@ -202,35 +202,46 @@ function isPushEnabled() {
 }
 
 // Versand an alle Geräte gleichzeitig, jedes mit Zeitlimit: ein Push-Dienst, der nicht antwortet, hält die anderen
-// nicht auf. Abgelaufene Abos (404, 410) werden gelöscht.
+// nicht auf. Abos, die der Push-Dienst nicht mehr annimmt (401, 403, 404, 410), werden gelöscht; andere Fehler
+// kommen ins Log, nur mit Statuscode (ohne Adresse und Inhalt). Ergebnis: { gesendet, fehler }.
 const PUSH_TIMEOUT_MS = 10000;
+const PUSH_GONE = new Set([401, 403, 404, 410]);
 async function sendToSubscriptions(subs, payload) {
-  await Promise.allSettled(subs.map(sub =>
+  const results = await Promise.allSettled(subs.map(sub =>
     Promise.resolve().then(() => webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { timeout: PUSH_TIMEOUT_MS }))
       .catch(err => {
-        if (err.statusCode === 410 || err.statusCode === 404) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
+        if (PUSH_GONE.has(err.statusCode)) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
+        else console.error('Mitteilung nicht zugestellt:', err.statusCode || err.code || 'unbekannter Fehler');
+        throw err;
       })));
+  const gesendet = results.filter(r => r.status === 'fulfilled').length;
+  return { gesendet, fehler: results.length - gesendet };
 }
+
+// Push-Dienste nehmen nur etwa 4 KB an: Titel und Text höchstens 200 Zeichen, der volle Text steht im Portal.
+const PUSH_MAX_CHARS = 200;
+const shorten = text => {
+  const chars = [...String(text)];
+  return chars.length <= PUSH_MAX_CHARS ? String(text) : chars.slice(0, PUSH_MAX_CHARS - 1).join('').trimEnd() + '…';
+};
+const pushPayload = (title, body, url) => JSON.stringify({ title: shorten(title), body: shorten(body), url });
 
 // Ohne Pause-Prüfung: die Pause in der Glocke gilt nur für Mitarbeiter, Admins bekommen neue Anfragen und Auslagen immer.
 async function sendPushToAdmins(title, body, url = '/admin.html') {
   const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'admin'`).all();
-  const payload = JSON.stringify({ title, body, url });
-  await sendToSubscriptions(subs, payload);
+  return sendToSubscriptions(subs, pushPayload(title, body, url));
 }
 
 async function sendPushToAllEmployees(title, body, url = '/employee.html') {
-  if (!isPushEnabled()) return;
+  if (!isPushEnabled()) return { gesendet: 0, fehler: 0 };
   const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'employee'`).all();
-  const payload = JSON.stringify({ title, body, url });
-  await sendToSubscriptions(subs, payload);
+  return sendToSubscriptions(subs, pushPayload(title, body, url));
 }
 
 async function sendPushToUser(userId, title, body, url = '/employee.html') {
-  if (!isPushEnabled()) return;
+  if (!isPushEnabled()) return { gesendet: 0, fehler: 0 };
   const subs = db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').all(userId);
-  const payload = JSON.stringify({ title, body, url });
-  await sendToSubscriptions(subs, payload);
+  return sendToSubscriptions(subs, pushPayload(title, body, url));
 }
 
 // ===== MULTER =====
@@ -1039,4 +1050,4 @@ if (require.main === module) {
     setInterval(() => auslagen.poll(), 3 * 60 * 1000).unref();
   }
 }
-module.exports = { app, db };
+module.exports = { app, db, push: { sendPushToAdmins, sendPushToAllEmployees, sendPushToUser } };

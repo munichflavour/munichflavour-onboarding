@@ -8,7 +8,7 @@ const bcrypt = require('bcryptjs');
 async function startPortal() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-test-'));
   process.env.PORTAL_DATA_DIR = dir;
-  const { app, db } = require('../server');
+  const { app, db, push } = require('../server');
   const server = await new Promise(r => { const s = app.listen(0, () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const addUser = (username, password, role = 'employee', fullName = username) =>
@@ -33,7 +33,7 @@ async function startPortal() {
     return { call, login, get cookie() { return cookie; } };
   };
   const close = () => new Promise(r => server.close(() => r()));
-  return { app, db, base, addUser, client, close, dir };
+  return { app, db, push, base, addUser, client, close, dir };
 }
 
 module.exports = { startPortal };
