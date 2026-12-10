@@ -264,7 +264,6 @@ textarea { resize: vertical; min-height: 80px; }
 }
 
 .alert-error { background: rgba(255,69,58,0.12); border: 1px solid rgba(255,69,58,0.35); color: var(--danger-text); }
-.alert-success { background: rgba(48,209,88,0.12); border: 1px solid rgba(48,209,88,0.35); color: var(--success-text); }
 
 /* ===== Cards ===== */
 .card {
@@ -285,156 +284,6 @@ textarea { resize: vertical; min-height: 80px; }
 
 .card-header h2 { font-size: 18px; }
 .card-header h3 { font-size: 16px; }
-
-/* ===== Progress bar ===== */
-.progress-bar-wrap {
-  background: var(--gray-mid);
-  border-radius: 99px;
-  height: 8px;
-  overflow: hidden;
-  margin-top: 8px;
-}
-
-.progress-bar-fill {
-  height: 100%;
-  background: var(--black);
-  border-radius: 99px;
-  transition: width 0.4s ease;
-}
-
-.progress-text {
-  font-size: 13px;
-  color: var(--gray-dark);
-  margin-top: 4px;
-}
-
-/* ===== Checklist items ===== */
-.checklist-item {
-  background: var(--white);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-  margin-bottom: 12px;
-  overflow: hidden;
-  border: 1.5px solid var(--gray-mid);
-  transition: border-color 0.2s;
-}
-
-.checklist-item.completed {
-  border-color: var(--black);
-}
-
-.checklist-item-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  cursor: default;
-}
-
-.status-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 2px solid var(--gray-mid);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  flex-shrink: 0;
-  transition: all 0.2s;
-}
-
-.completed .status-icon {
-  background: var(--black);
-  border-color: var(--black);
-  color: var(--white);
-}
-
-.item-title {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.item-desc {
-  font-size: 13px;
-  color: var(--gray-dark);
-  margin-top: 2px;
-}
-
-.completed .item-title { text-decoration: line-through; color: var(--gray-dark); }
-
-.item-meta {
-  font-size: 12px;
-  color: var(--gray-dark);
-  padding: 0 16px 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.meta-badge {
-  background: var(--gray-light);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 12px;
-}
-
-/* ===== Signature panel ===== */
-.sign-panel {
-  border-top: 1px solid var(--gray-mid);
-  padding: 16px;
-  background: #fafafa;
-}
-
-.sign-panel h4 {
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-}
-
-.signature-canvas-wrap {
-  position: relative;
-  border: 1.5px solid var(--gray-mid);
-  border-radius: var(--radius);
-  background: var(--white);
-  overflow: hidden;
-  touch-action: none;
-}
-
-canvas.sig-pad {
-  display: block;
-  width: 100%;
-  height: 180px;
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.sig-hint {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 13px;
-  color: var(--text-tertiary);
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.sig-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.sig-preview img {
-  height: 50px;
-  border: 1px solid var(--gray-mid);
-  border-radius: 4px;
-  background: white;
-}
 
 /* ===== Admin employee list ===== */
 .employee-row {
@@ -468,7 +317,6 @@ canvas.sig-pad {
 .employee-info { flex: 1; min-width: 0; }
 .employee-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .employee-username { font-size: 13px; color: var(--text-secondary); }
-.employee-overtime { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
 
 /* Mitarbeiterliste: am Handy Name und Knöpfe oben, darunter je Wert eine Zeile mit Beschriftung;
    am PC (ab 900 px) eine Tabelle mit Spaltenköpfen (.emp-head) */
@@ -497,10 +345,6 @@ canvas.sig-pad {
   #employeeList .employee-row { padding: 12px 16px; }
 }
 
-.employee-progress { text-align: right; flex-shrink: 0; }
-.progress-fraction { font-size: 14px; font-weight: 600; }
-.progress-mini-bar { width: 80px; }
-
 /* ===== Admin detail view ===== */
 .back-btn {
   display: inline-flex;
@@ -517,70 +361,6 @@ canvas.sig-pad {
 }
 
 .back-btn:hover { opacity: 0.6; }
-
-.admin-checklist-item {
-  background: var(--white);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-  margin-bottom: 10px;
-  border: 1.5px solid var(--gray-mid);
-  overflow: hidden;
-}
-
-.admin-checklist-item.done { border-color: var(--black); }
-
-.admin-item-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-}
-
-.admin-item-details {
-  padding: 0 16px 14px;
-  border-top: 1px solid var(--gray-mid);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  font-size: 13px;
-  color: var(--gray-dark);
-}
-
-.sig-thumb img {
-  height: 40px;
-  border: 1px solid var(--gray-mid);
-  border-radius: 4px;
-  background: white;
-}
-
-/* ===== Checklist editor ===== */
-.editor-item {
-  background: var(--white);
-  border: 1.5px solid var(--gray-mid);
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin-bottom: 10px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.drag-handle {
-  font-size: 20px;
-  color: var(--text-tertiary);
-  cursor: grab;
-  flex-shrink: 0;
-  touch-action: none;
-}
-
-.drag-handle:active { cursor: grabbing; }
-
-.editor-item-content { flex: 1; min-width: 0; }
-.editor-item-title { font-weight: 600; font-size: 15px; }
-.editor-item-desc { font-size: 13px; color: var(--gray-dark); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.editor-item-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
 /* ===== Modal ===== */
 .modal-overlay {
@@ -665,19 +445,6 @@ canvas.sig-pad {
   margin-top: 4px;
 }
 
-/* ===== Completion banner ===== */
-.completion-banner {
-  background: var(--black);
-  color: var(--white);
-  border-radius: 10px;
-  padding: 20px;
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-.completion-banner h2 { font-size: 20px; margin-bottom: 8px; }
-.completion-banner p { font-size: 14px; color: var(--text-secondary); margin-bottom: 16px; }
-
 /* ===== Loading ===== */
 .spinner {
   display: inline-block;
@@ -705,66 +472,7 @@ canvas.sig-pad {
   margin-bottom: 16px;
 }
 
-/* ===== Push-Erinnerungs-Banner ===== */
-.push-reminder-banner {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 10px 12px 10px 16px;
-  border-radius: var(--radius);
-  margin-bottom: 16px;
-}
-.push-reminder-banner .push-reminder-text { flex: 1; }
-.push-reminder-banner .push-reminder-list { font-weight: 400; opacity: 0.8; margin-top: 2px; font-size: 12px; }
-.push-reminder-banner button.push-reminder-enable {
-  background: var(--white);
-  color: var(--black);
-  border: none;
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.push-reminder-banner button.push-reminder-dismiss {
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 16px;
-  cursor: pointer;
-  flex-shrink: 0;
-  padding: 4px;
-}
-
-/* ===== "Seit deinem letzten Besuch" ===== */
-.visit-summary {
-  background: var(--gray-light);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  font-size: 13px;
-  color: var(--gray-dark);
-  margin-bottom: 16px;
-}
-
 /* ===== Überstunden-Verlauf ===== */
-.overtime-history-toggle {
-  background: none;
-  border: none;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-  padding: 8px 0 0;
-}
-.overtime-history-list { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
 .overtime-history-row {
   display: flex;
   justify-content: space-between;
@@ -790,53 +498,6 @@ canvas.sig-pad {
 }
 
 /* ===== Ankündigungen ===== */
-.announcement-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  border-left: 4px solid var(--text);
-  padding: 14px 16px;
-  margin-bottom: 10px;
-}
-
-.announcement-title {
-  font-weight: 700;
-  font-size: 15px;
-  margin-bottom: 4px;
-}
-
-.announcement-body {
-  font-size: 14px;
-  color: var(--gray-dark);
-  white-space: pre-wrap;
-}
-
-.announcement-date {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  margin-top: 6px;
-}
-
-.announcement-confirmed {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--green, #2d7a4f);
-  margin-top: 8px;
-}
-
-.announcement-more {
-  display: block;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
-  padding: 10px;
-  background: none;
-  border: none;
-  width: 100%;
-}
-
 .announcement-admin-row {
   display: flex;
   align-items: flex-start;
@@ -863,26 +524,6 @@ canvas.sig-pad {
 .code-row-info { flex: 1; min-width: 120px; }
 .code-row-label { font-size: 14px; font-weight: 600; }
 .code-row-note { font-size: 12px; color: var(--text-tertiary); margin-top: 1px; }
-.code-reveal-btn { flex-shrink: 0; min-width: 88px; }
-/* !important nötig: auf iOS bleibt ein Button nach dem Antippen im
-   :hover-Zustand "hängen" (bekannte Mobile-Safari-Eigenart) – die
-   Hover-Regel von .btn-secondary hat durch :hover+:not() höhere
-   Spezifität als eine reine Klassenkombination und würde sonst den
-   dunklen Hover-Hintergrund über das weiße Aufdecken-Feld legen
-   (unlesbarer schwarzer Text auf dunklem statt weißem Grund). */
-.code-reveal-btn.code-reveal-btn-active {
-  font-family: ui-monospace, 'SF Mono', monospace;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  max-width: 100%;
-  white-space: normal;
-  word-break: break-word;
-  text-align: center;
-  background: var(--white) !important;
-  color: var(--black) !important;
-  border-color: var(--white) !important;
-}
 
 /* ===== Icon-Badge & Zeilenliste (Ordner/Dateien) ===== */
 .icon-badge {
@@ -927,7 +568,6 @@ canvas.sig-pad {
   header h1 { font-size: 15px; }
   .modal { padding: 20px 16px 28px; }
   .employee-row { gap: 10px; }
-  .progress-mini-bar { width: 60px; }
 }
 
 /* ===== Toggle switch ===== */
