@@ -56,6 +56,7 @@ test('Finanzen ohne Passwort: Seite, App-Dateien, Finanz-API und Beleg-Ansicht; 
     ['GET', '/buchhaltung/icon-192.png'], ['GET', '/buchhaltung/auth/me'], ['GET', '/buchhaltung/api/settings'], ['GET', '/buchhaltung/api/finanzen'],
     ['POST', '/buchhaltung/api/finanzen/settings'], ['POST', '/buchhaltung/api/finanzen/reason-category'],
     ['GET', '/buchhaltung/api/documents/12/file'], ['POST', '/buchhaltung/api/documents/12/category'],
+    ['POST', '/buchhaltung/api/documents/12/finance-exclude'],
   ];
   for (const [m, p] of offen) {
     const r = await admin.call(m, p, m === 'POST' ? {} : undefined, html);

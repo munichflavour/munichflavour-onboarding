@@ -24,7 +24,7 @@ function finanzenAllowed(method, p) {
   if (method === 'GET' || method === 'HEAD') {
     return FINANZEN_GET.has(p) || /^\/[\w.-]+\.(js|css|json|svg|png|ico)$/.test(p) || /^\/api\/documents\/\d+\/file$/.test(p);
   }
-  return method === 'POST' && (FINANZEN_POST.has(p) || /^\/api\/documents\/\d+\/category$/.test(p));
+  return method === 'POST' && (FINANZEN_POST.has(p) || /^\/api\/documents\/\d+\/(category|finance-exclude)$/.test(p));
 }
 
 const text = (res, status, msg) => res.status(status).type('text/plain; charset=utf-8').send(msg);
