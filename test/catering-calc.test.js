@@ -117,3 +117,10 @@ test('Ausschließende Menüoptionen: Anteile müssen 100 % ergeben', () => {
   assert.equal(calc.checkExclusiveShares([60, 40]).ok, true);
   assert.equal(calc.checkExclusiveShares([60, 30]).ok, false);
 });
+
+// Q12: Beim Rechnen bricht ein Kreis in den Regeln mit einer Meldung ab, statt endlos zu laufen.
+test('convert: Regeln im Kreis ergeben UnitError statt Endlosschleife', () => {
+  const discrete = { stk: { amount: '6', unit: 'pkg' }, pkg: { amount: '1', unit: 'stk' } };
+  assert.throws(() => convert('1', 'pkg', 'g', { discrete }), e => e instanceof UnitError && /Kreis/.test(e.message));
+  assert.throws(() => convert('1', 'g', 'stk', { discrete }), e => e instanceof UnitError && /Kreis/.test(e.message));
+});

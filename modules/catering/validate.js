@@ -69,6 +69,9 @@ function discreteRules(v) {
                unit: unit(r.unit, 'Einheit der Umrechnungsregel') };
     if (out[k].unit === k) throw bad('Eine Einheit kann nicht auf sich selbst verweisen.');
   }
+  if (out.stk && out.pkg && out.stk.unit === 'pkg' && out.pkg.unit === 'stk') {
+    throw bad('Stück und Packung verweisen aufeinander. Bitte bei einer der beiden eine Menge in g, ml oder einer anderen festen Einheit angeben.');
+  }
   return Object.keys(out).length ? out : null;
 }
 

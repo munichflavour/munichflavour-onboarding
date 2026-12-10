@@ -196,3 +196,16 @@ test('Beispiel aus dem Auftrag: 10 kg + 10 % Puffer, 20 % Verlust, 5-kg-Gebinde'
   const buy = calc.purchaseQuantity(raw.qty, ing[1]);
   assert.equal(buy.purchase.toString(), '15');                                 // 15 kg nach Gebinderundung
 });
+
+// Q12: Stück und Packung, die aufeinander verweisen, werden beim Speichern mit einer verständlichen Meldung abgelehnt.
+test('Zutaten: Umrechnungsregeln im Kreis ergeben 400 mit Hinweis', async () => {
+  const t = await setup();
+  try {
+    const kreis = { stk: { amount: '6', unit: 'pkg' }, pkg: { amount: '1', unit: 'stk' } };
+    for (const purchaseUnit of ['pkg', 'g']) {
+      const r = await t.admin('POST', '/api/catering/ingredients', { ...flour, name: 'Kreis ' + purchaseUnit, purchaseUnit, discreteRules: kreis });
+      assert.equal(r.status, 400, purchaseUnit);
+      assert.match(r.json.error, /aufeinander/);
+    }
+  } finally { t.close(); }
+});

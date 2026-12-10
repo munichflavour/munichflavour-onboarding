@@ -29,7 +29,8 @@ function assertUnit(u) {
 }
 
 // rules: { densityGPerMl?: string|Decimal, discrete?: { stk?: {amount, unit}, pkg?: {amount, unit} } }
-function convert(value, from, to, rules = {}) {
+// seen (nur intern): schon benutzte Regeln, damit Regeln im Kreis (Stück -> Packung -> Stück) abbrechen statt endlos zu laufen.
+function convert(value, from, to, rules = {}, seen = []) {
   assertUnit(from); assertUnit(to);
   const v = D(value);
   if (from === to) return v;
@@ -43,13 +44,15 @@ function convert(value, from, to, rules = {}) {
     if (!rule) throw new UnitError(`Keine Umrechnungsregel für ${f.label} hinterlegt`);
     assertUnit(rule.unit);
     if (isDiscrete(rule.unit) && rule.unit === from) throw new UnitError('Ungültige Umrechnungsregel');
-    return convert(v.times(D(rule.amount)), rule.unit, to, rules);
+    if (seen.includes('von:' + from)) throw new UnitError('Die Umrechnungsregeln verweisen im Kreis aufeinander');
+    return convert(v.times(D(rule.amount)), rule.unit, to, rules, [...seen, 'von:' + from]);
   }
   if (isDiscrete(to)) {
     const rule = rules.discrete && rules.discrete[to];
     if (!rule) throw new UnitError(`Keine Umrechnungsregel für ${t.label} hinterlegt`);
     assertUnit(rule.unit);
-    return convert(v, from, rule.unit, rules).div(D(rule.amount));
+    if (seen.includes('nach:' + to)) throw new UnitError('Die Umrechnungsregeln verweisen im Kreis aufeinander');
+    return convert(v, from, rule.unit, rules, [...seen, 'nach:' + to]).div(D(rule.amount));
   }
 
   // Gewicht <-> Volumen
