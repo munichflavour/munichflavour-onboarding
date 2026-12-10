@@ -84,19 +84,20 @@ function showTab(tab) {
 
 // ===== STARTSEITE =====
 // Oben nur, was gerade zu tun ist; darunter häufige Aktionen, die Programme und das Neueste.
-let homeData = { announcements: [], employees: [] };
+// null heißt: konnte nicht geladen werden (dann keine Entwarnung „Alles erledigt“).
+let homeData = null;   // bis zum ersten Laden bleibt der Ladekreis stehen
 const INACTIVE_DAYS = 60;
 
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
   const [ann, emps, auslagen, anfragen] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadAnfragenCount(), loadDocuments()]);
-  homeData = { announcements: ann?.ok ? ann.data : [], employees: emps?.ok ? emps.data : [], auslagen, anfragen };
+  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen };
   renderAttention();
 }
 
 // Offene Auslagen aus der Buchhaltung (privat bezahlte Belege, die der Inhaber zurücküberweist).
-// Ist die Buchhaltung nicht erreichbar, bleibt der Punkt einfach weg.
+// Ist die Buchhaltung nicht erreichbar, kommt null zurück und die Startseite sagt das.
 async function loadAuslagenCount() {
   try {
     const r = await fetch('/buchhaltung/api/auslagen/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -105,7 +106,7 @@ async function loadAuslagenCount() {
     return Number.isInteger(d.offen) && Number.isInteger(d.totalCents) ? d : null;
   } catch { return null; }
 }
-// Neue Anfragen von der Website. Antwortet der Server nicht, bleibt der Punkt einfach weg.
+// Neue Anfragen von der Website. Antwortet der Server nicht, kommt null zurück.
 async function loadAnfragenCount() {
   try {
     const r = await fetch('/api/anfragen/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -124,24 +125,30 @@ const daysSince = str => (Date.now() - Date.parse(str + 'Z')) / 86400000;
 
 function renderAttention() {
   const el = document.getElementById('attentionList');
-  if (!el) return;
+  if (!el || !homeData) return;
   const items = [];
   if (!pushEnabled) items.push({ icon: 'bellOff', title: 'Benachrichtigungen an Mitarbeiter sind pausiert',
     sub: 'Neue Dokumente und Ankündigungen kommen gerade nicht als Mitteilung an.', action: 'openPushMenu()' });
-  homeData.announcements.filter(a => a.requires_confirmation && a.missing && a.missing.length).forEach(a => items.push({
+  (homeData.announcements || []).filter(a => a.requires_confirmation && a.missing && a.missing.length).forEach(a => items.push({
     icon: 'megaphone', title: `„${a.title}“: ${a.missing.length} ${a.missing.length === 1 ? 'hat' : 'haben'} noch nicht bestätigt`,
     sub: namesText(a.missing), action: "showTab('announcements')" }));
   const ausl = homeData.auslagen;
+  if (!ausl) items.push({ icon: 'alert', title: 'Buchhaltung gerade nicht erreichbar, offene Auslagen unbekannt',
+    sub: 'Später noch einmal laden.', action: 'loadHome()' });
   if (ausl && ausl.offen > 0) items.push({ icon: 'receipt', title: `${ausl.offen} ${ausl.offen === 1 ? 'Auslage' : 'Auslagen'} offen`,
     sub: `${euro(ausl.totalCents)} an Mitarbeiter zurücküberweisen.`, action: "location.href='/buchhaltung/#auslagen'" });
   const neu = homeData.anfragen;
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
-  const emps = homeData.employees;
+  const missing = [homeData.announcements ? '' : 'Ankündigungen', homeData.employees ? '' : 'Mitarbeiter',
+    homeData.anfragen === null ? 'Anfragen' : ''].filter(Boolean);
+  if (missing.length) items.push({ icon: 'alert', title: `${missing.join(', ')} konnten nicht geladen werden`,
+    sub: 'Offene Punkte können fehlen. Tippen zum neu Laden.', action: 'loadHome()' });
+  const emps = homeData.employees || [];
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
   if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
     sub: namesText(inactive), action: "showTab('employees')" });
-  if (!emps.length) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
+  if (homeData.employees && !emps.length) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
   el.innerHTML = items.length
