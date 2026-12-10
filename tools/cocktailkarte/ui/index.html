@@ -401,7 +401,7 @@ function zeigeVs(i) {
   if (e._v.png) $('img' + i).src = 'data:image/png;base64,' + e._v.png;
   $('vs' + i).textContent = e._v.text || ''; $('vs' + i).className = 'vs' + (e._v.err ? ' err' : '');
   $('anz' + i).textContent = e._v.anzahl || ''; $('warn' + i).innerHTML = warnHtml(e);
-  const bereit = !e._v.laedt && !!e._v.token;               // PDF erst anbieten, wenn die Vorschau aktuell ist
+  const bereit = !e._v.laedt && !!e._v.token && (!teilenMoeglich() || !!e._v.blob);   // PDF erst anbieten, wenn die Vorschau aktuell ist
   const dl = $('dl' + i); dl.setAttribute('aria-disabled', bereit ? 'false' : 'true');
   dl.href = bereit ? 'api/pdf?t=' + e._v.token : '#'; dl.setAttribute('download', e.datei);
   if ($('sp' + i)) $('sp' + i).disabled = e._v.laedt;
@@ -418,8 +418,15 @@ async function vorschau(i) {
   try {
     const r = await post('api/vorschau', { entwurf: sauber(e) });
     if (t !== tokens[i]) return;
-    e._v = { png: r.png, anzahl: r.anzahl, warn: r.warnungen, text: '', err: false, laedt: false, token: r.token };
+    e._v = { png: r.png, anzahl: r.anzahl, warn: r.warnungen, text: '', err: false, laedt: false, token: r.token, blob: null };
     e.datei = r.datei;
+    if (teilenMoeglich()) {          // Handy: PDF vorab holen, damit das Teilen-Menü direkt beim Tippen aufgehen kann
+      const pdf = await fetch('api/pdf?t=' + encodeURIComponent(r.token));
+      if (!pdf.ok) throw new Error('Das PDF konnte nicht geladen werden. Bitte die Karte neu laden.');
+      const blob = await pdf.blob();
+      if (t !== tokens[i]) return;
+      e._v.blob = blob;
+    }
   } catch (err) { if (t !== tokens[i]) return; e._v.text = err.message; e._v.err = true; e._v.laedt = false; e._v.token = null; }
   zeigeVs(i);
 }
@@ -442,15 +449,47 @@ async function speichern(indizes) {
   const y = window.scrollY; zeige(); window.scrollTo(0, y);
 }
 
-function downloadStarten(ev, i) {
-  const e = Z.e[i];
-  if (e._v.laedt || !e._v.token) { ev.preventDefault(); return; }      // Vorschau noch nicht fertig
+// Am Handy (vor allem als installierte Portal-App) öffnen Download-Links oft nichts. Dort gibt es stattdessen das
+// Teilen-Menü des Geräts mit "In Dateien sichern" bzw. "Speichern", WhatsApp, Mail usw.
+let teilenCache = null;
+function teilenMoeglich() {
+  if (teilenCache === null) {
+    try {
+      teilenCache = matchMedia('(pointer:coarse)').matches && typeof navigator.share === 'function' && typeof navigator.canShare === 'function'
+        && navigator.canShare({ files: [new File(['%PDF'], 'karte.pdf', { type: 'application/pdf' })] });
+    } catch (err) { teilenCache = false; }
+  }
+  return teilenCache;
+}
+
+function stammlisteMerken(e) {                                           // Stammliste bedienen, ohne den Download zu stoeren
   const merken = eintraege(e).some(it => it.merken);
-  if (merken) {                                                          // Stammliste bedienen, ohne den Download zu stoeren
+  if (merken) {
     navigator.sendBeacon('api/merken', new Blob([JSON.stringify({ entwurf: sauber(e) })], { type: 'application/json' }));
     gemerktVerbuchen(e);
   }
-  e._erg = { text: `<b>Heruntergeladen:</b> ${esc(e.datei)} (in den Download-Ordner deines Browsers).${merken ? '<br>Markierte Einträge wurden in die Stammliste gemerkt.' : ''}` };
+  return merken ? '<br>Markierte Einträge wurden in die Stammliste gemerkt.' : '';
+}
+
+function downloadStarten(ev, i) {
+  const e = Z.e[i];
+  if (e._v.laedt || !e._v.token) { ev.preventDefault(); return; }      // Vorschau noch nicht fertig
+  if (teilenMoeglich()) {
+    ev.preventDefault();
+    if (!e._v.blob) return;
+    const datei = new File([e._v.blob], e.datei, { type: 'application/pdf' });
+    navigator.share({ files: [datei], title: e.datei }).then(() => {
+      e._erg = { text: `<b>PDF bereit:</b> ${esc(e.datei)} (gespeichert oder geteilt, wie im Menü gewählt).${stammlisteMerken(e)}` };
+      $('erg' + i).innerHTML = ergHtml(e);
+    }).catch(err => {
+      if (err && err.name === 'AbortError') return;                     // im Menü abgebrochen: nichts passiert
+      const url = URL.createObjectURL(e._v.blob);                       // sonst das PDF zum Ansehen und Sichern öffnen
+      e._erg = { text: `Das Teilen-Menü ließ sich nicht öffnen. <a href="${url}" target="_blank" rel="noopener">PDF öffnen</a> und dort über Teilen sichern.` };
+      $('erg' + i).innerHTML = ergHtml(e);
+    });
+    return;
+  }
+  e._erg = { text: `<b>Heruntergeladen:</b> ${esc(e.datei)} (in den Download-Ordner deines Browsers).${stammlisteMerken(e)}` };
   $('erg' + i).innerHTML = ergHtml(e);
 }
 
