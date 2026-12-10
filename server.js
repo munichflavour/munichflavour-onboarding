@@ -801,7 +801,7 @@ app.put('/api/admin/employees/:id/overtime', requireAdmin, async (req, res) => {
 app.get('/api/documents', requireAuth, (req, res) => {
   res.json({
     folders: db.prepare('SELECT * FROM document_folders ORDER BY name ASC').all(),
-    documents: db.prepare('SELECT * FROM documents ORDER BY uploaded_at DESC').all()
+    documents: db.prepare('SELECT * FROM documents ORDER BY uploaded_at DESC, id DESC').all()
   });
 });
 // Sucht Dateiname + Beschreibung. Filterung in JS statt SQL LIKE, damit Groß/Kleinschreibung
@@ -809,7 +809,7 @@ app.get('/api/documents', requireAuth, (req, res) => {
 app.get('/api/documents/search', requireAuth, (req, res) => {
   const q = (req.query.q || '').trim().toLowerCase();
   if (!q) return res.json([]);
-  const docs = db.prepare('SELECT * FROM documents ORDER BY uploaded_at DESC').all();
+  const docs = db.prepare('SELECT * FROM documents ORDER BY uploaded_at DESC, id DESC').all();
   const results = docs.filter(d =>
     d.original_name.toLowerCase().includes(q) ||
     (d.description || '').toLowerCase().includes(q)
@@ -917,7 +917,7 @@ app.delete('/api/admin/documents/:id', requireAdmin, (req, res) => {
 
 // ===== ANNOUNCEMENTS =====
 app.get('/api/announcements', requireAuth, (req, res) => {
-  const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC LIMIT 20').all();
+  const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC, id DESC LIMIT 20').all();
   // Implizites "gesehen": wer eine Ankündigung abruft, hat sie gesehen. Legt pro
   // Mitarbeiter+Ankündigung höchstens einmal eine Zeile an (erster Abruf zählt).
   const markSeen = db.prepare('INSERT OR IGNORE INTO announcement_reads (announcement_id, user_id) VALUES (?, ?)');
@@ -952,7 +952,7 @@ app.post('/api/announcements/:id/confirm', requireAuth, (req, res) => {
 // Admin-Ansicht mit Gelesen-/Bestätigt-Zahlen je Ankündigung.
 app.get('/api/admin/announcements', requireAdmin, (req, res) => {
   const totalEmployees = db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'employee'`).get().n;
-  const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC LIMIT 20').all();
+  const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC, id DESC LIMIT 20').all();
   const countStmt = db.prepare(`
     SELECT COUNT(*) AS seen, COUNT(confirmed_at) AS confirmed
     FROM announcement_reads WHERE announcement_id = ?
