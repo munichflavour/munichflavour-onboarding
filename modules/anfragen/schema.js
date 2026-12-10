@@ -20,6 +20,12 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_anfragen_status ON anfragen(status, eingang_at);
   `,
+  // 2: Testanfragen löschen. Die Zeile bleibt mit Löschvermerk, damit eine erneute Zustellung vom Formular
+  // (gleiche netlify_id) sie nicht wieder anlegt; überall sonst zählt sie nicht mehr.
+  `
+  ALTER TABLE anfragen ADD COLUMN geloescht_at TEXT;
+  ALTER TABLE anfragen ADD COLUMN geloescht_by INTEGER;
+  `,
 ];
 
 function migrate(db) {

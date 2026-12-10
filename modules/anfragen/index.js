@@ -58,7 +58,7 @@ function mount(app, db, { requireAdmin }) {
   const router = express.Router();
   router.use(requireAdmin);
 
-  const byId = db.prepare('SELECT * FROM anfragen WHERE id = ?');
+  const byId = db.prepare('SELECT * FROM anfragen WHERE id = ? AND geloescht_at IS NULL');
   const summary = (row) => {
     const n = parse.normalize(parseJson(row.felder, []));
     return { id: row.id, eingang_at: row.eingang_at, status: row.status, anlass: n.anlass, datumText: n.datumText,
@@ -72,14 +72,14 @@ function mount(app, db, { requireAdmin }) {
 
   router.get('/', (req, res) => {
     const erledigt = req.query.status === 'erledigt';
-    const rows = db.prepare(`SELECT * FROM anfragen WHERE status IN (${erledigt ? "'angelegt','abgelehnt'" : "'neu','in_arbeit'"})
+    const rows = db.prepare(`SELECT * FROM anfragen WHERE geloescht_at IS NULL AND status IN (${erledigt ? "'angelegt','abgelehnt'" : "'neu','in_arbeit'"})
       ORDER BY eingang_at DESC, id DESC`).all();
-    const woche = db.prepare('SELECT COUNT(*) c FROM anfragen WHERE eingang_at >= ?').get(weekStartIso()).c;
+    const woche = db.prepare('SELECT COUNT(*) c FROM anfragen WHERE geloescht_at IS NULL AND eingang_at >= ?').get(weekStartIso()).c;
     res.json({ anfragen: rows.map(summary), woche });
   });
 
   router.get('/count', (req, res) => {
-    res.json({ neu: db.prepare("SELECT COUNT(*) c FROM anfragen WHERE status IN ('neu','in_arbeit')").get().c });
+    res.json({ neu: db.prepare("SELECT COUNT(*) c FROM anfragen WHERE geloescht_at IS NULL AND status IN ('neu','in_arbeit')").get().c });
   });
 
   router.get('/vorlagen', async (req, res) => {
@@ -181,6 +181,14 @@ function mount(app, db, { requireAdmin }) {
       console.error('[anfragen] Anlegen: unerwarteter Fehler', { id: Number(req.params.id) });
       if (!res.headersSent) res.status(500).json({ error: 'Beim Anlegen ist ein Fehler aufgetreten. Bitte in Rentman prüfen, was schon angelegt ist.' });
     }
+  });
+  // Testanfragen löschen: verschwinden aus Listen und Zählern. In Rentman ändert sich nichts.
+  router.post('/:id(\\d+)/loeschen', (req, res) => {
+    const row = load(req, res); if (!row) return;
+    if (isRunning(row.id)) return res.status(409).json({ error: 'Die Anfrage wird gerade in Rentman angelegt.' });
+    db.prepare('UPDATE anfragen SET geloescht_at = ?, geloescht_by = ? WHERE id = ? AND geloescht_at IS NULL')
+      .run(new Date().toISOString(), req.session.userId, row.id);
+    res.json({ ok: true });
   });
   router.post('/:id(\\d+)/oeffnen', change('abgelehnt', 'neu', 'Nur abgelehnte Anfragen können wieder geöffnet werden.'));
 

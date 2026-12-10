@@ -203,7 +203,7 @@
   function showDetail(id) {
     if (S.id !== id) {
       S.id = id; S.d = null; S.form = null; S.kunden = null; S.personen = {}; S.orte = null; S.orteAuto = null;
-      S.error = null; S.result = null; S.busy = false;
+      S.error = null; S.result = null; S.busy = false; S.loeschen = false;
     }
     clear(view);
     add(view, [backButton(), h('div', { id: 'detail' }, h('p', { class: 'anf-muted', text: 'Wird geladen …' }))]);
@@ -293,6 +293,7 @@
     else if (a.status === 'angelegt') add(rm, doneBox());
     else if (a.status === 'abgelehnt') add(rm, rejectedBox());
     else add(rm, formBox());
+    if (!S.busy) add(rm, deleteBox());
     if (focus) { var el = rm.querySelector(focus); if (el) el.focus(); }
   }
   function focusKey(el) {
@@ -398,6 +399,33 @@
       h('legend', { class: 'anf-warn-title', text: 'Bitte zuerst in Rentman prüfen' }),
       h('p', { text: 'Beim letzten Versuch ist unklar geblieben, ' + (SCHRITT_TEXT[schritt] || 'was schon angelegt ist') + '. Bitte in Rentman nachsehen.' }),
       opts);
+  }
+
+  // Testanfragen löschen: erst nachfragen. Sie verschwinden aus Listen und Zählern, in Rentman ändert sich nichts.
+  function deleteBox() {
+    if (!S.loeschen) {
+      return h('div', { class: 'anf-delete' },
+        h('button', { id: 'loeschenBtn', class: 'anf-linkbtn anf-muted', text: 'Testanfrage löschen', attrs: { type: 'button' },
+          on: { click: function () { S.loeschen = true; renderPanel(); var b = document.getElementById('loeschenOkBtn'); if (b) b.focus(); } } }));
+    }
+    var angelegt = S.d.anfrage.status === 'angelegt' || hasIds(S.d.anfrage.fortschritt);
+    return h('div', { class: 'anf-card anf-delete-confirm', attrs: { role: 'group', 'aria-label': 'Testanfrage löschen' } },
+      h('p', { text: 'Die Anfrage verschwindet aus allen Listen und zählt nicht mehr zu „Diese Woche“.' +
+        (angelegt ? ' Was schon in Rentman angelegt ist, bleibt dort und muss dort gelöscht werden.' : ' In Rentman ändert sich nichts.') }),
+      h('div', { class: 'anf-delete-actions' },
+        h('button', { id: 'loeschenOkBtn', class: 'btn btn-danger', text: 'Endgültig löschen', attrs: { type: 'button' }, on: { click: remove } }),
+        h('button', { class: 'btn btn-secondary', text: 'Abbrechen', attrs: { type: 'button' },
+          on: { click: function () { S.loeschen = false; renderPanel(); var b = document.getElementById('loeschenBtn'); if (b) b.focus(); } } })));
+  }
+  function remove() {
+    var id = S.id;
+    S.error = null;
+    api('POST', API + '/' + id + '/loeschen').then(function (r) {
+      if (S.id !== id) return;
+      S.loeschen = false;
+      if (!r.ok) { S.error = r.data.error || 'Löschen hat nicht geklappt.'; renderPanel(); return; }
+      go(S.tab === 'erledigt' ? 'erledigt' : '');
+    });
   }
 
   function errorBox() {
