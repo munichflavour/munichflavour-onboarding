@@ -201,43 +201,36 @@ function isPushEnabled() {
   return !row || row.value !== 'false';
 }
 
+// Versand an alle Geräte gleichzeitig, jedes mit Zeitlimit: ein Push-Dienst, der nicht antwortet, hält die anderen
+// nicht auf. Abgelaufene Abos (404, 410) werden gelöscht.
+const PUSH_TIMEOUT_MS = 10000;
+async function sendToSubscriptions(subs, payload) {
+  await Promise.allSettled(subs.map(sub =>
+    Promise.resolve().then(() => webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { timeout: PUSH_TIMEOUT_MS }))
+      .catch(err => {
+        if (err.statusCode === 410 || err.statusCode === 404) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
+      })));
+}
+
 // Ohne Pause-Prüfung: die Pause in der Glocke gilt nur für Mitarbeiter, Admins bekommen neue Anfragen und Auslagen immer.
 async function sendPushToAdmins(title, body, url = '/admin.html') {
   const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'admin'`).all();
   const payload = JSON.stringify({ title, body, url });
-  for (const sub of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload);
-    } catch (err) {
-      if (err.statusCode === 410 || err.statusCode === 404) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
-    }
-  }
+  await sendToSubscriptions(subs, payload);
 }
 
 async function sendPushToAllEmployees(title, body, url = '/employee.html') {
   if (!isPushEnabled()) return;
   const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'employee'`).all();
   const payload = JSON.stringify({ title, body, url });
-  for (const sub of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload);
-    } catch (err) {
-      if (err.statusCode === 410 || err.statusCode === 404) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
-    }
-  }
+  await sendToSubscriptions(subs, payload);
 }
 
 async function sendPushToUser(userId, title, body, url = '/employee.html') {
   if (!isPushEnabled()) return;
   const subs = db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').all(userId);
   const payload = JSON.stringify({ title, body, url });
-  for (const sub of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload);
-    } catch (err) {
-      if (err.statusCode === 410 || err.statusCode === 404) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
-    }
-  }
+  await sendToSubscriptions(subs, payload);
 }
 
 // ===== MULTER =====
@@ -471,10 +464,28 @@ require('./modules/anfragen').mount(app, db, { requireAdmin });
 
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
+// Nur Adressen der Push-Dienste von Chrome/Android, Firefox, Windows und Apple; so kann niemand eine eigene
+// Adresse eintragen, an die das Portal dann Anfragen schickt.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^web\.push\.apple\.com$/];
+const MAX_PUSH_SUBS_PER_USER = 5;
+function isPushEndpoint(endpoint) {
+  if (typeof endpoint !== 'string') return false;
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === 'https:' && PUSH_HOSTS.some(re => re.test(u.hostname));
+  } catch { return false; }
+}
 app.post('/api/push/subscribe', requireAuth, (req, res) => {
-  const { endpoint, keys } = req.body;
-  if (!endpoint || !keys?.p256dh || !keys?.auth) return res.status(400).json({ error: 'Ungültige Subscription' });
-  db.prepare('INSERT OR REPLACE INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)').run(req.session.userId, endpoint, keys.p256dh, keys.auth);
+  const { endpoint, keys } = req.body || {};
+  if (!isPushEndpoint(endpoint) || typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string' || !keys.p256dh || !keys.auth) {
+    return res.status(400).json({ error: 'Ungültige Subscription' });
+  }
+  db.transaction(() => {
+    db.prepare('INSERT OR REPLACE INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)').run(req.session.userId, endpoint, keys.p256dh, keys.auth);
+    // Höchstens 5 Geräte je Person: das älteste Abo fällt weg.
+    db.prepare(`DELETE FROM push_subscriptions WHERE user_id = ? AND id NOT IN
+      (SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT ?)`).run(req.session.userId, req.session.userId, MAX_PUSH_SUBS_PER_USER);
+  })();
   res.json({ ok: true });
 });
 app.delete('/api/push/subscribe', requireAuth, (req, res) => {
