@@ -12,7 +12,7 @@ CAT.register('rentman', async root => {
       <div id="syncInfo" class="note" style="margin-bottom:8px;"></div>
       <div id="projects"></div>
     </div>
-    <div class="card">
+    <div class="card hidden" id="diagCard">
       <h2 style="font-size:16px;margin-bottom:8px;">Rentman-Diagnose</h2>
       <p class="note" style="margin-bottom:8px;">Zeigt die Rohdaten eines Projekts (nur lesend), um zu klären, wo Gästezahl, Kunde, Ort und Artikelnummern stehen.</p>
       <div class="toolbar">
@@ -71,4 +71,6 @@ CAT.register('rentman', async root => {
     catch (e) { out.textContent = e.message; }
   };
   load(false);
+  // Diagnose nur für Admins (der Server lehnt sie für alle anderen ab)
+  api('GET', '/status').then(s => $('#diagCard').classList.toggle('hidden', !s.admin)).catch(() => {});
 });

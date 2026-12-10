@@ -73,3 +73,20 @@ test('Zurück aus einem Programm: Admin zu "Programme", Mitarbeiter zur Startsei
   assert.equal((await lisa.call('GET', '/zurueck')).headers.get('location'), '/employee.html');
   assert.equal((await P.client().call('GET', '/zurueck')).headers.get('location'), '/login.html');
 });
+
+test('Rentman-Diagnose nur für Admins, auch bei Catering-Freigabe und entsperrtem Kalkulator (S2)', async () => {
+  assert.equal((await setPrograms(['catering'])).status, 200);
+  process.env.CATERING_OHNE_PASSWORT = '1';   // Kalkulator gilt als entsperrt
+  try {
+    const st = await lisa.call('GET', '/api/catering/status');
+    assert.equal(st.status, 200);
+    assert.equal(st.json.admin, false);
+    assert.equal((await lisa.call('GET', '/api/catering/rentman/diagnose/1')).status, 403);
+    assert.equal((await admin.call('GET', '/api/catering/status')).json.admin, true);
+    // Admin kommt an der Berechtigung vorbei (503: Rentman ist im Test nicht eingerichtet)
+    assert.equal((await admin.call('GET', '/api/catering/rentman/diagnose/1')).status, 503);
+  } finally {
+    delete process.env.CATERING_OHNE_PASSWORT;
+    await setPrograms([]);
+  }
+});

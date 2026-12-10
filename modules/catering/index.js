@@ -71,6 +71,7 @@ function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
   api.get('/status', (req, res) => {
     res.json({
       schemaVersion,
+      admin: req.session.role === 'admin',   // Oberfläche zeigt die Rentman-Diagnose nur Admins
       rentman: { configured: rentman.isConfigured(), cache: projectCache.info() },
       units: Object.fromEntries(Object.entries(UNITS).map(([k, v]) => [k, v.label])),
       modes: MODES,
@@ -118,8 +119,9 @@ function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
     }
   });
 
-  // Rohdaten eines Projekts zur Klärung der Datenfelder (nur lesend)
-  api.get('/rentman/diagnose/:id', async (req, res) => {
+  // Rohdaten eines Projekts zur Klärung der Datenfelder (nur lesend). Nur für Admins: enthält Kunde, Ansprechpartner
+  // und Preise beliebiger Projekte, die freigegebene Mitarbeiter zum Kalkulieren nicht brauchen.
+  api.get('/rentman/diagnose/:id', requireAdmin, async (req, res) => {
     if (!rentman.isConfigured()) return res.status(503).json({ error: 'Rentman ist nicht konfiguriert (RENTMAN_API fehlt)' });
     try {
       res.json(await rentman.diagnoseProject(req.params.id));
