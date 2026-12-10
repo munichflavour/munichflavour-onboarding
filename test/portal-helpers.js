@@ -15,10 +15,12 @@ async function startPortal() {
     Number(db.prepare('INSERT INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, ?)')
       .run(username, bcrypt.hashSync(password, 4), fullName, role).lastInsertRowid);
   // Kleiner Browser-Ersatz: merkt sich das Sitzungs-Cookie, schickt Origin wie ein echter Browser.
+  // extra.origin: anderer Origin als Text, oder null für eine Anfrage ganz ohne Origin.
   const client = () => {
     let cookie = '';
     const call = async (method, p, body, extra = {}) => {
-      const headers = { origin: base, ...(cookie ? { cookie } : {}), ...extra.headers };
+      const origin = extra.origin === undefined ? base : extra.origin;
+      const headers = { ...(origin === null ? {} : { origin }), ...(cookie ? { cookie } : {}), ...extra.headers };
       let payload;
       if (body instanceof FormData) payload = body;
       else if (body !== undefined) { payload = JSON.stringify(body); headers['content-type'] = 'application/json'; }
