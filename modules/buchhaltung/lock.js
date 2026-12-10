@@ -1,4 +1,5 @@
-// Zusätzlicher Passwortschutz für Buchhaltung und Finanzen (dieselbe App, wie beim Catering-Kalkulator).
+// Zusätzlicher Passwortschutz für Buchhaltung, Finanzen und Anfragen (wie beim Catering-Kalkulator).
+// Die Anfragen prüfen selbst in modules/anfragen/index.js.
 // Aktiv, sobald im Portal-Dienst die Variable BUCHHALTUNG_PASSWORT gesetzt ist. Es gibt kein eingebautes Passwort,
 // im Repository steht also nichts. Das Entsperren gilt für die Sitzung (nach dem Abmelden wieder gesperrt).
 // Ein Entsperren gilt für beide. Ohne Passwort erreichbar bleiben die Scan-Seite (Admins und Mitarbeiter) und der
