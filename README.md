@@ -233,7 +233,11 @@ PORT=8080 node server.js
     ├── manifest.json, sw.js
     ├── css/style.css
     ├── vendor/            # eingecheckte Bibliotheken (pdf.js)
-    └── js/                # je Seite ein Skript, dazu theme.js und theme-menu.js (Darstellung)
+    └── js/                # je Seite ein Skript, dazu icons.js und shared.js (gemeinsam), theme.js und theme-menu.js (Darstellung)
 ```
+
+`public/vendor/pdfjs/` ist eine Kopie aus dem Paket `pdfjs-dist` (Legacy-Fassung `node_modules/pdfjs-dist/legacy/build/pdf.min.mjs` und
+`pdf.worker.min.mjs`). Das Paket steht nur deshalb in `package.json`: Nach einem Update von `pdfjs-dist` beide Dateien neu
+nach `public/vendor/pdfjs/` kopieren und `STATIC_CACHE` in `public/sw.js` erhöhen.
 
 Mehr zum Aufbau steht in `CLAUDE.md` (Abschnitt „Aufbau“).
