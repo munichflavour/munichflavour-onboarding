@@ -33,8 +33,13 @@ WEB = os.environ.get("KARTEN_WEB") == "1"      # Betrieb hinter dem Portal (Serv
 UI = Path(__file__).parent / "ui"
 LOCK = threading.Lock()  # Warnungs-Sammler im Kartenmodul ist nicht threadsicher
 MAX_EINTRAEGE = 120
+MAX_BODY = 12 * 1024 * 1024   # groesster Anfrage-Body; das Portal laesst nur 10 MB durch
 PDFS = OrderedDict()      # Token -> (Dateiname, PDF-Bytes) der letzten Vorschau, fuer 'PDF downloaden'
 GESPEICHERT = set()       # Pfade, die diese Sitzung gespeichert hat (nur diese darf 'Im Finder zeigen' oeffnen)
+
+
+class ZuGross(Exception):
+    """Anfrage-Body ueber MAX_BODY: wird nicht gelesen, Antwort 413."""
 
 
 def projekt_json(p):
@@ -89,7 +94,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def body(self):
-        return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        laenge = int(self.headers.get("Content-Length", 0))
+        if laenge < 0:
+            raise ValueError("Content-Length")
+        if laenge > MAX_BODY:
+            raise ZuGross()
+        return json.loads(self.rfile.read(laenge) or b"{}")
 
     def zugriff_ok(self):
         """Webbetrieb: nur Anfragen mit dem gemeinsamen Token (vom Portal) werden beantwortet."""
@@ -151,6 +161,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/zeigen":
                 return self.zeigen()
             self.senden(404, dict(fehler="Nicht gefunden"))
+        except ZuGross:
+            self.close_connection = True          # ungelesenen Rest nicht abwarten
+            self.senden(413, dict(fehler="Die Anfrage ist zu gross."))
         except ck.KartenFehler as e:
             self.senden(400, dict(fehler=str(e)))
         except (KeyError, TypeError, ValueError) as e:

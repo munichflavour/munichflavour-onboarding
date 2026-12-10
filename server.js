@@ -457,6 +457,7 @@ function starteKarten() {
 }
 if (!kartenZiel && process.env.KARTEN_LOKAL === '1') starteKarten();
 
+const KARTEN_MAX_BODY = 10 * 1024 * 1024;
 app.use('/karten', (req, res) => {
   if (!mayUseProgram(req, 'karten')) {
     if (req.method === 'GET' && !req.path.startsWith('/api/')) return denyProgramPage(req, res, 'karten');
@@ -471,6 +472,9 @@ app.use('/karten', (req, res) => {
     body = Buffer.from(JSON.stringify(req.body));
     header['content-length'] = String(body.length);
   }
+  // Durchgereichte Bodies (andere Inhaltstypen) höchstens 10 MB, wie beim JSON-Parser des Portals.
+  const zuGross = () => res.status(413).set('Connection', 'close').json({ fehler: 'Die Datei ist zu groß (höchstens 10 MB).' });
+  if (!body && !req._body && Number(req.headers['content-length']) > KARTEN_MAX_BODY) return zuGross();
   const pr = http.request({ host: kartenZiel.host, port: kartenZiel.port, path: req.url, method: req.method, headers: header }, r => {
     res.writeHead(r.statusCode, r.headers);
     r.pipe(res);
@@ -478,7 +482,17 @@ app.use('/karten', (req, res) => {
   pr.on('error', () => { if (!res.headersSent) res.status(503).json({ fehler: 'Der Kartengenerator ist nicht erreichbar. Bitte in einer Minute erneut versuchen.' }); });
   if (body) pr.end(body);
   else if (req._body) { pr.destroy(); res.status(415).json({ fehler: 'Inhaltstyp nicht unterstützt.' }); }   // Portal hat den Body schon gelesen
-  else req.pipe(pr);
+  else {
+    let bytes = 0;
+    req.on('data', chunk => {
+      bytes += chunk.length;
+      if (bytes <= KARTEN_MAX_BODY) return;
+      req.unpipe(pr);
+      if (!res.headersSent) { zuGross(); res.on('finish', () => req.destroy()); } else req.destroy();
+      pr.destroy();
+    });
+    req.pipe(pr);
+  }
 });
 
 // ===== BUCHHALTUNG: Passwortschutz (modules/buchhaltung/lock.js, Variable BUCHHALTUNG_PASSWORT) =====
