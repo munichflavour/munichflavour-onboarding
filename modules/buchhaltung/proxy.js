@@ -132,15 +132,22 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
       const antwort = { ...r.headers };
       delete antwort['set-cookie'];                       // Cookies der App dürfen das Portal-Cookie nicht berühren
       res.writeHead(r.statusCode, antwort);
+      r.on('error', fehler);                             // bricht mitten in der Antwort ab: Antwort an den Browser abbrechen
       r.pipe(res);
     });
     pr.setTimeout(timeoutMs, () => pr.destroy(Object.assign(new Error('Zeitüberschreitung'), { code: 'ZEIT' })));
-    pr.on('error', err => {
+    // Fehler kommen ins Log (nur der Fehlercode, ohne Adresse oder Inhalt), einmal je Anfrage.
+    let gemeldet = false, browserWeg = false;
+    function fehler(err) {
+      if (browserWeg) return;                            // Browser hat abgebrochen: kein Fehler der Buchhaltung
+      if (!gemeldet) console.error('Buchhaltung: Weiterleitung fehlgeschlagen,', err.code || 'ohne Fehlercode');
+      gemeldet = true;
       if (res.headersSent) return res.destroy();
       if (err.code === 'ZEIT') return res.status(504).json({ error: 'Die Buchhaltung antwortet nicht. Bitte später erneut versuchen.' });
       res.status(503).json({ error: 'Die Buchhaltung ist nicht erreichbar. Bitte in einer Minute erneut versuchen.' });
-    });
-    res.on('close', () => { if (!res.writableFinished) pr.destroy(); });   // Browser hat abgebrochen
+    }
+    pr.on('error', err => { if (!res.writableEnded && !res.destroyed) fehler(err); });
+    res.on('close', () => { if (!res.writableFinished) { browserWeg = true; pr.destroy(); } });   // Browser hat abgebrochen
     req.pipe(pr);
   };
 }

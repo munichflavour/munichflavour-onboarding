@@ -486,13 +486,25 @@ app.use('/karten', (req, res) => {
   // Durchgereichte Bodies (andere Inhaltstypen) höchstens 10 MB, wie beim JSON-Parser des Portals.
   const zuGross = () => res.status(413).set('Connection', 'close').json({ fehler: 'Die Datei ist zu groß (höchstens 10 MB).' });
   if (!body && !req._body && Number(req.headers['content-length']) > KARTEN_MAX_BODY) return zuGross();
+  // Fehler kommen ins Log (nur der Fehlercode). Bricht der Dienst mitten in der Antwort ab, wird auch die Antwort
+  // an den Browser abgebrochen, damit ein Download nicht hängen bleibt.
+  let gemeldet = false, selbstAbgebrochen = false;
+  const fehler = err => {
+    if (selbstAbgebrochen) return;                                   // vom Portal selbst beendet (zu groß, Inhaltstyp)
+    if (!gemeldet) console.error('Kartengenerator: Weiterleitung fehlgeschlagen,', err.code || 'ohne Fehlercode');
+    gemeldet = true;
+    if (res.headersSent) return res.destroy();
+    res.status(503).json({ fehler: 'Der Kartengenerator ist nicht erreichbar. Bitte in einer Minute erneut versuchen.' });
+  };
   const pr = http.request({ host: kartenZiel.host, port: kartenZiel.port, path: req.url, method: req.method, headers: header }, r => {
     res.writeHead(r.statusCode, r.headers);
+    r.on('error', fehler);
     r.pipe(res);
   });
-  pr.on('error', () => { if (!res.headersSent) res.status(503).json({ fehler: 'Der Kartengenerator ist nicht erreichbar. Bitte in einer Minute erneut versuchen.' }); });
+  pr.on('error', err => { if (!res.writableEnded && !res.destroyed) fehler(err); });
+  const abbrechen = () => { selbstAbgebrochen = true; pr.destroy(); };
   if (body) pr.end(body);
-  else if (req._body) { pr.destroy(); res.status(415).json({ fehler: 'Inhaltstyp nicht unterstützt.' }); }   // Portal hat den Body schon gelesen
+  else if (req._body) { abbrechen(); res.status(415).json({ fehler: 'Inhaltstyp nicht unterstützt.' }); }   // Portal hat den Body schon gelesen
   else {
     let bytes = 0;
     req.on('data', chunk => {
@@ -500,7 +512,7 @@ app.use('/karten', (req, res) => {
       if (bytes <= KARTEN_MAX_BODY) return;
       req.unpipe(pr);
       if (!res.headersSent) { zuGross(); res.on('finish', () => req.destroy()); } else req.destroy();
-      pr.destroy();
+      abbrechen();
     });
     req.pipe(pr);
   }
