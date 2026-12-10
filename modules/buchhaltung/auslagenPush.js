@@ -74,4 +74,4 @@ function createAuslagenPoller({ db, url, token, send, fetchImpl = fetch, timeout
   return { poll };
 }
 
-module.exports = { createAuslagenPoller, SEEN_KEY };
+module.exports = { createAuslagenPoller };

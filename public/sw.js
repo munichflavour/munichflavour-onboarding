@@ -1,9 +1,9 @@
 // Service Worker – Munich Flavour Portal
 // Strategie: "network-first, cache als Offline-Fallback" für App-Shell, Dokumentenliste und einmal
-// geöffnete Dokumente (view/download). Online kommt immer der aktuelle Stand vom Server; nur ohne Netz
+// geöffnete Dokumente (view). Online kommt immer der aktuelle Stand vom Server; nur ohne Netz
 // bleiben zuvor gesehene Inhalte lesbar. Gelöschte oder nicht mehr erlaubte Dokumente fliegen aus dem Cache.
 
-const STATIC_CACHE = 'mf-portal-static-v41';
+const STATIC_CACHE = 'mf-portal-static-v42';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
@@ -97,7 +97,7 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/buchhaltung')) return;   // Buchhaltung: immer live, nie zwischenspeichern
 
   // Einmal geöffnete Dokumente: online immer frisch, offline die zuletzt gesehene Fassung
-  if (/^\/api\/documents\/\d+\/(view|download)$/.test(url.pathname) || /^\/api\/announcements\/attachments\/\d+\/view$/.test(url.pathname)) {
+  if (/^\/api\/documents\/\d+\/view$/.test(url.pathname) || /^\/api\/announcements\/attachments\/\d+\/view$/.test(url.pathname)) {
     event.respondWith(networkFirstDocument(request, RUNTIME_CACHE));
     return;
   }

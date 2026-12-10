@@ -591,9 +591,6 @@ app.post('/api/login', loginRateLimit, (req, res) => {
     req.session.userId = user.id;
     req.session.role = user.role;
     req.session.authVersion = user.auth_version;
-    // Vorherigen Besuchszeitpunkt in der Session merken, bevor er auf jetzt überschrieben wird. /api/me liefert ihn
-    // als previousLoginAt aus; die Oberfläche wertet ihn derzeit nicht aus.
-    req.session.previousLoginAt = user.last_login_at || null;
     // Gilt noch das Startpasswort aus seed.js, muss es sofort geändert werden (auch bei Admins).
     req.session.weakPassword = password === 'admin123';
     const mustChange = !!user.must_change_password || req.session.weakPassword;
@@ -606,7 +603,7 @@ app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok:
 app.get('/api/me', requireAuth, (req, res) => {
   const me = db.prepare('SELECT id, username, full_name, role, theme, must_change_password FROM users WHERE id = ?').get(req.session.userId);
   const { must_change_password: mustChange, ...rest } = me || {};
-  res.json({ ...rest, mustChangePassword: !!mustChange, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword,
+  res.json({ ...rest, mustChangePassword: !!mustChange, weakPassword: !!req.session.weakPassword,
     programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId) });
 });
 // Eigene Darstellung. Der Browser legt sie zusätzlich ins Cookie mf_theme (public/js/theme.js), das alle
@@ -744,13 +741,12 @@ app.post('/api/invite/accept', (req, res) => {
     return true;
   })();
   if (!used) return res.status(410).json({ error: INVITE_GONE });
-  const user = db.prepare('SELECT id, role, full_name, auth_version, last_login_at FROM users WHERE id = ?').get(inv.user_id);
+  const user = db.prepare('SELECT id, role, full_name, auth_version FROM users WHERE id = ?').get(inv.user_id);
   req.session.regenerate(err => {
     if (err) return res.status(500).json({ error: 'Anmeldung fehlgeschlagen' });
     req.session.userId = user.id;
     req.session.role = user.role;
     req.session.authVersion = user.auth_version;
-    req.session.previousLoginAt = user.last_login_at || null;
     req.session.weakPassword = false;
     db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(user.id);
     res.json({ role: user.role, fullName: user.full_name });
@@ -817,13 +813,6 @@ app.get('/api/documents/search', requireAuth, (req, res) => {
     (d.description || '').toLowerCase().includes(q)
   );
   res.json(results);
-});
-app.get('/api/documents/:id/download', requireAuth, (req, res) => {
-  const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
-  if (!doc) return res.status(404).json({ error: 'Nicht gefunden' });
-  const fp = path.join(uploadsDir, doc.stored_name);
-  if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei nicht gefunden' });
-  res.download(fp, doc.original_name);
 });
 app.get('/api/documents/:id/view', requireAuth, (req, res) => {
   const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
@@ -1012,10 +1001,6 @@ app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => {
 // ===== CODES (Türen, WLAN, Schlösser, usw.) =====
 app.get('/api/access-codes', requireAuth, (req, res) => {
   const rows = db.prepare('SELECT id, label, code, note FROM access_codes ORDER BY label COLLATE NOCASE ASC').all();
-  res.json(rows);
-});
-app.get('/api/admin/access-codes', requireAdmin, (req, res) => {
-  const rows = db.prepare('SELECT * FROM access_codes ORDER BY label COLLATE NOCASE ASC').all();
   res.json(rows);
 });
 app.post('/api/admin/access-codes', requireAdmin, (req, res) => {

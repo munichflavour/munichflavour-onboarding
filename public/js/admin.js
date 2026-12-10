@@ -22,7 +22,7 @@ const PROGRAMS = [
 const LOCK_BADGE = `<span class="prog-lock" role="img" aria-label="passwortgeschützt" title="passwortgeschützt">${icon('lock', 14)}</span>`;
 
 function renderPrograms() {
-  document.getElementById('programList').innerHTML = PROGRAMS.filter(p => !p.hidden).map(p => `
+  document.getElementById('programList').innerHTML = PROGRAMS.map(p => `
     <a class="prog-card" href="${escHtml(p.href)}">
       <span class="prog-icon">${icon(p.icon, 20)}</span>
       <span class="prog-info"><span class="prog-title">${escHtml(p.title)}${p.locked ? LOCK_BADGE : ''}</span><span class="prog-text">${escHtml(p.text)}</span></span>
@@ -788,7 +788,7 @@ async function deleteAnnouncement(id) {
 // ===== CODES (Türen, WLAN, Schlösser, usw.) =====
 let editingCodeId = null;
 async function loadAccessCodes() {
-  const r = await apiFetch('/api/admin/access-codes');
+  const r = await apiFetch('/api/access-codes');
   if (!r) return;
   renderAccessCodeAdminList(r.data);
 }

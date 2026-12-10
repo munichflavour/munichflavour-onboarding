@@ -229,4 +229,4 @@ function createFoodCache(db, fetchFood = fetchProjectFood) {
   return { find, one };
 }
 
-module.exports = { token, fetchProjectFood, createFoodCache, extractCateringBlocks, fetchProjectCatering, plain, RentmanError, isConfigured, get, getAll, fetchProjects, createProjectCache, diagnoseProject };
+module.exports = { token, createFoodCache, extractCateringBlocks, fetchProjectCatering, plain, RentmanError, isConfigured, get, getAll, createProjectCache, diagnoseProject };
