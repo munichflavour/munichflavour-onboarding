@@ -98,3 +98,17 @@ test('nach 15 Minuten ist die Sperre der Adresse vorbei', async () => {
     assert.equal((await loginFrom(ip, 'dora.test', 'richtiges-passwort-4')).status, 200);
   } finally { Date.now = realNow; }
 });
+
+// I2: Überlange Anmeldedaten werden sofort abgewiesen, nicht gezählt und nicht im Speicher gehalten.
+test('Benutzername über 64 oder Passwort über 200 Zeichen: 400, zählt nicht als Fehlversuch', async () => {
+  addTestUser('fritz.test', 'richtiges-passwort-6');
+  const ip = '203.0.113.40';
+  for (let i = 0; i < 6; i++) {
+    const langName = await loginFrom(ip, 'n'.repeat(65), 'falsch');
+    assert.equal(langName.status, 400);
+    assert.match(langName.json.error, /zu lang/);
+    assert.equal((await loginFrom(ip, 'fritz.test', 'p'.repeat(201))).status, 400);
+  }
+  assert.equal((await loginFrom(ip, 'n'.repeat(64), 'falsch')).status, 401, '64 Zeichen sind noch erlaubt');
+  assert.equal((await loginFrom(ip, 'fritz.test', 'richtiges-passwort-6')).status, 200, 'Adresse nicht gesperrt');
+});

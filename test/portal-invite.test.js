@@ -173,3 +173,13 @@ test('Mitarbeiter löschen entfernt auch seine Einladungen', async () => {
   assert.equal((await admin.call('DELETE', `/api/admin/employees/${id}`)).status, 200);
   assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM invites WHERE user_id = ?').get(id).n, 0);
 });
+
+// I2: Obergrenze auch beim Passwort aus dem Einladungslink; der Link bleibt danach gültig.
+test('Einladung annehmen: Passwort über 200 Zeichen wird abgelehnt, Link bleibt gültig', async () => {
+  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Test Lang', username: 'test.lang' });
+  const { token } = res.json.invite;
+  const lang = await P.client().call('POST', '/api/invite/accept', { token, password: 'z'.repeat(201) });
+  assert.equal(lang.status, 400);
+  assert.match(lang.json.error, /höchstens 200 Zeichen/);
+  assert.equal((await P.client().call('POST', '/api/invite/accept', { token, password: 'TestLang12345' })).status, 200);
+});

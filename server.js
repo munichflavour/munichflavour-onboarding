@@ -553,10 +553,16 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
 });
 
 // ===== AUTH =====
+// Obergrenzen für Anmeldedaten. bcrypt liest ohnehin nur die ersten 72 Bytes eines Passworts.
+const MAX_USERNAME = 64;
+const MAX_PASSWORD = 200;
+const PASSWORD_TOO_LONG = `Das Passwort darf höchstens ${MAX_PASSWORD} Zeichen haben.`;
 app.post('/api/login', loginRateLimit, (req, res) => {
   const { username, password } = req.body || {};
   if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
   if (!username || !password) return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
+  // Überlange Eingaben sofort abweisen: weder zählen (der Name bliebe eine Stunde im Speicher) noch bcrypt.
+  if (username.length > MAX_USERNAME || password.length > MAX_PASSWORD) return res.status(400).json({ error: 'Benutzername oder Passwort zu lang.' });
   const nameWait = nameLockedMinutes(username);
   if (nameWait) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${nameWait} Minute(n) erneut versuchen.` });
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
@@ -602,6 +608,9 @@ app.put('/api/me/theme', requireAuth, (req, res) => {
 const MIN_PASSWORD = 10;
 app.put('/api/me/password', requireAuth, (req, res) => {
   const { current, password } = req.body || {};
+  if ((typeof current === 'string' && current.length > MAX_PASSWORD) || (typeof password === 'string' && password.length > MAX_PASSWORD)) {
+    return res.status(400).json({ error: PASSWORD_TOO_LONG });
+  }
   const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.session.userId);
   if (!user || typeof current !== 'string' || !bcrypt.compareSync(current, user.password_hash)) {
     return res.status(403).json({ error: 'Das bisherige Passwort stimmt nicht.' });
@@ -715,6 +724,7 @@ app.post('/api/invite/accept', (req, res) => {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
     return res.status(400).json({ error: `Das Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
   }
+  if (password.length > MAX_PASSWORD) return res.status(400).json({ error: PASSWORD_TOO_LONG });
   const hash = bcrypt.hashSync(password, 10);
   const used = db.transaction(() => {
     const r = db.prepare(`UPDATE invites SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`).run(inv.id);

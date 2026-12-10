@@ -63,3 +63,15 @@ test('Startpasswort admin123 erzwingt einen Passwortwechsel, auch für Admins (S
   const again = await P.client().login('chef.start', 'EinNeuesPasswort7');
   assert.equal(again.json.mustChangePassword, false);
 });
+
+// I2: bcrypt liest ohnehin nur 72 Bytes; längere Eingaben werden gar nicht erst verarbeitet.
+test('Passwort ändern: über 200 Zeichen wird mit verständlicher Meldung abgelehnt', async () => {
+  P.addUser('lang.test', 'Startpasswort9', 'employee', 'Lang Test');
+  const c = P.client(); await c.login('lang.test', 'Startpasswort9');
+  const neu = await c.call('PUT', '/api/me/password', { current: 'Startpasswort9', password: 'x'.repeat(201) });
+  assert.equal(neu.status, 400);
+  assert.match(neu.json.error, /höchstens 200 Zeichen/);
+  const alt = await c.call('PUT', '/api/me/password', { current: 'x'.repeat(201), password: 'NeuesPasswort12' });
+  assert.equal(alt.status, 400);
+  assert.equal((await c.call('PUT', '/api/me/password', { current: 'Startpasswort9', password: 'y'.repeat(200) })).status, 200);
+});
