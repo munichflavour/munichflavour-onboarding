@@ -77,3 +77,85 @@ test('Fehler der Buchhaltung: nichts gesendet, Stelle bleibt', async () => {
   db2.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
   await createAuslagenPoller({ db: db2, url: '', token: '', send: async () => { throw new Error('nein'); } }).poll();
 });
+
+// Q2: Fehler der Buchhaltung stehen im Log (nur beim Wechsel), gemeldet ist erst, was auch verschickt wurde.
+async function withLogs(fn) {
+  const logs = [];
+  const real = console.error;
+  console.error = (...a) => logs.push(a.join(' '));
+  try { await fn(); } finally { console.error = real; }
+  return logs;
+}
+
+test('Fehlerantwort oder falsche Form: eine Logzeile beim Wechsel, nicht bei jedem Lauf', async () => {
+  let reply = { status: 503, body: { error: 'x' } };
+  const fake = await fakeBuchhaltung(() => reply);
+  const { db, poller } = setup(fake);
+  db.prepare("INSERT INTO settings VALUES ('buchhaltung_auslagen_seen', '5')").run();
+  try {
+    let logs = await withLogs(async () => { await poller.poll(); await poller.poll(); });
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /503/);
+    reply = { body: { kaputt: true } };
+    logs = await withLogs(async () => { await poller.poll(); await poller.poll(); });
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /unerwartete Antwort/i);
+    reply = { body: { items: [], next: 5 } };
+    logs = await withLogs(async () => { await poller.poll(); await poller.poll(); });
+    assert.equal(logs.length, 1, 'einmal: wieder erreichbar');
+    reply = { status: 503, body: {} };
+    logs = await withLogs(() => poller.poll());
+    assert.equal(logs.length, 1, 'neuer Ausfall wird wieder gemeldet');
+  } finally { await fake.close(); }
+});
+
+test('Versand scheitert an allen Geräten: Stelle bleibt, nächster Lauf meldet erneut', async () => {
+  const items = [{ id: 6, person: 'Erika Mustermann', amountCents: 100, supplier: null }];
+  const fake = await fakeBuchhaltung(() => ({ body: { items, next: 6 } }));
+  const db = new Database(':memory:');
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  db.prepare("INSERT INTO settings VALUES ('buchhaltung_auslagen_seen', '5')").run();
+  const seen = () => db.prepare("SELECT value FROM settings WHERE key = 'buchhaltung_auslagen_seen'").get().value;
+  let result = { gesendet: 0, fehler: 2 };
+  let calls = 0;
+  const poller = createAuslagenPoller({ db, url: fake.url, token: 'geheim', send: async () => { calls++; return result; } });
+  try {
+    await poller.poll();
+    assert.equal(calls, 1);
+    assert.equal(seen(), '5');
+    result = { gesendet: 1, fehler: 1 };
+    await poller.poll();
+    assert.equal(calls, 2);
+    assert.equal(seen(), '6');
+  } finally { await fake.close(); }
+});
+
+test('Kein Admin-Gerät angemeldet (nichts gesendet, kein Fehler): gilt als gemeldet', async () => {
+  const items = [{ id: 6, person: 'Erika Mustermann', amountCents: 100, supplier: null }];
+  const fake = await fakeBuchhaltung(() => ({ body: { items, next: 6 } }));
+  const db = new Database(':memory:');
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  db.prepare("INSERT INTO settings VALUES ('buchhaltung_auslagen_seen', '5')").run();
+  const poller = createAuslagenPoller({ db, url: fake.url, token: 'geheim', send: async () => ({ gesendet: 0, fehler: 0 }) });
+  try {
+    await poller.poll();
+    assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'buchhaltung_auslagen_seen'").get().value, '6');
+  } finally { await fake.close(); }
+});
+
+test('Stelle wird erst nach dem Versand gemerkt', async () => {
+  const items = [{ id: 6, person: 'Erika Mustermann', amountCents: 100, supplier: null }];
+  const fake = await fakeBuchhaltung(() => ({ body: { items, next: 6 } }));
+  const db = new Database(':memory:');
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  db.prepare("INSERT INTO settings VALUES ('buchhaltung_auslagen_seen', '5')").run();
+  let seenDuringSend;
+  const poller = createAuslagenPoller({ db, url: fake.url, token: 'geheim', send: async () => {
+    seenDuringSend = db.prepare("SELECT value FROM settings WHERE key = 'buchhaltung_auslagen_seen'").get().value;
+    return { gesendet: 1, fehler: 0 };
+  } });
+  try {
+    await poller.poll();
+    assert.equal(seenDuringSend, '5');
+  } finally { await fake.close(); }
+});
