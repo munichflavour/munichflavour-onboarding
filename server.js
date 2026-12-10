@@ -1022,7 +1022,16 @@ app.get('/zurueck', (req, res) => {
 });
 // Letzter Fehler-Handler: kurze Meldung als JSON, nie Stacktrace oder Programmpfade (auch ohne NODE_ENV=production).
 // Fehler mit 4xx-Status (z. B. kaputtes JSON) behalten ihren Status.
+// Upload-Grenzen von multer (LIMIT_*) sind kein interner Fehler: Wiederholen hilft nicht, also klare Meldung.
+const UPLOAD_LIMIT_MESSAGES = {
+  LIMIT_FILE_COUNT: 'Zu viele Dateien auf einmal.',
+  LIMIT_UNEXPECTED_FILE: 'Zu viele Dateien auf einmal.',
+};
 app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError && !res.headersSent) {
+    if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Die Datei ist zu groß (höchstens 50 MB).' });
+    return res.status(400).json({ error: UPLOAD_LIMIT_MESSAGES[err.code] || 'Der Upload ist zu groß oder hat zu viele Teile.' });
+  }
   const status = err.status >= 400 && err.status < 500 ? err.status : 500;
   if (status === 500) console.error('Fehler bei', req.method, req.originalUrl, err.message);
   if (res.headersSent) return res.end();

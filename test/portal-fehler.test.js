@@ -30,12 +30,38 @@ test('kaputtes JSON: 400 mit kurzer Meldung', async () => {
 test('unerwarteter Fehler: 500 mit kurzer JSON-Meldung', async () => {
   const admin = P.client();
   await admin.login('chef', 'geheim-passwort-1');
-  // Mehr Dateien als erlaubt: multer bricht mit einem Fehler ab
-  const fd = new FormData();
-  fd.append('title', 'Test');
-  for (let i = 0; i < 11; i++) fd.append('files', new Blob(['x']), `d${i}.txt`);
-  const r = await admin.call('POST', '/api/admin/announcements', fd);
+  // Fehlende Tabelle: die Datenbankabfrage wirft einen Fehler, den keine Route erwartet
+  P.db.exec('ALTER TABLE settings RENAME TO settings_weg');
+  const realErr = console.error;
+  console.error = () => {};
+  let r;
+  try { r = await admin.call('GET', '/api/admin/settings'); }
+  finally { console.error = realErr; P.db.exec('ALTER TABLE settings_weg RENAME TO settings'); }
   assert.equal(r.status, 500);
   noTrace(r);
   assert.ok(r.json && r.json.error);
+});
+
+// M1: Upload-Grenzen von multer sind kein interner Fehler: verständliche Meldung, 413 bzw. 400, kein Fehler-Log.
+test('Datei über 50 MB: 413 mit Meldung; zu viele Anhänge: 400 mit Meldung', async () => {
+  const admin = P.client(); await admin.login('chef', 'geheim-passwort-1');
+  const logs = [];
+  const realErr = console.error;
+  console.error = (...a) => logs.push(a.join(' '));
+  try {
+    const gross = new FormData();
+    gross.append('files', new Blob([Buffer.alloc(50 * 1024 * 1024 + 1)], { type: 'application/pdf' }), 'gross.pdf');
+    gross.append('title', 'Test');
+    const r1 = await admin.call('POST', '/api/admin/documents', gross);
+    assert.equal(r1.status, 413, r1.text);
+    assert.equal(r1.json.error, 'Die Datei ist zu groß (höchstens 50 MB).');
+
+    const viele = new FormData();
+    viele.append('title', 'Info'); viele.append('body', 'Text');
+    for (let i = 0; i < 11; i++) viele.append('files', new Blob(['x'], { type: 'text/plain' }), `d${i}.txt`);
+    const r2 = await admin.call('POST', '/api/admin/announcements', viele);
+    assert.equal(r2.status, 400, r2.text);
+    assert.match(r2.json.error, /Zu viele Dateien/);
+  } finally { console.error = realErr; }
+  assert.deepEqual(logs, []);
 });
