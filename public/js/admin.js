@@ -939,6 +939,7 @@ function escHtml(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</
 (async () => {
   const r = await apiFetch('/api/me');
   if (!r || r.data.role !== 'admin') { window.location.href = '/login.html'; return; }
+  if (r.data.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (window.MFThemeMenu) MFThemeMenu.sync(r.data.theme);
   document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();

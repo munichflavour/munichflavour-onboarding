@@ -33,11 +33,7 @@ Der Server läuft danach auf **http://localhost:3000**
 
 ## Zugangsdaten (nach Seed)
 
-| Rolle | Benutzername | Passwort |
-|--------|-------------|-----------|
-| Admin | admin | admin123 |
-
-**Wichtig:** Passwort nach der Ersteinrichtung ändern.
+Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Beim ersten Anmelden muss es geändert werden.
 
 ## Umgebungsvariablen (optional)
 

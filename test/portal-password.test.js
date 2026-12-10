@@ -44,3 +44,22 @@ test('Pflichtwechsel: erneutes Anmelden mit noch offener Sitzung führt zur Seit
   assert.equal((await h2.call('PUT', '/api/me/password', { current: 'Startpasswort1', password: 'MeinNeuesPasswort9' })).status, 200);
   assert.equal((await h2.call('GET', '/api/me')).json.mustChangePassword, false);
 });
+
+test('Startpasswort admin123 erzwingt einen Passwortwechsel, auch für Admins (S1)', async () => {
+  P.addUser('chef.start', 'admin123', 'admin', 'Chef Start');
+  const c = P.client();
+  const login = await c.login('chef.start', 'admin123');
+  assert.equal(login.status, 200);
+  assert.equal(login.json.mustChangePassword, true);
+  const me = await c.call('GET', '/api/me');
+  assert.equal(me.status, 200);
+  assert.equal(me.json.mustChangePassword, true);
+  assert.equal((await c.call('GET', '/api/admin/employees')).status, 403);
+  assert.equal((await c.call('GET', '/api/documents')).status, 403);
+  assert.equal((await c.call('PUT', '/api/me/password', { current: 'admin123', password: 'EinNeuesPasswort7' })).status, 200);
+  assert.equal((await c.call('GET', '/api/me')).json.mustChangePassword, false);
+  assert.equal((await c.call('GET', '/api/admin/employees')).status, 200);
+  // Mit dem neuen Passwort kein Pflichtwechsel mehr
+  const again = await P.client().login('chef.start', 'EinNeuesPasswort7');
+  assert.equal(again.json.mustChangePassword, false);
+});

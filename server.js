@@ -512,10 +512,12 @@ app.post('/api/login', loginRateLimit, (req, res) => {
     // Vorherigen Besuchszeitpunkt in der Session merken (für den "seit deinem letzten
     // Besuch"-Hinweis), bevor er auf jetzt überschrieben wird.
     req.session.previousLoginAt = user.last_login_at || null;
-    // Merkt, ob noch das Startpasswort aus seed.js gilt; die Oberfläche bittet dann um ein neues.
+    // Gilt noch das Startpasswort aus seed.js, muss es sofort geändert werden (auch bei Admins).
     req.session.weakPassword = password === 'admin123';
+    const mustChange = !!user.must_change_password || req.session.weakPassword;
+    if (mustChange && !user.must_change_password) db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(user.id);
     db.prepare('UPDATE users SET last_login_at = datetime(\'now\') WHERE id = ?').run(user.id);
-    res.json({ role: user.role, fullName: user.full_name, mustChangePassword: !!user.must_change_password });
+    res.json({ role: user.role, fullName: user.full_name, mustChangePassword: mustChange });
   });
 });
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
