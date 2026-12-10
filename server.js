@@ -506,7 +506,8 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
 
 // ===== AUTH =====
 app.post('/api/login', loginRateLimit, (req, res) => {
-  const { username, password } = req.body;
+  const { username, password } = req.body || {};
+  if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
   if (!username || !password) return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
@@ -957,6 +958,15 @@ app.get('/zurueck', (req, res) => {
   if (!req.session.userId) return res.redirect('/login.html');
   res.redirect(req.session.role === 'admin' ? '/admin.html#programme' : '/employee.html');
 });
+// Letzter Fehler-Handler: kurze Meldung als JSON, nie Stacktrace oder Programmpfade (auch ohne NODE_ENV=production).
+// Fehler mit 4xx-Status (z. B. kaputtes JSON) behalten ihren Status.
+app.use((err, req, res, next) => {
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error('Fehler bei', req.method, req.originalUrl, err.message);
+  if (res.headersSent) return res.end();
+  res.status(status).json({ error: status === 500 ? 'Interner Fehler. Bitte erneut versuchen.' : 'Ungültige Anfrage.' });
+});
+
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
