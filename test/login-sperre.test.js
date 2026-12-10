@@ -57,3 +57,32 @@ test('unbekannter Benutzername braucht etwa so lange wie ein falsches Passwort',
   const median = a => a.sort((x, y) => x - y)[1];
   assert.ok(median(unknown) > median(known) * 0.5, `unbekannt ${median(unknown).toFixed(1)} ms, bekannt ${median(known).toFixed(1)} ms`);
 });
+
+// T1: Erfolgreiche Anmeldung setzt den Zähler der Adresse zurück, nach 15 Minuten ist die Sperre vorbei.
+const addTestUser = (username, password) => P.db.prepare("INSERT INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, 'employee')")
+  .run(username, bcrypt.hashSync(password, 4), username);
+
+test('Anmeldung mit richtigem Passwort vor dem 5. Fehlversuch setzt den Zähler zurück', async () => {
+  addTestUser('carla.test', 'richtiges-passwort-3');
+  const ip = '203.0.113.20';
+  for (let i = 0; i < 4; i++) assert.equal((await loginFrom(ip, 'carla.test', 'falsch')).status, 401);
+  assert.equal((await loginFrom(ip, 'carla.test', 'richtiges-passwort-3')).status, 200);
+  for (let i = 0; i < 4; i++) assert.equal((await loginFrom(ip, 'carla.test', 'falsch')).status, 401, `Versuch ${i + 1} nach Erfolg`);
+  assert.equal((await loginFrom(ip, 'carla.test', 'richtiges-passwort-3')).status, 200, 'vier neue Fehler sperren noch nicht');
+});
+
+test('nach 15 Minuten ist die Sperre der Adresse vorbei', async () => {
+  addTestUser('dora.test', 'richtiges-passwort-4');
+  const ip = '203.0.113.30';
+  for (let i = 0; i < 5; i++) assert.equal((await loginFrom(ip, 'dora.test', 'falsch')).status, 401);
+  assert.equal((await loginFrom(ip, 'dora.test', 'falsch')).status, 429);
+  const realNow = Date.now;
+  const start = realNow();
+  try {
+    Date.now = () => start + 14 * 60 * 1000;
+    assert.equal((await loginFrom(ip, 'dora.test', 'richtiges-passwort-4')).status, 429, 'nach 14 Minuten noch gesperrt');
+    Date.now = () => start + 15 * 60 * 1000 + 1000;
+    assert.equal((await loginFrom(ip, 'dora.test', 'falsch')).status, 401, 'Fehlversuch zählt wieder normal');
+    assert.equal((await loginFrom(ip, 'dora.test', 'richtiges-passwort-4')).status, 200);
+  } finally { Date.now = realNow; }
+});
