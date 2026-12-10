@@ -226,36 +226,32 @@ const shorten = text => {
 };
 const pushPayload = (title, body, url) => JSON.stringify({ title: shorten(title), body: shorten(body), url });
 
+const subscriptionsOfRole = role => db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = ?`).all(role);
+const sendPush = (subs, title, body, url) => sendToSubscriptions(subs, pushPayload(title, body, url));
+
 // Ohne Pause-Prüfung: die Pause in der Glocke gilt nur für Mitarbeiter, Admins bekommen neue Anfragen und Auslagen immer.
 async function sendPushToAdmins(title, body, url = '/admin.html') {
-  const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'admin'`).all();
-  return sendToSubscriptions(subs, pushPayload(title, body, url));
+  return sendPush(subscriptionsOfRole('admin'), title, body, url);
 }
 
 async function sendPushToAllEmployees(title, body, url = '/employee.html') {
   if (!isPushEnabled()) return { gesendet: 0, fehler: 0 };
-  const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'employee'`).all();
-  return sendToSubscriptions(subs, pushPayload(title, body, url));
+  return sendPush(subscriptionsOfRole('employee'), title, body, url);
 }
 
 async function sendPushToUser(userId, title, body, url = '/employee.html') {
   if (!isPushEnabled()) return { gesendet: 0, fehler: 0 };
-  const subs = db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').all(userId);
-  return sendToSubscriptions(subs, pushPayload(title, body, url));
+  return sendPush(db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').all(userId), title, body, url);
 }
 
 // ===== MULTER =====
-const storage = multer.diskStorage({
-  destination: uploadsDir,
-  filename: (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname))
-});
-const upload = multer({ storage, limits: { fileSize: 50*1024*1024 } });
+// Gespeichert wird unter Zeit-Zufall-Endung, der Originalname steht nur in der Datenbank.
+const storedFilename = (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname));
+const MAX_UPLOAD_BYTES = 50*1024*1024;
+const upload = multer({ storage: multer.diskStorage({ destination: uploadsDir, filename: storedFilename }), limits: { fileSize: MAX_UPLOAD_BYTES } });
 const annUpload = multer({
-  storage: multer.diskStorage({
-    destination: annUploadsDir,
-    filename: (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname)),
-  }),
-  limits: { fileSize: 50*1024*1024, files: 10 },
+  storage: multer.diskStorage({ destination: annUploadsDir, filename: storedFilename }),
+  limits: { fileSize: MAX_UPLOAD_BYTES, files: 10 },
 });
 
 // "Secure"-Cookies (nur per HTTPS gültig) sind nur sicher aktivierbar, wenn die App
@@ -651,10 +647,16 @@ app.get('/api/admin/employees', requireAdmin, (req, res) => {
   `).all();
   res.json(rows.map(u => ({ ...u, password_set: !!u.password_set, must_change_password: !!u.must_change_password, programs: programsOf(u.id) })));
 });
+// Mitarbeiter aus :id (id, full_name). Gibt es ihn nicht, antwortet die Funktion mit 404 und liefert null.
+function employeeOr404(req, res) {
+  const user = db.prepare(`SELECT id, full_name FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
+  if (!user) res.status(404).json({ error: 'Nicht gefunden' });
+  return user || null;
+}
 // Programm-Freigaben eines Mitarbeiters setzen (ersetzt die bisherigen vollständig).
 app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
-  const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const user = employeeOr404(req, res);
+  if (!user) return;
   const { programs } = req.body || {};
   if (!Array.isArray(programs) || programs.some(p => !Object.hasOwn(PROGRAMS, p))) {
     return res.status(400).json({ error: 'Unbekanntes Programm' });
@@ -690,8 +692,8 @@ app.put('/api/admin/employees/:id', requireAdmin, (req, res) => {
 // Passwort zurücksetzen: das bisherige gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link.
 // Push-Abos enden auch: ein verlorenes oder weitergegebenes Gerät soll keine Mitteilungen mehr zeigen.
 app.post('/api/admin/employees/:id/reset', requireAdmin, (req, res) => {
-  const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const user = employeeOr404(req, res);
+  if (!user) return;
   db.prepare('UPDATE users SET password_hash = ?, password_set = 0, auth_version = auth_version + 1 WHERE id = ?')
     .run(unusablePasswordHash(), user.id);
   db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(user.id);
@@ -755,8 +757,8 @@ app.post('/api/invite/accept', (req, res) => {
   });
 });
 app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
-  const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const user = employeeOr404(req, res);
+  if (!user) return;
   db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_balances WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);
@@ -778,8 +780,8 @@ app.get('/api/overtime', requireAuth, (req, res) => {
   res.json({ ...row, history });
 });
 app.put('/api/admin/employees/:id/overtime', requireAdmin, async (req, res) => {
-  const user = db.prepare(`SELECT id, full_name FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const user = employeeOr404(req, res);
+  if (!user) return;
   // Nur Zahl oder nicht-leerer Zahl-Text: Number('') wäre sonst still 0. Bemerkung nur als Text.
   const raw = req.body.hours;
   const hours = typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN;
