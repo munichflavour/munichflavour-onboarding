@@ -1,5 +1,6 @@
 // Zusätzlicher Passwortschutz für den Catering-Kalkulator, solange er in Entwicklung ist.
-// Zugriff hat nur, wer als Admin angemeldet ist UND das Kalkulator-Passwort eingegeben hat (gilt für die Dauer der Sitzung).
+// Zugriff hat nur, wer als Admin oder freigegebener Mitarbeiter angemeldet ist (options.mayUse) UND das Kalkulator-Passwort
+// eingegeben hat (gilt für die Dauer der Sitzung).
 //
 // Passwort:
 //   - Variable CATERING_PASSWORT im Portal-Dienst setzt ein eigenes Passwort (empfohlen, steht dann nicht im Repository).

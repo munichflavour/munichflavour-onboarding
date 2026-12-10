@@ -77,7 +77,8 @@ function showTab(tab) {
   if (tab === 'employees') loadEmployees();
   if (tab === 'announcements') loadAnnouncementsAdmin();
   if (tab === 'codes') loadAccessCodes();
-  // Alte Adresse #programme (z. B. "Zurück" aus einem Programm) landet auf der Startseite, dort stehen die Programme.
+  // Ein Hash in der Adresse (z. B. #programme von /zurueck) wird nicht ausgewertet, nur entfernt. Der Start öffnet
+  // immer die Startseite, dort stehen die Programme.
   history.replaceState(null, '', location.pathname + location.search);
   window.scrollTo(0, 0);
 }

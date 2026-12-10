@@ -1,6 +1,6 @@
 # Catering-Kalkulator: Kurzanleitung
 
-Nur für Admins und zusätzlich **passwortgeschützt**, solange der Kalkulator in Entwicklung ist. Im Admin-Bereich den Reiter **Programme** öffnen und **Catering-Kalkulator 🔒** antippen, dann das Passwort eingeben. Es gilt für die aktuelle Anmeldung. Mit dem Knopf 🔒 oben im Kalkulator sperrst du ihn sofort wieder. Über **← Programme** oben rechts im Kalkulator kommst du zurück.
+Für Admins und für Mitarbeiter, denen ein Admin den Kalkulator freigegeben hat (Mitarbeiter bearbeiten, Abschnitt **Programme freigeben**). Zusätzlich ist er **passwortgeschützt**, solange er in Entwicklung ist. Admins öffnen ihn auf der **Startseite** unter **Programme** mit der Karte **Catering-Kalkulator** (mit Schloss), Mitarbeiter auf ihrer Startseite unter **Für dich freigeschaltete Programme**. Dann das Passwort eingeben. Es gilt für die aktuelle Anmeldung. Mit dem Schloss-Knopf oben im Kalkulator sperrst du ihn sofort wieder. Über **Zum Portal** ganz rechts oben kommst du zurück.
 
 ## Einmalig: Speisen einrichten
 1. Reiter **Speisen**. Beim ersten Mal auf **Salate (Kugler) anlegen** tippen. Das legt die Salate der Menükarte mit Kugler-Gebinden und Artikelnummern an.
@@ -27,9 +27,10 @@ Nur für Admins und zusätzlich **passwortgeschützt**, solange der Kalkulator i
 - Fehlende Angaben (Gästezahl, Füllmenge, Garnitur-Menge, Zuordnung) machen die Bestellung **unvollständig**. Das PDF trägt dann eine rote Warnung, Abschließen ist gesperrt.
 - Gebinde: Es wird mit **einem** Gebinde je Speise gerechnet (dem Hauptgebinde). Kombinationen mehrerer Gebinde werden nicht berechnet.
 - Zwei Personen, die gleichzeitig dieselbe Bestellung oder Speise ändern: Die zweite Änderung wird abgelehnt und nicht stillschweigend überschrieben. Dann neu laden.
-- Desserts sind noch nicht enthalten.
+- Desserts lassen sich als Speise anlegen, werden aber noch nicht berechnet.
 
 ## Wenn etwas nicht klappt
 - "Rentman ist nicht angebunden": Die Variable `RENTMAN_API` fehlt im Portal-Dienst.
 - "Die Rentman-Verbindung ist derzeit nicht verfügbar": später erneut versuchen. Bereits gespeicherte Bestellungen sind davon nicht betroffen.
-- Bei Datenproblemen zeigt die versteckte Seite `/catering/#/rentman` Projektliste und Rohdaten eines Projekts (nur für die Fehlersuche, nicht in der Navigation).
+- Bei Datenproblemen zeigt die versteckte Seite `/catering/#/rentman` die Projektliste, Admins sehen dort auch die Rohdaten eines Projekts (nur für die Fehlersuche, nicht in der Navigation).
+- Ebenfalls nur über die Adresse erreichbar sind die früheren Seiten für Zutaten und Rezepturen (`#/zutaten`, `#/rezepte`). Sie werden für die Bestellungen nicht gebraucht.

@@ -1,6 +1,6 @@
 # Munich Flavour Mitarbeiterportal
 
-Mitarbeiterportal für Munich Flavour – zum Austausch von Dokumenten und Infos (Rezepte, Anleitungen, Geräte, Hygiene). Mobil-optimiert, installierbar als PWA.
+Mitarbeiterportal für Munich Flavour zum Austausch von Dokumenten und Infos (Rezepte, Anleitungen, Geräte, Hygiene), dazu die Programme des Betriebs (Catering-Kalkulator, Kartengenerator, Anfragen, Buchhaltung). Mobil-optimiert, installierbar als PWA.
 
 Frühere Version war eine Onboarding-App mit Checklisten und Unterschriften. Diese Funktion wurde entfernt; das Portal dient jetzt ausschließlich dem Dokumenten- und Infoaustausch. Inhaltliche Ausrichtung siehe [`docs/portal-inhalte.md`](docs/portal-inhalte.md).
 
@@ -40,9 +40,11 @@ Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Bei
 | Variable | Zweck |
 |----------|-------|
 | `SESSION_SECRET` | Secret für Session-Cookies. Wird bei Produktiveinsatz empfohlen; ohne gesetzte Variable erzeugt der Server beim ersten Start automatisch ein zufälliges Secret und speichert es in der Datenbank. |
-| `COOKIE_SECURE=true` | Nur setzen, wenn die App wirklich ausschließlich über **HTTPS** erreichbar ist (z.B. hinter einem Reverse Proxy mit TLS). Läuft die App per HTTP im lokalen Netz (Standardfall laut Installationsanleitung oben), **nicht** setzen – sonst funktioniert der Login nicht, weil der Browser das Session-Cookie verwirft. |
-| `TRUST_PROXY=1` | Setzen, wenn die App hinter einem Reverse Proxy (nginx, Heroku, Render, …) mit HTTPS-Terminierung läuft – sonst erkennt Express HTTPS-Anfragen nicht korrekt. |
+| `COOKIE_SECURE=true` (oder `1`) | Nur setzen, wenn die App wirklich ausschließlich über **HTTPS** erreichbar ist (z.B. hinter einem Reverse Proxy mit TLS). Läuft die App per HTTP im lokalen Netz (Standardfall laut Installationsanleitung oben), **nicht** setzen, sonst funktioniert der Login nicht, weil der Browser das Session-Cookie verwirft. |
+| `TRUST_PROXY=1` | Setzen, wenn die App hinter einem Reverse Proxy (nginx, Heroku, Render, …) mit HTTPS-Terminierung läuft, sonst erkennt Express HTTPS-Anfragen nicht korrekt und alle teilen sich die Anmeldesperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein. |
 | `ANFRAGEN_WEBHOOK_SECRET` | Geheimnis (JWS, HS256), mit dem Netlify die Website-Anfragen an `/api/anfragen/eingang` signiert. Pflicht für die Anfragen; ohne Wert antwortet der Eingang mit 503. Muss in Netlify identisch eingetragen sein. Einrichtung: [`docs/anfragen-einrichtung.md`](docs/anfragen-einrichtung.md). |
+| `CATERING_PASSWORT` | Passwort des Catering-Kalkulators, siehe unten. Fehlt es, steht beim Start eine Warnung im Log. |
+| `BUCHHALTUNG_PASSWORT` | Passwort für Buchhaltung, Finanzen und Anfragen, siehe unten. |
 | `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, dessen Anfragen angenommen werden (Standard `anfrage`). Andere Formulare werden ignoriert. |
 
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)
@@ -54,7 +56,7 @@ Das Portal prueft Anmeldung und Freigabe und reicht die Anfrage an den Kartengen
 Alle anderen werden abgewiesen. Der
 Kartengenerator selbst akzeptiert im Webbetrieb nur Anfragen mit dem gemeinsamen Token (`KARTEN_TOKEN`) und hat keine
 oeffentliche Adresse. Karten werden als PDF heruntergeladen (kein Ordnerdialog im Webbetrieb).
-Im Portal erscheint die Seite im dunklen Design der App (Kopfleiste mit Logo, Name und Knopf **← Zum Portal** über `/zurueck`). Das wird am
+Im Portal erscheint die Seite in der Darstellung, die die Person gewählt hat (Hell oder Dunkel, Kopfleiste mit Logo, Name, Schalter **Darstellung** und Knopf **Zum Portal** über `/zurueck`). Das wird am
 Pfad `/karten/` erkannt; im lokalen Betrieb (Mac/Windows) bleibt die Oberflaeche unveraendert.
 
 **Einrichtung auf Railway** (das Portal bleibt unveraendert, nur Variablen kommen dazu):
@@ -70,6 +72,7 @@ Pfad `/karten/` erkannt; im lokalen Betrieb (Mac/Windows) bleibt die Oberflaeche
 
 Ohne `KARTEN_URL` zeigt `/karten/` nur den Hinweis "nicht eingerichtet"; das Portal laeuft normal weiter.
 Lokal zum Testen: `KARTEN_LOKAL=1 node server.js` startet den Generator als Kindprozess (Python + PyMuPDF noetig).
+Dazu optional: `KARTEN_PORT` (Standard 8765), `PYTHON` (Standard `python3`) und `KARTEN_DATEN` (Datenordner, Standard `db/karten`).
 
 ## Buchhaltung im Portal
 
@@ -83,10 +86,12 @@ selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`)
   oeffnet `/buchhaltung/finanzen` (Auswertung). Beides ist dieselbe App mit zwei Eingaengen; alle Pfade sind erlaubt.
   Die Schnellaktion **Belege scannen** oeffnet `/buchhaltung/scan`.
 - **Mitarbeiter:** Kachel **Belege scannen** auf der Startseite oeffnet `/buchhaltung/scan` (dort Kamera oder Datei auswaehlen). Erlaubt sind nur die Scan-Seite
-  (`/scan`, `/scan.js`, `/style.css`, `/amount.js`, `/auth/me`) und alles unter `/api/scanner/`. Wer `/buchhaltung/` selbst
+  (`/scan`, `/scan.js`, `/style.css`, `/amount.js`, `/theme.js`, `/auth/me`) und alles unter `/api/scanner/`. Wer `/buchhaltung/` selbst
   oeffnet, wird zur Scan-Seite umgeleitet; alles andere wird mit 403 abgewiesen.
 - Aendernde Anfragen (POST, PUT, PATCH, DELETE) muessen von der eigenen Seite kommen (Origin, auch hinter dem TLS-Proxy ueber
   `X-Forwarded-Host`/`X-Forwarded-Proto`, oder `Sec-Fetch-Site: same-origin`).
+- `/internal` (in jeder Schreibweise) ist fuer alle Besucher gesperrt; dort fragt nur das Portal selbst als Benutzer `portal-system`
+  neue Auslagen ab. Ein Portal-Konto dieses Namens wird nie weitergereicht.
 - Benutzernamen muessen fuer die App gueltig sein (Buchstaben, Ziffern, `.`, `_`, `-`, hoechstens 64 Zeichen). Gibt es zwei
   Benutzer, die sich nur in Gross-/Kleinschreibung unterscheiden, wird der nicht kleingeschriebene abgewiesen.
 
@@ -119,11 +124,12 @@ Architektur und Entscheidungen: [`docs/catering-kalkulator-bestandsaufnahme.md`]
 
 **Passwortschutz (solange der Kalkulator in Entwicklung ist):** Wer angemeldet ist und Zugang hat, sieht beim Oeffnen des Kalkulators
 zuerst eine Passwortabfrage. Ohne Passwort sind Seite, Dateien und API gesperrt (HTTP 423). Das Entsperren gilt fuer die Sitzung
-(nach Abmelden wieder gesperrt; im Kalkulator sperrt der Knopf 🔒 sofort). Nach 5 Fehlversuchen gibt es eine Pause von 15 Minuten.
+(nach Abmelden wieder gesperrt; im Kalkulator sperrt der Schloss-Knopf sofort). Nach 5 Fehlversuchen gibt es eine Pause von 15 Minuten.
 - **`CATERING_PASSWORT` muss gesetzt sein.** Im Portal-Dienst die Variable mit einem eigenen Passwort setzen.
 - Ohne diese Variable gilt ein eingebautes Standardpasswort. Sein Prüfwert steht im Repository (`modules/catering/lock.js`) und ließe sich durchprobieren. Fehlt die Variable, schreibt das Portal beim Start eine Warnung ins Log.
 - **Abfrage abschalten** (wenn der Kalkulator fertig ist): Im Portal-Dienst die Variable `CATERING_OHNE_PASSWORT` auf `1` setzen. Die Pruefung von Anmeldung und Freigabe bleibt bestehen.
-- Das ist ein zusaetzlicher Riegel, kein Ersatz fuer die Admin-Anmeldung. Der Schutz der Daten bleibt die Anmeldung mit Freigabe.
+- Das ist ein zusaetzlicher Riegel, kein Ersatz fuer die Anmeldung. Der Schutz der Daten bleibt die Anmeldung mit Freigabe.
+- Die Rentman-Diagnose (Rohdaten eines Projekts, versteckte Seite `#/rentman`) gibt es nur fuer Admins.
 
 **Unterschied zum Kartengenerator:** Der Kalkulator ist Node.js und laeuft **im Portal-Dienst selbst** (`modules/catering`). Es ist
 kein zweiter Railway-Dienst und kein Proxy noetig. Seine Daten liegen in derselben SQLite-Datenbank wie das Portal
@@ -137,8 +143,7 @@ erweitert (versionierte Migrationen); bestehende Tabellen und Daten werden nicht
    liest nur. Die Anfragen (`/anfragen/`) nutzen denselben Token und legen Kunden, Orte und Projekte an, der Benutzer braucht
    deshalb Lese- und Schreibrechte, aber keine Löschrechte. Es ist derselbe Token wie beim Kartengenerator, aber die
    Variable muss im Portal-Dienst **zusaetzlich** gesetzt werden, die Dienste teilen keine Variablen.
-3. Branch nach `main` bringen (Pull Request). Railway installiert die neuen Pakete (`decimal.js`, `pdfkit`) beim Deploy selbst.
-4. Im Portal **Kalkulator > Speisen > Salate (Kugler) anlegen** (einmalig), Werte pruefen, dann eine Testbestellung anlegen.
+3. Im Portal **Kalkulator > Speisen > Salate (Kugler) anlegen** (einmalig), Werte pruefen, dann eine Testbestellung anlegen.
 
 Ohne `RENTMAN_API` laeuft der Kalkulator weiter, zeigt aber nur einen Hinweis und manuell angelegte Bestellungen. Optional kann
 `assets/logo-pdf.jpg` (kleines Logo) abgelegt werden, damit die PDFs klein bleiben; sonst wird `assets/logo.jpg` verwendet.
@@ -161,18 +166,18 @@ Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF).
 - Dokumente durchsuchen (Ordnerstruktur) und per Volltextsuche finden (findet auch Ordner, zeigt den Ordnerpfad). Die Zurück-Taste am Handy geht einen Ordner zurück
 - Dokumente direkt ansehen (Klick auf die Zeile öffnet das Dokument)
 - Eigenen Überstunden-Stand einsehen (sofern vom Admin gepflegt)
-- Push-Benachrichtigung bei neuen Dokumenten und bei Aktualisierung des Überstunden-Stands (als installierte PWA)
+- Push-Benachrichtigung bei neuen Dokumenten, Ankündigungen und bei Aktualisierung des Überstunden-Stands (als installierte PWA). Eine Mitteilung hat höchstens 200 Zeichen, der volle Text steht im Portal. Höchstens 5 Geräte je Person, beim Abmelden endet das Abo des Geräts
 
 ### Admin
 - Ordnerstruktur anlegen, umbenennen, löschen (inkl. Unterordner)
 - Dokumente hochladen (Klick oder Drag & Drop) mit Beschreibung, umbenennen, verschieben, löschen
-- Eigenes Passwort ändern (Reiter **Mitarbeiter**, **Mein Passwort**). Solange noch das Startpasswort aus `seed.js` gilt, erscheint oben ein Hinweis
+- Eigenes Passwort ändern (Reiter **Mitarbeiter**, **Mein Passwort**). Solange noch das Startpasswort aus `seed.js` gilt, muss es beim Anmelden zuerst geändert werden (`/neues-passwort.html`)
 - Bei Ankündigungen mit Bestätigung sehen, wer noch nicht bestätigt hat; in der Mitarbeiterliste, wann sich jemand zuletzt angemeldet hat
 - Mitarbeiter anlegen, bearbeiten (Name, Programme), löschen. Beim Anlegen entsteht ein **Einladungslink** (`/passwort.html#<token>`, 7 Tage gültig, nur einmal nutzbar), mit dem der Mitarbeiter sein Passwort selbst vergibt und gleich angemeldet ist. Der Admin kennt Passwörter nie.
 - **Passwort zurücksetzen** (Mitarbeiter bearbeiten): Das bisherige Passwort gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link. Ein neuer Link macht den vorherigen ungültig. Gespeichert wird nur der SHA-256 des Tokens (Tabelle `invites`, Spalte `users.password_set`).
 - Mitarbeiter ändern ihr Passwort selbst über das Menü oben rechts (Darstellung, "Passwort ändern").
 - **Einmaliger Pflichtwechsel:** Alle Mitarbeiter, die es beim Einführen der Einladungslinks schon gab (`users.must_change_password`), müssen beim nächsten Login ein eigenes Passwort vergeben (`/neues-passwort.html`). Bis dahin sind nur `/api/me`, `/api/me/password`, `/api/me/theme` und Abmelden erreichbar; Programme leiten auf die Seite um. Neue Konten sind nicht betroffen.
-- Überstunden-Stand je Mitarbeiter pflegen (einfacher Saldo, kein Buchungsverlauf – wie bisher in Excel)
+- Überstunden-Stand je Mitarbeiter pflegen (Saldo mit Bemerkung; Mitarbeiter sehen die letzten 10 Änderungen, neueste oben)
 
 ### Darstellung (Hell und Dunkel)
 - In der Kopfzeile (Symbol mit halbem Kreis) wählt jede Person Dunkel, Hell oder Automatisch (folgt der Einstellung am Gerät).
@@ -181,9 +186,9 @@ Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF).
 
 ### Sitzungen und Sicherheit
 - Jede Anfrage prüft die Sitzung gegen die Datenbank: Wird ein Mitarbeiter gelöscht oder sein Passwort geändert, ist er sofort abgemeldet (auch in Buchhaltung, Kalkulator und Kartengenerator).
-- Beim Abmelden löscht das Portal die offline gespeicherten Dokumente auf dem Gerät.
+- Dokumente und Anhänge kommen online immer frisch vom Server, offline aus dem Speicher des Geräts. Beim Abmelden löscht das Portal die offline gespeicherten Dokumente und beendet die Mitteilungen auf dem Gerät. Beim Zurücksetzen eines Passworts enden auch alle Mitteilungs-Abos der Person.
 - Hochgeladene Dateien werden beim Ansehen nie als Seite des Portals ausgeführt (Schutz bei HTML- oder SVG-Dateien). Dateinamen mit Umlauten und Gedankenstrichen bleiben erhalten; früher verstümmelte Namen werden beim Start einmalig repariert.
-- Die Anmeldesperre nach 5 Fehlversuchen gilt je IP-Adresse, zusätzlich sperren 20 Fehlversuche je Stunde einen Benutzernamen. Hinter einem Proxy muss dafür `TRUST_PROXY=1` gesetzt sein, sonst teilen sich alle Benutzer eine Sperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein.
+- Die Anmeldesperre nach 5 Fehlversuchen gilt je IP-Adresse, zusätzlich sperren 20 Fehlversuche je Stunde einen Benutzernamen. Unbekannte Benutzernamen antworten genauso schnell wie bekannte. Hinter einem Proxy muss dafür `TRUST_PROXY=1` gesetzt sein, sonst teilen sich alle Benutzer eine Sperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein.
 
 ## App auf iPhone installieren (iOS)
 
@@ -207,23 +212,28 @@ PORT=8080 node server.js
 ## Projektstruktur
 
 ```
-├── server.js              # Express-Server & API-Routen
+├── server.js              # Express-Server, Portal-Routen, Proxy zum Kartengenerator
 ├── seed.js                # Datenbank-Seed (Admin-Account + Standardordner)
-├── package.json
-├── assets/
-│   └── logo.jpg           # ← hier Logo ablegen
-├── db/                    # SQLite-Datenbanken (automatisch erstellt)
-├── docs/
-│   └── portal-inhalte.md  # Redaktionsplan für Dokumenteninhalte
+├── lib/                   # kleine Hilfen (z. B. dateiname.js)
+├── modules/
+│   ├── anleitung.js       # legt die Mitarbeiter-Anleitung unter Dokumente ab
+│   ├── anfragen/          # Anfragen vom Website-Formular, Rentman-Projekte anlegen
+│   ├── buchhaltung/       # Proxy, Passwortabfrage und Auslagen-Mitteilung für die Buchhaltung
+│   └── catering/          # Catering-Kalkulator (Server und Oberfläche in web/)
+├── tools/cocktailkarte/   # Kartengenerator (Python, eigener Dienst)
+├── test/                  # npm test (node:test, Playwright)
+├── assets/                # Logo (logo.jpg hier ablegen)
+├── Anleitung Mitarbeiter/ # Mitarbeiter-Anleitung (HTML und PDF)
+├── downloads/             # Kartengenerator für Mac und Windows zum Herunterladen
+├── db/                    # SQLite-Datenbank und Uploads (automatisch erstellt)
+├── docs/                  # Anleitungen und Planung (Anfragen, Catering, Portal-Inhalte)
 └── public/
-    ├── login.html
-    ├── employee.html
-    ├── admin.html
-    ├── manifest.json
-    ├── sw.js
+    ├── login.html, passwort.html, neues-passwort.html
+    ├── employee.html, admin.html, view.html (Dokumentansicht)
+    ├── manifest.json, sw.js
     ├── css/style.css
-    └── js/
-        ├── login.js
-        ├── employee.js
-        └── admin.js
+    ├── vendor/            # eingecheckte Bibliotheken (pdf.js)
+    └── js/                # je Seite ein Skript, dazu theme.js und theme-menu.js (Darstellung)
 ```
+
+Mehr zum Aufbau steht in `CLAUDE.md` (Abschnitt „Aufbau“).

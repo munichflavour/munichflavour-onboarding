@@ -129,12 +129,12 @@ function ensureColumn(table, column, ddl) {
 }
 ensureColumn('announcements', 'requires_confirmation', 'requires_confirmation INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_login_at', 'last_login_at TEXT');
-// Wird bei jeder Passwortänderung hochgezählt; Sitzungen mit älterem Stand gelten danach als abgemeldet.
 // Einmalige Reparatur: Namen, die vor dieser Version beim Hochladen verstümmelt wurden (siehe lib/dateiname.js).
 for (const d of db.prepare('SELECT id, original_name FROM documents').all()) {
   const fixed = repairName(d.original_name);
   if (fixed !== d.original_name) db.prepare('UPDATE documents SET original_name = ? WHERE id = ?').run(fixed, d.id);
 }
+// Wird bei jeder Passwortänderung hochgezählt; Sitzungen mit älterem Stand gelten danach als abgemeldet.
 ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0');
 // Darstellung pro Person: dark (Standard), light oder auto (wie das Gerät). Gilt für Portal und alle Programme.
 ensureColumn('users', 'theme', "theme TEXT NOT NULL DEFAULT 'dark'");
@@ -438,7 +438,7 @@ function denyProgramPage(req, res, program) {
 
 // ===== KARTENGENERATOR (Python, tools/cocktailkarte) =====
 // Der Kartengenerator läuft als eigener Dienst (eigener Railway-Service) und ist ausschließlich über /karten erreichbar,
-// und dort nur für angemeldete Admins. Das Portal reicht die Anfragen weiter (Reverse Proxy):
+// und dort nur für angemeldete Admins und freigegebene Mitarbeiter (mayUseProgram). Das Portal reicht die Anfragen weiter (Reverse Proxy):
 //   KARTEN_URL    Adresse des Dienstes, z. B. http://karten.railway.internal:8765 (privates Netz)
 //   KARTEN_TOKEN  gemeinsames Geheimnis; der Kartengenerator lehnt Anfragen ohne dieses Token ab
 // Lokal ohne eigenen Dienst: KARTEN_LOKAL=1 startet den Generator als Kindprozess (Python + PyMuPDF nötig).
@@ -528,7 +528,7 @@ require('./modules/catering').mount(app, db, {
   denyPage: (req, res) => denyProgramPage(req, res, 'catering'),
 });
 
-// ===== ANFRAGEN (modules/anfragen, nur Admins) =====
+// ===== ANFRAGEN (modules/anfragen, nur Admins, zusätzlich mit dem Buchhaltungs-Passwort) =====
 require('./modules/anfragen').mount(app, db, { requireAdmin });
 
 // ===== PUSH =====
@@ -595,8 +595,8 @@ app.post('/api/login', loginRateLimit, (req, res) => {
     req.session.userId = user.id;
     req.session.role = user.role;
     req.session.authVersion = user.auth_version;
-    // Vorherigen Besuchszeitpunkt in der Session merken (für den "seit deinem letzten
-    // Besuch"-Hinweis), bevor er auf jetzt überschrieben wird.
+    // Vorherigen Besuchszeitpunkt in der Session merken, bevor er auf jetzt überschrieben wird. /api/me liefert ihn
+    // als previousLoginAt aus; die Oberfläche wertet ihn derzeit nicht aus.
     req.session.previousLoginAt = user.last_login_at || null;
     // Gilt noch das Startpasswort aus seed.js, muss es sofort geändert werden (auch bei Admins).
     req.session.weakPassword = password === 'admin123';
@@ -1034,7 +1034,8 @@ app.delete('/api/admin/access-codes/:id', requireAdmin, (req, res) => {
 });
 
 app.get('/', (req, res) => res.redirect('/login.html'));
-// Rücksprung aus Kartengenerator und Catering-Kalkulator, je nach Rolle an die passende Stelle.
+// Rücksprung aus den Programmen (Knopf "Zum Portal"), je nach Rolle an die passende Stelle. Der Hash #programme
+// wertet admin.js nicht aus, Admins landen immer auf der Startseite (dort stehen die Programme).
 app.get('/zurueck', (req, res) => {
   if (!req.session.userId) return res.redirect('/login.html');
   res.redirect(req.session.role === 'admin' ? '/admin.html#programme' : '/employee.html');

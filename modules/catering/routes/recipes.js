@@ -1,7 +1,8 @@
 // Rezepturen. Eine Rezeptur besteht aus der Kopfzeile (catering_recipes: Zuordnung, Kategorie, Archiv)
 // und unveränderlichen Versionen (catering_recipe_versions + catering_recipe_items).
-// Jede inhaltliche Änderung legt eine NEUE Version an. Kalkulationen verweisen auf die Version, die sie
-// verwendet haben, und bleiben dadurch reproduzierbar.
+// Jede inhaltliche Änderung legt eine NEUE Version an. Gedacht war, dass Kalkulationen auf ihre Version verweisen;
+// diese Kalkulationen gibt es seit dem Kurswechsel nicht (docs/catering-kalkulator-bestandsaufnahme.md, Abschnitt 7).
+// Rezepturen sind aus der Navigation genommen und nur noch über #/rezepte erreichbar.
 const express = require('express');
 const V = require('../validate');
 const { ApiError } = V;
