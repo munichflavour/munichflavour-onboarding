@@ -191,9 +191,21 @@ function renderRecentDocs() {
 // Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
 // nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
 async function logout() {
+  await endPushOnThisDevice();
   await fetch('/api/logout', { method:'POST' }).catch(() => {});
   await clearOfflineDocs();
   window.location.href = '/login.html';
+}
+// Abmelden beendet auch die Mitteilungen auf diesem Gerät (Abo beim Server löschen und im Browser kündigen).
+async function endPushOnThisDevice() {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+    if (!sub) return;
+    await fetch('/api/push/subscribe', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    await sub.unsubscribe().catch(() => {});
+  } catch (e) { /* Abmelden darf daran nicht scheitern */ }
 }
 async function clearOfflineDocs() {
   if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});

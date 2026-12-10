@@ -149,3 +149,16 @@ test('Pflichtwechsel-Seite lädt theme.js im Kopf', async () => {
   assert.equal(page.status, 200);
   assert.match(page.text, /<script src="\/js\/theme\.js"><\/script>\s*<link rel="stylesheet" href="\/css\/style\.css">/);
 });
+
+test('Passwort zurücksetzen löscht die Push-Abos des Mitarbeiters, andere bleiben (S4)', async () => {
+  const id = P.addUser('push.eins', 'pusheinspw1', 'employee', 'Push Eins');
+  const other = P.addUser('push.zwei', 'pushzweipw1', 'employee', 'Push Zwei');
+  const add = P.db.prepare('INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)');
+  add.run(id, 'https://fcm.googleapis.com/fcm/send/eins-1', 'k', 'a');
+  add.run(id, 'https://fcm.googleapis.com/fcm/send/eins-2', 'k', 'a');
+  add.run(other, 'https://fcm.googleapis.com/fcm/send/zwei-1', 'k', 'a');
+  assert.equal((await admin.call('POST', `/api/admin/employees/${id}/reset`)).status, 200);
+  const count = uid => P.db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').get(uid).n;
+  assert.equal(count(id), 0);
+  assert.equal(count(other), 1);
+});

@@ -600,11 +600,13 @@ app.put('/api/admin/employees/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 // Passwort zurücksetzen: das bisherige gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link.
+// Push-Abos enden auch: ein verlorenes oder weitergegebenes Gerät soll keine Mitteilungen mehr zeigen.
 app.post('/api/admin/employees/:id/reset', requireAdmin, (req, res) => {
   const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
   db.prepare('UPDATE users SET password_hash = ?, password_set = 0, auth_version = auth_version + 1 WHERE id = ?')
     .run(unusablePasswordHash(), user.id);
+  db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(user.id);
   res.json({ invite: createInvite(user.id) });
 });
 
