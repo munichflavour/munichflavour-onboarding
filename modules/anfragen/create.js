@@ -96,7 +96,7 @@ async function runCreate(db, id, input, userId, rw) {
   input = input && typeof input === 'object' ? input : {};
   const fehler = validate(input);
   if (fehler) return fail(400, fehler);
-  const row = db.prepare('SELECT * FROM anfragen WHERE id = ?').get(id);
+  const row = db.prepare('SELECT * FROM anfragen WHERE id = ? AND geloescht_at IS NULL').get(id);
   if (!row) return fail(404, 'Anfrage nicht gefunden.');
 
   if (!token()) return fail(503, 'Rentman ist nicht eingerichtet.');

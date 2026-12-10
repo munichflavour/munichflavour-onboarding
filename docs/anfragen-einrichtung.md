@@ -48,6 +48,9 @@ Absender `formresponses@netlify.com`, Aktion „In Ordner verschieben“ nach **
 2. Im Portal als Admin `/anfragen/` öffnen (auch über die Kachel „Anfragen“ auf der Admin-Startseite). Die Anfrage steht
    in der Liste und alle Admins haben eine Push-Mitteilung bekommen.
 3. Die Anfrage öffnen, Kontakt prüfen und ein Projekt in Rentman anlegen.
+4. Danach die Test-Anfrage öffnen und unten „Testanfrage löschen“ wählen. Sie verschwindet aus „Neu“ und „Erledigt“ und
+   zählt nicht mehr zu „Diese Woche“. Ein schon angelegtes Projekt bleibt in Rentman und wird dort von Hand gelöscht.
+   (Die Zeile bleibt mit Löschvermerk in der Datenbank, damit eine erneute Zustellung vom Formular sie nicht wieder anlegt.)
 
 Kommt nichts an: Im Railway-Log nach Meldungen mit `[anfragen]` suchen. Fehler 401 bedeutet, die Geheimnisse in Netlify
 und Railway sind verschieden. Fehler 503 bedeutet, `ANFRAGEN_WEBHOOK_SECRET` fehlt.

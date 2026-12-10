@@ -260,3 +260,31 @@ test('Detail einer angelegten Anfrage nennt die Erledigen-Liste', async () => {
   const offen = insert();
   assert.equal((await admin.call('GET', `/api/anfragen/${offen}`)).json.todo, null);
 });
+
+test('Testanfrage löschen: aus Listen, Zähler und Woche raus; Detail 404; kommt vom Formular nicht wieder', async () => {
+  P.db.exec('DELETE FROM anfragen');
+  const echt = insert({ status: 'neu' });
+  const offen = insert({ status: 'neu' });
+  const erledigt = insert({ status: 'abgelehnt' });
+  const angelegt = insert({ status: 'angelegt' });
+  P.db.prepare("UPDATE anfragen SET netlify_id = 'nf-test-1' WHERE id = ?").run(offen);
+  let r = await admin.call('GET', '/api/anfragen');
+  assert.equal(r.json.woche, 4);
+  for (const id of [offen, erledigt, angelegt]) {
+    const del = await admin.call('POST', `/api/anfragen/${id}/loeschen`);
+    assert.equal(del.status, 200, String(id));
+  }
+  r = await admin.call('GET', '/api/anfragen');
+  assert.deepEqual(r.json.anfragen.map(x => x.id), [echt]);
+  assert.equal(r.json.woche, 1);
+  assert.deepEqual((await admin.call('GET', '/api/anfragen?status=erledigt')).json.anfragen, []);
+  assert.equal((await admin.call('GET', '/api/anfragen/count')).json.neu, 1);
+  assert.equal((await admin.call('GET', `/api/anfragen/${offen}`)).status, 404);
+  assert.equal((await admin.call('POST', `/api/anfragen/${offen}/loeschen`)).status, 404);
+  // Die Zeile bleibt mit Löschvermerk: eine erneute Zustellung vom Formular legt sie nicht wieder an.
+  const row = statusOf(offen);
+  assert.ok(row.geloescht_at);
+  assert.equal(row.geloescht_by, adminId);
+  assert.equal((await emp.call('POST', `/api/anfragen/${echt}/loeschen`)).status, 403);
+  assert.equal((await admin.call('POST', '/api/anfragen/99999/loeschen')).status, 404);
+});

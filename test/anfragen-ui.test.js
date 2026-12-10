@@ -568,3 +568,24 @@ test('Hell und Dunkel: Bildschirmfotos', async () => {
     }
   }
 });
+
+test('Testanfrage löschen: mit Rückfrage, danach zurück zur Liste und nicht mehr gezählt', async () => {
+  for (const width of WIDTHS) {
+    portal.db.exec('DELETE FROM anfragen');
+    const keep = insert({ felder: [f('Name', 'Echte Anfrage')] });
+    const id = insert({ status: 'abgelehnt' });
+    const { context, page, errors } = await openDetail(width, id);
+    await page.getByRole('button', { name: 'Testanfrage löschen' }).click();
+    // erst nachfragen, Abbrechen lässt alles, wie es ist
+    await page.getByRole('button', { name: 'Abbrechen' }).click();
+    assert.equal(rowOf(id).geloescht_at, null);
+    await page.getByRole('button', { name: 'Testanfrage löschen' }).click();
+    await page.getByRole('button', { name: 'Endgültig löschen' }).click();
+    await page.waitForSelector('#woche');
+    assert.equal(await page.locator('#woche').innerText(), 'Diese Woche: 1 Anfrage');
+    assert.ok(rowOf(id).geloescht_at);
+    assert.equal(rowOf(keep).geloescht_at, null);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});

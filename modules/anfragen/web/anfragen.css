@@ -127,3 +127,11 @@ fieldset.anf-warn > p { margin-bottom: 10px; }
 .anf-notiz { width: 100%; box-sizing: border-box; margin: 8px 0 10px; padding: 12px; font: inherit; font-size: 14px; line-height: 1.45;
   color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); resize: vertical; }
 @media (min-width: 1700px) { .anf-main { max-width: 1440px; } }
+
+/* Testanfrage löschen: unauffälliger Link unter dem Arbeitsbereich, Rückfrage als Karte */
+.anf-delete { margin-top: 14px; text-align: center; }
+.anf-delete .anf-linkbtn { min-height: var(--min-touch, 48px); padding: 0 8px; font-size: 14px; }
+.anf-delete-confirm { margin-top: 14px; }
+.anf-delete-confirm p { margin: 0 0 12px; }
+.anf-delete-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.anf-delete-actions .btn { flex: 1 1 10rem; }
