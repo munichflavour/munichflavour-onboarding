@@ -23,7 +23,9 @@ Voraussetzung: Windows 10/11 (Surface mit Intel/AMD oder ARM) und beim ersten St
 **Benutzen:** Verknuepfung **Kartengenerator** doppelklicken. Der Browser oeffnet sich; das minimierte schwarze Fenster in
 der Taskleiste gehoert zum Programm und muss offen bleiben (Fenster schliessen = Programm beenden). Bedienung wie
 unten beschrieben. "PDF speichern" oeffnet den Windows-Dialog zur Ordnerwahl, "PDF downloaden" speichert im
-Download-Ordner des Browsers.
+Download-Ordner des Browsers. Am Handy (auch in der installierten Portal-App) oeffnet "PDF downloaden" stattdessen
+das Teilen-Menue des Geraets ("In Dateien sichern" bzw. "Speichern", WhatsApp, Mail); dafuer wird das PDF schon mit
+der Vorschau geladen (Test `test/karten-download-ui.test.js`).
 
 **Mitarbeiter-Modus:** In der Datei `C:\Users\<Name>\Kartengenerator\.env` die Zeile `BEARBEITEN=aus` setzen (oder
 beim ersten Start mit N antworten). Dann gibt es keinen Knopf "Bearbeiten", und die Stammliste (Allergene!) kann
