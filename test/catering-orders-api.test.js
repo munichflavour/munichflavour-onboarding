@@ -582,3 +582,29 @@ test('Automatisch verteilen: Dessert und Zeilen ohne Speise behalten ihre Zahl v
     assert.deepEqual(ohne.lines.map(l => l.glasses), ['50', null, '33', '12']);
   } finally { t.close(); }
 });
+
+// Q11: Zwei Personen starten gleichzeitig die Kalkulation für dasselbe Projekt: die zweite bekommt einen Hinweis (409).
+test('Gleichzeitiges Anlegen derselben Kalkulation: 409 mit Verweis auf die offene Bestellung', async () => {
+  const rentman = require('../modules/catering/rentman');
+  const realFetch = rentman.fetchProjectCatering;
+  const saved = process.env.RENTMAN_API;
+  process.env.RENTMAN_API = 'test-token';
+  rentman.fetchProjectCatering = async id => {
+    await new Promise(r => setTimeout(r, 50));          // beide Anfragen warten gleichzeitig auf Rentman
+    return { project: { id: String(id), name: 'Testprojekt', number: '1', start: '2027-06-12' },
+      blocks: [{ name: 'Catering', quantity: 20, dishes: [{ rowId: '1', name: 'Testsalat' }] }] };
+  };
+  const t = await setup();
+  try {
+    const [a, b] = await Promise.all([t.admin('POST', '/api/catering/orders/from-rentman/4711'), t.admin('POST', '/api/catering/orders/from-rentman/4711')]);
+    const statuses = [a.status, b.status].sort();
+    assert.deepEqual(statuses, [200, 409]);
+    const ok = a.status === 200 ? a : b, conflict = a.status === 409 ? a : b;
+    assert.match(conflict.json.error, /bereits eine offene Bestellung/);
+    assert.equal(conflict.json.openOrderId, ok.json.id);
+  } finally {
+    rentman.fetchProjectCatering = realFetch;
+    if (saved === undefined) delete process.env.RENTMAN_API; else process.env.RENTMAN_API = saved;
+    t.close();
+  }
+});

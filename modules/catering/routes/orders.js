@@ -111,24 +111,31 @@ function createOrdersRouter(db, audit) {
     const catalog = activeDishes();
     const saveAlias = db.prepare('INSERT OR IGNORE INTO catering_dish_aliases (dish_id, alias) VALUES (?, ?)');
     let id;
-    db.transaction(() => {
-      id = db.prepare(`INSERT INTO catering_orders (rentman_project_id, number, name, event_date, guests, guests_source, glasses_per_person, brotzeit_per_person, auto_split, created_by, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'))`)
-        .run(rentmanProjectId, head.number, head.name, head.eventDate, head.guests, head.guestsSource, head.glassesPerPerson, head.brotzeitPerPerson, userId).lastInsertRowid;
-      const ins = db.prepare('INSERT INTO catering_order_lines (order_id, dish_id, rentman_row_id, rentman_name, block_name, sort) VALUES (?, ?, ?, ?, ?, ?)');
-      lines.forEach((l, i) => {
-        const rentmanName = V.str(l.rentmanName, 'Name der Speise', { max: 200 });
-        let dishId = null;
-        const known = rentmanName ? aliasDish.get(normName(rentmanName)) : null;
-        if (known) dishId = known.dish_id;
-        else if (rentmanName) {
-          const am = autoMatch(rentmanName, catalog);
-          if (am) { dishId = am.id; saveAlias.run(am.id, normName(rentmanName)); }
-        }
-        ins.run(id, dishId, V.str(l.rentmanRowId, 'Rentman-Zeile', { max: 40 }), rentmanName, V.str(l.blockName, 'Block', { max: 200 }), i);
-      });
-      applySplit(id);
-    })();
+    try {
+      db.transaction(() => {
+        id = db.prepare(`INSERT INTO catering_orders (rentman_project_id, number, name, event_date, guests, guests_source, glasses_per_person, brotzeit_per_person, auto_split, created_by, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'))`)
+          .run(rentmanProjectId, head.number, head.name, head.eventDate, head.guests, head.guestsSource, head.glassesPerPerson, head.brotzeitPerPerson, userId).lastInsertRowid;
+        const ins = db.prepare('INSERT INTO catering_order_lines (order_id, dish_id, rentman_row_id, rentman_name, block_name, sort) VALUES (?, ?, ?, ?, ?, ?)');
+        lines.forEach((l, i) => {
+          const rentmanName = V.str(l.rentmanName, 'Name der Speise', { max: 200 });
+          let dishId = null;
+          const known = rentmanName ? aliasDish.get(normName(rentmanName)) : null;
+          if (known) dishId = known.dish_id;
+          else if (rentmanName) {
+            const am = autoMatch(rentmanName, catalog);
+            if (am) { dishId = am.id; saveAlias.run(am.id, normName(rentmanName)); }
+          }
+          ins.run(id, dishId, V.str(l.rentmanRowId, 'Rentman-Zeile', { max: 40 }), rentmanName, V.str(l.blockName, 'Block', { max: 200 }), i);
+        });
+        applySplit(id);
+      })();
+    } catch (err) {
+      // Zwei Personen starten gleichzeitig dasselbe Projekt: die zweite trifft auf die offene Bestellung der ersten.
+      const open = rentmanProjectId && err.code === 'SQLITE_CONSTRAINT_UNIQUE' && /catering_orders\.rentman_project_id/.test(err.message) && openOrderOf(rentmanProjectId);
+      if (open) throw new ApiError(409, 'Für dieses Projekt gibt es bereits eine offene Bestellung. Jemand hat sie gerade angelegt.', { openOrderId: open.id });
+      throw err;
+    }
     return id;
   }
   const openOrderOf = projectId => db.prepare("SELECT id FROM catering_orders WHERE rentman_project_id = ? AND status = 'entwurf'").get(projectId);
