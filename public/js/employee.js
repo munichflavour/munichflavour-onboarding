@@ -27,6 +27,7 @@ const PROGRAM_TILES = {
 async function init() {
   applyIcons();
   const me = await apiFetch('/api/me');
+  if (signedOut) return;   // Weiterleitung zur Anmeldung läuft: nichts mehr laden (sonst legt der Speicher neu an)
   if (me && me.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (me) document.getElementById('headerSub').textContent = me.full_name;
   if (me && window.MFThemeMenu) MFThemeMenu.sync(me.theme);
@@ -560,11 +561,12 @@ async function clearOfflineDocs() {
   if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
 }
 
+let signedOut = false;
 async function apiFetch(url, opts) {
   try {
     const res = await fetch(url, opts);
     // Abgemeldet (Sitzung abgelaufen, Konto gelöscht): offline gespeicherte Dokumente wie beim Abmelden löschen
-    if (res.status === 401) { await clearOfflineDocs(); window.location.href = '/login.html'; return null; }
+    if (res.status === 401) { signedOut = true; await clearOfflineDocs(); window.location.href = '/login.html'; return null; }
     if (!opts) return await res.json();
     const ct = res.headers.get('content-type') || '';
     const data = ct.includes('application/json') ? await res.json() : {};
