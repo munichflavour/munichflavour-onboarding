@@ -13,3 +13,7 @@ tools/cocktailkarte/*.otf
 tools/cocktailkarte/*.ttf
 !tools/cocktailkarte/assets/**/*.ttf
 !tools/cocktailkarte/assets/*.ttf
+
+.DS_Store
+.claude/settings.local.json
+.superpowers/
