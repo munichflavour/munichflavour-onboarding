@@ -307,7 +307,9 @@ require('./modules/anfragen/incoming').mountIncoming(app, db, {
 });
 
 // Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen
-app.use('/buchhaltung', sessionMiddleware, checkSessionUser, require('./modules/buchhaltung/proxy')({ db }));
+const createBuchhaltungProxy = require('./modules/buchhaltung/proxy');
+const BUCHHALTUNG_SYSTEM_USER = createBuchhaltungProxy.SYSTEM_USER;
+app.use('/buchhaltung', sessionMiddleware, checkSessionUser, createBuchhaltungProxy({ db }));
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -633,6 +635,8 @@ app.post('/api/admin/employees', requireAdmin, (req, res) => {
   const full_name = String(req.body.full_name || '').trim();
   if (!username || !full_name) return res.status(400).json({ error: 'Name und Benutzername ausfüllen.' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Benutzername vergeben' });
+  // Unter diesem Namen fragt das Portal die Buchhaltung ab (modules/buchhaltung/auslagenPush.js), er bleibt reserviert.
+  if (username.toLowerCase() === BUCHHALTUNG_SYSTEM_USER) return res.status(409).json({ error: 'Benutzername vergeben' });
   const id = db.transaction(() => {
     const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set) VALUES (?, ?, ?, 'employee', 0)`)
       .run(username, unusablePasswordHash(), full_name);
