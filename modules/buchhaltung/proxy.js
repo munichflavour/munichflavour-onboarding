@@ -16,17 +16,6 @@ const EMPLOYEE_PREFIX = '/api/scanner/';
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const OHNE_SPERRE = new Set(['/api/auslagen/count']);   // GET, für die Admin-Startseite
 
-// Die Finanzen (/finanzen, dieselbe App) öffnen ohne Buchhaltungs-Passwort: ihre Seite, die App-Dateien (enthalten keine
-// Daten), Anmeldestatus, Einstellungen, die Finanz-API und vom Dashboard aus Beleg ansehen und Kategorie setzen.
-const FINANZEN_GET = new Set(['/finanzen', '/finanzen/', '/auth/me', '/api/settings', '/api/finanzen']);
-const FINANZEN_POST = new Set(['/api/finanzen/settings', '/api/finanzen/reason-category']);
-function finanzenAllowed(method, p) {
-  if (method === 'GET' || method === 'HEAD') {
-    return FINANZEN_GET.has(p) || /^\/[\w.-]+\.(js|css|json|svg|png|ico)$/.test(p) || /^\/api\/documents\/\d+\/file$/.test(p);
-  }
-  return method === 'POST' && (FINANZEN_POST.has(p) || /^\/api\/documents\/\d+\/(category|finance-exclude)$/.test(p));
-}
-
 const text = (res, status, msg) => res.status(status).type('text/plain; charset=utf-8').send(msg);
 
 // Pfad zuerst decodieren, dann Punkte und doppelte Schrägstriche auflösen. Geprüft und weitergeleitet wird
@@ -105,7 +94,7 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
     }
     // Passwortschutz (modules/buchhaltung/lock.js): Admins entsperren pro Sitzung, Scan und Zähler bleiben offen.
     if (user.role === 'admin' && !lock.unlocked(req) && !employeeAllowed(req.method, pfad.path)
-      && !(req.method === 'GET' && OHNE_SPERRE.has(pfad.path)) && !finanzenAllowed(req.method, pfad.path)) {
+      && !(req.method === 'GET' && OHNE_SPERRE.has(pfad.path))) {
       res.set('Cache-Control', 'no-store');
       // Passwortseite nur bei Seitenaufrufen; Skripte, Bilder und API bekommen 423 (sonst legt der Service Worker
       // der App die Sperrseite als app.js ab).

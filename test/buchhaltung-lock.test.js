@@ -1,5 +1,6 @@
 // Passwortschutz für die Buchhaltung (wie beim Catering-Kalkulator): Admins müssen die App pro Sitzung entsperren.
-// Mitarbeiter-Scan, Admin-Scan und der Auslagen-Zähler auf der Admin-Startseite bleiben ohne Passwort erreichbar.
+// Das Passwort gilt auch für die Finanzen. Mitarbeiter-Scan, Admin-Scan und der Auslagen-Zähler auf der Admin-Startseite
+// bleiben ohne Passwort erreichbar.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -48,32 +49,37 @@ test('ohne Passwort erreichbar: Scan (Admin und Mitarbeiter) und Auslagen-Zähle
   assert.deepEqual(seen, ['/scan', '/api/auslagen/count', '/scan']);
 });
 
-test('Finanzen ohne Passwort: Seite, App-Dateien, Finanz-API und Beleg-Ansicht; die Buchhaltung bleibt zu', async () => {
+test('Finanzen brauchen dasselbe Passwort: Seite zeigt die Passwortabfrage, Finanz-API und Aktionen 423', async () => {
   seen.length = 0;
   const html = { headers: { accept: 'text/html' } };
-  const offen = [
-    ['GET', '/buchhaltung/finanzen'], ['GET', '/buchhaltung/finanzen/'], ['GET', '/buchhaltung/app.js'], ['GET', '/buchhaltung/finance-view.js'],
-    ['GET', '/buchhaltung/icon-192.png'], ['GET', '/buchhaltung/auth/me'], ['GET', '/buchhaltung/api/settings'], ['GET', '/buchhaltung/api/finanzen'],
-    ['POST', '/buchhaltung/api/finanzen/settings'], ['POST', '/buchhaltung/api/finanzen/reason-category'],
-    ['GET', '/buchhaltung/api/documents/12/file'], ['POST', '/buchhaltung/api/documents/12/category'],
-    ['POST', '/buchhaltung/api/documents/12/finance-exclude'],
-  ];
-  for (const [m, p] of offen) {
-    const r = await admin.call(m, p, m === 'POST' ? {} : undefined, html);
-    assert.equal(r.status, 200, `${m} ${p}`);
+  for (const p of ['/buchhaltung/finanzen', '/buchhaltung/finanzen/']) {
+    const r = await admin.call('GET', p, undefined, html);
+    assert.equal(r.status, 200, p);
+    assert.match(r.text, /Passwort erforderlich/);
+    assert.match(r.text, /Buchhaltung und Finanzen/);
   }
-  assert.equal(seen.length, offen.length);
   const zu = [
-    ['GET', '/buchhaltung/'], ['GET', '/buchhaltung/index.html'], ['GET', '/buchhaltung/api/documents'], ['GET', '/buchhaltung/api/months'],
-    ['GET', '/buchhaltung/api/backup'], ['POST', '/buchhaltung/api/settings'], ['GET', '/buchhaltung/api/documents/12'],
-    ['POST', '/buchhaltung/api/documents/12/approve'], ['GET', '/buchhaltung/api/finanzen/../documents'],
+    ['GET', '/buchhaltung/api/finanzen'], ['GET', '/buchhaltung/api/settings'], ['POST', '/buchhaltung/api/finanzen/settings'],
+    ['POST', '/buchhaltung/api/finanzen/reason-category'], ['GET', '/buchhaltung/api/documents/12/file'],
+    ['POST', '/buchhaltung/api/documents/12/category'], ['POST', '/buchhaltung/api/documents/12/finance-exclude'],
+    ['POST', '/buchhaltung/api/documents/12/vat'], ['GET', '/buchhaltung/'], ['GET', '/buchhaltung/api/documents'],
   ];
-  seen.length = 0;
   for (const [m, p] of zu) {
-    const r = await admin.call(m, p, m === 'POST' ? {} : undefined, html);
-    assert.ok(r.status === 423 || /Passwort erforderlich/.test(r.text), `${m} ${p} -> ${r.status}`);
+    const r = await admin.call(m, p, m === 'POST' ? {} : undefined);
+    assert.equal(r.status, 423, `${m} ${p}`);
   }
   assert.deepEqual(seen, []);
+});
+
+test('ein Entsperren gilt für Buchhaltung und Finanzen', async () => {
+  const c = P.client();
+  await c.login('chef', 'geheim-passwort-1');
+  assert.equal((await c.call('POST', '/api/buchhaltung/unlock', { password: 'richtiges-test-passwort' })).status, 200);
+  seen.length = 0;
+  assert.equal((await c.call('GET', '/buchhaltung/api/finanzen')).status, 200);
+  assert.equal((await c.call('POST', '/buchhaltung/api/documents/12/vat', {})).status, 200);
+  assert.equal((await c.call('GET', '/buchhaltung/api/documents')).status, 200);
+  assert.deepEqual(seen, ['/api/finanzen', '/api/documents/12/vat', '/api/documents']);
 });
 
 test('Entsperren: falsches Passwort 401, Mitarbeiter 403, richtiges öffnet die App für die Sitzung', async () => {
