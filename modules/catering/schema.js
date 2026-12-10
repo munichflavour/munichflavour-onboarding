@@ -1,6 +1,15 @@
 // Tabellen des Catering-Kalkulators. Alle Namen beginnen mit catering_ bzw. rentman_,
 // bestehende Tabellen werden nicht angefasst. Mengen und Geldbeträge stehen als TEXT (Decimal-Strings).
 // Änderungen am Schema kommen als neuer Eintrag in MIGRATIONS (nie bestehende Einträge ändern).
+//
+// Nicht mehr benutzt, Daten bleiben erhalten (Zutaten und Rezepturen sind seit 10.12.2026 gestrichen, V8;
+// die übrigen gehörten zu nie gebauten Teilen). Kein Code liest oder schreibt sie, gelöscht werden sie nicht:
+//   catering_categories, catering_goods_groups (nur beim Anlegen in Migration 1 und 2 befüllt),
+//   catering_ingredients, catering_recipes, catering_recipe_versions, catering_recipe_items,
+//   catering_item_mappings, catering_projects, catering_project_items, catering_calculations,
+//   catering_shopping_lists, catering_shopping_items, catering_supplier_packages.
+// Benutzt werden: catering_suppliers, catering_dishes und die Tabellen dazu, catering_orders und die Tabellen dazu,
+// catering_audit_log, catering_meta und rentman_cache.
 const MIGRATIONS = [
   // 1: Grundstruktur
   `
