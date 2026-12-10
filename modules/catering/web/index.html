@@ -32,8 +32,6 @@
   <script src="/catering/view-dishes.js"></script>
   <script src="/catering/view-suppliers.js"></script>
   <script src="/catering/view-projects.js"></script>
-  <script src="/catering/view-ingredients.js"></script>
-  <script src="/catering/view-recipes.js"></script>
   <script>
     document.getElementById('lockBtn').onclick = async () => { await fetch('/api/catering/lock', { method: 'POST' }); location.href = '/zurueck'; };
     CAT.start();

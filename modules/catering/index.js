@@ -10,7 +10,6 @@ const { MODES } = require('./calc');
 const { createAudit } = require('./audit');
 const { ApiError } = require('./validate');
 const { createMasterdataRouter } = require('./routes/masterdata');
-const { createRecipesRouter } = require('./routes/recipes');
 const { createDishesRouter } = require('./routes/dishes');
 const { createOrdersRouter } = require('./routes/orders');
 const lock = require('./lock');
@@ -131,7 +130,6 @@ function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
   });
 
   api.use(createMasterdataRouter(db, audit));
-  api.use(createRecipesRouter(db, audit));
   api.use(createDishesRouter(db, audit));
   api.use(createOrdersRouter(db, audit));
 

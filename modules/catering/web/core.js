@@ -1,4 +1,4 @@
-// Gemeinsamer Kern: API-Aufrufe, Dialoge, Hinweise, Navigation per URL-Hash (#/rezepte, #/rezept/12).
+// Gemeinsamer Kern: API-Aufrufe, Dialoge, Hinweise, Navigation per URL-Hash (#/speisen, #/bestellung/12).
 const CAT = (() => {
   const views = {};
   let meta = null;
