@@ -149,3 +149,59 @@ Lieferant? Laut Projektregel gehören keine echten Namen in Tests.
 6. **Phase 5:** V1 bis V7.
 7. **Entscheidung nötig:** Q10 „Automatisch verteilen“ (sollen Hand-Werte stehen bleiben?), V8 Catering-Rezepturen
    streichen, Lieferantenname in den Tests (echt?).
+
+## Umsetzung und Abschluss
+
+Freigegeben vom Inhaber: alles „wie vorgeschlagen“, mit den Empfehlungen zu Q10 (Hand-Werte bleiben), V8
+(Rezepturen streichen) und dem Lieferantennamen (Testname). Umgesetzt in sechs Gruppen, je mit Tests, dann eine
+unabhängige Prüfung des ganzen Branches und ihre Behebungen. 57 Commits auf `review/portal-pruefung`.
+
+### Prüfung mit echter Ausgabe
+
+- `npm test`: 378 Tests, 377 bestanden, 0 fehlgeschlagen, 1 übersprungen. Übersprungen wird der neue Starttest des
+  Kartengenerators (T8), weil hier die PDF-Bibliothek PyMuPDF fehlt; mit `pip install -r tools/cocktailkarte/requirements.txt`
+  läuft er. Vorher: 307 Tests. 28 Tests sind mit dem gestrichenen Catering-Code entfallen.
+- Start mit leerer Datenbank: Anmeldeseite 200, `/api/me` ohne Anmeldung 401, Admin-API 403, neue Skripte erreichbar,
+  Warnung zu `CATERING_PASSWORT` im Log.
+- Oberflächen: nach dem Aufräumen (V1, V4) 32 Ansichten vorher und nachher pixelgleich; Catering nach V8 im Browser
+  ohne Konsolenfehler.
+- Lint und Typprüfung gibt es im Projekt nicht.
+- Branch-Review: kein kritischer Fund, zwei wichtige (Anmeldesperre je Name: Aussperren des Admins, überlange Namen),
+  beide behoben, dazu vier kleinere (M1, M2, M4, M6).
+
+### Behoben
+
+| Nr. | Was | Abweichung vom Vorschlag |
+|---|---|---|
+| S1 | Startpasswort muss sofort geändert werden, auch vom Admin, auch in einer schon laufenden Sitzung; nicht mehr in der README | |
+| S2 | Rentman-Diagnose nur für Admins | |
+| S3, Q7 | Dokumente online immer frisch, offline weiter lesbar; abgelaufene Anmeldung leert den Speicher | |
+| S4 | Abmelden und Zurücksetzen beenden Push-Abos des Geräts bzw. der Person | |
+| S5 | Push nur an bekannte Dienste, höchstens 5 Geräte je Person, Versand parallel mit Zeitlimit | |
+| S6 | Railway setzt `trust proxy` automatisch; zusätzlich Sperre je Benutzername; gleiche Antwortzeit | Sperre je Name 100 statt 20 je Stunde (Branch-Review: sonst ließe sich der Admin aussperren) |
+| S7 | Kurze Fehlermeldungen statt Stacktrace; Höchstlänge für Name und Passwort | |
+| S8 | `/internal` in jeder Schreibweise gesperrt; Name `portal-system` gesperrt | Keine Prüfung beim Umbenennen, weil sich Benutzernamen nicht ändern lassen |
+| S9 | Warnung beim Start, wenn `CATERING_PASSWORT` fehlt | **Eingebautes Passwort bleibt**, sonst wären live womöglich alle ausgesperrt. Erst entfernen, wenn die Variable gesetzt ist |
+| S10 | Uploads an den Kartengenerator höchstens 10 MB, auch im Python-Dienst | |
+| Q1 bis Q6, Q8 bis Q17 | Mitteilungen gekürzt und Fehler im Log, Auslagen-Mitteilung mit erneutem Versuch, ehrliche Admin-Startseite, Glocke, Stammliste, Datum und Gästezahl in Anfragen, Überstunden-Eingaben, „Automatisch verteilen“ lässt Hand-Werte stehen, verständliche Catering-Meldungen, Logzeilen, Fehlermeldungen beim Löschen, Einladungen beim Löschen, Farben und Emojis | Q3 zeigt zusätzlich einen Hinweis, wenn Ankündigungen, Mitarbeiter oder Anfragen nicht geladen wurden |
+| T1 bis T8 | Tests für Login-Sperre, CSRF, Rechte aller Admin-Routen (automatisch), Überstunden, Karten-Proxy, Pflichtwechsel in Programmen, Ankündigungen, Kartengenerator-Start | Ein Test fand einen echten Fehler: Verlauf von Überstunden und Ankündigungen in falscher Reihenfolge bei gleicher Sekunde, behoben |
+| K1 bis K10 | Kommentare, README, Anleitungen, CLAUDE.md berichtigt | `#programme` nur im Kommentar berichtigt, nicht entfernt |
+| V1 bis V7 | Gemeinsame Skripte `icons.js` und `shared.js`, eine Push-Funktion, ungenutzte Routen und 49 CSS-Klassen entfernt, `content-disposition` in `package.json`, Systemdateien aus Git | Kein gemeinsamer Rentman-Zugang und keine gemeinsame Sperrseite (wäre nicht ohne Verhaltensänderung gegangen) |
+| V8 | Catering-Zutaten und -Rezepturen gestrichen; Tabellen und Daten bleiben | |
+| Testdaten | Eigener Lieferant im Test heißt „Testlieferant“ | Der Beispielkatalog bleibt (Inhalt des Inhabers) |
+
+### Offen und warum
+
+- **S9 Catering-Passwort:** Erst entfernen, wenn `CATERING_PASSWORT` in Railway gesetzt ist.
+- **Kleinere Funde der Branch-Review, zurückgestellt:** Auslagen-Mitteilung bei Teilerfolg mehrerer Auslagen in einem
+  Lauf (selten), große Stammlisten-Entwürfe über 64 KB melden „nicht erreichbar“ (vorher still), Browser mit anderen
+  Push-Diensten (z. B. Huawei) bekommen keine eigene Meldung, alte `/download`-Einträge bleiben bis zum Abmelden im
+  Gerätespeicher, T8 läuft nur mit installierten Python-Paketen.
+- **Railway:** Ob die echte Besucheradresse über `X-Forwarded-For` ankommt (z. B. falls zusätzlich Cloudflare davor
+  steht), ist aus dem Repository nicht sichtbar.
+
+### Empfehlungen
+
+1. In Railway: Startpasswort ändern (falls noch aktiv), `CATERING_PASSWORT`, `COOKIE_SECURE=true`, `NODE_ENV=production` setzen.
+2. Nach dem Veröffentlichen einmal mit dem Handy prüfen: Anmelden, Glocke einschalten, Dokument öffnen, Abmelden.
+3. Danach das eingebaute Catering-Passwort entfernen (S9).
