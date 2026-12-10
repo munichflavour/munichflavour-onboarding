@@ -26,7 +26,7 @@
       <form class="card lock-card" id="form" autocomplete="off">
         <div class="lock-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
         <h2>Passwort erforderlich</h2>
-        <p>Buchhaltung und Finanzen sind zusätzlich mit einem Passwort geschützt. Einmal eingegeben gilt es für beide, bis du dich abmeldest.</p>
+        <p>Buchhaltung, Finanzen und Anfragen sind zusätzlich mit einem Passwort geschützt. Einmal eingegeben gilt es für alle drei, bis du dich abmeldest.</p>
         <div class="alert alert-error hidden" id="err" role="alert"></div>
         <div class="form-group">
           <label for="pw">Passwort</label>
@@ -38,7 +38,8 @@
   </main>
   <script src="/js/theme-menu.js"></script>
   <script>
-    if (location.pathname.startsWith('/buchhaltung/finanzen')) { document.getElementById('lock-title').textContent = 'Finanzen'; document.title = 'Finanzen'; }
+    var bereich = location.pathname.startsWith('/buchhaltung/finanzen') ? 'Finanzen' : location.pathname.startsWith('/anfragen') ? 'Anfragen' : null;
+    if (bereich) { document.getElementById('lock-title').textContent = bereich; document.title = bereich; }
     const $ = id => document.getElementById(id);
     $('form').addEventListener('submit', async e => {
       e.preventDefault();

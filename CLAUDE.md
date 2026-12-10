@@ -20,7 +20,7 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 |---|---|---|---|
 | Portal (Login, Mitarbeiter, Admin, Dokumentansicht) | `server.js`, `public/`, `lib/` | Railway-Dienst „Portal“ | `/` |
 | Catering-Kalkulator | `modules/catering/` | im Portal-Dienst | `/catering/`, `/api/catering/*` |
-| Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst | `/anfragen/`, `/api/anfragen/*` |
+| Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst, gesperrt mit dem Buchhaltungs-Passwort | `/anfragen/`, `/api/anfragen/*` |
 | Kartengenerator (Python) | `tools/cocktailkarte/` | eigener Railway-Dienst, nur intern erreichbar | `/karten/` (Proxy in `server.js`) |
 | Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`, Passwortabfrage `lock.js` mit `BUCHHALTUNG_PASSWORT`) |
 

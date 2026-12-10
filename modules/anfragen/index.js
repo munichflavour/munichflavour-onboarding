@@ -5,6 +5,7 @@ const { migrate } = require('./schema');
 const parse = require('./parse');
 const rentman = require('./rentmanWrite');
 const { runCreate, isRunning, todoStored } = require('./create');
+const lock = require('../buchhaltung/lock');
 
 const TZ = 'Europe/Berlin';
 const MAX_FELDER = 60;
@@ -49,14 +50,26 @@ function rentmanFail(res, err) {
 function mount(app, db, { requireAdmin }) {
   migrate(db);
   // Seite nur für Admins; alle anderen (auch nicht angemeldet) landen beim Login.
+  // Passwortschutz wie Buchhaltung und Finanzen (BUCHHALTUNG_PASSWORT, ein Entsperren gilt für alle): die Seite zeigt die
+  // Passwortabfrage, Skripte und Stile (ohne Daten) bleiben ladbar.
   const pageGate = (req, res, next) => {
     if (!req.session || !req.session.userId || req.session.role !== 'admin') return res.redirect('/login.html');
+    if (!lock.unlocked(req) && !/\.(js|css|svg|png|ico)$/.test(req.path)) {
+      res.set('Cache-Control', 'no-store');
+      return res.sendFile(lock.LOCK_PAGE);
+    }
     next();
   };
   app.use('/anfragen', pageGate, express.static(path.join(__dirname, 'web')));
 
   const router = express.Router();
   router.use(requireAdmin);
+  // Gesperrt: nur der Zähler der Admin-Startseite antwortet (der Eingang vom Formular hat eine eigene Route).
+  router.use((req, res, next) => {
+    if (lock.unlocked(req) || (req.method === 'GET' && req.path === '/count')) return next();
+    res.set('Cache-Control', 'no-store');
+    res.status(423).json({ error: 'Die Anfragen sind gesperrt. Bitte das Passwort eingeben.', locked: true });
+  });
 
   const byId = db.prepare('SELECT * FROM anfragen WHERE id = ? AND geloescht_at IS NULL');
   const summary = (row) => {

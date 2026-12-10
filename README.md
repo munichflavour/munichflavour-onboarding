@@ -109,7 +109,8 @@ Ohne `BUCHHALTUNG_URL` oder `BUCHHALTUNG_TOKEN` zeigt `/buchhaltung/` nur den Hi
 gesetzt, sehen Admins beim Oeffnen der Buchhaltung (auch Finanzen) zuerst eine Passwortabfrage. Das Entsperren gilt fuer die
 Sitzung (nach dem Abmelden wieder gesperrt), nach 5 Fehlversuchen gibt es 15 Minuten Pause. Ohne Passwort erreichbar bleiben
 die Scan-Seite (Admins und Mitarbeiter) und der Auslagen-Zaehler der Admin-Startseite. Die Finanzen (`/buchhaltung/finanzen`)
-brauchen dasselbe Passwort; einmal entsperrt gilt es fuer Buchhaltung und Finanzen. Ohne die Variable gibt es keine Abfrage;
+und die Anfragen (`/anfragen/`, Pruefung in `modules/anfragen/index.js`; offen bleibt nur der Zaehler der Admin-Startseite
+und der Eingang vom Website-Formular) brauchen dasselbe Passwort; einmal entsperrt gilt es fuer alle drei. Ohne die Variable gibt es keine Abfrage;
 ein eingebautes Passwort gibt es nicht. Code: `modules/buchhaltung/lock.js`, Pruefung im Proxy.
 
 ## Catering-Kalkulator im Portal (Admins und freigegebene Mitarbeiter)
