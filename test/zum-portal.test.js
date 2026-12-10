@@ -24,3 +24,16 @@ test('Links nach /zurueck heißen "Zum Portal"', () => {
     }
   }
 });
+
+// Kopfzeile in allen Programmen: Schalter "Darstellung" und "Zum Portal" als gleicher Knopf ganz rechts.
+test('Programme laden den Schalter "Darstellung" und haben den einheitlichen Knopf "Zum Portal"', () => {
+  for (const datei of [...SEITEN, 'public/view.html']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', datei), 'utf8');
+    assert.match(html, /\/js\/theme-menu\.js/, `${datei}: kein Schalter Darstellung`);
+  }
+  for (const datei of SEITEN) {
+    const html = fs.readFileSync(path.join(__dirname, '..', datei), 'utf8');
+    const kopf = html.match(/<header[^>]*>([\s\S]*?)<\/header>/)[1].trim();
+    assert.match(kopf, /<a href="\/zurueck" class="[^"]*\bportal-back\b[^"]*"[\s\S]*<\/a>$/, `${datei}: Zum Portal nicht zuletzt in der Kopfzeile`);
+  }
+});

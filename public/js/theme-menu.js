@@ -1,7 +1,50 @@
-// Schalter "Darstellung" in der Kopfzeile (Admin und Mitarbeiter).
-// Speichert die Wahl im Konto (PUT /api/me/theme) und im Cookie (theme.js),
-// damit alle Programme im Portal sie übernehmen.
+// Schalter "Darstellung" in der Kopfzeile aller Seiten und Programme (Portal, Anfragen, Catering,
+// Kartengenerator, Buchhaltung). Speichert die Wahl im Konto (PUT /api/me/theme) und im Cookie
+// (theme.js), damit alle Programme sie übernehmen. Steht immer links neben Push, "Zum Portal" oder
+// Abmelden. Das Aussehen bringt der Schalter selbst mit (Farben über die Variablen der Seite).
 (function () {
+  var CSS = [
+    '.theme-menu { position: relative; flex-shrink: 0; }',
+    '.theme-panel.hidden { display: none; }',
+    '.theme-menu-btn {',
+    '  display: flex; align-items: center; justify-content: center;',
+    '  width: var(--min-touch, 48px); height: var(--min-touch, 48px); padding: 0;',
+    '  background: transparent; border: 1px solid var(--header-btn-line, var(--border-strong)); border-radius: var(--radius, 14px);',
+    '  color: var(--text); cursor: pointer;',
+    '}',
+    '.theme-menu-btn:hover, .theme-menu-btn[aria-expanded="true"] { background: var(--hover); }',
+    '.theme-panel {',
+    '  position: absolute; right: 0; top: calc(100% + 8px); z-index: 210;',
+    '  width: min(280px, calc(100vw - 24px));',
+    '  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius, 14px);',
+    '  box-shadow: 0 12px 32px rgba(0,0,0,0.25); padding: 14px;',
+    '}',
+    '@media (max-width: 600px) {',
+    '  .theme-menu { position: static; }',
+    '  .theme-panel { right: 12px; top: calc(100% + 6px); }',
+    '}',
+    '.theme-panel-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; }',
+    '.theme-options { display: flex; flex-direction: column; gap: 6px; }',
+    '.theme-option {',
+    '  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;',
+    '  width: 100%; min-height: var(--min-touch, 48px); padding: 8px 12px 8px 40px; position: relative;',
+    '  background: var(--surface-2); border: 1.5px solid transparent; border-radius: var(--radius-sm, 10px);',
+    '  color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer;',
+    '}',
+    '.theme-option::before {',
+    '  content: ""; position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px;',
+    '  border-radius: 50%; border: 2px solid var(--text-tertiary); box-sizing: border-box;',
+    '}',
+    '.theme-option[aria-checked="true"] { border-color: var(--text); }',
+    '.theme-option[aria-checked="true"]::before { border: 6px solid var(--text); }',
+    '.theme-option-sub { font-size: 12px; color: var(--text-secondary); }',
+    '.theme-option:focus-visible, .theme-menu-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }',
+    '.theme-panel-note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }',
+    '.theme-panel-account { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }',
+    '.theme-panel-account .theme-option { width: 100%; padding-left: 12px; justify-content: center; }',
+    '.theme-panel-account .theme-option::before, .theme-panel-account .theme-option::after { display: none; }',
+  ].join('\n');
+
   var OPTIONS = [
     { value: 'dark', label: 'Dunkel' },
     { value: 'light', label: 'Hell' },
@@ -11,9 +54,19 @@
 
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
 
+  function addStyle() {
+    if (document.getElementById('mf-theme-menu-css')) return;
+    var st = document.createElement('style');
+    st.id = 'mf-theme-menu-css';
+    st.textContent = CSS;
+    // Vorn im <head>, damit eine Seite einzelne Regeln mit eigenem CSS überschreiben kann.
+    document.head.insertBefore(st, document.head.firstChild);
+  }
+
   function build() {
     var header = document.querySelector('header');
-    if (!header || !window.MFTheme) return null;
+    if (!header || !window.MFTheme || header.querySelector('.theme-menu')) return null;
+    addStyle();
     var wrap = el(
       '<div class="theme-menu">' +
         '<button type="button" class="theme-menu-btn" id="themeMenuBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="themePanel" aria-label="Darstellung" title="Darstellung">' + ICON + '</button>' +
@@ -36,8 +89,9 @@
     });
     var pwBtn = wrap.querySelector('#themePasswordBtn');
     if (pwBtn) pwBtn.addEventListener('click', function () { toggle(false); window.openPasswordModal(); });
-    var anchor = header.querySelector('.push-menu') || header.querySelector('.logout-btn');
-    header.insertBefore(wrap, anchor);
+    var anchor = header.querySelector('.portal-back') || header.querySelector('.push-menu') || header.querySelector('.logout-btn');
+    if (anchor) anchor.parentNode.insertBefore(wrap, anchor);
+    else header.appendChild(wrap);
     wrap.querySelector('.theme-menu-btn').addEventListener('click', function () { toggle(); });
     document.addEventListener('click', function (e) { if (!e.target.closest('.theme-menu')) toggle(false); });
     document.addEventListener('keydown', function (e) {
