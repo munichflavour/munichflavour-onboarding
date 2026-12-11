@@ -53,7 +53,7 @@ test('Admin: Ordner, Dokument und Code löschen scheitert, es kommt eine Meldung
 test('Admin: Mitarbeiterliste lädt nicht, Fehlerzeile statt Ladekreis', async () => {
   const { context, page } = await open('chef', '/admin.html', '#programList > *', {
     '**/api/admin/employees': route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }) });
-  await page.click('#tab-employees');
+  await page.click('#nav-employees');
   await page.locator('#employeeList', { hasText: 'konnten nicht geladen werden' }).waitFor({ timeout: 3000 });
   assert.equal(await page.locator('#empLoading').isVisible(), false);
   await context.close();

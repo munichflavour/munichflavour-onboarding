@@ -3,7 +3,7 @@
 // geöffnete Dokumente (view). Online kommt immer der aktuelle Stand vom Server; nur ohne Netz
 // bleiben zuvor gesehene Inhalte lesbar. Gelöschte oder nicht mehr erlaubte Dokumente fliegen aus dem Cache.
 
-const STATIC_CACHE = 'mf-portal-static-v45';
+const STATIC_CACHE = 'mf-portal-static-v56';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
@@ -26,7 +26,11 @@ const APP_SHELL = [
   '/js/theme.js',
   '/js/theme-menu.js',
   '/assets/logo.jpg',
-  '/assets/logo-white.png'
+  '/assets/logo-white.png',
+  '/fonts/Archivo-400-900-normal.woff2',
+  '/fonts/SpaceMono-400-normal.woff2',
+  '/fonts/SpaceMono-700-normal.woff2',
+  '/fonts/InstrumentSerif-400-italic.woff2'
 ];
 
 self.addEventListener('install', event => {

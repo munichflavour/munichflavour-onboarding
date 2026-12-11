@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Admin – Munich Flavour</title>
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0d0d0d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="manifest" href="/manifest.json">
@@ -12,45 +12,50 @@
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    .folder-node { margin-bottom: 8px; }
-    /* Zwei feste Zeilen (Name / Aktionen), damit jede Ordnerzeile gleich aussieht,
-       egal wie lang der Name ist. */
-    .folder-header { display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;transition:background 0.15s; }
-    .folder-header:hover { background:var(--surface-2); }
-    .folder-top { display:flex;align-items:center;gap:10px; }
+    /* Ablage als Liste mit Linien: Ordnerzeile mit Name und Aktionen, Unterordner eingerückt mit Linie links */
+    .folder-node { margin: 0; }
+    .folder-header { display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-4) var(--sp-2);background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;cursor:pointer; }
+    .folder-header:hover { background:var(--hover); }
+    .folder-top { display:flex;align-items:center;gap:var(--sp-3); }
     .folder-icon {
-      width:38px;height:38px;border-radius:50%;
-      background:var(--surface-2);border:1px solid var(--border);
+      width:40px;height:40px;border-radius:50%;
+      background:transparent;border:1.5px solid var(--border-strong);
       display:flex;align-items:center;justify-content:center;
       color:var(--text-secondary);flex-shrink:0;
     }
-    .folder-name { flex:1;font-weight:600;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-    .folder-chevron { display:flex;color:var(--text-tertiary);flex-shrink:0;transition:transform 0.15s; }
-    .folder-actions { display:flex;gap:6px;justify-content:flex-end; }
+    .folder-name { flex:1;font-weight:700;font-size:var(--fs-base);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+    .folder-chevron { display:flex;color:var(--text-tertiary);flex-shrink:0; }
+    .folder-actions { display:flex;gap:var(--sp-2);justify-content:flex-end; }
     .folder-actions .btn { padding:8px 10px; }
-    .folder-children { margin-left:24px;margin-top:8px; }
-
-    /* Dokumentzeile: fixes Grundgerüst (Icon | Text | Löschen), damit nichts je nach
-       Dateiname/Beschreibung unterschiedlich umbricht. Text wird per Ellipsis gekürzt. */
-    .doc-row { display:flex;align-items:stretch;gap:8px;margin-bottom:8px; }
-    .doc-item {
-      flex:1;min-width:0;display:flex;align-items:center;gap:12px;
-      padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
-      text-decoration:none;color:inherit;cursor:pointer;transition:background 0.15s;
+    .folder-actions .btn-primary { background:transparent;color:var(--text);border-color:var(--border-strong); }
+    .folder-children { margin-left:20px;padding-left:var(--sp-4);border-left:1px solid var(--border-strong); }
+    @media (min-width: 700px) {
+      .folder-header { flex-direction:row;align-items:center; }
+      .folder-top { flex:1;min-width:0; }
     }
-    .doc-item:active, .doc-item:hover { background:var(--surface-2); }
+
+    /* Dokumentzeile: Icon | Text | Aktionen */
+    .doc-row { display:flex;align-items:center;gap:var(--sp-2);margin:0;border-bottom:1px solid var(--border); }
+    .doc-item {
+      flex:1;min-width:0;display:flex;align-items:center;gap:var(--sp-3);
+      padding:var(--sp-4) var(--sp-2);background:transparent;border:0;border-radius:0;
+      text-decoration:none;color:inherit;cursor:pointer;
+    }
+    .doc-item:active, .doc-item:hover { background:var(--hover); }
     .doc-icon {
-      width:38px;height:38px;border-radius:50%;
-      background:var(--surface-2);border:1px solid var(--border);
+      width:40px;height:40px;border-radius:50%;
+      background:transparent;border:1.5px solid var(--border-strong);
       display:flex;align-items:center;justify-content:center;
       color:var(--text-secondary);flex-shrink:0;
     }
     .doc-info { flex:1;min-width:0;display:flex;flex-direction:column; }
-    .doc-name { font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-    .doc-desc { font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-    .doc-date { font-size:11px;color:var(--text-tertiary);margin-top:1px; }
+    .doc-title-row { display:flex;align-items:center;gap:var(--sp-2);min-width:0; }
+    .doc-title-row .badge-new { margin-left:0;flex-shrink:0; }
+    .doc-name { min-width:0;font-size:var(--fs-base);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+    .doc-desc { font-size:var(--fs-sm);color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+    .doc-date { font-family:var(--f-mono);font-size:var(--fs-xs);color:var(--text-tertiary);margin-top:2px; }
     .doc-delete { flex-shrink:0;align-self:center; }
-    .upload-zone { border:2px dashed var(--border);border-radius:var(--radius-sm);padding:24px;text-align:center;cursor:pointer;transition:border-color 0.2s;margin-top:12px; }
+    .upload-zone { border:2px dashed var(--border-strong);border-radius:var(--radius);padding:24px;text-align:center;cursor:pointer;transition:border-color 0.2s;margin-top:12px; }
     .upload-zone:hover,.upload-zone.dragover { border-color:var(--text); }
     .upload-zone p { color:var(--text-secondary);font-size:14px;margin-top:8px; }
 
@@ -58,10 +63,10 @@
       display: flex;
       align-items: center;
       background: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius);
       padding: 0 14px;
-      margin-bottom: 16px;
+      margin-bottom: var(--sp-5);
     }
     .search-bar input {
       border: none;
@@ -75,90 +80,71 @@
     .search-icon { font-size: 18px; color: var(--text-tertiary); flex-shrink: 0; }
     .search-clear { font-size: 18px; color: var(--text-tertiary); cursor: pointer; flex-shrink: 0; padding: 4px; }
 
-    /* Schwebende Pill-Navigation unten (statt fester Reiter-Leiste oben): mit dem Daumen
-       leichter erreichbar, Farbe nur als Status-Akzent für den aktiven Reiter. */
-    main { padding-bottom: 100px; }
-    .tabs {
-      position: fixed;
-      left: 50%;
-      bottom: 16px;
-      transform: translateX(-50%);
-      z-index: 150;
-      /* Flex statt fünf gleicher Spalten: „Ankündigungen“ braucht mehr Platz als „Start“. */
-      display: flex;
-      width: min(560px, calc(100vw - 24px));
-      gap: 2px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px;
-      max-width: calc(100vw - 24px);
-      overflow-x: auto;
-      scrollbar-width: none;
+    /* Kein Reiter mehr: Die Startseite führt über "Verwalten" in die Bereiche, jede Unterseite hat oben "‹ Start". */
+    .back-home {
+      display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 2px; margin:0 0 var(--sp-4); justify-self:start;
+      background:none; border:0; color:var(--text-secondary); cursor:pointer;
+      font: 700 var(--fs-sm)/1 var(--f-sans); letter-spacing:.06em; text-transform:uppercase;
     }
-    .tabs::-webkit-scrollbar { display: none; }
-    .tabs .tab-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      flex: 1 1 auto;
-      min-width: 0;
-      padding: 8px 4px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      white-space: nowrap;
-      color: var(--text-tertiary);
-      background: transparent;
-      min-height: 0;
-    }
-    .tabs .tab-btn .tab-icon { display:flex; }
-    .tabs .tab-btn .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-    @media (max-width: 420px) { .tabs { gap: 0; } .tabs .tab-btn { font-size: 10px; padding: 8px 2px; } }
-    .tabs .tab-btn.active { background: var(--white); color: var(--black); }
+    .back-home:hover { color:var(--text); }
+    .back-home svg { flex-shrink:0; }
+    .hdr-home { display:flex; flex-shrink:0; border-radius:50%; }
 
-    /* Programme: große, gut antippbare Karten */
-    .prog-card { display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);color:inherit;text-decoration:none;min-height:var(--min-touch);-webkit-tap-highlight-color:transparent;transition:background 0.15s; }
-    .prog-card:active, .prog-card:hover { background:var(--surface-2); }
+    /* Listen: Zeilen mit Linien statt Kästen. Eine Liste beginnt mit einer kräftigen Linie. */
+    .prog-card, .recent-row, .att-item, .att-done {
+      display:flex; align-items:center; gap:var(--sp-4); width:100%;
+      padding: var(--sp-4) var(--sp-2); margin: 0;
+      background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+      color: inherit; text-decoration: none; text-align: left; font: inherit;
+      min-height: 72px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .prog-card:hover, .recent-row:hover, .att-item:hover { background: var(--hover); }
     .prog-icon {
-      width:42px;height:42px;border-radius:50%;
-      background:var(--surface-2);border:1px solid var(--border);
+      width:40px;height:40px;border-radius:50%;
+      background:transparent;border:1.5px solid var(--border-strong);
       display:flex;align-items:center;justify-content:center;
       color:var(--text-secondary);flex-shrink:0;
     }
     .prog-info { flex:1;min-width:0;display:flex;flex-direction:column;gap:2px; }
-    .prog-title { font-size:16px;font-weight:700; }
-    .prog-text { font-size:13px;color:var(--text-secondary); }
+    .prog-title { font-size:var(--fs-base);font-weight:700; }
+    .prog-text { font-size:var(--fs-sm);color:var(--text-secondary); }
+    .prog-arrow { font-size:24px;color:var(--text-tertiary);flex-shrink:0; }
     /* Startseite */
-    .home-block { margin-bottom: 28px; }
-    .prog-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:10px; }
-    .prog-grid .prog-card { margin:0; }
-    .att-item { display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;margin-bottom:8px;text-align:left;font:inherit;color:inherit;
-      background:var(--surface);border:1px solid var(--attention-border);border-radius:var(--radius);cursor:pointer;min-height:var(--min-touch); }
-    .att-item:hover { background:var(--surface-2); }
-    .att-item .prog-icon { color:var(--attention);border-color:var(--attention-border); }
-    .att-title { font-size:15px;font-weight:700; }
-    .att-sub { font-size:13px;color:var(--text-secondary);margin-top:2px; }
-    .att-done { display:flex;align-items:center;gap:12px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-secondary);font-size:15px; }
-    .att-done .prog-icon { color:var(--green); }
-    .quick-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-    .quick-btn { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 8px;min-height:92px;
-      background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-align:center; }
-    .quick-btn:hover { background:var(--surface-2); }
-    .recent-row { display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:8px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:inherit;text-decoration:none; }
-    .recent-row:hover { background:var(--surface-2); }
+    .home-block { margin-bottom: var(--sp-7); }
+    .home-block > .section-title, .home-block > .card-header { margin-bottom: var(--sp-4); }
+    #view-home > .page-head { grid-column: 1 / -1; }
+    .prog-grid { display:block; border-top: 2px solid var(--text); }
+    #attentionList, #recentDocs { border-top: 2px solid var(--text); }
+    /* Offene Punkte: goldener Balken links, leichter Goldschimmer */
+    .att-item { border-left: 4px solid var(--accent); padding-left: var(--sp-4);
+      background: linear-gradient(90deg, var(--accent-soft), transparent 70%); }
+    .att-item .prog-icon { color:var(--accent-text);border-color:var(--accent); }
+    .att-title { font-size:var(--fs-base);font-weight:700; }
+    .att-sub { font-size:var(--fs-sm);color:var(--text-secondary);margin-top:2px; }
+    .att-done { color:var(--text-secondary); cursor: default; }
+    .att-done .prog-icon { color:var(--green); border-color: var(--green); }
+    .quick-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-3); }
+    .quick-btn { display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:var(--sp-4);
+      padding:var(--sp-5) var(--sp-4);min-height:120px;
+      background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);
+      font:inherit;font-size:var(--fs-sm);font-weight:800;text-transform:uppercase;letter-spacing:.02em;line-height:1.15;
+      cursor:pointer;text-align:left; }
+    .quick-btn:hover { background:var(--surface-2); border-color: var(--border-strong); }
+    .quick-btn svg { width:24px; height:24px; }
     .recent-info { flex:1;min-width:0; }
-    .recent-name { font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-    .recent-meta { font-size:12px;color:var(--text-tertiary); }
-    .home-link { background:none;border:none;color:var(--text);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px 0; }
-    @media (max-width: 420px) { .quick-btn { font-size:13px; padding:14px 4px; } }
+    .recent-name { font-size:var(--fs-base);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+    .recent-meta { font-family:var(--f-mono);font-size:var(--fs-xs);color:var(--text-tertiary);margin-top:2px; }
+    .home-link { white-space:nowrap;background:none;border:none;color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:8px 0;min-height:40px; }
+    @media (max-width: 600px) {
+      .quick-actions { grid-template-columns: 1fr 1fr; }
+      .quick-btn { min-height: 104px; padding: var(--sp-4); }
+    }
     /* Push-Menü in der Kopfzeile: eine Glocke für beide Schalter (an Mitarbeiter senden, dieses Gerät) */
     .push-menu { position: relative; }
     .push-menu-btn {
       position: relative; display: flex; align-items: center; justify-content: center;
       width: var(--min-touch); height: var(--min-touch); padding: 0;
-      background: transparent; border: 1px solid var(--border-strong); border-radius: var(--radius);
+      background: transparent; border: 2px solid var(--border-strong); border-radius: var(--radius);
       color: var(--white); cursor: pointer;
     }
     .push-menu-btn:hover, .push-menu-btn[aria-expanded="true"] { background: var(--hover); }
@@ -182,12 +168,11 @@
     .push-panel-text { flex: 1; min-width: 0; }
     .push-panel-title { font-size: 14px; font-weight: 600; color: var(--text); }
     .push-panel-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
-    .prog-arrow { font-size:26px;color:var(--text-tertiary);flex-shrink:0; }
   </style>
 </head>
 <body>
   <header>
-    <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    <a class="hdr-home" href="/admin.html" aria-label="Zur Startseite"><img src="/assets/logo-white.png" alt="" onerror="this.style.display='none'"></a>
     <div class="header-title"><h1>Munich Flavour</h1><div class="header-sub">Admin</div></div>
     <div class="push-menu">
       <button id="pushMenuBtn" class="push-menu-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pushPanel" aria-label="Push-Benachrichtigungen" title="Push-Benachrichtigungen" onclick="togglePushPanel()"></button>
@@ -225,27 +210,49 @@
       <button class="btn btn-primary btn-sm" onclick="openPasswordModal()">Passwort ändern</button>
     </div>
 
-    <nav class="tabs">
-      <button class="tab-btn active" onclick="showTab('home')" id="tab-home"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="tab-label">Start</span></button>
-      <button class="tab-btn" onclick="showTab('documents')" id="tab-documents"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/></svg></span><span class="tab-label">Dokumente</span></button>
-      <button class="tab-btn" onclick="showTab('employees')" id="tab-employees"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/></svg></span><span class="tab-label">Mitarbeiter</span></button>
-      <button class="tab-btn" onclick="showTab('announcements')" id="tab-announcements"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l10 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 9.5a3 3 0 0 1 0 5"/></svg></span><span class="tab-label">Ankündigungen</span></button>
-      <button class="tab-btn" onclick="showTab('codes')" id="tab-codes"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/></svg></span><span class="tab-label">Codes</span></button>
-    </nav>
-
     <!-- START: was gerade zu tun ist, häufige Aktionen, Programme, Neuestes -->
     <div id="view-home">
+      <div class="page-head">
+        <p class="page-hello" id="helloLine">Servus.</p>
+        <h2 class="page-title">Heute im Betrieb</h2>
+        <p class="page-meta" id="todayLine"></p>
+      </div>
       <section class="home-block" aria-labelledby="attTitle">
         <h2 class="section-title" id="attTitle">Braucht deine Aufmerksamkeit</h2>
         <div id="attentionList"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
       </section>
-      <section class="home-block" aria-labelledby="quickTitle">
-        <h2 class="section-title" id="quickTitle">Schnellaktionen</h2>
-        <div class="quick-actions" id="quickActions"></div>
+      <section class="home-block" aria-labelledby="manageTitle">
+        <h2 class="section-title" id="manageTitle">Verwalten</h2>
+        <nav id="manageList" class="prog-grid" aria-labelledby="manageTitle">
+          <button type="button" class="prog-card" id="nav-documents" onclick="showTab('documents')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Dokumente</span><span class="prog-text">Ordner und Dateien für das Team</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="prog-card" id="nav-employees" onclick="showTab('employees')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Mitarbeiter</span><span class="prog-text">Konten, Überstunden und freigegebene Programme</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="prog-card" id="nav-announcements" onclick="showTab('announcements')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l10 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 9.5a3 3 0 0 1 0 5"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Ankündigungen</span><span class="prog-text">Schreiben und sehen, wer bestätigt hat</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="prog-card" id="nav-codes" onclick="showTab('codes')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Codes</span><span class="prog-text">WLAN, Türen und Tresor für das Team</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+        </nav>
       </section>
       <section class="home-block" aria-labelledby="progTitle">
         <h2 class="section-title" id="progTitle">Programme</h2>
         <div id="programList" class="prog-grid"></div>
+      </section>
+      <section class="home-block" aria-labelledby="quickTitle">
+        <h2 class="section-title" id="quickTitle">Schnellaktionen</h2>
+        <div class="quick-actions" id="quickActions"></div>
       </section>
       <section class="home-block" aria-labelledby="recentTitle">
         <div class="card-header" style="margin-bottom:10px;">
@@ -258,6 +265,7 @@
 
     <!-- DOKUMENTE -->
     <div id="view-documents" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Dokumente</span>
         <div style="display:flex;gap:8px;">
@@ -270,12 +278,13 @@
         <input type="search" id="adminSearchInput" placeholder="Dokument suchen…" oninput="onAdminSearch(this.value)" autocomplete="off">
         <span class="search-clear hidden" id="adminSearchClear" onclick="clearAdminSearch()">✕</span>
       </div>
-      <div id="docTree" class="card" style="padding:16px;"></div>
-      <div id="adminSearchResults" class="card hidden" style="padding:16px;"></div>
+      <div id="docTree" class="row-list"></div>
+      <div id="adminSearchResults" class="row-list hidden"></div>
     </div>
 
     <!-- MITARBEITER -->
     <div id="view-employees" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Mitarbeiter</span>
         <div style="display:flex;gap:8px;">
@@ -283,7 +292,7 @@
           <button class="btn btn-primary btn-sm" onclick="openNewEmpModal()">+ Neu</button>
         </div>
       </div>
-      <div class="card" style="padding:0;overflow:hidden;">
+      <div class="row-list">
         <div id="empLoading" style="padding:40px;text-align:center;"><span class="spinner"></span></div>
         <div id="employeeList"></div>
       </div>
@@ -291,6 +300,7 @@
 
     <!-- ANKÜNDIGUNGEN -->
     <div id="view-announcements" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Ankündigungen</span>
       </div>
@@ -306,7 +316,7 @@
           </div>
           <div id="annAttList" class="att-list"></div>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:400;text-transform:none;letter-spacing:normal;margin-bottom:16px;cursor:pointer;">
+        <label class="check-row">
           <input type="checkbox" id="annRequiresConfirmation" style="width:auto;">
           Bestätigung durch Mitarbeiter erforderlich
         </label>
@@ -318,6 +328,7 @@
 
     <!-- CODES -->
     <div id="view-codes" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Codes</span>
       </div>

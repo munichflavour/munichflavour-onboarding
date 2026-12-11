@@ -31,8 +31,9 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   Die Freigabe wird bei jedem Aufruf geprüft. Der Catering-Kalkulator ist zusätzlich mit dem Buchhaltungs-Passwort (`BUCHHALTUNG_PASSWORT`) gesperrt, wird aber getrennt entsperrt.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
-- Admin-Bereich (`public/admin.html`, `public/js/admin.js`): Reiter Start, Dokumente, Mitarbeiter,
-  Ankündigungen, Codes. Die Startseite zeigt offene Punkte (darunter „N Auslagen offen“ aus
+- Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite führt im Block
+  „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
+  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die Startseite zeigt offene Punkte (darunter „N Auslagen offen“ aus
   `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
@@ -59,18 +60,26 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   `<a href="/zurueck" class="logout-btn portal-back">` mit Pfeil und „Zum Portal“ (Test `test/kopfzeile-ui.test.js`).
 - **Große Bildschirme:** ab 1100 px ist `main` 1180 px breit (ab 1700 px 1440 px), Admin-Start, Ankündigungen,
   Codes und die Mitarbeiter-Startseite stehen zweispaltig (Abschnitt am Ende von `public/css/style.css`).
-- Farben nur über Variablen in `public/css/style.css`, keine festen Farbwerte in Seiten. Dunkel: `--bg #000`,
-  `--surface #161616`, `--surface-2 #1f1f1f`. Hell (`:root[data-theme="light"]`): `--bg #f4f4f5`,
-  `--surface #fff`, `--surface-2 #ececef`. `--white` und `--black` bedeuten Vordergrund und Hintergrund und
-  tauschen im hellen Modus (Hauptknöpfe sind also im Dunkeln weiß, im Hellen schwarz). Für Text auf farbigem
-  Grund `--on-color`. Offene Punkte (Admin-Startseite, Punkt an der Glocke) in Orange `--attention` und
-  `--attention-border`. Das weiße Logo wird im hellen Modus per Filter schwarz.
-- Maße: `--radius 14px`, `--radius-sm 10px`, `--min-touch 48px`.
+- **Designsprache „Bar-Karte“** (angelehnt an www.munichflavour.de, Einzelheiten in `DESIGN.md` Teil B): Schwarz-Weiß
+  mit Gold `#f3bc66` als einzigem Akzent, viel Weißraum, große Überschriften in Versalien. Schriften liegen selbst
+  gehostet in `public/fonts/` (Archivo für alles, Space Mono für Feldbeschriftungen, Daten und Metazeilen,
+  Instrument Serif kursiv nur für die Begrüßung „Servus, <Vorname>.“). Startseiten haben oben `.page-head` mit
+  `.page-hello`, `.page-title` und `.page-meta`.
+- Farben nur über Variablen in `public/css/style.css`, keine festen Farbwerte in Seiten. Dunkel: `--bg #0d0d0d`,
+  `--surface #161615`, `--surface-2 #21201e`, Linien `--border-strong #7a766f`. Hell (`:root[data-theme="light"]`):
+  `--bg #f2f1ee`, `--surface #fff`, `--surface-2 #e6e4df`. `--white` und `--black` bedeuten Vordergrund und
+  Hintergrund und tauschen im hellen Modus (Hauptknöpfe sind also im Dunkeln weiß, im Hellen schwarz). Für Text auf
+  farbigem Grund `--on-color`, auf Gold `--on-accent`. Gold ist im Hellen nie Schrift: dort `--accent-text`
+  (dunkles Gold) und Flächen `--accent-soft`. Offene Punkte (Admin-Startseite, Punkt an der Glocke) tragen einen
+  goldenen Balken links (`--accent`, `--attention-border`). Das weiße Logo wird im hellen Modus per Filter schwarz.
+- Maße: `--radius 4px` (Pillen `--radius-pill`), `--min-touch 48px`, Abstände `--sp-1` bis `--sp-9`
+  (4 bis 96 px), Schriftgrößen `--fs-xs` bis `--fs-display`. Listen mit Linien statt Kästen (`.row-list`,
+  `.list-row`), kleine Löschknöpfe nur mit rotem Umriss.
 - Icons als schlichte SVG-Linien (`ICON_PATHS` in `public/js/icons.js`, gemeinsam für Admin und Mitarbeiter), keine Emojis.
   Gemeinsame Hilfsfunktionen (`escHtml`, `attachmentLinks`, `logout` usw.) stehen in `public/js/shared.js`.
 - Passwortgeschützte Programme tragen in den Programmlisten `locked: true` und zeigen dadurch ein Schloss
   hinter dem Titel (`.prog-lock`, Test in `test/anfragen-start.test.js`).
-- Überschriften in normaler Schreibweise, Texte aus Sicht der Nutzer, kurz und konkret.
+- Überschriften im HTML in normaler Schreibweise (Versalien macht das CSS), Texte aus Sicht der Nutzer, kurz und konkret.
 - Nach Änderungen an Dateien in `public/` die Cache-Version `STATIC_CACHE` in `public/sw.js` erhöhen,
   sonst sehen Handys die alte Ansicht.
 

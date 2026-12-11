@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Musterseite Zielbild</title>
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('t') || 'dark';</script>
+<style>
+@font-face { font-family: 'Archivo'; src: url(fonts/Archivo-400-900-normal.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Space Mono'; src: url(fonts/SpaceMono-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Space Mono'; src: url(fonts/SpaceMono-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Instrument Serif'; src: url(fonts/InstrumentSerif-400-italic.woff2) format('woff2'); font-style: italic; font-weight: 400; font-display: swap; }
+:root {
+  --bg:#0d0d0d; --surface:#161615; --surface-2:#21201e; --text:#fff; --text-2:#cfcac2; --text-3:#9c978e;
+  --line:rgba(255,255,255,.14); --line-strong:#7a766f; --ink:#fff; --paper:#0d0d0d;
+  --accent:#f3bc66; --on-accent:#0d0d0d; --accent-text:#f3bc66; --accent-soft:rgba(243,188,102,.12);
+  --danger:#ff6b5e; --ok:#5fd38a;
+  --f-sans:'Archivo',system-ui,sans-serif; --f-mono:'Space Mono',ui-monospace,monospace; --f-serif:'Instrument Serif',Georgia,serif;
+  --fs-xs:12px; --fs-sm:14px; --fs-base:16px; --fs-md:20px; --fs-lg:25px; --fs-xl:32px; --fs-display:clamp(32px,4.5vw,56px);
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:48px; --sp-8:64px;
+  --radius:4px; --touch:48px; color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg:#f2f1ee; --surface:#fff; --surface-2:#e6e4df; --text:#0d0d0d; --text-2:#555452; --text-3:#605e5a;
+  --line:rgba(13,13,13,.12); --line-strong:#7d7b76; --ink:#0d0d0d; --paper:#fff;
+  --accent-text:#8a5a14; --accent-soft:#fbeed6; --danger:#c4271d; --ok:#1b7a3a; color-scheme: light;
+}
+:root[data-theme="light"] .logo { filter: invert(1); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font: 400 var(--fs-base)/1.5 var(--f-sans); -webkit-font-smoothing: antialiased; }
+.mono { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; }
+header { display:flex; align-items:center; gap:var(--sp-4); padding: var(--sp-3) var(--sp-5); border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); }
+header .logo { width:44px; height:44px; }
+.brand { flex:1; display:flex; flex-direction:column; }
+.brand b { font-family:var(--f-mono); font-weight:700; font-size:13px; letter-spacing:.22em; text-transform:uppercase; }
+.brand span { font-family:var(--f-mono); font-size:var(--fs-xs); color:var(--text-3); letter-spacing:.08em; }
+.hbtn { height:var(--touch); min-width:var(--touch); display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 16px; border:2px solid var(--line-strong); border-radius:var(--radius); background:transparent; color:var(--text); font:700 14px var(--f-sans); text-transform:uppercase; letter-spacing:.04em; }
+.hbtn.icon { padding:0; }
+.hbtn .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); margin-left:-4px; margin-top:-14px; }
+nav.tabs { display:flex; gap:var(--sp-6); padding: 0 var(--sp-5); border-bottom:1px solid var(--line); overflow-x:auto; }
+nav.tabs a { font:700 14px var(--f-sans); text-transform:uppercase; letter-spacing:.05em; color:var(--text-3); padding: 16px 0 13px; border-bottom:3px solid transparent; white-space:nowrap; text-decoration:none; }
+nav.tabs a.on { color:var(--text); border-color:var(--text); }
+main { max-width:1180px; margin:0 auto; padding: var(--sp-7) var(--sp-5) var(--sp-8); }
+.hello { font: italic 400 34px/1 var(--f-serif); color:var(--text-2); }
+h1 { font: 900 var(--fs-display)/.95 var(--f-sans); text-transform:uppercase; letter-spacing:-.02em; margin-top:var(--sp-2); }
+.sub { margin-top:var(--sp-3); color:var(--text-3); }
+.grid { display:grid; grid-template-columns: 1fr 1fr; gap: var(--sp-7) var(--sp-6); margin-top: var(--sp-7); }
+h2 { font: 800 var(--fs-lg)/1.15 var(--f-sans); text-transform:uppercase; letter-spacing:-.01em; margin-bottom: var(--sp-4); display:flex; justify-content:space-between; align-items:baseline; }
+h2 a { font: 700 13px var(--f-sans); color:var(--text); text-transform:none; letter-spacing:0; }
+.list { border-top: 2px solid var(--text); }
+.row { display:flex; align-items:center; gap:var(--sp-4); padding: var(--sp-4) 0; border-bottom:1px solid var(--line); min-height:72px; }
+.row .t { font-weight:700; font-size:var(--fs-base); }
+.row .m { color:var(--text-3); margin-top:2px; }
+.row .grow { flex:1; }
+.row .chev { color:var(--text-3); font-size:20px; }
+.row.todo { border-left: 4px solid var(--accent); padding-left: var(--sp-4); background: linear-gradient(90deg, var(--accent-soft), transparent 70%); }
+.ico { width:40px; height:40px; border:1.5px solid var(--line-strong); border-radius:50%; display:grid; place-items:center; flex-shrink:0; }
+.row.todo .ico { border-color: var(--accent); color: var(--accent-text); }
+.ico svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.6; }
+.lock { font-family:var(--f-mono); font-size:11px; color:var(--text-3); border:1px solid var(--line-strong); border-radius:999px; padding:1px 7px; margin-left:8px; vertical-align:2px; }
+.actions { display:grid; grid-template-columns: repeat(3,1fr); gap: var(--sp-3); }
+.act { border:1px solid var(--line); background:var(--surface); border-radius:var(--radius); padding: var(--sp-5) var(--sp-4); min-height:120px; display:flex; flex-direction:column; justify-content:space-between; font-weight:800; text-transform:uppercase; letter-spacing:.02em; line-height:1.15; }
+.act svg { width:24px; height:24px; stroke:currentColor; fill:none; stroke-width:1.6; }
+.btn { height:var(--touch); display:inline-flex; align-items:center; justify-content:center; padding:0 24px; border-radius:var(--radius); font:700 15px var(--f-sans); text-transform:uppercase; letter-spacing:.04em; border:2px solid transparent; }
+.btn.primary { background:var(--ink); color:var(--paper); }
+.btn.gold { background:var(--accent); color:var(--on-accent); }
+.btn.sec { border-color:var(--line-strong); color:var(--text); background:transparent; }
+.must { border:1px solid var(--line); background:var(--surface); border-radius:var(--radius); padding: var(--sp-5); border-top: 4px solid var(--accent); }
+.must h3 { font: 800 var(--fs-md)/1.2 var(--f-sans); margin: var(--sp-2) 0; }
+.must p { color:var(--text-2); }
+.chip { display:inline-flex; align-items:center; gap:6px; height:40px; padding:0 14px; border:1.5px solid var(--line-strong); border-radius:var(--radius); font-weight:700; margin: var(--sp-4) 0; }
+.kpi { font: 900 48px/1 var(--f-sans); letter-spacing:-.02em; }
+.badge { font-family:var(--f-mono); font-weight:700; font-size:11px; background:var(--accent); color:var(--on-accent); border-radius:999px; padding:2px 8px; margin-left:8px; vertical-align:2px; flex-shrink:0; }
+.field label { display:block; margin-bottom:6px; color:var(--text-2); text-transform:uppercase; }
+.field input { width:100%; height:var(--touch); border:1.5px solid var(--line-strong); border-radius:var(--radius); background:var(--surface); color:var(--text); font:inherit; padding:0 14px; }
+.stack > * + * { margin-top: var(--sp-7); }
+@media (max-width: 700px) {
+  header { padding: var(--sp-2) var(--sp-4); } .brand b { font-size:11px; letter-spacing:.16em; }
+  .hide-m { display:none !important; } main { padding: var(--sp-6) var(--sp-4) var(--sp-7); }
+  .grid { grid-template-columns: 1fr; gap: var(--sp-6); } .hello { font-size:28px; }
+  .actions { grid-template-columns: 1fr 1fr; } nav.tabs { gap: var(--sp-5); padding: 0 var(--sp-4); }
+}
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="logo-white.png" alt="">
+  <div class="brand"><b>Munich Flavour</b><span id="who">Admin</span></div>
+  <button class="hbtn icon" aria-label="Darstellung"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg></button>
+  <button class="hbtn icon" aria-label="Mitteilungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span class="dot"></span></button>
+  <button class="hbtn hide-m">Abmelden</button>
+</header>
+
+<section id="admin">
+<nav class="tabs"><a class="on">Start</a><a>Dokumente</a><a>Mitarbeiter</a><a>Ankündigungen</a><a>Codes</a></nav>
+<main>
+  <div class="hello">Servus, Toni.</div>
+  <h1>Heute im Betrieb</h1>
+  <div class="sub mono">MO., 7.12.2026 · 4 OFFENE PUNKTE</div>
+  <div class="grid">
+    <div class="stack">
+      <section><h2>Braucht dich</h2>
+        <div class="list">
+          <div class="row todo"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/></svg></div><div class="grow"><div class="t">„Neue Hygieneregeln“: 3 haben noch nicht bestätigt</div><div class="m">Lena Beispiel, Mira Neumann, Sam Probe</div></div><span class="chev">›</span></div>
+          <div class="row todo"><div class="ico"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></div><div class="grow"><div class="t">1 Auslage offen</div><div class="m">54,30 EUR an Mitarbeiter zurücküberweisen</div></div><span class="chev">›</span></div>
+          <div class="row todo"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg></div><div class="grow"><div class="t">3 offene Anfragen</div><div class="m">Prüfen und in Rentman anlegen</div></div><span class="chev">›</span></div>
+        </div>
+      </section>
+      <section><h2>Programme</h2>
+        <div class="list">
+          <div class="row"><div class="grow"><div class="t">Anfragen<span class="lock">PASSWORT</span></div><div class="m">Anfragen von der Website prüfen und anlegen</div></div><span class="chev">›</span></div>
+          <div class="row"><div class="grow"><div class="t">Catering-Kalkulator<span class="lock">PASSWORT</span></div><div class="m">Bestellmengen und Einkaufslisten berechnen</div></div><span class="chev">›</span></div>
+          <div class="row"><div class="grow"><div class="t">Kartengenerator</div><div class="m">Speisen- und Getränkekarten als PDF</div></div><span class="chev">›</span></div>
+          <div class="row"><div class="grow"><div class="t">Buchhaltung<span class="lock">PASSWORT</span></div><div class="m">Belege, Abgleich, Monatsabschluss</div></div><span class="chev">›</span></div>
+        </div>
+      </section>
+    </div>
+    <div class="stack">
+      <section><h2>Schnell</h2>
+        <div class="actions">
+          <div class="act"><svg viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 12h10"/></svg>Belege scannen</div>
+          <div class="act"><svg viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/></svg>Ankündigung schreiben</div>
+          <div class="act"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg>Mitarbeiter anlegen</div>
+        </div>
+      </section>
+      <section><h2>Zuletzt hochgeladen <a href="#">Alle Dokumente</a></h2>
+        <div class="list">
+          <div class="row"><div class="grow"><div class="t">Lageplan Lager.png <span class="badge">NEU</span></div><div class="m mono">OBERSTE EBENE · 6.12.2026</div></div><span class="chev">›</span></div>
+          <div class="row"><div class="grow"><div class="t">Checkliste Aufbau mobile Bar.pdf</div><div class="m mono">ANLEITUNGEN · 5.12.2026</div></div><span class="chev">›</span></div>
+          <div class="row"><div class="grow"><div class="t">Hygieneplan Bar.pdf</div><div class="m mono">HYGIENE · 1.12.2026</div></div><span class="chev">›</span></div>
+        </div>
+      </section>
+      <section><h2>Knöpfe und Felder</h2>
+        <div style="display:flex;gap:12px;flex-wrap:wrap"><span class="btn gold">Belege prüfen</span><span class="btn primary">Speichern</span><span class="btn sec">Abbrechen</span></div>
+        <div class="field" style="margin-top:24px"><label class="mono">Benutzername</label><input value="lena.beispiel"></div>
+      </section>
+    </div>
+  </div>
+</main>
+</section>
+
+<section id="mitarbeiter" hidden>
+<main>
+  <div class="hello">Servus, Lena.</div>
+  <h1>Deine Schicht&shy;zentrale</h1>
+  <div class="grid">
+    <div class="stack">
+      <div class="must"><div class="mono" style="color:var(--accent-text)">BITTE LESEN UND BESTÄTIGEN · 1.12.2026</div><h3>Neue Hygieneregeln ab Dezember</h3><p>Bitte lies den Hygieneplan vor deiner nächsten Schicht und bestätige kurz, dass du ihn kennst.</p><span class="chip">Hygieneplan Bar.pdf</span><br><span class="btn gold" style="width:100%">Gelesen und verstanden</span></div>
+      <section><h2>Überstunden</h2><div class="kpi">+10,5 Std.</div><div class="m mono" style="color:var(--text-3);margin-top:8px">STAND 6.12.2026</div></section>
+      <section><h2>Neu für dich</h2><div class="list">
+        <div class="row"><div class="grow"><div class="t">Checkliste Aufbau mobile Bar <span class="badge">NEU</span></div><div class="m mono">ANLEITUNGEN · 5.12.2026</div></div><span class="chev">›</span></div>
+        <div class="row"><div class="grow"><div class="t">Lageplan Lager <span class="badge">NEU</span></div><div class="m mono">OBERSTE EBENE · 6.12.2026</div></div><span class="chev">›</span></div>
+      </div></section>
+    </div>
+  </div>
+</main>
+</section>
+<script>
+if (new URLSearchParams(location.search).get('p') === 'm') { document.getElementById('admin').hidden = true; document.getElementById('mitarbeiter').hidden = false; document.getElementById('who').textContent = 'Lena Beispiel'; }
+</script>
+</body>
+</html>

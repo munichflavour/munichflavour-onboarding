@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Dokument – Munich Flavour</title>
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0d0d0d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="manifest" href="/manifest.json">
@@ -21,13 +21,13 @@
     }
     .view-back {
       display: flex; align-items: center; gap: 6px;
-      background: none; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
-      color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
-      padding: 8px 14px; min-height: 44px; flex-shrink: 0; white-space: nowrap;
+      background: none; border: 2px solid var(--border-strong); border-radius: var(--radius);
+      color: var(--text); font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; cursor: pointer;
+      padding: 8px 14px 8px 10px; min-height: var(--min-touch); flex-shrink: 0; white-space: nowrap;
     }
-    .view-back:active { background: var(--surface-2); }
+    .view-back:active, .view-back:hover { background: var(--hover); }
     .view-title {
-      font-size: 15px; font-weight: 600; color: var(--text);
+      font-size: var(--fs-base); font-weight: 800; color: var(--text);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0;
     }
     .view-main {
@@ -35,7 +35,7 @@
       margin: 0; padding: 0; max-width: none; width: 100%;
     }
     .view-media { display: flex; align-items: center; justify-content: center; min-height: 100%; padding: 16px; box-sizing: border-box; }
-    .view-media img, .view-media video { max-width: 100%; max-height: 100%; border-radius: var(--radius-sm); }
+    .view-media img, .view-media video { max-width: 100%; max-height: 100%; border-radius: var(--radius); }
     .view-media audio { width: 100%; max-width: 420px; }
     .view-fallback {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -43,7 +43,7 @@
     }
     .view-loading { display: flex; align-items: center; justify-content: center; min-height: 100%; }
     .pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; box-sizing: border-box; }
-    .pdf-page-canvas { max-width: 100%; height: auto; border-radius: var(--radius-sm); background: var(--paper); box-shadow: var(--shadow-page); }
+    .pdf-page-canvas { max-width: 100%; height: auto; border-radius: 2px; background: var(--paper); box-shadow: var(--shadow-page); }
   </style>
 </head>
 <body>

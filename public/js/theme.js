@@ -4,7 +4,7 @@
 (function () {
   var KEY = 'mf_theme';
   var VALID = ['dark', 'light', 'auto'];
-  var COLORS = { dark: '#000000', light: '#f4f4f5' };
+  var COLORS = { dark: '#0d0d0d', light: '#f2f1ee' };
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
 
   function readPref() {

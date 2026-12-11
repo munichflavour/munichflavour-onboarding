@@ -89,11 +89,11 @@ CAT.register('speisen', async root => {
         ${field('Speisenart', `<select id="d-cat">${options([['weckglas', CATEGORY_LABELS.weckglas], ['brotzeit', CATEGORY_LABELS.brotzeit]], d.category)}</select>`,
           'Bestimmt, ob mit Gläsern oder halben Brotscheiben pro Person gerechnet wird.')}
       </div>
-      <h3 style="font-size:15px;margin:8px 0;">Zutaten (pro Portion)</h3>
+      <h3 style="font-size:var(--fs-base);margin:8px 0;">Zutaten (pro Portion)</h3>
       <div class="hint" style="margin:0 0 8px">Einkaufsartikel, aus denen eine Portion besteht, zum Beispiel Brot, Frischkäse oder der fertige Salat. Gleiche Zutaten verschiedener Speisen werden zusammengezählt und erst dann auf das Gebinde aufgerundet.</div>
       <div id="ingredients">${d.ingredients.map(ingredientRow).join('')}</div>
       <button class="btn btn-secondary btn-sm" id="addI" type="button">+ Zutat hinzufügen</button>
-      <h3 style="font-size:15px;margin:16px 0 8px;">Garnitur / Beilage (pro Portion)</h3>
+      <h3 style="font-size:var(--fs-base);margin:16px 0 8px;">Garnitur / Beilage (pro Portion)</h3>
       <div id="garnish">${d.garnish.map(garnishRow).join('')}</div>
       <button class="btn btn-secondary btn-sm" id="addG" type="button">+ Garnitur hinzufügen</button>
       <div style="height:12px"></div>

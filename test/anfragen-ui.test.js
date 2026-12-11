@@ -103,12 +103,12 @@ test('Detail zeigt alle Felder der Beispielanfrage inklusive Weitere Angaben', a
   const id = insert();
   for (const width of WIDTHS) {
     const { context, page, errors } = await openDetail(width, id);
-    const head = await page.locator('#detail .anf-head h2').innerText();
+    const head = await page.locator('#detail .anf-head h2').textContent();
     assert.equal(head, 'Firmenfeier · 12.06.2027 bis 13.06.2027 (2 Tage)');
     assert.match(await page.locator('#detail .anf-head .anf-meta').innerText(), /^Eingang \d\d\.\d\d\.\d{4}, \d\d:\d\d · Neu$/);
     const titles = await page.locator('#detail .anf-sec h3').allInnerTexts();
     assert.deepEqual(titles.map(t => t.toUpperCase()), ['VERANSTALTUNG', 'WÜNSCHE', 'NACHRICHT DES KUNDEN', 'KUNDE', 'WEITERE ANGABEN']);
-    const text = await page.locator('#detail .anf-info').innerText();
+    const text = await page.locator('#detail .anf-info').textContent();
     for (const v of ['12.6.2027 – 13.6.2027', '18:00', '150', 'Firmenfeier', 'Hauptstr. 11b', '85586 Poing', 'Schwarze Bar',
       'Cocktails, Kaffee', 'ja', 'Zweite Zeile der Nachricht.', 'TESTANFRAGE bitte ignorieren', 'Privat', 'test@example.com',
       '0171 2345678', 'Deutsch', 'Instagram', 'Budget', '500']) {
@@ -129,7 +129,7 @@ test('leere Angaben erscheinen als Strich, ohne Weitere Angaben', async () => {
   assert.equal(await page.locator('#detail .anf-sec h3', { hasText: 'Weitere Angaben' }).count(), 0);
   const uhrzeit = page.locator('#detail .anf-row', { hasText: 'Uhrzeit' }).locator('dd');
   assert.equal(await uhrzeit.innerText(), '–');
-  assert.equal(await page.locator('#detail .anf-head h2').innerText(), 'Anfrage · 19.12.2026');
+  assert.equal(await page.locator('#detail .anf-head h2').textContent(), 'Anfrage · 19.12.2026');
   await context.close();
 });
 
@@ -192,7 +192,7 @@ test('nach Anlegen Link und Erledigen-Liste sichtbar', async () => {
     await page.check('#rmForm input[name="ort"][value="keiner"]');
     await page.click('#anlegenBtn');
     await page.waitForSelector('#rmResult');
-    assert.equal(await page.locator('#rmResult h3').innerText(), 'In Rentman angelegt');
+    assert.equal(await page.locator('#rmResult h3').textContent(), 'In Rentman angelegt');
     assert.ok((await page.locator('#rmResult').innerText()).includes('2701'));
     assert.match(await page.locator('#rmResult .anf-muted').first().innerText(), /^von Chef.* am /);
     const link = page.locator('#rmResult a', { hasText: 'Projekt in Rentman öffnen' });
@@ -428,7 +428,7 @@ test('hängende Anfrage: zeigt Bestand, fragt nach dem unsicheren Schritt und se
     assert.ok(t.includes('Kunde (ID 100)'), t);
     assert.ok(t.includes('wiederverwendet'), t);
     assert.ok((await page.locator('#rmUnsicher').innerText()).includes('Projekt'));
-    assert.equal(await page.locator('#anlegenBtn').innerText(), 'Fortsetzen');
+    assert.equal(await page.locator('#anlegenBtn').textContent(), 'Fortsetzen');
     assert.equal(await page.isDisabled('#anlegenBtn'), true);   // erst bestätigen
     if (width === 390) await page.screenshot({ path: path.join(SCREENS, 'anfragen-fortsetzen-390-dunkel.png'), fullPage: true });
     if (width === 1280) {
@@ -463,7 +463,7 @@ test('Fehler beim Anlegen zeigt Hinweis und Bestätigung, danach Fortsetzen', as
     await page.waitForSelector('#rmError');
     assert.match(await page.locator('#rmError').innerText(), /Rentman hat das Anlegen nicht abgeschlossen/);
     await page.waitForSelector('#rmUnsicher');
-    assert.equal(await page.locator('#anlegenBtn').innerText(), 'Fortsetzen');
+    assert.equal(await page.locator('#anlegenBtn').textContent(), 'Fortsetzen');
     globalThis.fetch = install;
     await page.check('#rmUnsicher input[value="nicht"]');
     await page.click('#anlegenBtn');
@@ -481,8 +481,8 @@ test('Liste: Reiter, Zähler, Ablehnen und Wieder öffnen', async () => {
     const { context, page } = await open(width);
     await page.waitForSelector('#list .list-row');
     const woche = (await (await realFetch(`${portal.base}/api/anfragen`, { headers: { cookie } })).json()).woche;
-    assert.equal(await page.locator('#woche').innerText(), `Diese Woche: ${woche} ${woche === 1 ? 'Anfrage' : 'Anfragen'}`);
-    assert.equal(await page.locator('#handBtn').innerText(), 'Anfrage von Hand anlegen');
+    assert.equal(await page.locator('#woche').textContent(), `Diese Woche: ${woche} ${woche === 1 ? 'Anfrage' : 'Anfragen'}`);
+    assert.equal(await page.locator('#handBtn').textContent(), 'Anfrage von Hand anlegen');
     const row = page.locator(`#list .list-row[href="#${id}"]`);
     assert.ok((await row.innerText()).includes('Firmenfeier'));
     assert.ok((await row.innerText()).includes('150 Gäste'));
@@ -517,7 +517,7 @@ test('Anfrage von Hand anlegen', async () => {
   await page.fill('#hand-Anlass', 'Geburtstag');
   await page.click('#handSave');
   await page.waitForSelector('#detail .anf-sec');
-  assert.equal(await page.locator('#detail .anf-head h2').innerText(), 'Geburtstag · 19.12.2026');
+  assert.equal(await page.locator('#detail .anf-head h2').textContent(), 'Geburtstag · 19.12.2026');
   assert.ok((await page.locator('#detail .anf-head .anf-meta').innerText()).includes('von Hand angelegt'));
   const id = Number(new URL(page.url()).hash.slice(1));
   assert.equal(rowOf(id).quelle, 'hand');
@@ -582,7 +582,7 @@ test('Testanfrage löschen: mit Rückfrage, danach zurück zur Liste und nicht m
     await page.getByRole('button', { name: 'Testanfrage löschen' }).click();
     await page.getByRole('button', { name: 'Endgültig löschen' }).click();
     await page.waitForSelector('#woche');
-    assert.equal(await page.locator('#woche').innerText(), 'Diese Woche: 1 Anfrage');
+    assert.equal(await page.locator('#woche').textContent(), 'Diese Woche: 1 Anfrage');
     assert.ok(rowOf(id).geloescht_at);
     assert.equal(rowOf(keep).geloescht_at, null);
     assert.deepEqual(errors, []);

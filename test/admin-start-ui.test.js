@@ -57,3 +57,30 @@ test('Leere Mitarbeiterliste: „Noch keine Mitarbeiter“; Liste nicht geladen:
   assert.doesNotMatch(text, /Alles erledigt/);
   assert.match(text, /nicht geladen/);
 });
+
+test('Ohne Reiter: Startseite führt über „Verwalten“ in die Bereiche, „Start“ und die Zurück-Geste führen zurück', async () => {
+  const [name, ...rest] = cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  try {
+    await page.goto(portal.base + '/admin.html');
+    assert.equal(await page.locator('nav.tabs, .tab-btn').count(), 0, 'keine Reiterleiste mehr');
+    const ids = await page.locator('#manageList .prog-card').evaluateAll(bs => bs.map(b => b.id));
+    assert.deepEqual(ids, ['nav-documents', 'nav-employees', 'nav-announcements', 'nav-codes']);
+    const visible = () => page.evaluate(() => ['home', 'documents', 'employees', 'announcements', 'codes']
+      .filter(t => !document.getElementById(`view-${t}`).classList.contains('hidden')));
+
+    await page.click('#nav-employees');
+    assert.deepEqual(await visible(), ['employees']);
+    await page.locator('#view-employees .back-home').click();
+    assert.deepEqual(await visible(), ['home']);
+
+    await page.click('#nav-codes');
+    assert.deepEqual(await visible(), ['codes']);
+    await page.goBack();
+    await page.waitForFunction(() => !document.getElementById('view-home').classList.contains('hidden'));
+    assert.deepEqual(await visible(), ['home']);
+    assert.match(page.url(), /\/admin\.html$/, 'Zurück bleibt im Admin-Bereich');
+  } finally { await context.close(); }
+});

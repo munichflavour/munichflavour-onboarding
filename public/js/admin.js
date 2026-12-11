@@ -31,11 +31,14 @@ function renderPrograms() {
 }
 
 let currentTab = 'home';
-function showTab(tab) {
+// Bereiche ohne Reiter: Die Startseite führt über "Verwalten" hinein. Eine Unterseite bekommt einen Eintrag im
+// Browserverlauf, damit die Zurück-Geste am Handy zur Startseite führt statt aus dem Portal heraus.
+// fromHistory: Aufruf aus popstate (Verlauf nicht noch einmal ändern).
+function showTab(tab, fromHistory) {
+  const wasHome = currentTab === 'home';
   currentTab = tab;
   ['home','documents','employees','announcements','codes'].forEach(t => {
     document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-    document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
   });
   if (tab === 'home') loadHome();
   if (tab === 'documents') loadDocuments();
@@ -44,9 +47,19 @@ function showTab(tab) {
   if (tab === 'codes') loadAccessCodes();
   // Ein Hash in der Adresse (z. B. #programme von /zurueck) wird nicht ausgewertet, nur entfernt. Der Start öffnet
   // immer die Startseite, dort stehen die Programme.
-  history.replaceState(null, '', location.pathname + location.search);
+  const url = location.pathname + location.search;
+  if (!fromHistory) {
+    if (tab !== 'home' && wasHome) history.pushState({ adminTab: tab }, '', url);
+    else history.replaceState(tab === 'home' ? null : { adminTab: tab }, '', url);
+  }
   window.scrollTo(0, 0);
 }
+// "‹ Start": mit Verlaufseintrag zurückgehen (dann stimmt auch die Zurück-Geste danach), sonst direkt.
+function goHome() {
+  if (history.state && history.state.adminTab) history.back();
+  else showTab('home');
+}
+window.addEventListener('popstate', (e) => showTab((e.state && e.state.adminTab) || 'home', true));
 
 // ===== STARTSEITE =====
 // Oben nur, was gerade zu tun ist; darunter häufige Aktionen, die Programme und das Neueste.
@@ -523,7 +536,7 @@ function renderDocItem(doc) {
   row.innerHTML=`<a href="/view.html?id=${doc.id}&name=${encodeURIComponent(doc.original_name)}" class="doc-item" title="Ansehen">
       <span class="doc-icon">${icon('file')}</span>
       <span class="doc-info">
-        <span class="doc-name" title="${escHtml(doc.original_name)}">${escHtml(doc.original_name)}${badge}</span>
+        <span class="doc-title-row"><span class="doc-name" title="${escHtml(doc.original_name)}">${escHtml(doc.original_name)}</span>${badge}</span>
         ${doc.description?`<span class="doc-desc" title="${escHtml(doc.description)}">${escHtml(doc.description)}</span>`:''}
         <span class="doc-date">${date}</span>
       </span>
@@ -925,12 +938,21 @@ async function toggleOwnPush(on) {
   }
 }
 
+// Begrüßung über dem Seitentitel der Startseite (nur Anzeige)
+function setGreeting(fullName) {
+  const first = String(fullName || '').trim().split(/\s+/)[0];
+  document.getElementById('helloLine').textContent = first ? `Servus, ${first}.` : 'Servus.';
+  document.getElementById('todayLine').textContent =
+    new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
 // Init
 (async () => {
   const r = await apiFetch('/api/me');
   if (!r || r.data.role !== 'admin') { window.location.href = '/login.html'; return; }
   if (r.data.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (window.MFThemeMenu) MFThemeMenu.sync(r.data.theme);
+  setGreeting(r.data.full_name);
   document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();
   renderPushMenuBtn();

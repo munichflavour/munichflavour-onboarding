@@ -4,7 +4,7 @@ CAT.register('rentman', async root => {
   root.innerHTML = `
     <div id="rentmanWarn" class="warn-box hidden"></div>
     <div class="card">
-      <h2 style="font-size:16px;margin-bottom:8px;">Kommende Projekte</h2>
+      <h2 style="font-size:var(--fs-md);margin-bottom:8px;">Kommende Projekte</h2>
       <div class="toolbar">
         <input id="search" type="search" placeholder="Projektname oder Nummer" autocomplete="off">
         <button class="btn btn-secondary" id="refreshBtn">Mit Rentman abgleichen</button>
@@ -13,7 +13,7 @@ CAT.register('rentman', async root => {
       <div id="projects"></div>
     </div>
     <div class="card hidden" id="diagCard">
-      <h2 style="font-size:16px;margin-bottom:8px;">Rentman-Diagnose</h2>
+      <h2 style="font-size:var(--fs-md);margin-bottom:8px;">Rentman-Diagnose</h2>
       <p class="note" style="margin-bottom:8px;">Zeigt die Rohdaten eines Projekts (nur lesend), um zu klären, wo Gästezahl, Kunde, Ort und Artikelnummern stehen.</p>
       <div class="toolbar">
         <input id="diagId" type="text" inputmode="numeric" placeholder="Rentman-Projekt-ID">

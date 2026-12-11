@@ -30,6 +30,10 @@ async function init() {
   if (signedOut) return;   // Weiterleitung zur Anmeldung läuft: nichts mehr laden (sonst legt der Speicher neu an)
   if (me && me.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (me) document.getElementById('headerSub').textContent = me.full_name;
+  if (me) {
+    const first = String(me.full_name || '').trim().split(/\s+/)[0];
+    document.getElementById('helloLine').textContent = first ? `Servus, ${first}.` : 'Servus.';
+  }
   if (me && window.MFThemeMenu) MFThemeMenu.sync(me.theme);
   renderProgramTiles(me ? me.programs || [] : []);
   // Ordner aus der Adresse übernehmen (z. B. nach "Zurück" aus der Dokumentansicht).

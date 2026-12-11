@@ -4,15 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Catering-Kalkulator</title>
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0d0d0d">
   <meta name="robots" content="noindex">
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    .lock-wrap { max-width: 420px; margin: 24px auto; }
-    .lock-icon { display: flex; justify-content: center; margin-bottom: 10px; color: var(--text-secondary); }
-    .lock-card h2 { text-align: center; font-size: 18px; margin-bottom: 6px; }
-    .lock-card p { text-align: center; color: var(--gray-dark); font-size: 14px; margin-bottom: 18px; }
+    /* Sperrseite wie die Anmeldung: kein Kasten, große Überschrift, linksbündig */
+    .lock-wrap { max-width: 420px; margin: var(--sp-8) auto var(--sp-7); }
+    .lock-card { background: transparent; border: 0; padding: 0; }
+    .lock-icon { display: flex; justify-content: flex-start; margin-bottom: var(--sp-5); color: var(--text-secondary); }
+    .lock-card h2 { text-align: left; font-size: clamp(28px, 7vw, 40px); font-weight: 900; line-height: 1; text-transform: uppercase; letter-spacing: -0.01em; margin-bottom: var(--sp-4); }
+    .lock-card p { text-align: left; color: var(--text-secondary); font-size: var(--fs-base); line-height: 1.5; margin-bottom: var(--sp-6); }
+    @media (max-width: 600px) { .lock-wrap { margin-top: var(--sp-6); } }
   </style>
 </head>
 <body>
