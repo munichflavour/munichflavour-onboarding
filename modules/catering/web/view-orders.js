@@ -8,7 +8,7 @@ CAT.register('start', async root => {
   const { $, $$, esc, fmt, api, field, modal, toast, confirmDialog } = CAT;
   root.innerHTML = `
     <div class="card">
-      <h2 style="font-size:17px;margin-bottom:4px;">Projekte aus Rentman mit Speisen</h2>
+      <h2 style="font-size:var(--fs-md);margin-bottom:4px;">Projekte aus Rentman mit Speisen</h2>
       <div class="note" style="margin-bottom:10px">Tippe auf ein Projekt, um die Kalkulation zu starten. Speisen und Gästezahl kommen aus Rentman, die Mengen rechnet das Tool. Danach kannst du alles bearbeiten.</div>
       <div class="toolbar"><input type="search" id="p-q" placeholder="Projektname oder Nummer" autocomplete="off"></div>
       <label style="display:flex;gap:8px;align-items:center;text-transform:none;font-weight:400;margin-bottom:8px;">
@@ -25,7 +25,7 @@ CAT.register('start', async root => {
       </details>
     </div>
     <div class="card">
-      <div class="toolbar"><h2 style="font-size:17px;flex:1">Bisherige Kalkulationen</h2><button class="btn btn-secondary btn-sm" id="manualBtn">Manuell anlegen</button></div>
+      <div class="toolbar"><h2 style="font-size:var(--fs-md);flex:1">Bisherige Kalkulationen</h2><button class="btn btn-secondary btn-sm" id="manualBtn">Manuell anlegen</button></div>
       <div id="list"><div class="note">Lädt…</div></div>
     </div>`;
 
@@ -159,7 +159,7 @@ CAT.register('bestellung', async (root, arg) => {
 
   const resultHtml = () => {
     const c = o.computed;
-    return `<h3 style="font-size:15px;margin-bottom:10px;">Ergebnis</h3>
+    return `<h3 style="font-size:var(--fs-base);margin-bottom:10px;">Ergebnis</h3>
         ${c.warnings.length || !c.complete ? `<div class="warn-box"><b ${c.complete ? '' : 'style="color:var(--danger-text)"'}>${c.complete ? 'Hinweise' : 'Noch unvollständig, nicht zum Bestellen verwenden'}</b><ul style="margin:6px 0 0 18px">${c.warnings.map(w => `<li>${esc(w.text)}</li>`).join('')}</ul></div>` : ''}
         ${c.shopping.length ? `<div class="note" style="margin-bottom:6px">Einkaufsliste${c.complete ? '' : ' (unvollständig)'}</div>` + bySupplier(c.shopping).map(g => `
           <div style="margin:14px 0 2px;font-weight:700;font-size:15px">${esc(g.supplier || 'Ohne Lieferant')} <span class="pill">${g.items.length} Artikel</span></div>` + g.items.map(s => `
@@ -177,7 +177,7 @@ CAT.register('bestellung', async (root, arg) => {
       <a href="#/start" class="back-btn" id="backlink" style="display:inline-flex;margin-bottom:12px;">← Zurück zu den Bestellungen</a>
       <div class="alert alert-error hidden" id="err"></div>
       <div class="card">
-        <h2 style="font-size:18px;margin-bottom:4px;">${esc(o.name)} <span class="pill ${locked ? '' : 'sample'}">${locked ? 'abgeschlossen' : 'Entwurf'}</span></h2>
+        <h2 style="font-size:var(--fs-md);margin-bottom:4px;">${esc(o.name)} <span class="pill ${locked ? '' : 'sample'}">${locked ? 'abgeschlossen' : 'Entwurf'}</span></h2>
         <div class="note">${o.number ? 'Nr. ' + esc(o.number) + ' · ' : ''}${fmtDateDe(o.eventDate)}${o.finalizedAt ? ' · abgeschlossen am ' + new Date(o.finalizedAt).toLocaleString('de-DE') : ''}</div>
       </div>
       <div class="card">
@@ -192,7 +192,7 @@ CAT.register('bestellung', async (root, arg) => {
         <div id="sumline" style="font-size:15px;font-weight:600"></div>
       </div>
       <div class="card">
-        <h3 style="font-size:15px;margin-bottom:6px;">Speisen und Portionen</h3>
+        <h3 style="font-size:var(--fs-base);margin-bottom:6px;">Speisen und Portionen</h3>
         <div class="hint" id="splitHint" style="margin:0 0 10px"></div>
         <div id="lines">${o.lines.map(lineHtml).join('') || '<div class="note">Keine Speisen. Füge unten Speisen hinzu.</div>'}</div>
         ${locked ? '' : `<div class="toolbar"><button class="btn btn-secondary" id="addLine">+ Speise hinzufügen</button>

@@ -667,10 +667,12 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 
 /* ===== Responsive ===== */
 @media (max-width: 480px) {
-  header { padding: 8px 16px; gap: 10px; }
+  header { padding: 8px 12px; gap: 8px; }
   header img { width: 40px; height: 40px; }
+  /* Kopfzeile mit vier Knöpfen (z. B. Catering): Logo weglassen, damit der Programmname lesbar bleibt */
+  header:has(.hdr-icon) > img { display: none; }
   header .header-title { min-width: 0; }
-  header h1 { font-size: 11px; letter-spacing: 0.12em; overflow-wrap: break-word; }
+  header h1 { font-size: 11px; letter-spacing: 0.08em; overflow-wrap: break-word; }
   .modal { padding: 20px 16px 28px; }
   .employee-row { gap: 10px; }
 }
