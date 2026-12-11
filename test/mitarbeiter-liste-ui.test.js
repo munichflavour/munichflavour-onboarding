@@ -40,7 +40,7 @@ async function open(width) {
 
 test('PC: Mitarbeiter als Tabelle mit Spaltenköpfen, Werte stehen untereinander', async () => {
   const { context, page, errors } = await open(1440);
-  const heads = await page.locator('#employeeList .emp-head > *').allInnerTexts();
+  const heads = await page.locator('#employeeList .emp-head > *').allTextContents();
   assert.deepEqual(heads.map(h => h.trim()).filter(Boolean), ['Name', 'Überstunden', 'Programme', 'Anmeldung']);
   const rows = await page.evaluate(() => [...document.querySelectorAll('#employeeList .employee-row')].map(r => {
     const x = sel => Math.round(r.querySelector(sel).getBoundingClientRect().left);

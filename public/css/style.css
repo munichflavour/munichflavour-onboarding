@@ -415,7 +415,7 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
   #employeeList .emp-cell { grid-column: auto; padding-left: 0; font-size: 14px; }
   #employeeList .emp-actions { grid-column: auto; grid-row: auto; }
   #employeeList .emp-label { display: none; }
-  #employeeList .employee-row { padding: var(--sp-4) var(--sp-2); }
+  #employeeList .employee-row { padding: var(--sp-3) var(--sp-2); }
 }
 
 /* ===== Admin detail view ===== */
