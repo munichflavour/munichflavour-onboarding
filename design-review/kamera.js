@@ -56,11 +56,22 @@ async function settle(page) {
 }
 
 // Ganze Seite fotografieren. Rückgabe: Dateiname.
+// Optional Barrierefreiheit prüfen: DR_AXE=<ergebnisdatei.jsonl> und DR_AXE_JS=<pfad zu axe.min.js> (axe-core,
+// nicht Teil der App). Je Bild eine Zeile mit den Verstößen nach WCAG 2.1 AA.
 async function shoot(page, dir, file) {
   fs.mkdirSync(dir, { recursive: true });
   await settle(page);
   await page.screenshot({ path: path.join(dir, file), fullPage: true, animations: 'disabled', caret: 'hide' });
+  if (process.env.DR_AXE && process.env.DR_AXE_JS) await axeCheck(page, file).catch((e) => console.log('axe:', file, e.message));
   return file;
+}
+
+async function axeCheck(page, file) {
+  await page.addScriptTag({ path: process.env.DR_AXE_JS });
+  const res = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
+  const violations = res.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help,
+    nodes: v.nodes.slice(0, 5).map((n) => ({ target: n.target.join(' '), summary: n.failureSummary })), count: v.nodes.length }));
+  fs.appendFileSync(process.env.DR_AXE, JSON.stringify({ file, violations }) + '\n');
 }
 
 const fileName = (app, seite, size, theme) => `${app}-${seite}-${size}-${theme}.png`;
