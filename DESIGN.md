@@ -125,3 +125,142 @@ breite Layouts ab 1100 und 1700 px.
 - `--white`/`--black` bedeuten Vorder- und Hintergrund und tauschen im hellen Modus.
 - Jede Seite lädt `theme.js` vor dem Stylesheet; Hell und Dunkel müssen immer beide funktionieren.
 - Klickflächen mindestens 48 px.
+
+---
+
+# Teil B: Zielbild „Bar-Karte“ (Vorschlag, wartet auf Freigabe)
+
+## 1. Leitidee
+
+**Kräftig, aufgeräumt, gastfreundlich.** Die Apps sprechen dieselbe Sprache wie die Website, nur leiser:
+Die Website verkauft, die Apps arbeiten. Deshalb übernehmen wir die Markenzeichen (Archivo in Versalien,
+Space-Mono-Beschriftungen, Schwarz-Weiß mit Gold, fast eckige Formen, viel Luft) und lassen die lauten Effekte
+(schräge Laufbänder, Videos, riesige Zahlen über die ganze Breite) weg. Mutig ist genau ein Element pro Seite:
+der große Seitentitel. Alles darum ist ruhig und diszipliniert.
+
+| Bleibt | Wird weiterentwickelt | Fällt weg (Grund) |
+|---|---|---|
+| Hell und Dunkel, Dunkel als Standard | Schwarz `#000` → Markenschwarz `#0d0d0d`, Grautöne leicht warm wie die Website | Apple-Systemfarben (kein Markenbezug) |
+| Logo, Aufbau der Kopfzeile, „Zum Portal“ rechts | Systemschrift → Archivo, Space Mono für Beschriftungen | Segment-Wanne als Reiter (wirkt wie iOS, aktiver Reiter schlecht sichtbar) |
+| 48 px Klickflächen, mobil zuerst | Radius 14 px → 4 px (Website ist eckig) | Orange als Dauersignal (laut, ohne Markenbezug) |
+| Seitenaufbau und Reihenfolge der Inhalte | Abstände auf ein 4-px-Raster mit festen Stufen | Karte in Karte in Karte (unruhig) |
+
+## 2. Farben
+
+Schwarz-Weiß als Basis. **Gold `#f3bc66` ist der einzige Akzent** und hat genau zwei Aufgaben:
+„braucht deine Aufmerksamkeit“ (Markierung, Punkt, Zähler, Fortschritt) und der eine Hauptschritt einer Seite
+(z. B. „Belege prüfen“ als nächster Schritt, „Gelesen und verstanden“). Text wird nie gold auf Weiß (1,7 : 1),
+sondern Gold ist immer Fläche mit schwarzem Text (11,3 : 1) oder im Dunkeln Textfarbe auf Schwarz (11,3 : 1).
+
+| Token | Dunkel (Standard) | Hell | Rolle | Kontrast (schlechtester Grund) |
+|---|---|---|---|---|
+| `--bg` | `#0d0d0d` | `#f2f1ee` | Seitengrund (Website: Ink / Paper) | |
+| `--surface` | `#161615` | `#ffffff` | Karten, Felder | |
+| `--surface-2` | `#21201e` | `#e6e4df` | Hover, zweite Ebene | |
+| `--text` | `#ffffff` | `#0d0d0d` | Text | 17 : 1 |
+| `--text-2` | `#cfcac2` | `#555452` | Nebentext (Website-Grautöne) | 10,0 / 5,9 |
+| `--text-3` | `#9c978e` | `#605e5a` | Hinweise, Daten | 5,6 / 5,1 |
+| `--line` | `rgba(255,255,255,.14)` | `rgba(13,13,13,.12)` | Trennlinien (Deko) | |
+| `--line-strong` | `#7a766f` | `#7d7b76` | Feldränder, Umriss-Knöpfe | 3,6 / 3,3 |
+| `--ink` / `--paper` | Vordergrund / Hintergrund, tauschen im Hellen (ersetzt `--white`/`--black`) | | Hauptknopf | |
+| `--accent` | `#f3bc66` | `#f3bc66` (nur als Fläche) | Gold | 11,3 auf Ink |
+| `--on-accent` | `#0d0d0d` | `#0d0d0d` | Text auf Gold | 11,3 |
+| `--accent-text` | `#f3bc66` | `#8a5a14` | Gold als Text | 9,5 / 4,7 |
+| `--accent-soft` | `rgba(243,188,102,.12)` | `#fbeed6` | Hinterlegung offener Punkte | |
+| `--danger` | `#ff6b5e` | `#c4271d` | Fehler, Löschen | 5,8 / 4,5 |
+| `--ok` | `#5fd38a` | `#1b7a3a` | erledigt, Plus | 8,7 / 4,3 auf surface-2, 5,4 auf weiß |
+
+Diagramme (Finanzen): Graustufen plus Gold für den hervorgehobenen Wert; Kategorien über Helligkeit und Muster
+statt bunter Systemfarben. Umsatz Ink, Kosten Grau, Ergebnis Gold.
+
+Bisherige Namen (`--white`, `--black`, `--gray-*`, `--attention`, `--green` …) bleiben als Verweise auf die neuen
+Tokens bestehen, damit kein Skript bricht.
+
+## 3. Typografie
+
+- **Archivo** (variabel, 400 bis 900): Hausschrift für alles. Titel in 900, Versalien, enge Laufweite wie auf
+  der Website. Fließtext 400, Knöpfe und Hervorhebungen 700.
+- **Space Mono** (400, 700): Beschriftungen von Feldern und Abschnitten, Datum, Nummern, Status. Gesperrt,
+  12 bis 13 px. Wie auf der Website.
+- **Instrument Serif** kursiv: genau ein Einsatz, die Begrüßung auf Login und Startseiten („Servus, Lena.“).
+- Zahlen in Tabellen und Beträgen mit `font-variant-numeric: tabular-nums`, rechtsbündig.
+- Schriften liegen **selbst gehostet** als woff2 im Repository (`public/fonts/`, Lizenz SIL OFL, gleiche Dateien
+  wie bei Google Fonts). Keine neue Bibliothek, kein externer Abruf.
+
+Skala (Basis 16 px, Verhältnis 1,25):
+
+| Token | px | Rolle | Zeilenhöhe | Laufweite |
+|---|---|---|---|---|
+| `--fs-xs` | 12 | Space-Mono-Beschriftung, Datum | 1,4 | +0,08 em |
+| `--fs-sm` | 14 | Nebentext, kleine Knöpfe | 1,45 | 0 |
+| `--fs-base` | 16 | Fließtext, Felder, Knöpfe | 1,5 | 0 |
+| `--fs-md` | 20 | Kartentitel, Listentitel | 1,3 | −0,005 em |
+| `--fs-lg` | 25 | Abschnittstitel (Archivo 800, Versalien) | 1,15 | −0,01 em |
+| `--fs-xl` | 32 | Seitentitel mobil, große Kennzahlen | 1,05 | −0,015 em |
+| `--fs-display` | `clamp(32px, 4.5vw, 56px)` | Seitentitel (Archivo 900, Versalien) | 0,95 | −0,02 em |
+
+## 4. Abstände, Raster, Formen
+
+- 4-px-Raster, Stufen `--sp-1` 4, `--sp-2` 8, `--sp-3` 12, `--sp-4` 16, `--sp-5` 24, `--sp-6` 32, `--sp-7` 48,
+  `--sp-8` 64, `--sp-9` 96.
+- Mehr Luft: Abstand zwischen Abschnitten 48 px (mobil 32), Karten-Innenabstand 24 px (mobil 16).
+- Breiten bleiben (800 / 1180 / 1440 px). Inhalt linksbündig, nicht zentriert (außer Login).
+- Radius: `--radius 4px` für Knöpfe, Felder, Karten; `--radius-pill 999px` nur für Abzeichen und Chips;
+  Logo und Avatar rund.
+- Tiefe: flach. Karten nur mit 1-px-Linie, keine Schatten. Schatten nur für schwebende Menüs.
+
+## 5. Komponenten
+
+```
+Kopfzeile (Desktop)
+[Logo] MUNICH FLAVOUR (Space Mono, gesperrt) / Bereich          [Darstellung] [Glocke] [ZUM PORTAL ->]
+─────────────────────────────────────────────────────────────────────────────────────────────────────
+Kopfzeile (Handy): [Logo] Bereich                                              [◐] [Glocke] [Pfeil]
+
+Seitenkopf
+  Servus, Lena.            (Instrument Serif kursiv, nur Startseiten)
+  ADMIN-START              (Archivo 900, Versalien, 56 px)
+  Mo., 7.12.2026  ·  3 offene Punkte   (Space Mono)
+
+Reiter:  START   DOKUMENTE   MITARBEITER   ANKÜNDIGUNGEN   CODES
+         ━━━━━
+```
+
+| Komponente | Gestaltung |
+|---|---|
+| Knopf primär | Fläche `--ink`, Text `--paper`, Archivo 700, Versalien, Laufweite +0,02 em, 48 px hoch, Radius 4 |
+| Knopf Akzent | Fläche Gold, Text Ink; höchstens einer pro Ansicht |
+| Knopf sekundär | 2 px Rand `--line-strong`, Text `--text`; Hover: Fläche `--surface-2` |
+| Knopf Gefahr | Text und Rand `--danger`, gefüllt erst in Bestätigungen |
+| Knopf klein | 40 px hoch (mobil 44), 14 px |
+| Fokus | 2 px Ring in `--text` mit 2 px Abstand, überall sichtbar |
+| Feld | Fläche `--surface`, 1,5 px Rand `--line-strong`, Fokus Rand `--text`; Label darüber in Space Mono |
+| Karte | Fläche `--surface`, 1 px Linie `--line`, Radius 4, Innenabstand 24; kein Kasten im Kasten, innen nur Linien |
+| Offener Punkt | Karte mit 4 px Goldleiste links und Gold-Symbol, Text in normaler Textfarbe |
+| Reiter | Text Archivo 700 Versalien, aktiver Reiter mit 3 px Unterstreichung in Textfarbe; mobil waagerecht scrollbar |
+| Listenzeile | Titel 16/700, darunter Meta in Space Mono 12, Trennlinie, Pfeil rechts |
+| Tabelle | Kopf in Space Mono 12 Versalien, Zeilen 1 px Linie, Beträge rechtsbündig mit tabellarischen Ziffern, keine Zebrastreifen |
+| Abzeichen | Pille, Space Mono 11 bis 12 px; „Neu“ in Gold mit Ink |
+| Hinweis | Fläche `--accent-soft` bzw. Fehler-Fläche, 4 px Leiste links, kein Vollrahmen |
+| Kennzahl (Finanzen, Überstunden) | Zahl in Archivo 900, 32 bis 48 px, Beschriftung in Space Mono |
+
+## 6. Bewegung
+
+Keine Einblend-Animationen. Nur Rückmeldung auf Aktionen (Hover 150 ms, Menü öffnen), `prefers-reduced-motion`
+wird beachtet.
+
+## 7. Umsetzung (Phase 4)
+
+1. Zentrale Tokens und Schriften in `public/css/style.css` (Portal), dieselben Werte in `public/style.css`
+   (Buchhaltung), Kartengenerator stellt seine eigenen Variablen auf dieselben Werte um.
+2. Danach Seite für Seite: Login und Passwortseiten, Admin, Mitarbeiter, Dokumentansicht, Catering, Anfragen,
+   Kartengenerator, Buchhaltung (Start, Prüfen, Monate, Einstellungen, Finanzen, Scanner). Ein Commit je Seite.
+3. Nur CSS, Klassen und Texte in HTML, die rein der Darstellung dienen; keine Logik, Daten oder API.
+
+## 8. Hinweise für Agenten (Ziel)
+
+- Farben nur über die Tokens oben; Gold nie als Text auf Hell.
+- Pro Ansicht höchstens ein Gold-Knopf und genau ein großer Seitentitel.
+- Schriftgrößen nur aus der Skala, Abstände nur aus `--sp-*`, Radius 4 px außer Pillen.
+- Keine Karte in einer Karte; innen gliedern Linien und Abstand.
+- Hell und Dunkel immer beide prüfen, Handy 390 px und Desktop 1440 px.
