@@ -523,7 +523,7 @@ function renderDocItem(doc) {
   row.innerHTML=`<a href="/view.html?id=${doc.id}&name=${encodeURIComponent(doc.original_name)}" class="doc-item" title="Ansehen">
       <span class="doc-icon">${icon('file')}</span>
       <span class="doc-info">
-        <span class="doc-name" title="${escHtml(doc.original_name)}">${escHtml(doc.original_name)}${badge}</span>
+        <span class="doc-title-row"><span class="doc-name" title="${escHtml(doc.original_name)}">${escHtml(doc.original_name)}</span>${badge}</span>
         ${doc.description?`<span class="doc-desc" title="${escHtml(doc.description)}">${escHtml(doc.description)}</span>`:''}
         <span class="doc-date">${date}</span>
       </span>

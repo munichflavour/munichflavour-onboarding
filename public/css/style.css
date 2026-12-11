@@ -303,6 +303,9 @@ textarea { resize: vertical; min-height: 80px; }
 
 .btn-danger { background: var(--danger); color: var(--on-color); }
 .btn-danger:hover:not(:disabled) { filter: brightness(0.92); }
+/* Kleine Löschknöpfe in Listen: nur Umriss, damit Rot nicht die Liste beherrscht */
+.btn-danger.btn-sm { background: transparent; color: var(--danger-text); border-color: currentColor; }
+.btn-danger.btn-sm:hover:not(:disabled) { filter: none; background: var(--danger-soft); }
 /* Akzent: der eine Hauptschritt einer Ansicht, Gold mit schwarzer Schrift */
 .btn-accent { background: var(--accent); color: var(--on-accent); }
 .btn-accent:hover:not(:disabled) { filter: brightness(0.94); }
@@ -325,6 +328,9 @@ textarea { resize: vertical; min-height: 80px; }
 
 .alert-error { background: var(--danger-soft); border-left: 4px solid var(--danger); color: var(--danger-text); }
 
+/* Liste mit Linien statt Kasten: beginnt mit einer kräftigen Linie */
+.row-list { border-top: 2px solid var(--text); }
+
 /* ===== Cards ===== */
 .card {
   background: var(--surface);
@@ -336,11 +342,18 @@ textarea { resize: vertical; min-height: 80px; }
 
 .card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16px;
   gap: 12px;
 }
+
+/* Kontrollkästchen mit Text in einer Zeile (kein Feld-Label-Stil) */
+label.check-row { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: var(--sp-4);
+  font-family: var(--f-sans); font-size: var(--fs-sm); font-weight: 400; text-transform: none; letter-spacing: normal;
+  color: var(--text); cursor: pointer; }
+label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 
 .card-header h2 { font-size: var(--fs-md); font-weight: 800; text-transform: uppercase; letter-spacing: -0.005em; line-height: 1.2; }
 .card-header h3 { font-size: var(--fs-base); font-weight: 700; }
@@ -350,33 +363,33 @@ textarea { resize: vertical; min-height: 80px; }
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--gray-mid);
+  padding: var(--sp-4) var(--sp-2);
+  border-bottom: 1px solid var(--border);
   cursor: pointer;
   transition: background 0.15s;
 }
 
-.employee-row:last-child { border-bottom: none; }
-.employee-row:hover { background: var(--surface-2); }
+.employee-row:hover { background: var(--hover); }
 
 .employee-avatar {
   width: 40px;
   height: 40px;
   border-radius: 50%;
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border-strong);
   color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;
+  font-family: var(--f-mono);
   font-weight: 700;
-  font-size: 16px;
+  font-size: 13px;
   flex-shrink: 0;
 }
 
 .employee-info { flex: 1; min-width: 0; }
-.employee-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.employee-username { font-size: 13px; color: var(--text-secondary); }
+.employee-name { font-weight: 700; font-size: var(--fs-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.employee-username { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); }
 
 /* Mitarbeiterliste: am Handy Name und Knöpfe oben, darunter je Wert eine Zeile mit Beschriftung;
    am PC (ab 900 px) eine Tabelle mit Spaltenköpfen (.emp-head) */
@@ -385,24 +398,24 @@ textarea { resize: vertical; min-height: 80px; }
 #employeeList .employee-name { white-space: normal; overflow-wrap: anywhere; }
 #employeeList .emp-actions { display: flex; gap: 8px; justify-content: flex-end; grid-column: 2; grid-row: 1; }
 #employeeList .emp-cell { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; font-size: 13px; padding-left: 52px; min-width: 0; }
-.emp-label { flex: 0 0 88px; font-size: 12px; color: var(--text-tertiary); }
+.emp-label { flex: 0 0 96px; font-family: var(--f-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-tertiary); }
 .emp-value { min-width: 0; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
 .emp-muted { color: var(--text-tertiary); }
 .emp-danger { color: var(--danger-text); }
-.emp-chip { display: inline-block; font-size: 12px; line-height: 1.4; padding: 2px 8px; border-radius: 999px;
-  background: var(--surface-2); border: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+.emp-chip { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1.4; padding: 2px 10px; border-radius: 999px;
+  background: transparent; border: 1px solid var(--border-strong); color: var(--text); white-space: nowrap; }
 .emp-head { display: none; }
 @media (min-width: 900px) {
   #employeeList .employee-row, #employeeList .emp-head {
     grid-template-columns: minmax(180px, 1.3fr) minmax(100px, .6fr) minmax(160px, 1.1fr) minmax(180px, 1.3fr) 152px;
     gap: 16px;
   }
-  #employeeList .emp-head { display: grid; padding: 10px 16px; border-bottom: 1px solid var(--gray-mid);
-    font-size: 12px; font-weight: 600; color: var(--text-tertiary); }
+  #employeeList .emp-head { display: grid; padding: 12px 8px; border-bottom: 1px solid var(--border-strong);
+    font-family: var(--f-mono); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--text-tertiary); }
   #employeeList .emp-cell { grid-column: auto; padding-left: 0; font-size: 14px; }
   #employeeList .emp-actions { grid-column: auto; grid-row: auto; }
   #employeeList .emp-label { display: none; }
-  #employeeList .employee-row { padding: 12px 16px; }
+  #employeeList .employee-row { padding: var(--sp-4) var(--sp-2); }
 }
 
 /* ===== Admin detail view ===== */
@@ -571,14 +584,15 @@ textarea { resize: vertical; min-height: 80px; }
 /* ===== "Neu"-Kennzeichnung ===== */
 .badge-new {
   display: inline-block;
-  background: var(--danger);
-  color: var(--on-color);
-  font-size: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--f-mono);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  border-radius: 4px;
-  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  padding: 1px 8px;
   margin-left: 6px;
   vertical-align: middle;
 }
@@ -588,8 +602,8 @@ textarea { resize: vertical; min-height: 80px; }
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--gray-mid);
+  padding: var(--sp-4) var(--sp-2);
+  border-bottom: 1px solid var(--border);
 }
 .announcement-admin-row:last-child { border-bottom: none; }
 .announcement-admin-content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
