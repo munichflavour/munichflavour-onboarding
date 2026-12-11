@@ -3,7 +3,7 @@
 // geöffnete Dokumente (view). Online kommt immer der aktuelle Stand vom Server; nur ohne Netz
 // bleiben zuvor gesehene Inhalte lesbar. Gelöschte oder nicht mehr erlaubte Dokumente fliegen aus dem Cache.
 
-const STATIC_CACHE = 'mf-portal-static-v51';
+const STATIC_CACHE = 'mf-portal-static-v52';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
