@@ -10,7 +10,7 @@ Die Buchhaltung wurde vorher eigenständig geprüft (Repository `munichflavour-b
 | Teil | Ort | Wer darf |
 |---|---|---|
 | Portal: Anmeldung, Admin-Bereich, Mitarbeiter-Startseite, Dokumente, Ankündigungen, Codes, Überstunden, Push | `server.js`, `public/`, `lib/`, `modules/anleitung.js` | Admin alles, Mitarbeiter eigene Startseite |
-| Catering-Kalkulator | `modules/catering/` | Admin und freigeschaltete Mitarbeiter, eigenes Passwort |
+| Catering-Kalkulator | `modules/catering/` | Admin und freigeschaltete Mitarbeiter, Buchhaltungs-Passwort |
 | Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | Admin, Buchhaltungs-Passwort; Formular-Eingang per Webhook mit Signatur |
 | Kartengenerator (Python) | `tools/cocktailkarte/`, Proxy `/karten/` in `server.js` | Admin und freigeschaltete Mitarbeiter; eigener Dienst mit `KARTEN_TOKEN` |
 | Weiterleitung zur Buchhaltung | `modules/buchhaltung/` (`proxy.js`, `lock.js`, `auslagenPush.js`) | Admin alles, Mitarbeiter nur Belege hochladen |
@@ -55,7 +55,7 @@ mit Platzhaltern, PDF-Erzeugung, Kartengenerator nur mit Token, keine Befehlsaus
 in keiner Oberfläche gefunden.
 
 Betrieb, bitte in Railway prüfen (aus dem Repository nicht sichtbar): `COOKIE_SECURE=true`, `TRUST_PROXY` gesetzt,
-`CATERING_PASSWORT` gesetzt, `NODE_ENV=production`, Startpasswort des Admins geändert.
+`BUCHHALTUNG_PASSWORT` gesetzt, `NODE_ENV=production`, Startpasswort des Admins geändert.
 
 ## Phase 3: Qualitätsprüfung
 
@@ -192,7 +192,6 @@ unabhängige Prüfung des ganzen Branches und ihre Behebungen. 57 Commits auf `r
 
 ### Offen und warum
 
-- **S9 Catering-Passwort:** Erst entfernen, wenn `CATERING_PASSWORT` in Railway gesetzt ist.
 - **Kleinere Funde der Branch-Review, zurückgestellt:** Auslagen-Mitteilung bei Teilerfolg mehrerer Auslagen in einem
   Lauf (selten), große Stammlisten-Entwürfe über 64 KB melden „nicht erreichbar“ (vorher still), Browser mit anderen
   Push-Diensten (z. B. Huawei) bekommen keine eigene Meldung, alte `/download`-Einträge bleiben bis zum Abmelden im
@@ -202,6 +201,6 @@ unabhängige Prüfung des ganzen Branches und ihre Behebungen. 57 Commits auf `r
 
 ### Empfehlungen
 
-1. In Railway: Startpasswort ändern (falls noch aktiv), `CATERING_PASSWORT`, `COOKIE_SECURE=true`, `NODE_ENV=production` setzen.
+1. In Railway: Startpasswort ändern (falls noch aktiv), `BUCHHALTUNG_PASSWORT`, `COOKIE_SECURE=true`, `NODE_ENV=production` setzen.
 2. Nach dem Veröffentlichen einmal mit dem Handy prüfen: Anmelden, Glocke einschalten, Dokument öffnen, Abmelden.
-3. Danach das eingebaute Catering-Passwort entfernen (S9).
+3. Erledigt (S9): Das eingebaute Catering-Passwort ist entfernt, der Kalkulator nutzt seitdem `BUCHHALTUNG_PASSWORT`.

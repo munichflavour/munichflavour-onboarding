@@ -3,13 +3,13 @@
 // eingegeben hat (gilt für die Dauer der Sitzung).
 //
 // Passwort:
-//   - Variable CATERING_PASSWORT im Portal-Dienst setzt ein eigenes Passwort (empfohlen, steht dann nicht im Repository).
-//   - Ohne Variable gilt ein eingebautes Standardpasswort. Im Code steht davon nur der Hash, nie das Passwort selbst.
+//   - Dasselbe wie für Buchhaltung, Finanzen und Anfragen: Variable BUCHHALTUNG_PASSWORT im Portal-Dienst.
+//     Entsperrt wird trotzdem getrennt (eigenes Sitzungsmerkmal cateringUnlocked).
+//   - Ohne BUCHHALTUNG_PASSWORT bleibt der Kalkulator zu (kein eingebautes Passwort), beim Start steht eine Warnung im Log.
 //   - Variable CATERING_OHNE_PASSWORT=1 schaltet die Abfrage ganz ab (wenn der Kalkulator fertig ist).
 const crypto = require('crypto');
 
 const SALT = 'mf-catering-v1';
-const DEFAULT_HASH = '7c27de61ab378c9aac32fafd3e5e9b5c8645c71c69eb490f37e9b1b32462fca9';
 const MAX_FAILS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 
@@ -18,14 +18,15 @@ const enabled = () => !['1', 'true'].includes(String(process.env.CATERING_OHNE_P
 
 function expected(override) {
   if (override) return Buffer.from(override, 'hex');
-  if (process.env.CATERING_PASSWORT) return hash(process.env.CATERING_PASSWORT);
-  return Buffer.from(DEFAULT_HASH, 'hex');
+  if (process.env.BUCHHALTUNG_PASSWORT) return hash(process.env.BUCHHALTUNG_PASSWORT);
+  return null;                                   // kein Passwort eingerichtet: niemand kann entsperren
 }
 
 // Vergleich in konstanter Zeit; überlange oder falsche Eingaben werden abgelehnt
 function check(password, override) {
   if (typeof password !== 'string' || password.length === 0 || password.length > 200) return false;
-  return crypto.timingSafeEqual(hash(password), expected(override));
+  const soll = expected(override);
+  return Boolean(soll) && crypto.timingSafeEqual(hash(password), soll);
 }
 
 // Begrenzung der Fehlversuche, damit das Passwort nicht durchprobiert werden kann: 5 Fehlversuche, dann 15 Minuten Sperre.
@@ -52,10 +53,10 @@ function createLimiter(key = req => `${req.session.userId}|${req.ip}`) {
   };
 }
 
-// Hinweis fürs Log beim Start: Ohne CATERING_PASSWORT gilt das eingebaute Passwort, dessen Prüfwert im Repository steht.
+// Hinweis fürs Log beim Start: Ohne BUCHHALTUNG_PASSWORT lässt sich der Kalkulator nicht entsperren.
 function startupWarning() {
-  if (!enabled() || process.env.CATERING_PASSWORT) return null;
-  return 'WARNUNG: CATERING_PASSWORT ist nicht gesetzt. Der Catering-Kalkulator nutzt das eingebaute Passwort. Bitte im Portal-Dienst ein eigenes setzen.';
+  if (!enabled() || process.env.BUCHHALTUNG_PASSWORT) return null;
+  return 'WARNUNG: BUCHHALTUNG_PASSWORT ist nicht gesetzt. Der Catering-Kalkulator bleibt gesperrt, bis die Variable im Portal-Dienst gesetzt ist.';
 }
 
-module.exports = { check, enabled, createLimiter, hash, DEFAULT_HASH, startupWarning };
+module.exports = { check, enabled, createLimiter, hash, startupWarning };

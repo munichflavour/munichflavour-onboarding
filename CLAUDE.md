@@ -28,7 +28,7 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   `PORTAL_DATA_DIR` einen eigenen Ordner.
 - Rollen: `admin` und `employee`. Mitarbeiter können einzelne Programme freigegeben bekommen
   (Tabelle `user_programs`, Schlüssel `karten` und `catering`, Funktion `mayUseProgram` in `server.js`).
-  Die Freigabe wird bei jedem Aufruf geprüft. Der Catering-Kalkulator hat zusätzlich ein eigenes Passwort.
+  Die Freigabe wird bei jedem Aufruf geprüft. Der Catering-Kalkulator ist zusätzlich mit dem Buchhaltungs-Passwort (`BUCHHALTUNG_PASSWORT`) gesperrt, wird aber getrennt entsperrt.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): Reiter Start, Dokumente, Mitarbeiter,

@@ -5,7 +5,6 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
-process.env.CATERING_PASSWORT = 'kopf-test-catering';
 process.env.BUCHHALTUNG_PASSWORT = 'kopf-test-buchhaltung';
 process.env.BUCHHALTUNG_URL = 'http://127.0.0.1:9';   // nie erreicht: ohne Entsperren kommt die Passwortseite
 process.env.BUCHHALTUNG_TOKEN = 'x'.repeat(40);
