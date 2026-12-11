@@ -663,7 +663,7 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 .list-row-title { font-size: var(--fs-base); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row-sub { font-size: var(--fs-xs); color: var(--text-tertiary); margin-top: 2px; }
 .list-row-chevron { font-size: 18px; color: var(--text-tertiary); flex-shrink: 0; }
-.list-row-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.list-row-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent-text); flex-shrink: 0; }
 
 /* ===== Responsive ===== */
 @media (max-width: 480px) {
