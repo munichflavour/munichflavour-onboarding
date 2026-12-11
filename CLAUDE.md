@@ -79,5 +79,7 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 - Tests: `npm test` (node:test, `test/*.test.js`). `test/portal-helpers.js` startet das echte Portal mit
   eigener Datenbank. Neue Server-Funktionen bekommen einen Test, der vorher fehlschlägt.
 - Oberflächen im Browser prüfen (Playwright ist installiert), am Handy (390 px) und am Desktop.
+  Für Claude Code ist zusätzlich der Playwright-MCP-Server eingetragen (`.mcp.json`, Start über
+  `scripts/playwright-mcp.js`, in der Cloud mit dem vorinstallierten Chromium).
 - Neue Arbeit auf einem eigenen Branch, nie direkt auf `main`.
 - Die Buchhaltung wird wie das Portal aus dem Branch `main` ihres Repositorys veröffentlicht.
