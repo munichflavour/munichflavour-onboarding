@@ -80,5 +80,4 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   eigener Datenbank. Neue Server-Funktionen bekommen einen Test, der vorher fehlschlägt.
 - Oberflächen im Browser prüfen (Playwright ist installiert), am Handy (390 px) und am Desktop.
 - Neue Arbeit auf einem eigenen Branch, nie direkt auf `main`.
-- Die Buchhaltung wird aus dem Branch `feature/buchhaltung-app` ihres Repositorys veröffentlicht,
-  nicht aus `main`.
+- Die Buchhaltung wird wie das Portal aus dem Branch `main` ihres Repositorys veröffentlicht.

@@ -75,7 +75,7 @@ Dazu optional: `KARTEN_PORT` (Standard 8765), `PYTHON` (Standard `python3`) und 
 
 ## Buchhaltung im Portal
 
-Die Buchhaltungs-App (eigenes Repository `munichflavour/munichflavour-buchhaltung`, veroeffentlicht aus dem Branch `feature/buchhaltung-app`) laeuft als **eigener Railway-Dienst ohne oeffentliche
+Die Buchhaltungs-App (eigenes Repository `munichflavour/munichflavour-buchhaltung`, veroeffentlicht aus dem Branch `main`) laeuft als **eigener Railway-Dienst ohne oeffentliche
 Adresse** und ist nur ueber das Portal unter `/buchhaltung/` erreichbar. Das Portal prueft die Anmeldung und reicht die Anfrage
 weiter (Reverse Proxy, `modules/buchhaltung/proxy.js`, eingebunden in `server.js` vor den Body-Parsern, damit Uploads durchstreamen).
 Dabei setzt es das gemeinsame Token sowie den Portal-Benutzernamen (kleingeschrieben) und den Anzeigenamen; vom Browser
