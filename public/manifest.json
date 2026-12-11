@@ -5,7 +5,7 @@
   "start_url": "/login.html",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#000000",
+  "theme_color": "#0d0d0d",
   "orientation": "portrait",
   "icons": [
     {
