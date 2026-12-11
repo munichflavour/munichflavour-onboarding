@@ -289,7 +289,7 @@ const waitText = (page, sel) => page.locator(sel).first().waitFor();
 
 function portalPages(base, ids) {
   const adminTab = (tab, ready) => ({ url: `${base}/admin.html`, ready: async (p) => { await waitText(p, '#programList .prog-card'); },
-    act: async (p) => { if (tab !== 'home') await p.locator(`#tab-${tab}`).click(); if (ready) await waitText(p, ready); } });
+    act: async (p) => { if (tab !== 'home') await p.locator(`#nav-${tab}`).click(); if (ready) await waitText(p, ready); } });
   return {
     // Ohne Anmeldung
     anonym: [

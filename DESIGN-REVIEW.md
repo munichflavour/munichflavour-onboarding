@@ -116,9 +116,9 @@ Finanzen zwei Diagrammfarben, die jetzt aus Variablen kommen.
 | P9 | Weitgehend erledigt. Listen mit Linien statt Kästen; in Catering und Abgleich gibt es noch einzelne Karten mit Inhalt. |
 | P10 | Erledigt für Farben, Schrift, Abstand und Radius (Variablen `--fs-*`, `--sp-*`, `--radius`). Einzelne feste Werte bleiben in Inline-Stilen des Caterings. |
 | P11 | Erledigt. Knöpfe überall gleich: Versalien, 700, 48 px hoch; primär, sekundär, Gold, Gefahr. |
-| P12 | Erledigt. Reiter als Text mit 3 px Unterstrich; am Handy unten angedockt (Admin). |
+| P12 | Erledigt. Im Admin gibt es keine Reiter mehr: Die Startseite führt im Block „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen und Codes, jede Unterseite hat oben „‹ Start“ (auf Wunsch des Inhabers). Catering, Anfragen und Buchhaltung: Reiter als Text mit 3 px Unterstrich. |
 | P13 | Erledigt. „Neu“ als Pille, die nicht mehr schrumpft. |
-| P14 | Erledigt. Reiter am Desktop oben, Startseite mit Kopfbereich über beide Spalten. |
+| P14 | Erledigt. Keine schwebende Leiste mehr, Startseite mit Kopfbereich über beide Spalten. |
 | P15 | Erledigt. Kleine Knöpfe mind. 40 px. |
 | P16 | Erledigt. Feldbeschriftungen in Space Mono, Gewichte 400/700/800/900 mit fester Rolle. |
 

@@ -31,8 +31,9 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   Die Freigabe wird bei jedem Aufruf geprüft. Der Catering-Kalkulator ist zusätzlich mit dem Buchhaltungs-Passwort (`BUCHHALTUNG_PASSWORT`) gesperrt, wird aber getrennt entsperrt.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
-- Admin-Bereich (`public/admin.html`, `public/js/admin.js`): Reiter Start, Dokumente, Mitarbeiter,
-  Ankündigungen, Codes. Die Startseite zeigt offene Punkte (darunter „N Auslagen offen“ aus
+- Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite führt im Block
+  „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
+  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die Startseite zeigt offene Punkte (darunter „N Auslagen offen“ aus
   `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.

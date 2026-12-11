@@ -80,30 +80,15 @@
     .search-icon { font-size: 18px; color: var(--text-tertiary); flex-shrink: 0; }
     .search-clear { font-size: 18px; color: var(--text-tertiary); cursor: pointer; flex-shrink: 0; padding: 4px; }
 
-    /* Reiter: am Desktop Textreiter mit Unterstrich unter der Kopfzeile, am Handy unten angedockt
-       (mit dem Daumen erreichbar). Aktiv = Textfarbe und 3px-Strich. */
-    .tabs { margin: 0 0 var(--sp-7); }
-    .tabs .tab-btn { display:inline-flex; align-items:center; gap:8px; }
-    .tabs .tab-btn .tab-icon { display:flex; }
-    @media (max-width: 899px) {
-      main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-      .tabs {
-        position: fixed; left: 0; right: 0; bottom: 0; z-index: 150;
-        margin: 0; gap: 0;
-        background: var(--bg);
-        border-top: 1px solid var(--border-strong); border-bottom: 0;
-        padding: 0 4px env(safe-area-inset-bottom);
-        overflow: hidden;
-      }
-      .tabs .tab-btn {
-        flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px;
-        padding: 10px 2px 9px; min-height: 64px;
-        font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none;
-        border-bottom: 0; border-top: 3px solid transparent; margin: -1px 0 0;
-      }
-      .tabs .tab-btn.active { border-top-color: var(--text); border-bottom: 0; }
-      .tabs .tab-btn .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    /* Kein Reiter mehr: Die Startseite führt über "Verwalten" in die Bereiche, jede Unterseite hat oben "‹ Start". */
+    .back-home {
+      display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 2px; margin:0 0 var(--sp-4); justify-self:start;
+      background:none; border:0; color:var(--text-secondary); cursor:pointer;
+      font: 700 var(--fs-sm)/1 var(--f-sans); letter-spacing:.06em; text-transform:uppercase;
     }
+    .back-home:hover { color:var(--text); }
+    .back-home svg { flex-shrink:0; }
+    .hdr-home { display:flex; flex-shrink:0; border-radius:50%; }
 
     /* Listen: Zeilen mit Linien statt Kästen. Eine Liste beginnt mit einer kräftigen Linie. */
     .prog-card, .recent-row, .att-item, .att-done {
@@ -187,7 +172,7 @@
 </head>
 <body>
   <header>
-    <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    <a class="hdr-home" href="/admin.html" aria-label="Zur Startseite"><img src="/assets/logo-white.png" alt="" onerror="this.style.display='none'"></a>
     <div class="header-title"><h1>Munich Flavour</h1><div class="header-sub">Admin</div></div>
     <div class="push-menu">
       <button id="pushMenuBtn" class="push-menu-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pushPanel" aria-label="Push-Benachrichtigungen" title="Push-Benachrichtigungen" onclick="togglePushPanel()"></button>
@@ -225,14 +210,6 @@
       <button class="btn btn-primary btn-sm" onclick="openPasswordModal()">Passwort ändern</button>
     </div>
 
-    <nav class="tabs">
-      <button class="tab-btn active" onclick="showTab('home')" id="tab-home"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="tab-label">Start</span></button>
-      <button class="tab-btn" onclick="showTab('documents')" id="tab-documents"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/></svg></span><span class="tab-label">Dokumente</span></button>
-      <button class="tab-btn" onclick="showTab('employees')" id="tab-employees"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/></svg></span><span class="tab-label">Mitarbeiter</span></button>
-      <button class="tab-btn" onclick="showTab('announcements')" id="tab-announcements"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l10 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 9.5a3 3 0 0 1 0 5"/></svg></span><span class="tab-label">Ankündigungen</span></button>
-      <button class="tab-btn" onclick="showTab('codes')" id="tab-codes"><span class="tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/></svg></span><span class="tab-label">Codes</span></button>
-    </nav>
-
     <!-- START: was gerade zu tun ist, häufige Aktionen, Programme, Neuestes -->
     <div id="view-home">
       <div class="page-head">
@@ -244,13 +221,38 @@
         <h2 class="section-title" id="attTitle">Braucht deine Aufmerksamkeit</h2>
         <div id="attentionList"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
       </section>
-      <section class="home-block" aria-labelledby="quickTitle">
-        <h2 class="section-title" id="quickTitle">Schnellaktionen</h2>
-        <div class="quick-actions" id="quickActions"></div>
+      <section class="home-block" aria-labelledby="manageTitle">
+        <h2 class="section-title" id="manageTitle">Verwalten</h2>
+        <nav id="manageList" class="prog-grid" aria-labelledby="manageTitle">
+          <button type="button" class="prog-card" id="nav-documents" onclick="showTab('documents')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Dokumente</span><span class="prog-text">Ordner und Dateien für das Team</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="prog-card" id="nav-employees" onclick="showTab('employees')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Mitarbeiter</span><span class="prog-text">Konten, Überstunden und freigegebene Programme</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="prog-card" id="nav-announcements" onclick="showTab('announcements')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l10 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 9.5a3 3 0 0 1 0 5"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Ankündigungen</span><span class="prog-text">Schreiben und sehen, wer bestätigt hat</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="prog-card" id="nav-codes" onclick="showTab('codes')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Codes</span><span class="prog-text">WLAN, Türen und Tresor für das Team</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+        </nav>
       </section>
       <section class="home-block" aria-labelledby="progTitle">
         <h2 class="section-title" id="progTitle">Programme</h2>
         <div id="programList" class="prog-grid"></div>
+      </section>
+      <section class="home-block" aria-labelledby="quickTitle">
+        <h2 class="section-title" id="quickTitle">Schnellaktionen</h2>
+        <div class="quick-actions" id="quickActions"></div>
       </section>
       <section class="home-block" aria-labelledby="recentTitle">
         <div class="card-header" style="margin-bottom:10px;">
@@ -263,6 +265,7 @@
 
     <!-- DOKUMENTE -->
     <div id="view-documents" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Dokumente</span>
         <div style="display:flex;gap:8px;">
@@ -281,6 +284,7 @@
 
     <!-- MITARBEITER -->
     <div id="view-employees" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Mitarbeiter</span>
         <div style="display:flex;gap:8px;">
@@ -296,6 +300,7 @@
 
     <!-- ANKÜNDIGUNGEN -->
     <div id="view-announcements" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Ankündigungen</span>
       </div>
@@ -323,6 +328,7 @@
 
     <!-- CODES -->
     <div id="view-codes" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Codes</span>
       </div>

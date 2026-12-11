@@ -31,11 +31,14 @@ function renderPrograms() {
 }
 
 let currentTab = 'home';
-function showTab(tab) {
+// Bereiche ohne Reiter: Die Startseite führt über "Verwalten" hinein. Eine Unterseite bekommt einen Eintrag im
+// Browserverlauf, damit die Zurück-Geste am Handy zur Startseite führt statt aus dem Portal heraus.
+// fromHistory: Aufruf aus popstate (Verlauf nicht noch einmal ändern).
+function showTab(tab, fromHistory) {
+  const wasHome = currentTab === 'home';
   currentTab = tab;
   ['home','documents','employees','announcements','codes'].forEach(t => {
     document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-    document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
   });
   if (tab === 'home') loadHome();
   if (tab === 'documents') loadDocuments();
@@ -44,9 +47,19 @@ function showTab(tab) {
   if (tab === 'codes') loadAccessCodes();
   // Ein Hash in der Adresse (z. B. #programme von /zurueck) wird nicht ausgewertet, nur entfernt. Der Start öffnet
   // immer die Startseite, dort stehen die Programme.
-  history.replaceState(null, '', location.pathname + location.search);
+  const url = location.pathname + location.search;
+  if (!fromHistory) {
+    if (tab !== 'home' && wasHome) history.pushState({ adminTab: tab }, '', url);
+    else history.replaceState(tab === 'home' ? null : { adminTab: tab }, '', url);
+  }
   window.scrollTo(0, 0);
 }
+// "‹ Start": mit Verlaufseintrag zurückgehen (dann stimmt auch die Zurück-Geste danach), sonst direkt.
+function goHome() {
+  if (history.state && history.state.adminTab) history.back();
+  else showTab('home');
+}
+window.addEventListener('popstate', (e) => showTab((e.state && e.state.adminTab) || 'home', true));
 
 // ===== STARTSEITE =====
 // Oben nur, was gerade zu tun ist; darunter häufige Aktionen, die Programme und das Neueste.

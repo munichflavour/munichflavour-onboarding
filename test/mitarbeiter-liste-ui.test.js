@@ -33,7 +33,7 @@ async function open(width) {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(portal.base + '/admin.html');
   await page.waitForSelector('#programList > *');   // Startseite fertig geladen
-  await page.click('#tab-employees');
+  await page.click('#nav-employees');
   await page.waitForSelector('#employeeList .employee-row');
   return { context, page, errors };
 }

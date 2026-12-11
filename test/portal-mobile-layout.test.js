@@ -18,13 +18,3 @@ test('Admin am Handy: lange Bezeichnungen in Codes und Ankündigungen brechen um
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'style.css'), 'utf8');
   assert.match(rule(css, '.announcement-admin-content'), /overflow-wrap:\s*anywhere/);
 });
-
-test('Admin-Leiste unten: Beschriftungen bekommen so viel Platz wie sie brauchen und kürzen sich notfalls', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'admin.html'), 'utf8');
-  // Jede Beschriftung steckt in .tab-label, sonst greift das Kürzen nicht.
-  const labels = [...html.matchAll(/<button class="tab-btn[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
-  assert.equal(labels.length, 5);
-  for (const b of labels) assert.match(b, /<span class="tab-label">[^<]+<\/span><\/button>$/, b.slice(0, 80));
-  // Spalten richten sich nach dem Text (Ankündigungen ist länger als Start), nicht fünf gleiche Fünftel.
-  assert.doesNotMatch(rule(html, '.tabs'), /repeat\(5,/);
-});

@@ -69,11 +69,11 @@ test('Große Bildschirme: Portal nutzt die Breite, Start und Ankündigungen zwei
   const home = await page.evaluate(() => {
     const main = document.querySelector('main').getBoundingClientRect();
     const att = document.getElementById('attTitle').getBoundingClientRect();
-    const quick = document.getElementById('quickTitle').getBoundingClientRect();
+    const quick = document.getElementById('manageTitle').getBoundingClientRect();
     return { width: main.width, sideBySide: Math.abs(att.top - quick.top) < 4 && quick.left > att.right };
   });
   assert.ok(home.width >= 1400, `Breite ${home.width}`);
-  assert.ok(home.sideBySide, 'Aufmerksamkeit und Schnellaktionen nicht nebeneinander');
+  assert.ok(home.sideBySide, 'Aufmerksamkeit und Verwalten nicht nebeneinander');
   await page.evaluate(() => showTab('announcements'));
   const ann = await page.evaluate(() => {
     const form = document.querySelector('#view-announcements > .card').getBoundingClientRect();

@@ -730,7 +730,7 @@ a.att:hover { border-color: var(--border-strong); }
   #view-announcements:not(.hidden), #view-codes:not(.hidden) {
     display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 24px; align-items: start;
   }
-  #view-announcements > .card-header, #view-codes > .card-header { grid-column: 1 / -1; }
+  #view-announcements > .card-header, #view-codes > .card-header, #view-announcements > .back-home, #view-codes > .back-home { grid-column: 1 / -1; }
   #view-announcements > .card, #view-codes > .card { position: sticky; top: 96px; margin-bottom: 0; }
   /* Mitarbeiter-Start: Ankündigungen und Suche oben, darunter Schnellzugriff links und Dokumente rechts */
   main:has(> #homeView) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
