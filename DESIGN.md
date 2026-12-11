@@ -128,7 +128,7 @@ breite Layouts ab 1100 und 1700 px.
 
 ---
 
-# Teil B: Zielbild „Bar-Karte“ (Vorschlag, wartet auf Freigabe)
+# Teil B: Zielbild „Bar-Karte“ (freigegeben und umgesetzt)
 
 ## 1. Leitidee
 
