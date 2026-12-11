@@ -92,61 +92,67 @@ h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute
 /* ---------- Portal-Design (nur im Portal unter /karten/) ----------
    Gleiche Farben, Kopfzeile, Schaltflächen und Abstände wie die Portal-App (dunkel). */
 .portal-header{display:none}
-html.portal{--ink:#fff;--muted:rgba(255,255,255,.55);--line:rgba(255,255,255,.1);--bg:#000;--soft:#161616;--soft2:#1f1f1f;
-  --warn:rgba(255,214,10,.1);--warnb:rgba(255,214,10,.45);--err:#ff453a;--ok:#30d158;--okbg:rgba(48,209,88,.1);
-  --pf:#fff;--pb:#000;--pstrong:rgba(255,255,255,.4);--phover:rgba(255,255,255,.1);--pbtnhover:#e5e5e5;color-scheme:dark;accent-color:var(--pf)}
+/* Schriften des Portals (gleiche Adresse über /karten), Werte wie public/css/style.css im Portal */
+@font-face{font-family:'Archivo';src:url(/fonts/Archivo-400-900-normal.woff2) format('woff2');font-weight:400 900;font-display:swap}
+@font-face{font-family:'Space Mono';src:url(/fonts/SpaceMono-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Space Mono';src:url(/fonts/SpaceMono-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+html.portal{--ink:#fff;--muted:#9c978e;--line:rgba(255,255,255,.14);--bg:#0d0d0d;--soft:#161615;--soft2:#21201e;
+  --warn:rgba(243,188,102,.12);--warnb:rgba(243,188,102,.55);--err:#ff6b5e;--ok:#5fd38a;--okbg:rgba(95,211,138,.12);
+  --pf:#fff;--pb:#0d0d0d;--pstrong:#7a766f;--phover:rgba(255,255,255,.06);--pbtnhover:#e6e4df;color-scheme:dark;accent-color:var(--pf);
+  --f-sans:'Archivo',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--f-mono:'Space Mono',ui-monospace,Menlo,monospace}
 /* Namen wie im Portal, für den Schalter "Darstellung" (public/js/theme-menu.js im Portal) */
-html.portal{--text:var(--pf);--text-secondary:var(--muted);--text-tertiary:var(--muted);--border:var(--line);--header-btn-line:var(--pstrong);
-  --hover:var(--phover);--surface:var(--soft);--surface-2:var(--soft2);--radius:14px;--radius-sm:10px;--min-touch:48px}
+html.portal{--text:var(--pf);--text-secondary:#cfcac2;--text-tertiary:var(--muted);--border:var(--line);--border-strong:var(--pstrong);--header-btn-line:var(--pstrong);
+  --hover:var(--phover);--surface:var(--soft);--surface-2:var(--soft2);--radius:4px;--radius-sm:4px;--min-touch:48px}
 /* Heller Modus im Portal (Darstellung aus dem Portal, Cookie mf_theme) */
-html.portal.portal-light{--ink:#111;--muted:rgba(0,0,0,.6);--line:rgba(0,0,0,.12);--bg:#f4f4f5;--soft:#fff;--soft2:#ececef;
-  --warn:#fff1cc;--warnb:#e5c36a;--err:#c4271d;--ok:#1e7a36;--okbg:#e6f4ea;
-  --pf:#111;--pb:#f4f4f5;--pstrong:rgba(0,0,0,.3);--phover:rgba(0,0,0,.06);--pbtnhover:#333;color-scheme:light;accent-color:#111}
+html.portal.portal-light{--ink:#0d0d0d;--muted:#605e5a;--line:rgba(13,13,13,.12);--bg:#f2f1ee;--soft:#fff;--soft2:#e6e4df;
+  --warn:#fbeed6;--warnb:#c99a4a;--err:#c4271d;--ok:#1b7a3a;--okbg:#e6f4ea;--text-secondary:#555452;
+  --pf:#0d0d0d;--pb:#f2f1ee;--pstrong:#7d7b76;--phover:rgba(13,13,13,.06);--pbtnhover:#333230;color-scheme:light;accent-color:#0d0d0d}
 html.portal.portal-light .portal-header img{filter:invert(1)}
-html.portal body{background:var(--pb);color:var(--pf)}
+html.portal body{background:var(--pb);color:var(--pf);font-family:var(--f-sans);-webkit-font-smoothing:antialiased}
 html.portal .portal-header{display:flex;align-items:center;gap:14px;background:var(--pb);color:var(--pf);padding:12px 20px;position:sticky;top:0;z-index:100;border-bottom:1px solid var(--line)}
 .portal-header img{height:44px;width:44px;object-fit:contain}
 .portal-header .ph-title{flex:1;min-width:0;line-height:1.3}
-.portal-header .ph-title b{display:block;font-size:17px;font-weight:700;hyphens:auto;overflow-wrap:anywhere}
-.portal-header .ph-title span{font-size:12px;color:var(--muted)}
+.portal-header .ph-title b{display:block;font-family:var(--f-mono,monospace);font-size:13px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;overflow-wrap:break-word}
+.portal-header .ph-title span{font-family:var(--f-mono,monospace);font-size:12px;color:var(--muted)}
 /* Schalter "Darstellung": nicht wie die Hauptknöpfe der Seite aussehen */
-html.portal .portal-header .theme-menu-btn{background:transparent;color:var(--pf);border:1px solid var(--pstrong);min-height:48px;padding:0}
+html.portal .portal-header .theme-menu-btn{background:transparent;color:var(--pf);border:2px solid var(--pstrong);min-height:48px;padding:0}
 html.portal .portal-header .theme-menu-btn:hover,html.portal .portal-header .theme-menu-btn[aria-expanded=true]{background:var(--phover)}
-html.portal .portal-header .theme-option{background:var(--soft2);color:var(--pf);border:1.5px solid transparent;border-radius:10px;font-size:15px;font-weight:400;min-height:48px;padding:8px 12px 8px 40px;display:flex}
-html.portal .portal-header .theme-option[aria-checked=true]{border-color:var(--pf)}
-html.portal .portal-header .theme-option:hover{background:var(--soft2)}
+html.portal .portal-header .theme-option{background:transparent;color:var(--pf);border:1.5px solid var(--line);border-radius:4px;font-size:15px;font-weight:600;min-height:48px;padding:8px 12px 8px 40px;display:flex}
+html.portal .portal-header .theme-option[aria-checked=true]{border-color:var(--pf);border-width:2px}
+html.portal .portal-header .theme-option:hover{background:var(--phover)}
 .portal-header a.portal-back svg{width:18px;height:18px;flex-shrink:0}
 .portal-header a.portal-back{padding:8px 14px 8px 10px}
-.portal-header a{display:inline-flex;align-items:center;gap:6px;color:var(--pf);text-decoration:none;border:1px solid var(--pstrong);border-radius:14px;font-size:14px;padding:8px 14px;min-height:48px;white-space:nowrap}
+.portal-header a{display:inline-flex;align-items:center;gap:6px;color:var(--pf);text-decoration:none;border:2px solid var(--pstrong);border-radius:4px;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:8px 14px;min-height:48px;white-space:nowrap}
 .portal-header a:hover{background:var(--phover)}
 html.portal h1{display:none}
 html.portal main{padding-top:20px}
 html.portal .sub{margin:0 0 16px;letter-spacing:0;font-size:14px}
-html.portal h2{font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--muted);margin:28px 0 10px}
-html.portal input[type=text],html.portal input:not([type]),html.portal select,html.portal textarea{background:var(--soft);border:1.5px solid var(--line);border-radius:10px;color:var(--pf)}
+html.portal h2{font-size:var(--fs-h2,20px);font-weight:800;letter-spacing:-.005em;text-transform:uppercase;color:var(--pf);margin:40px 0 12px;padding-bottom:10px;border-bottom:2px solid var(--pf)}
+html.portal input[type=text],html.portal input:not([type]),html.portal select,html.portal textarea{background:var(--soft);border:1.5px solid var(--pstrong);border-radius:4px;color:var(--pf)}
 html.portal input:focus,html.portal select:focus{outline:none;border-color:var(--pf)}
-html.portal #q{border-radius:10px;padding:14px 16px}
-html.portal button,html.portal a.btn{border-radius:14px;border:none;background:var(--pf);color:var(--pb);font-size:15px;min-height:48px}
+html.portal #q{border-radius:4px;padding:14px 16px}
+html.portal button,html.portal a.btn{border-radius:4px;border:2px solid transparent;background:var(--pf);color:var(--pb);font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;min-height:48px}
 html.portal button:hover:not(:disabled),html.portal a.btn:hover{background:var(--pbtnhover)}
-html.portal button.zweit,html.portal a.btn.zweit{background:transparent;color:var(--pf);border:1.5px solid var(--line);font-weight:600}
+html.portal button.zweit,html.portal a.btn.zweit{background:transparent;color:var(--pf);border:2px solid var(--pstrong);font-weight:700}
 html.portal button.zweit:hover:not(:disabled),html.portal a.btn.zweit:hover{background:var(--soft2)}
-html.portal button.klein{min-height:32px;border-radius:8px;background:transparent;color:var(--pf);border:1.5px solid var(--line);font-size:13px}
+html.portal button.klein{min-height:36px;border-radius:4px;background:transparent;color:var(--pf);border:1.5px solid var(--pstrong);font-size:12px;text-transform:none;letter-spacing:0}
 html.portal button.klein:hover{background:var(--soft2)}
-html.portal .stand button{min-height:32px;border-radius:10px}
-html.portal .chip{background:var(--soft);border:1px solid var(--line);color:var(--pf);border-radius:999px;min-height:40px;font-weight:500}
+html.portal .stand button{min-height:36px;border-radius:4px}
+html.portal .chip{background:transparent;border:1.5px solid var(--pstrong);color:var(--pf);border-radius:999px;min-height:40px;font-weight:600;text-transform:none;letter-spacing:0}
 html.portal .chip:hover:not(:disabled){background:var(--soft2)}   /* :not(:disabled) wie bei den Hauptknöpfen, sonst gewinnt deren dunkler Hover */
 html.portal .chip small,html.portal .treffer small{color:var(--muted)}
-html.portal .treffer button{background:var(--soft);border:1px solid var(--line);color:var(--pf);border-radius:10px;font-weight:600}
+html.portal .treffer button{background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--pf);border-radius:0;font-weight:700;text-transform:none;letter-spacing:0}
 html.portal .treffer button:hover{background:var(--soft2)}
-html.portal .karte{background:var(--soft);border:1px solid var(--line);border-radius:14px;box-shadow:none}
+html.portal .karte{background:var(--soft);border:1px solid var(--line);border-radius:4px;box-shadow:none}
 html.portal .zeile input[type=text],html.portal .zeile input:not([type]),html.portal .zeile select,html.portal .editor h4 input{background:var(--soft2)}
-html.portal .vorschau img{border-color:var(--line);border-radius:10px}
-html.portal .ok,html.portal .warn{border-radius:10px;color:var(--pf)}
+html.portal .vorschau img{border-color:var(--line);border-radius:2px}
+html.portal .ok,html.portal .warn{border-radius:4px;color:var(--pf)}
 html.portal .badge.neu{color:var(--pf)}
-html.portal .schritt{background:var(--soft);border-radius:14px}
-html.portal .editor h4{text-transform:none;letter-spacing:0;font-size:13px;font-weight:700}
+html.portal .schritt{background:var(--soft);border-radius:4px}
+html.portal .editor h4{font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.06em;font-size:12px;font-weight:700}
 html.portal .editor h4 .mini{font-weight:400}
 html.portal .stand button{padding:4px 12px;font-size:13px;margin-left:8px}
+@media (max-width:480px){html.portal .portal-header{padding:8px 12px;gap:8px}.portal-header img{width:40px;height:40px}.portal-header .ph-title b{font-size:11px;letter-spacing:.02em}.portal-header a.portal-back{padding:8px 10px 8px 6px;font-size:13px}html.portal .chip{border-radius:4px;text-align:left;justify-content:flex-start}}
 
 /* ---------- Handy ---------- */
 @media (max-width:640px){
