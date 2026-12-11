@@ -925,12 +925,21 @@ async function toggleOwnPush(on) {
   }
 }
 
+// Begrüßung über dem Seitentitel der Startseite (nur Anzeige)
+function setGreeting(fullName) {
+  const first = String(fullName || '').trim().split(/\s+/)[0];
+  document.getElementById('helloLine').textContent = first ? `Servus, ${first}.` : 'Servus.';
+  document.getElementById('todayLine').textContent =
+    new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
 // Init
 (async () => {
   const r = await apiFetch('/api/me');
   if (!r || r.data.role !== 'admin') { window.location.href = '/login.html'; return; }
   if (r.data.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (window.MFThemeMenu) MFThemeMenu.sync(r.data.theme);
+  setGreeting(r.data.full_name);
   document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();
   renderPushMenuBtn();
