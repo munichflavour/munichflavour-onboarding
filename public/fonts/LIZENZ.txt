@@ -1,0 +1,8 @@
+Schriften im Portal (selbst gehostet, Unterteilung "latin" wie bei Google Fonts):
+
+- Archivo (variabel, 400 bis 900), Copyright The Archivo Project Authors
+- Space Mono (400, 700), Copyright Google LLC, Colophon Foundry
+- Instrument Serif (kursiv), Copyright The Instrument Serif Project Authors
+
+Alle drei stehen unter der SIL Open Font License 1.1: https://openfontlicense.org
+Die Schriften dürfen frei genutzt, eingebettet und weitergegeben werden, nur nicht einzeln verkauft.
