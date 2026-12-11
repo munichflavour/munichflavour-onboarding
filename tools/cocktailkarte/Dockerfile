@@ -1,5 +1,5 @@
 # Kartengenerator als eigener Dienst (Railway: Service mit Root Directory tools/cocktailkarte).
-# Erreichbar nur im privaten Netz des Projekts, das Portal reicht Anfragen mit Admin-Login weiter.
+# Erreichbar nur im privaten Netz des Projekts. Das Portal reicht Anfragen von Admins und freigegebenen Mitarbeitern mit KARTEN_TOKEN weiter.
 FROM python:3.12-slim
 
 WORKDIR /app

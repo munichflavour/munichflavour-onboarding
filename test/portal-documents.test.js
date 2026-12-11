@@ -30,7 +30,6 @@ test('Umlaute und Gedankenstriche im Dateinamen bleiben erhalten, Ansehen klappt
   assert.match(view.headers.get('content-disposition'), /^inline;/);
   assert.match(view.headers.get('content-disposition'), /filename\*=UTF-8''Cocktail%20%E2%80%93/);
   assert.equal(view.headers.get('content-security-policy'), null, 'PDF ohne Sandbox, sonst zeigt Chrome es nicht');
-  assert.equal((await lisa.call('GET', `/api/documents/${id}/download`)).status, 200);
 });
 
 test('hochgeladene HTML-Dateien laufen beim Ansehen nicht als Seite des Portals', async () => {

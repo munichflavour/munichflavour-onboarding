@@ -149,3 +149,37 @@ test('Pflichtwechsel-Seite lädt theme.js im Kopf', async () => {
   assert.equal(page.status, 200);
   assert.match(page.text, /<script src="\/js\/theme\.js"><\/script>\s*<link rel="stylesheet" href="\/css\/style\.css">/);
 });
+
+test('Passwort zurücksetzen löscht die Push-Abos des Mitarbeiters, andere bleiben (S4)', async () => {
+  const id = P.addUser('push.eins', 'pusheinspw1', 'employee', 'Push Eins');
+  const other = P.addUser('push.zwei', 'pushzweipw1', 'employee', 'Push Zwei');
+  const add = P.db.prepare('INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)');
+  add.run(id, 'https://fcm.googleapis.com/fcm/send/eins-1', 'k', 'a');
+  add.run(id, 'https://fcm.googleapis.com/fcm/send/eins-2', 'k', 'a');
+  add.run(other, 'https://fcm.googleapis.com/fcm/send/zwei-1', 'k', 'a');
+  assert.equal((await admin.call('POST', `/api/admin/employees/${id}/reset`)).status, 200);
+  const count = uid => P.db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').get(uid).n;
+  assert.equal(count(id), 0);
+  assert.equal(count(other), 1);
+});
+
+// Q16: Beim Löschen eines Mitarbeiters verschwinden auch seine Einladungen (benutzte und offene).
+test('Mitarbeiter löschen entfernt auch seine Einladungen', async () => {
+  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Testperson Weg', username: 'test.weg' });
+  const id = (await employee('test.weg')).id;
+  assert.equal((await P.client().call('POST', '/api/invite/accept', { token: res.json.invite.token, password: 'TestWeg123456' })).status, 200);
+  await admin.call('POST', `/api/admin/employees/${id}/reset`);
+  assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM invites WHERE user_id = ?').get(id).n, 2);
+  assert.equal((await admin.call('DELETE', `/api/admin/employees/${id}`)).status, 200);
+  assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM invites WHERE user_id = ?').get(id).n, 0);
+});
+
+// I2: Obergrenze auch beim Passwort aus dem Einladungslink; der Link bleibt danach gültig.
+test('Einladung annehmen: Passwort über 200 Zeichen wird abgelehnt, Link bleibt gültig', async () => {
+  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Test Lang', username: 'test.lang' });
+  const { token } = res.json.invite;
+  const lang = await P.client().call('POST', '/api/invite/accept', { token, password: 'z'.repeat(201) });
+  assert.equal(lang.status, 400);
+  assert.match(lang.json.error, /höchstens 200 Zeichen/);
+  assert.equal((await P.client().call('POST', '/api/invite/accept', { token, password: 'TestLang12345' })).status, 200);
+});

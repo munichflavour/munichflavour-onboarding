@@ -367,3 +367,20 @@ test('/internal ist nur für den Portal-Server: Proxy sperrt es für alle, auch 
     assert.equal(t.target.seen.length, 0);
   } finally { t.close(); }
 });
+
+test('/internal in jeder Schreibweise gesperrt, Benutzer portal-system kommt nie durch (S8)', async () => {
+  const t = await setup();
+  try {
+    for (const p of ['/buchhaltung/INTERNAL/auslagen-neu', '/buchhaltung/Internal', '/buchhaltung/%49nternal/auslagen-neu']) {
+      assert.equal((await t.request({ path: p, user: 1 })).status, 404, p);
+    }
+    const ins = t.db.prepare("INSERT INTO users (id, username, full_name, role) VALUES (?, ?, 'System', 'admin')");
+    ins.run(6, 'portal-system');
+    ins.run(7, 'Portal-System');
+    for (const id of [6, 7]) {
+      assert.equal((await t.request({ path: '/buchhaltung/api/scanner/upload', method: 'POST', user: id, headers: t.sameOrigin })).status, 403);
+      assert.equal((await t.request({ path: '/buchhaltung/auth/me', user: id })).status, 403);
+    }
+    assert.equal(t.target.seen.length, 0);
+  } finally { t.close(); }
+});

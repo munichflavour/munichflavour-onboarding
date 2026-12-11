@@ -1,7 +1,8 @@
 # Anfragen aus dem Website-Formular einrichten
 
 Anfragen vom Website-Formular (Netlify) kommen im Portal unter `/anfragen/` an. Admins sehen sie dort und legen daraus
-ein Projekt in Rentman an. Neue Anfragen melden sich per Push bei allen Admins. Die Seite ist nur für Admins.
+ein Projekt in Rentman an. Neue Anfragen melden sich per Push bei allen Admins. Die Seite ist nur für Admins und
+zusätzlich mit dem Buchhaltungs-Passwort (`BUCHHALTUNG_PASSWORT`) geschützt, einmal entsperrt gilt es auch für Buchhaltung und Finanzen.
 
 Diese Anleitung beschreibt die einmalige Einrichtung. Das Portal ändert in Rentman nur das, was Admins ausdrücklich
 anlegen. Es löscht dort nie etwas.
@@ -45,7 +46,8 @@ Absender `formresponses@netlify.com`, Aktion „In Ordner verschieben“ nach **
 ## 5. Testen
 
 1. Auf der Website eine Test-Anfrage über das Formular abschicken.
-2. Im Portal als Admin `/anfragen/` öffnen (auch über die Kachel „Anfragen“ auf der Admin-Startseite). Die Anfrage steht
+2. Im Portal als Admin `/anfragen/` öffnen (auch über die Kachel „Anfragen“ auf der Admin-Startseite) und, falls
+   `BUCHHALTUNG_PASSWORT` gesetzt ist, das Buchhaltungs-Passwort eingeben. Die Anfrage steht
    in der Liste und alle Admins haben eine Push-Mitteilung bekommen.
 3. Die Anfrage öffnen, Kontakt prüfen und ein Projekt in Rentman anlegen.
 4. Danach die Test-Anfrage öffnen und unten „Testanfrage löschen“ wählen. Sie verschwindet aus „Neu“ und „Erledigt“ und

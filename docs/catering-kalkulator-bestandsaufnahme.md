@@ -2,6 +2,11 @@
 
 Stand: 2026-10-19. Es wurde noch kein Code geändert. Alle Aussagen unten stammen aus dem Repository.
 
+**Hinweis:** Abschnitte 1 bis 6 sind die ursprüngliche Planung und nur noch historisch. Gültig ist der Stand ab
+Abschnitt 7 (Kurswechsel). Dateien wie `calc.js`, `permissions.js`, `shopping.js`, `export.js`, `public/catering/` und die
+Tabellen `rentman_project_cache` und `rentman_item_cache` gibt es nicht. Zugang haben heute Admins und Mitarbeiter mit
+Freigabe für den Catering-Kalkulator (`mayUseProgram` in `server.js`), zusätzlich mit dem Kalkulator-Passwort.
+
 ## 1. Bestehende Architektur
 
 | Bereich | Befund | Fundstelle |
@@ -110,7 +115,9 @@ Fehlt `RENTMAN_API`, zeigt das Modul einen deutlichen Hinweis und nutzt ausschli
 
 ## 7. Kurswechsel: schlanker Bestellrechner (2026-10-20)
 
-Der Betrieb besteht aus einer Anrichteküche. Fertige Salate werden bei einem Großhändler (Kugler) gekauft, in Gläser abgefüllt und garniert. Rezepturen mit Zutatenlisten werden nicht gebraucht. Daher gilt ab jetzt der schlanke Weg. Die Bausteine aus Phase 2 (Zutatenkatalog, Rezepturen) bleiben im Code, sind aber aus der Navigation entfernt.
+Der Betrieb besteht aus einer Anrichteküche. Fertige Salate werden bei einem Großhändler (Kugler) gekauft, in Gläser abgefüllt und garniert. Rezepturen mit Zutatenlisten werden nicht gebraucht. Daher gilt ab jetzt der schlanke Weg. Die Bausteine aus Phase 2 (Zutatenkatalog, Rezepturen) waren zunächst nur aus der Navigation entfernt.
+
+**Gestrichen am 10.12.2026 (V8):** Zutatenkatalog und Rezepturen sind auf Entscheidung des Inhabers ganz aus dem Code genommen: Seiten `#/zutaten` und `#/rezepte`, Routen `/api/catering/ingredients`, `/recipes`, `/categories`, `/goods-groups`, die Rezeptur-Rechnung `calc.js` (Modus A bis F, Puffer, Verlust) und die Einheiten-Umrechnung mit Dichte und Stückregeln. `units.js` enthält nur noch die Einheiten mit Anzeigenamen, `/meta` liefert nur diese Einheiten. Die Tabellen bleiben mit ihren Daten in der Datenbank und sind in `schema.js` als nicht mehr benutzt gekennzeichnet. Die Rentman-Diagnose `#/rentman` bleibt.
 
 **Rechnung:**
 - Gläser gesamt (Soll) = Gäste x Gläser pro Person. Gläser pro Person werden vom Benutzer festgelegt, es gibt keinen Standardwert.
@@ -132,7 +139,7 @@ Der Betrieb besteht aus einer Anrichteküche. Fertige Salate werden bei einem Gr
 
 ## 8. Stand der Umsetzung
 
-- Phase 1 und 2 fertig (siehe oben), Phase 2 liegt brach.
+- Phase 1 fertig. Phase 2 (Zutaten, Rezepturen) am 10.12.2026 gestrichen, siehe Abschnitt 7.
 - Schlanker Bestellrechner fertig: Speisenkatalog, Bestellungen mit Rentman-Import, PDF, Abschließen mit eingefrorenem Ergebnis, Konflikterkennung bei paralleler Bearbeitung, Änderungsprotokoll.
 - Tests: `npm test` (50 Tests). Zusätzlich im Browser mit dem Live-Projekt vom 20.10. durchgespielt (nur lesend aus Rentman).
 

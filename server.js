@@ -129,12 +129,12 @@ function ensureColumn(table, column, ddl) {
 }
 ensureColumn('announcements', 'requires_confirmation', 'requires_confirmation INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'last_login_at', 'last_login_at TEXT');
-// Wird bei jeder Passwortänderung hochgezählt; Sitzungen mit älterem Stand gelten danach als abgemeldet.
 // Einmalige Reparatur: Namen, die vor dieser Version beim Hochladen verstümmelt wurden (siehe lib/dateiname.js).
 for (const d of db.prepare('SELECT id, original_name FROM documents').all()) {
   const fixed = repairName(d.original_name);
   if (fixed !== d.original_name) db.prepare('UPDATE documents SET original_name = ? WHERE id = ?').run(fixed, d.id);
 }
+// Wird bei jeder Passwortänderung hochgezählt; Sitzungen mit älterem Stand gelten danach als abgemeldet.
 ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0');
 // Darstellung pro Person: dark (Standard), light oder auto (wie das Gerät). Gilt für Portal und alle Programme.
 ensureColumn('users', 'theme', "theme TEXT NOT NULL DEFAULT 'dark'");
@@ -201,57 +201,58 @@ function isPushEnabled() {
   return !row || row.value !== 'false';
 }
 
+// Versand an alle Geräte gleichzeitig, jedes mit Zeitlimit: ein Push-Dienst, der nicht antwortet, hält die anderen
+// nicht auf. Abos, die es beim Push-Dienst nicht mehr gibt (404, 410), werden gelöscht; andere Fehler kommen ins
+// Log, nur mit Statuscode (ohne Adresse und Inhalt). 401/403 meinen meist ein Problem auf Portal-Seite (z. B.
+// VAPID-Signatur wegen Uhrzeit abgelehnt): dann würde Löschen alle Abos auf einmal kosten. Ergebnis: { gesendet, fehler }.
+const PUSH_TIMEOUT_MS = 10000;
+const PUSH_GONE = new Set([404, 410]);
+async function sendToSubscriptions(subs, payload) {
+  const results = await Promise.allSettled(subs.map(sub =>
+    Promise.resolve().then(() => webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { timeout: PUSH_TIMEOUT_MS }))
+      .catch(err => {
+        if (PUSH_GONE.has(err.statusCode)) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
+        else console.error('Mitteilung nicht zugestellt:', err.statusCode || err.code || 'unbekannter Fehler');
+        throw err;
+      })));
+  const gesendet = results.filter(r => r.status === 'fulfilled').length;
+  return { gesendet, fehler: results.length - gesendet };
+}
+
+// Push-Dienste nehmen nur etwa 4 KB an: Titel und Text höchstens 200 Zeichen, der volle Text steht im Portal.
+const PUSH_MAX_CHARS = 200;
+const shorten = text => {
+  const chars = [...String(text)];
+  return chars.length <= PUSH_MAX_CHARS ? String(text) : chars.slice(0, PUSH_MAX_CHARS - 1).join('').trimEnd() + '…';
+};
+const pushPayload = (title, body, url) => JSON.stringify({ title: shorten(title), body: shorten(body), url });
+
+const subscriptionsOfRole = role => db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = ?`).all(role);
+const sendPush = (subs, title, body, url) => sendToSubscriptions(subs, pushPayload(title, body, url));
+
 // Ohne Pause-Prüfung: die Pause in der Glocke gilt nur für Mitarbeiter, Admins bekommen neue Anfragen und Auslagen immer.
 async function sendPushToAdmins(title, body, url = '/admin.html') {
-  const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'admin'`).all();
-  const payload = JSON.stringify({ title, body, url });
-  for (const sub of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload);
-    } catch (err) {
-      if (err.statusCode === 410 || err.statusCode === 404) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
-    }
-  }
+  return sendPush(subscriptionsOfRole('admin'), title, body, url);
 }
 
 async function sendPushToAllEmployees(title, body, url = '/employee.html') {
-  if (!isPushEnabled()) return;
-  const subs = db.prepare(`SELECT ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'employee'`).all();
-  const payload = JSON.stringify({ title, body, url });
-  for (const sub of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload);
-    } catch (err) {
-      if (err.statusCode === 410 || err.statusCode === 404) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
-    }
-  }
+  if (!isPushEnabled()) return { gesendet: 0, fehler: 0 };
+  return sendPush(subscriptionsOfRole('employee'), title, body, url);
 }
 
 async function sendPushToUser(userId, title, body, url = '/employee.html') {
-  if (!isPushEnabled()) return;
-  const subs = db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').all(userId);
-  const payload = JSON.stringify({ title, body, url });
-  for (const sub of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload);
-    } catch (err) {
-      if (err.statusCode === 410 || err.statusCode === 404) db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(sub.endpoint);
-    }
-  }
+  if (!isPushEnabled()) return { gesendet: 0, fehler: 0 };
+  return sendPush(db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').all(userId), title, body, url);
 }
 
 // ===== MULTER =====
-const storage = multer.diskStorage({
-  destination: uploadsDir,
-  filename: (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname))
-});
-const upload = multer({ storage, limits: { fileSize: 50*1024*1024 } });
+// Gespeichert wird unter Zeit-Zufall-Endung, der Originalname steht nur in der Datenbank.
+const storedFilename = (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname));
+const MAX_UPLOAD_BYTES = 50*1024*1024;
+const upload = multer({ storage: multer.diskStorage({ destination: uploadsDir, filename: storedFilename }), limits: { fileSize: MAX_UPLOAD_BYTES } });
 const annUpload = multer({
-  storage: multer.diskStorage({
-    destination: annUploadsDir,
-    filename: (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname)),
-  }),
-  limits: { fileSize: 50*1024*1024, files: 10 },
+  storage: multer.diskStorage({ destination: annUploadsDir, filename: storedFilename }),
+  limits: { fileSize: MAX_UPLOAD_BYTES, files: 10 },
 });
 
 // "Secure"-Cookies (nur per HTTPS gültig) sind nur sicher aktivierbar, wenn die App
@@ -262,7 +263,12 @@ const annUpload = multer({
 const cookieSecure = process.env.COOKIE_SECURE === 'true' || process.env.COOKIE_SECURE === '1';
 // Hinter einem Reverse Proxy (z.B. nginx, Heroku, Render) nötig, damit Express req.secure
 // korrekt erkennt und "secure" Cookies gesetzt werden. Per Env-Var aktivierbar.
+// Railway steht immer als Proxy davor: ohne trust proxy hätten alle dieselbe IP und teilten sich die Anmeldesperre.
 if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
+else if (process.env.RAILWAY_ENVIRONMENT) {
+  app.set('trust proxy', 1);
+  console.log('Railway erkannt: trust proxy ist eingeschaltet (TRUST_PROXY nicht gesetzt).');
+}
 
 const sessionMiddleware = session({
   store: new SQLiteStore({ db: 'sessions.db', dir: dbDir }),
@@ -288,7 +294,8 @@ function checkSessionUser(req, res, next) {
     return next();
   }
   req.session.role = user.role;
-  if (user.must_change_password) {
+  // Auch eine Sitzung, die schon vor der Markierung mit dem Startpasswort lief (weakPassword), muss sofort wechseln.
+  if (user.must_change_password || req.session.weakPassword) {
     const p = req.originalUrl.split('?')[0];
     const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen)(\/|$)/.test(p);
     if (guarded && !MUST_CHANGE_ALLOWED.has(p) && !p.startsWith('/api/invite/')) {
@@ -309,7 +316,9 @@ require('./modules/anfragen/incoming').mountIncoming(app, db, {
 });
 
 // Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen
-app.use('/buchhaltung', sessionMiddleware, checkSessionUser, require('./modules/buchhaltung/proxy')({ db }));
+const createBuchhaltungProxy = require('./modules/buchhaltung/proxy');
+const BUCHHALTUNG_SYSTEM_USER = createBuchhaltungProxy.SYSTEM_USER;
+app.use('/buchhaltung', sessionMiddleware, checkSessionUser, createBuchhaltungProxy({ db }));
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -339,37 +348,45 @@ app.use(checkSessionUser);
 // ===== LOGIN RATE LIMITING =====
 // Einfacher In-Memory-Limiter: pro IP max. 5 Fehlversuche, danach 15 Minuten Sperre.
 // Reicht für den Einsatzzweck (kleines internes Team); kein zusätzlicher Dienst nötig.
-const loginAttempts = new Map();
-const LOGIN_MAX_ATTEMPTS = 5;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const loginLimiter = require('./modules/catering/lock').createLimiter(req => req.ip);
 function loginRateLimit(req, res, next) {
-  const key = req.ip;
-  const now = Date.now();
-  const entry = loginAttempts.get(key);
-  if (entry && entry.lockedUntil && entry.lockedUntil > now) {
-    const waitMin = Math.ceil((entry.lockedUntil - now) / 60000);
-    return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${waitMin} Minute(n) erneut versuchen.` });
-  }
+  const waitMin = loginLimiter.blockedMinutes(req);
+  if (waitMin) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${waitMin} Minute(n) erneut versuchen.` });
   next();
 }
-function recordLoginFailure(req) {
-  const key = req.ip;
+// Zusätzlich je Benutzername (Groß/Klein egal): höchstens 100 Fehlversuche je Stunde, egal von welcher Adresse.
+// Schützt ein Konto auch dann, wenn jemand von vielen Adressen aus probiert. Bewusst hoch: Bei 5 Versuchen je
+// Adresse und 15 Minuten bräuchte jemand mindestens 5 Adressen gleichzeitig, um z. B. den Admin auszusperren.
+const nameAttempts = new Map();
+const NAME_MAX_ATTEMPTS = 100;
+const NAME_WINDOW_MS = 60 * 60 * 1000;
+const nameKey = username => String(username).trim().toLowerCase();
+function nameLockedMinutes(username) {
+  const entry = nameAttempts.get(nameKey(username));
   const now = Date.now();
-  const entry = loginAttempts.get(key);
-  if (!entry || entry.windowStart + LOGIN_WINDOW_MS < now) {
-    loginAttempts.set(key, { count: 1, windowStart: now, lockedUntil: 0 });
-    return;
-  }
-  entry.count += 1;
-  if (entry.count >= LOGIN_MAX_ATTEMPTS) entry.lockedUntil = now + LOGIN_WINDOW_MS;
+  if (!entry || entry.windowStart + NAME_WINDOW_MS < now || entry.count < NAME_MAX_ATTEMPTS) return 0;
+  return Math.ceil((entry.windowStart + NAME_WINDOW_MS - now) / 60000);
 }
-function clearLoginFailures(req) { loginAttempts.delete(req.ip); }
+function recordNameFailure(username) {
+  const key = nameKey(username);
+  const now = Date.now();
+  const entry = nameAttempts.get(key);
+  if (!entry || entry.windowStart + NAME_WINDOW_MS < now) nameAttempts.set(key, { count: 1, windowStart: now });
+  else if (++entry.count === NAME_MAX_ATTEMPTS) {
+    // Einmal je Sperre, ohne Passwort; der Name gekürzt, damit das Log nicht volläuft.
+    console.warn(`Anmeldung für Benutzername "${key.slice(0, 64)}" nach ${NAME_MAX_ATTEMPTS} Fehlversuchen für eine Stunde gesperrt.`);
+  }
+}
 setInterval(() => {
   const now = Date.now();
-  for (const [key, entry] of loginAttempts) {
-    if (entry.windowStart + LOGIN_WINDOW_MS < now && entry.lockedUntil < now) loginAttempts.delete(key);
+  loginLimiter.prune(now);
+  for (const [key, entry] of nameAttempts) {
+    if (entry.windowStart + NAME_WINDOW_MS < now) nameAttempts.delete(key);
   }
 }, 60 * 60 * 1000).unref();
+// Unbekannte Benutzernamen werden gegen diesen Prüfwert verglichen, damit die Antwort gleich lange dauert
+// wie bei einem falschen Passwort (sonst ließe sich an der Zeit erkennen, welche Namen es gibt).
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
 
 function requireAuth(req, res, next) {
   if (!req.session.userId) return res.status(401).json({ error: 'Nicht angemeldet' });
@@ -402,7 +419,7 @@ function denyProgramPage(req, res, program) {
 
 // ===== KARTENGENERATOR (Python, tools/cocktailkarte) =====
 // Der Kartengenerator läuft als eigener Dienst (eigener Railway-Service) und ist ausschließlich über /karten erreichbar,
-// und dort nur für angemeldete Admins. Das Portal reicht die Anfragen weiter (Reverse Proxy):
+// und dort nur für angemeldete Admins und freigegebene Mitarbeiter (mayUseProgram). Das Portal reicht die Anfragen weiter (Reverse Proxy):
 //   KARTEN_URL    Adresse des Dienstes, z. B. http://karten.railway.internal:8765 (privates Netz)
 //   KARTEN_TOKEN  gemeinsames Geheimnis; der Kartengenerator lehnt Anfragen ohne dieses Token ab
 // Lokal ohne eigenen Dienst: KARTEN_LOKAL=1 startet den Generator als Kindprozess (Python + PyMuPDF nötig).
@@ -432,6 +449,7 @@ function starteKarten() {
 }
 if (!kartenZiel && process.env.KARTEN_LOKAL === '1') starteKarten();
 
+const KARTEN_MAX_BODY = 10 * 1024 * 1024;
 app.use('/karten', (req, res) => {
   if (!mayUseProgram(req, 'karten')) {
     if (req.method === 'GET' && !req.path.startsWith('/api/')) return denyProgramPage(req, res, 'karten');
@@ -446,14 +464,39 @@ app.use('/karten', (req, res) => {
     body = Buffer.from(JSON.stringify(req.body));
     header['content-length'] = String(body.length);
   }
+  // Durchgereichte Bodies (andere Inhaltstypen) höchstens 10 MB, wie beim JSON-Parser des Portals.
+  const zuGross = () => res.status(413).set('Connection', 'close').json({ fehler: 'Die Datei ist zu groß (höchstens 10 MB).' });
+  if (!body && !req._body && Number(req.headers['content-length']) > KARTEN_MAX_BODY) return zuGross();
+  // Fehler kommen ins Log (nur der Fehlercode). Bricht der Dienst mitten in der Antwort ab, wird auch die Antwort
+  // an den Browser abgebrochen, damit ein Download nicht hängen bleibt.
+  let gemeldet = false, selbstAbgebrochen = false;
+  const fehler = err => {
+    if (selbstAbgebrochen) return;                                   // vom Portal selbst beendet (zu groß, Inhaltstyp)
+    if (!gemeldet) console.error('Kartengenerator: Weiterleitung fehlgeschlagen,', err.code || 'ohne Fehlercode');
+    gemeldet = true;
+    if (res.headersSent) return res.destroy();
+    res.status(503).json({ fehler: 'Der Kartengenerator ist nicht erreichbar. Bitte in einer Minute erneut versuchen.' });
+  };
   const pr = http.request({ host: kartenZiel.host, port: kartenZiel.port, path: req.url, method: req.method, headers: header }, r => {
     res.writeHead(r.statusCode, r.headers);
+    r.on('error', fehler);
     r.pipe(res);
   });
-  pr.on('error', () => { if (!res.headersSent) res.status(503).json({ fehler: 'Der Kartengenerator ist nicht erreichbar. Bitte in einer Minute erneut versuchen.' }); });
+  pr.on('error', err => { if (!res.writableEnded && !res.destroyed) fehler(err); });
+  const abbrechen = () => { selbstAbgebrochen = true; pr.destroy(); };
   if (body) pr.end(body);
-  else if (req._body) { pr.destroy(); res.status(415).json({ fehler: 'Inhaltstyp nicht unterstützt.' }); }   // Portal hat den Body schon gelesen
-  else req.pipe(pr);
+  else if (req._body) { abbrechen(); res.status(415).json({ fehler: 'Inhaltstyp nicht unterstützt.' }); }   // Portal hat den Body schon gelesen
+  else {
+    let bytes = 0;
+    req.on('data', chunk => {
+      bytes += chunk.length;
+      if (bytes <= KARTEN_MAX_BODY) return;
+      req.unpipe(pr);
+      if (!res.headersSent) { zuGross(); res.on('finish', () => req.destroy()); } else req.destroy();
+      abbrechen();
+    });
+    req.pipe(pr);
+  }
 });
 
 // ===== BUCHHALTUNG: Passwortschutz (modules/buchhaltung/lock.js, Variable BUCHHALTUNG_PASSWORT) =====
@@ -466,15 +509,33 @@ require('./modules/catering').mount(app, db, {
   denyPage: (req, res) => denyProgramPage(req, res, 'catering'),
 });
 
-// ===== ANFRAGEN (modules/anfragen, nur Admins) =====
+// ===== ANFRAGEN (modules/anfragen, nur Admins, zusätzlich mit dem Buchhaltungs-Passwort) =====
 require('./modules/anfragen').mount(app, db, { requireAdmin });
 
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
+// Nur Adressen der Push-Dienste von Chrome/Android, Firefox, Windows und Apple; so kann niemand eine eigene
+// Adresse eintragen, an die das Portal dann Anfragen schickt.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^web\.push\.apple\.com$/];
+const MAX_PUSH_SUBS_PER_USER = 5;
+function isPushEndpoint(endpoint) {
+  if (typeof endpoint !== 'string') return false;
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === 'https:' && PUSH_HOSTS.some(re => re.test(u.hostname));
+  } catch { return false; }
+}
 app.post('/api/push/subscribe', requireAuth, (req, res) => {
-  const { endpoint, keys } = req.body;
-  if (!endpoint || !keys?.p256dh || !keys?.auth) return res.status(400).json({ error: 'Ungültige Subscription' });
-  db.prepare('INSERT OR REPLACE INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)').run(req.session.userId, endpoint, keys.p256dh, keys.auth);
+  const { endpoint, keys } = req.body || {};
+  if (!isPushEndpoint(endpoint) || typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string' || !keys.p256dh || !keys.auth) {
+    return res.status(400).json({ error: 'Ungültige Subscription' });
+  }
+  db.transaction(() => {
+    db.prepare('INSERT OR REPLACE INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)').run(req.session.userId, endpoint, keys.p256dh, keys.auth);
+    // Höchstens 5 Geräte je Person: das älteste Abo fällt weg.
+    db.prepare(`DELETE FROM push_subscriptions WHERE user_id = ? AND id NOT IN
+      (SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT ?)`).run(req.session.userId, req.session.userId, MAX_PUSH_SUBS_PER_USER);
+  })();
   res.json({ ok: true });
 });
 app.delete('/api/push/subscribe', requireAuth, (req, res) => {
@@ -494,35 +555,46 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
 });
 
 // ===== AUTH =====
+// Obergrenzen für Anmeldedaten. bcrypt liest ohnehin nur die ersten 72 Bytes eines Passworts.
+const MAX_USERNAME = 64;
+const MAX_PASSWORD = 200;
+const PASSWORD_TOO_LONG = `Das Passwort darf höchstens ${MAX_PASSWORD} Zeichen haben.`;
 app.post('/api/login', loginRateLimit, (req, res) => {
-  const { username, password } = req.body;
+  const { username, password } = req.body || {};
+  if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
   if (!username || !password) return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
+  // Überlange Eingaben sofort abweisen: weder zählen (der Name bliebe eine Stunde im Speicher) noch bcrypt.
+  if (username.length > MAX_USERNAME || password.length > MAX_PASSWORD) return res.status(400).json({ error: 'Benutzername oder Passwort zu lang.' });
+  const nameWait = nameLockedMinutes(username);
+  if (nameWait) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${nameWait} Minute(n) erneut versuchen.` });
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
-  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-    recordLoginFailure(req);
+  const passwordOk = bcrypt.compareSync(password, user ? user.password_hash : DUMMY_PASSWORD_HASH);
+  if (!user || !passwordOk) {
+    loginLimiter.fail(req);
+    recordNameFailure(username);
     return res.status(401).json({ error: 'Ungültige Anmeldedaten' });
   }
-  clearLoginFailures(req);
+  loginLimiter.clear(req);
+  nameAttempts.delete(nameKey(username));
   // Neue Sitzungs-ID beim Anmelden, damit eine vorher untergeschobene Sitzung nicht weiterlebt.
   req.session.regenerate(err => {
     if (err) return res.status(500).json({ error: 'Anmeldung fehlgeschlagen' });
     req.session.userId = user.id;
     req.session.role = user.role;
     req.session.authVersion = user.auth_version;
-    // Vorherigen Besuchszeitpunkt in der Session merken (für den "seit deinem letzten
-    // Besuch"-Hinweis), bevor er auf jetzt überschrieben wird.
-    req.session.previousLoginAt = user.last_login_at || null;
-    // Merkt, ob noch das Startpasswort aus seed.js gilt; die Oberfläche bittet dann um ein neues.
+    // Gilt noch das Startpasswort aus seed.js, muss es sofort geändert werden (auch bei Admins).
     req.session.weakPassword = password === 'admin123';
+    const mustChange = !!user.must_change_password || req.session.weakPassword;
+    if (mustChange && !user.must_change_password) db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(user.id);
     db.prepare('UPDATE users SET last_login_at = datetime(\'now\') WHERE id = ?').run(user.id);
-    res.json({ role: user.role, fullName: user.full_name, mustChangePassword: !!user.must_change_password });
+    res.json({ role: user.role, fullName: user.full_name, mustChangePassword: mustChange });
   });
 });
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 app.get('/api/me', requireAuth, (req, res) => {
   const me = db.prepare('SELECT id, username, full_name, role, theme, must_change_password FROM users WHERE id = ?').get(req.session.userId);
   const { must_change_password: mustChange, ...rest } = me || {};
-  res.json({ ...rest, mustChangePassword: !!mustChange, previousLoginAt: req.session.previousLoginAt || null, weakPassword: !!req.session.weakPassword,
+  res.json({ ...rest, mustChangePassword: !!mustChange || !!req.session.weakPassword, weakPassword: !!req.session.weakPassword,
     programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId) });
 });
 // Eigene Darstellung. Der Browser legt sie zusätzlich ins Cookie mf_theme (public/js/theme.js), das alle
@@ -538,6 +610,9 @@ app.put('/api/me/theme', requireAuth, (req, res) => {
 const MIN_PASSWORD = 10;
 app.put('/api/me/password', requireAuth, (req, res) => {
   const { current, password } = req.body || {};
+  if ((typeof current === 'string' && current.length > MAX_PASSWORD) || (typeof password === 'string' && password.length > MAX_PASSWORD)) {
+    return res.status(400).json({ error: PASSWORD_TOO_LONG });
+  }
   const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.session.userId);
   if (!user || typeof current !== 'string' || !bcrypt.compareSync(current, user.password_hash)) {
     return res.status(403).json({ error: 'Das bisherige Passwort stimmt nicht.' });
@@ -563,10 +638,16 @@ app.get('/api/admin/employees', requireAdmin, (req, res) => {
   `).all();
   res.json(rows.map(u => ({ ...u, password_set: !!u.password_set, must_change_password: !!u.must_change_password, programs: programsOf(u.id) })));
 });
+// Mitarbeiter aus :id (id, full_name). Gibt es ihn nicht, antwortet die Funktion mit 404 und liefert null.
+function employeeOr404(req, res) {
+  const user = db.prepare(`SELECT id, full_name FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
+  if (!user) res.status(404).json({ error: 'Nicht gefunden' });
+  return user || null;
+}
 // Programm-Freigaben eines Mitarbeiters setzen (ersetzt die bisherigen vollständig).
 app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
-  const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const user = employeeOr404(req, res);
+  if (!user) return;
   const { programs } = req.body || {};
   if (!Array.isArray(programs) || programs.some(p => !Object.hasOwn(PROGRAMS, p))) {
     return res.status(400).json({ error: 'Unbekanntes Programm' });
@@ -584,6 +665,8 @@ app.post('/api/admin/employees', requireAdmin, (req, res) => {
   const full_name = String(req.body.full_name || '').trim();
   if (!username || !full_name) return res.status(400).json({ error: 'Name und Benutzername ausfüllen.' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Benutzername vergeben' });
+  // Unter diesem Namen fragt das Portal die Buchhaltung ab (modules/buchhaltung/auslagenPush.js), er bleibt reserviert.
+  if (username.toLowerCase() === BUCHHALTUNG_SYSTEM_USER) return res.status(409).json({ error: 'Benutzername vergeben' });
   const id = db.transaction(() => {
     const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set) VALUES (?, ?, ?, 'employee', 0)`)
       .run(username, unusablePasswordHash(), full_name);
@@ -598,11 +681,13 @@ app.put('/api/admin/employees/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 // Passwort zurücksetzen: das bisherige gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link.
+// Push-Abos enden auch: ein verlorenes oder weitergegebenes Gerät soll keine Mitteilungen mehr zeigen.
 app.post('/api/admin/employees/:id/reset', requireAdmin, (req, res) => {
-  const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const user = employeeOr404(req, res);
+  if (!user) return;
   db.prepare('UPDATE users SET password_hash = ?, password_set = 0, auth_version = auth_version + 1 WHERE id = ?')
     .run(unusablePasswordHash(), user.id);
+  db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(user.id);
   res.json({ invite: createInvite(user.id) });
 });
 
@@ -641,6 +726,7 @@ app.post('/api/invite/accept', (req, res) => {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
     return res.status(400).json({ error: `Das Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
   }
+  if (password.length > MAX_PASSWORD) return res.status(400).json({ error: PASSWORD_TOO_LONG });
   const hash = bcrypt.hashSync(password, 10);
   const used = db.transaction(() => {
     const r = db.prepare(`UPDATE invites SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL`).run(inv.id);
@@ -650,26 +736,26 @@ app.post('/api/invite/accept', (req, res) => {
     return true;
   })();
   if (!used) return res.status(410).json({ error: INVITE_GONE });
-  const user = db.prepare('SELECT id, role, full_name, auth_version, last_login_at FROM users WHERE id = ?').get(inv.user_id);
+  const user = db.prepare('SELECT id, role, full_name, auth_version FROM users WHERE id = ?').get(inv.user_id);
   req.session.regenerate(err => {
     if (err) return res.status(500).json({ error: 'Anmeldung fehlgeschlagen' });
     req.session.userId = user.id;
     req.session.role = user.role;
     req.session.authVersion = user.auth_version;
-    req.session.previousLoginAt = user.last_login_at || null;
     req.session.weakPassword = false;
     db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(user.id);
     res.json({ role: user.role, fullName: user.full_name });
   });
 });
 app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
-  const user = db.prepare(`SELECT id FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const user = employeeOr404(req, res);
+  if (!user) return;
   db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_balances WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM announcement_reads WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM user_programs WHERE user_id = ?').run(req.params.id);
+  db.prepare('DELETE FROM invites WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -681,22 +767,26 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
 app.get('/api/overtime', requireAuth, (req, res) => {
   const row = db.prepare('SELECT hours, updated_at FROM overtime_balances WHERE user_id = ?').get(req.session.userId);
   if (!row) return res.json(null);
-  const history = db.prepare('SELECT hours, note, created_at FROM overtime_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 10').all(req.session.userId);
+  const history = db.prepare('SELECT hours, note, created_at FROM overtime_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 10').all(req.session.userId);
   res.json({ ...row, history });
 });
 app.put('/api/admin/employees/:id/overtime', requireAdmin, async (req, res) => {
-  const user = db.prepare(`SELECT id, full_name FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
-  const hours = Number(req.body.hours);
+  const user = employeeOr404(req, res);
+  if (!user) return;
+  // Nur Zahl oder nicht-leerer Zahl-Text: Number('') wäre sonst still 0. Bemerkung nur als Text.
+  const raw = req.body.hours;
+  const hours = typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN;
   if (!Number.isFinite(hours)) return res.status(400).json({ error: 'Ungültiger Stundenwert' });
-  const note = (req.body.note || '').trim() || null;
+  const rawNote = req.body.note;
+  if (rawNote != null && typeof rawNote !== 'string') return res.status(400).json({ error: 'Ungültige Bemerkung' });
+  const note = (rawNote || '').trim() || null;
   db.prepare(`
     INSERT INTO overtime_balances (user_id, hours, updated_at) VALUES (?, ?, datetime('now'))
     ON CONFLICT(user_id) DO UPDATE SET hours = excluded.hours, updated_at = excluded.updated_at
   `).run(user.id, hours);
   db.prepare('INSERT INTO overtime_history (user_id, hours, note) VALUES (?, ?, ?)').run(user.id, hours, note);
   const formatted = hours.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  sendPushToUser(user.id, '⏱ Überstunden aktualisiert', `Dein Überstunden-Stand wurde auf ${formatted} Std. aktualisiert.`);
+  sendPushToUser(user.id, 'Überstunden aktualisiert', `Dein Überstunden-Stand wurde auf ${formatted} Std. aktualisiert.`);
   res.json({ ok: true, hours });
 });
 
@@ -704,7 +794,7 @@ app.put('/api/admin/employees/:id/overtime', requireAdmin, async (req, res) => {
 app.get('/api/documents', requireAuth, (req, res) => {
   res.json({
     folders: db.prepare('SELECT * FROM document_folders ORDER BY name ASC').all(),
-    documents: db.prepare('SELECT * FROM documents ORDER BY uploaded_at DESC').all()
+    documents: db.prepare('SELECT * FROM documents ORDER BY uploaded_at DESC, id DESC').all()
   });
 });
 // Sucht Dateiname + Beschreibung. Filterung in JS statt SQL LIKE, damit Groß/Kleinschreibung
@@ -712,19 +802,12 @@ app.get('/api/documents', requireAuth, (req, res) => {
 app.get('/api/documents/search', requireAuth, (req, res) => {
   const q = (req.query.q || '').trim().toLowerCase();
   if (!q) return res.json([]);
-  const docs = db.prepare('SELECT * FROM documents ORDER BY uploaded_at DESC').all();
+  const docs = db.prepare('SELECT * FROM documents ORDER BY uploaded_at DESC, id DESC').all();
   const results = docs.filter(d =>
     d.original_name.toLowerCase().includes(q) ||
     (d.description || '').toLowerCase().includes(q)
   );
   res.json(results);
-});
-app.get('/api/documents/:id/download', requireAuth, (req, res) => {
-  const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
-  if (!doc) return res.status(404).json({ error: 'Nicht gefunden' });
-  const fp = path.join(uploadsDir, doc.stored_name);
-  if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei nicht gefunden' });
-  res.download(fp, doc.original_name);
 });
 app.get('/api/documents/:id/view', requireAuth, (req, res) => {
   const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
@@ -778,9 +861,9 @@ app.post('/api/admin/documents', requireAdmin, upload.array('files', 30), (req, 
   req.files.forEach(f => { f.originalname = repairName(f.originalname); });
   const ids = req.files.map(f => insert.run(folder_id||null, f.originalname, f.filename, description||'').lastInsertRowid);
   if (req.files.length === 1) {
-    sendPushToAllEmployees('📄 Neues Dokument', `„${req.files[0].originalname}" wurde hochgeladen.`);
+    sendPushToAllEmployees('Neues Dokument', `„${req.files[0].originalname}" wurde hochgeladen.`);
   } else {
-    sendPushToAllEmployees('📄 Neue Dokumente', `${req.files.length} neue Dokumente wurden hochgeladen.`);
+    sendPushToAllEmployees('Neue Dokumente', `${req.files.length} neue Dokumente wurden hochgeladen.`);
   }
   res.json({ ids });
 });
@@ -820,7 +903,7 @@ app.delete('/api/admin/documents/:id', requireAdmin, (req, res) => {
 
 // ===== ANNOUNCEMENTS =====
 app.get('/api/announcements', requireAuth, (req, res) => {
-  const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC LIMIT 20').all();
+  const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC, id DESC LIMIT 20').all();
   // Implizites "gesehen": wer eine Ankündigung abruft, hat sie gesehen. Legt pro
   // Mitarbeiter+Ankündigung höchstens einmal eine Zeile an (erster Abruf zählt).
   const markSeen = db.prepare('INSERT OR IGNORE INTO announcement_reads (announcement_id, user_id) VALUES (?, ?)');
@@ -855,7 +938,7 @@ app.post('/api/announcements/:id/confirm', requireAuth, (req, res) => {
 // Admin-Ansicht mit Gelesen-/Bestätigt-Zahlen je Ankündigung.
 app.get('/api/admin/announcements', requireAdmin, (req, res) => {
   const totalEmployees = db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'employee'`).get().n;
-  const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC LIMIT 20').all();
+  const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC, id DESC LIMIT 20').all();
   const countStmt = db.prepare(`
     SELECT COUNT(*) AS seen, COUNT(confirmed_at) AS confirmed
     FROM announcement_reads WHERE announcement_id = ?
@@ -898,7 +981,7 @@ app.post('/api/admin/announcements', requireAdmin, annUpload.array('files', 10),
     return annId;
   })();
   const count = files.length + docIds.length;
-  sendPushToAllEmployees('📢 ' + t, (b || 'Neue Ankündigung im Portal.') + (count ? ` (${count === 1 ? '1 Anhang' : count + ' Anhänge'})` : ''));
+  sendPushToAllEmployees(t, (b || 'Neue Ankündigung im Portal.') + (count ? ` (${count === 1 ? '1 Anhang' : count + ' Anhänge'})` : ''));
   res.json({ id });
 });
 app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => {
@@ -913,10 +996,6 @@ app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => {
 // ===== CODES (Türen, WLAN, Schlösser, usw.) =====
 app.get('/api/access-codes', requireAuth, (req, res) => {
   const rows = db.prepare('SELECT id, label, code, note FROM access_codes ORDER BY label COLLATE NOCASE ASC').all();
-  res.json(rows);
-});
-app.get('/api/admin/access-codes', requireAdmin, (req, res) => {
-  const rows = db.prepare('SELECT * FROM access_codes ORDER BY label COLLATE NOCASE ASC').all();
   res.json(rows);
 });
 app.post('/api/admin/access-codes', requireAdmin, (req, res) => {
@@ -937,14 +1016,35 @@ app.delete('/api/admin/access-codes/:id', requireAdmin, (req, res) => {
 });
 
 app.get('/', (req, res) => res.redirect('/login.html'));
-// Rücksprung aus Kartengenerator und Catering-Kalkulator, je nach Rolle an die passende Stelle.
+// Rücksprung aus den Programmen (Knopf "Zum Portal"), je nach Rolle an die passende Stelle. Der Hash #programme
+// wertet admin.js nicht aus, Admins landen immer auf der Startseite (dort stehen die Programme).
 app.get('/zurueck', (req, res) => {
   if (!req.session.userId) return res.redirect('/login.html');
   res.redirect(req.session.role === 'admin' ? '/admin.html#programme' : '/employee.html');
 });
+// Letzter Fehler-Handler: kurze Meldung als JSON, nie Stacktrace oder Programmpfade (auch ohne NODE_ENV=production).
+// Fehler mit 4xx-Status (z. B. kaputtes JSON) behalten ihren Status.
+// Upload-Grenzen von multer (LIMIT_*) sind kein interner Fehler: Wiederholen hilft nicht, also klare Meldung.
+const UPLOAD_LIMIT_MESSAGES = {
+  LIMIT_FILE_COUNT: 'Zu viele Dateien auf einmal.',
+  LIMIT_UNEXPECTED_FILE: 'Zu viele Dateien auf einmal.',
+};
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError && !res.headersSent) {
+    if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Die Datei ist zu groß (höchstens 50 MB).' });
+    return res.status(400).json({ error: UPLOAD_LIMIT_MESSAGES[err.code] || 'Der Upload ist zu groß oder hat zu viele Teile.' });
+  }
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error('Fehler bei', req.method, req.originalUrl, err.message);
+  if (res.headersSent) return res.end();
+  res.status(status).json({ error: status === 500 ? 'Interner Fehler. Bitte erneut versuchen.' : 'Ungültige Anfrage.' });
+});
+
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+  const cateringWarnung = require('./modules/catering/lock').startupWarning();
+  if (cateringWarnung) console.warn(cateringWarnung);
   // Mitarbeiter-Anleitung aus dem Repository unter Dokumente, „Anleitungen“ ablegen bzw. ersetzen (modules/anleitung.js).
   const { syncAnleitung } = require('./modules/anleitung');
   syncAnleitung({
@@ -959,4 +1059,4 @@ if (require.main === module) {
     setInterval(() => auslagen.poll(), 3 * 60 * 1000).unref();
   }
 }
-module.exports = { app, db };
+module.exports = { app, db, push: { sendPushToAdmins, sendPushToAllEmployees, sendPushToUser } };

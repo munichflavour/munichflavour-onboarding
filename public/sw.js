@@ -1,9 +1,9 @@
 // Service Worker – Munich Flavour Portal
-// Strategie: "network-first, cache als Offline-Fallback" für App-Shell und Dokumentenliste,
-// "cache-first" für einmal geöffnete Dokumente (view/download) – so bleiben Updates sofort
-// live, sobald online, während zuvor gesehene Inhalte offline verfügbar bleiben.
+// Strategie: "network-first, cache als Offline-Fallback" für App-Shell, Dokumentenliste und einmal
+// geöffnete Dokumente (view). Online kommt immer der aktuelle Stand vom Server; nur ohne Netz
+// bleiben zuvor gesehene Inhalte lesbar. Gelöschte oder nicht mehr erlaubte Dokumente fliegen aus dem Cache.
 
-const STATIC_CACHE = 'mf-portal-static-v32';
+const STATIC_CACHE = 'mf-portal-static-v45';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
@@ -21,6 +21,8 @@ const APP_SHELL = [
   '/js/employee.js',
   '/js/admin.js',
   '/js/view.js',
+  '/js/icons.js',
+  '/js/shared.js',
   '/js/theme.js',
   '/js/theme-menu.js',
   '/assets/logo.jpg',
@@ -59,6 +61,18 @@ function networkFirst(request, cacheName) {
   );
 }
 
+// Dokumente und Anhänge: online immer vom Server. Antwortet der Server mit 401, 403 oder 404 (abgemeldet,
+// gelöscht, kein Zugriff), wird auch die gespeicherte Fassung gelöscht. Nur bei Netzwerkfehler aus dem Cache.
+function networkFirstDocument(request, cacheName) {
+  return caches.open(cacheName).then(cache =>
+    fetch(request).then(response => {
+      if (response.ok) cache.put(request, response.clone());
+      else if ([401, 403, 404].includes(response.status)) return cache.delete(request).then(() => response);
+      return response;
+    }).catch(() => cache.match(request).then(cached => cached ? markCached(cached) : Promise.reject(new Error('offline, kein Cache vorhanden'))))
+  );
+}
+
 function cacheFirst(request, cacheName) {
   return caches.open(cacheName).then(cache =>
     cache.match(request).then(cached => {
@@ -82,9 +96,9 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/anfragen') || url.pathname.startsWith('/api/anfragen')) return;   // Anfragen: immer live
   if (url.pathname.startsWith('/buchhaltung')) return;   // Buchhaltung: immer live, nie zwischenspeichern
 
-  // Einmal geöffnete Dokumente bleiben dauerhaft offline verfügbar
-  if (/^\/api\/documents\/\d+\/(view|download)$/.test(url.pathname) || /^\/api\/announcements\/attachments\/\d+\/view$/.test(url.pathname)) {
-    event.respondWith(cacheFirst(request, RUNTIME_CACHE));
+  // Einmal geöffnete Dokumente: online immer frisch, offline die zuletzt gesehene Fassung
+  if (/^\/api\/documents\/\d+\/view$/.test(url.pathname) || /^\/api\/announcements\/attachments\/\d+\/view$/.test(url.pathname)) {
+    event.respondWith(networkFirstDocument(request, RUNTIME_CACHE));
     return;
   }
 

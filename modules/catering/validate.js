@@ -54,22 +54,4 @@ function id(v, label) {
 
 function bool(v) { return v === true || v === 1 || v === '1' || v === 'true'; }
 
-// Umrechnungsregeln für Stück/Packung: { stk: { amount, unit }, pkg: { amount, unit } }
-function discreteRules(v) {
-  if (isEmpty(v)) return null;
-  let obj = v;
-  if (typeof v === 'string') { try { obj = JSON.parse(v); } catch { throw bad('Umrechnungsregeln sind ungültig.'); } }
-  if (typeof obj !== 'object' || Array.isArray(obj)) throw bad('Umrechnungsregeln sind ungültig.');
-  const out = {};
-  for (const k of Object.keys(obj)) {
-    if (!['stk', 'pkg'].includes(k)) throw bad('Umrechnungsregeln gibt es nur für Stück und Packung.');
-    const r = obj[k] || {};
-    if (isEmpty(r.amount) && isEmpty(r.unit)) continue;
-    out[k] = { amount: dec(r.amount, 'Menge der Umrechnungsregel', { required: true, minExclusive: 0 }),
-               unit: unit(r.unit, 'Einheit der Umrechnungsregel') };
-    if (out[k].unit === k) throw bad('Eine Einheit kann nicht auf sich selbst verweisen.');
-  }
-  return Object.keys(out).length ? out : null;
-}
-
-module.exports = { ApiError, bad, isEmpty, str, dec, unit, id, bool, discreteRules };
+module.exports = { ApiError, bad, isEmpty, str, dec, unit, id, bool };

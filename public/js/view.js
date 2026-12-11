@@ -1,7 +1,5 @@
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-function escHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-
 function goBack() {
   if (history.length > 1) { history.back(); return; }
   fetch('/api/me').then(r => r.json()).then(me => {
@@ -50,7 +48,10 @@ async function renderPdf(url, container) {
 (async () => {
   try {
     const res = await fetch('/api/me');
-    if (res.status === 401) { window.location.href = '/login.html'; return; }
+    if (res.status === 401) {   // abgemeldet: offline gespeicherte Dokumente löschen (wie beim Abmelden)
+      if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
+      window.location.href = '/login.html'; return;
+    }
     const me = await res.json().catch(() => null);
     if (me && me.theme && window.MFTheme && me.theme !== MFTheme.get()) MFTheme.set(me.theme);
   } catch (e) { /* offline – ggf. zwischengespeichertes Dokument trotzdem anzeigen */ }

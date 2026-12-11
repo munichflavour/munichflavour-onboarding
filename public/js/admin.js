@@ -6,43 +6,8 @@ let uploadFolderId = null;
 let selectedFiles = [];
 let editingEmpId = null;
 
-const NEW_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000; // 7 Tage
-function isNew(dateStr) { return (Date.now() - Date.parse(dateStr + 'Z')) < NEW_THRESHOLD_MS; }
-
-// ===== NEUTRALE ICONS (einfarbige Strichzeichnungen statt bunter Emojis) =====
-const ICON_PATHS = {
-  x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  clip: '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
-  file: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/>',
-  filePlus: '<path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/><path d="M9 14h6M12 11v6"/>',
-  folderPlus: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M12 11v4M10 13h4"/>',
-  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-  trash: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
-  bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
-  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/>',
-  megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h2l10 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 9.5a3 3 0 0 1 0 5"/>',
-  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  eye: '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>',
-  receipt: '<path d="M6 2h12v19l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
-  layout: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 13h8M8 16h5"/>',
-  chevronDown: '<path d="M6 9l6 6 6-6"/>',
-  upload: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
-  alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>',
-  userPlus: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M19 8v6M16 11h6"/>',
-  bellOff: '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M3 3l18 18"/>',
-  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/>',
-  chart: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>',
-  inbox: '<path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13"/><path d="M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5a3.5 3.5 0 0 1-7 0z"/>',
-  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/>',
-};
-function icon(name, size) {
-  size = size || 18;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;flex-shrink:0;">${ICON_PATHS[name] || ''}</svg>`;
-}
+// Icons aus icons.js; im Admin-Bereich mittig ausgerichtet und nicht schrumpfend.
+function icon(name, size) { return svgIcon(name, size, 'style="vertical-align:middle;flex-shrink:0;"'); }
 
 // Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr.
 const PROGRAMS = [
@@ -57,7 +22,7 @@ const PROGRAMS = [
 const LOCK_BADGE = `<span class="prog-lock" role="img" aria-label="passwortgeschützt" title="passwortgeschützt">${icon('lock', 14)}</span>`;
 
 function renderPrograms() {
-  document.getElementById('programList').innerHTML = PROGRAMS.filter(p => !p.hidden).map(p => `
+  document.getElementById('programList').innerHTML = PROGRAMS.map(p => `
     <a class="prog-card" href="${escHtml(p.href)}">
       <span class="prog-icon">${icon(p.icon, 20)}</span>
       <span class="prog-info"><span class="prog-title">${escHtml(p.title)}${p.locked ? LOCK_BADGE : ''}</span><span class="prog-text">${escHtml(p.text)}</span></span>
@@ -77,26 +42,28 @@ function showTab(tab) {
   if (tab === 'employees') loadEmployees();
   if (tab === 'announcements') loadAnnouncementsAdmin();
   if (tab === 'codes') loadAccessCodes();
-  // Alte Adresse #programme (z. B. "Zurück" aus einem Programm) landet auf der Startseite, dort stehen die Programme.
+  // Ein Hash in der Adresse (z. B. #programme von /zurueck) wird nicht ausgewertet, nur entfernt. Der Start öffnet
+  // immer die Startseite, dort stehen die Programme.
   history.replaceState(null, '', location.pathname + location.search);
   window.scrollTo(0, 0);
 }
 
 // ===== STARTSEITE =====
 // Oben nur, was gerade zu tun ist; darunter häufige Aktionen, die Programme und das Neueste.
-let homeData = { announcements: [], employees: [] };
+// null heißt: konnte nicht geladen werden (dann keine Entwarnung „Alles erledigt“).
+let homeData = null;   // bis zum ersten Laden bleibt der Ladekreis stehen
 const INACTIVE_DAYS = 60;
 
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
   const [ann, emps, auslagen, anfragen] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadAnfragenCount(), loadDocuments()]);
-  homeData = { announcements: ann?.ok ? ann.data : [], employees: emps?.ok ? emps.data : [], auslagen, anfragen };
+  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen };
   renderAttention();
 }
 
 // Offene Auslagen aus der Buchhaltung (privat bezahlte Belege, die der Inhaber zurücküberweist).
-// Ist die Buchhaltung nicht erreichbar, bleibt der Punkt einfach weg.
+// Ist die Buchhaltung nicht erreichbar, kommt null zurück und die Startseite sagt das.
 async function loadAuslagenCount() {
   try {
     const r = await fetch('/buchhaltung/api/auslagen/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -105,7 +72,7 @@ async function loadAuslagenCount() {
     return Number.isInteger(d.offen) && Number.isInteger(d.totalCents) ? d : null;
   } catch { return null; }
 }
-// Neue Anfragen von der Website. Antwortet der Server nicht, bleibt der Punkt einfach weg.
+// Neue Anfragen von der Website. Antwortet der Server nicht, kommt null zurück.
 async function loadAnfragenCount() {
   try {
     const r = await fetch('/api/anfragen/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -124,24 +91,30 @@ const daysSince = str => (Date.now() - Date.parse(str + 'Z')) / 86400000;
 
 function renderAttention() {
   const el = document.getElementById('attentionList');
-  if (!el) return;
+  if (!el || !homeData) return;
   const items = [];
   if (!pushEnabled) items.push({ icon: 'bellOff', title: 'Benachrichtigungen an Mitarbeiter sind pausiert',
     sub: 'Neue Dokumente und Ankündigungen kommen gerade nicht als Mitteilung an.', action: 'openPushMenu()' });
-  homeData.announcements.filter(a => a.requires_confirmation && a.missing && a.missing.length).forEach(a => items.push({
+  (homeData.announcements || []).filter(a => a.requires_confirmation && a.missing && a.missing.length).forEach(a => items.push({
     icon: 'megaphone', title: `„${a.title}“: ${a.missing.length} ${a.missing.length === 1 ? 'hat' : 'haben'} noch nicht bestätigt`,
     sub: namesText(a.missing), action: "showTab('announcements')" }));
   const ausl = homeData.auslagen;
+  if (!ausl) items.push({ icon: 'alert', title: 'Buchhaltung gerade nicht erreichbar, offene Auslagen unbekannt',
+    sub: 'Später noch einmal laden.', action: 'loadHome()' });
   if (ausl && ausl.offen > 0) items.push({ icon: 'receipt', title: `${ausl.offen} ${ausl.offen === 1 ? 'Auslage' : 'Auslagen'} offen`,
     sub: `${euro(ausl.totalCents)} an Mitarbeiter zurücküberweisen.`, action: "location.href='/buchhaltung/#auslagen'" });
   const neu = homeData.anfragen;
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
-  const emps = homeData.employees;
+  const missing = [homeData.announcements ? '' : 'Ankündigungen', homeData.employees ? '' : 'Mitarbeiter',
+    homeData.anfragen === null ? 'Anfragen' : ''].filter(Boolean);
+  if (missing.length) items.push({ icon: 'alert', title: `${missing.join(', ')} konnten nicht geladen werden`,
+    sub: 'Offene Punkte können fehlen. Tippen zum neu Laden.', action: 'loadHome()' });
+  const emps = homeData.employees || [];
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
   if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
     sub: namesText(inactive), action: "showTab('employees')" });
-  if (!emps.length) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
+  if (homeData.employees && !emps.length) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
   el.innerHTML = items.length
@@ -188,12 +161,19 @@ function renderRecentDocs() {
       <span class="prog-arrow">›</span></a>`).join('');
 }
 
-// Beim Abmelden auch die offline gespeicherten Dokumente löschen, damit sie auf einem geteilten Gerät
-// nicht für die nächste Person liegen bleiben (Name wie RUNTIME_CACHE in sw.js).
-async function logout() {
-  await fetch('/api/logout', { method:'POST' }).catch(() => {});
+// Abmelden beendet auch die Mitteilungen auf diesem Gerät (Abo beim Server löschen und im Browser kündigen).
+async function endPushOnThisDevice() {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+    if (!sub) return;
+    await fetch('/api/push/subscribe', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    await sub.unsubscribe().catch(() => {});
+  } catch (e) { /* Abmelden darf daran nicht scheitern */ }
+}
+async function clearOfflineDocs() {
   if ('caches' in window) await caches.delete('mf-portal-runtime-v1').catch(() => {});
-  window.location.href = '/login.html';
 }
 
 async function apiFetch(url, opts = {}) {
@@ -203,6 +183,8 @@ async function apiFetch(url, opts = {}) {
   } catch (err) {
     return null; // offline / Netzwerkfehler
   }
+  // Abgemeldet (Sitzung abgelaufen): offline gespeicherte Dokumente wie beim Abmelden löschen
+  if (res.status === 401) await clearOfflineDocs();
   if (res.status === 401 || res.status === 403) { window.location.href = '/login.html'; return null; }
   const ct = res.headers.get('content-type') || '';
   const data = ct.includes('application/json') ? await res.json() : {};
@@ -282,10 +264,13 @@ let employeesById = {};
 
 async function loadEmployees() {
   const r = await apiFetch('/api/admin/employees');
-  if (!r) return;
-  employeesById = Object.fromEntries(r.data.map(e => [e.id, e]));
   document.getElementById('empLoading').classList.add('hidden');
   const list = document.getElementById('employeeList');
+  if (!r?.ok) {
+    list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Die Mitarbeiter konnten nicht geladen werden. Bitte die Seite neu laden.</div>';
+    return;
+  }
+  employeesById = Object.fromEntries(r.data.map(e => [e.id, e]));
   if (!r.data.length) {
     list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Noch keine Mitarbeiter angelegt.</div>';
     return;
@@ -596,7 +581,9 @@ async function saveFolder() {
 }
 async function deleteFolder(id, name) {
   if (!confirm(`Ordner „${name}" und alle enthaltenen Dokumente löschen?`)) return;
-  await apiFetch(`/api/admin/folders/${id}`,{method:'DELETE'}); loadDocuments();
+  const r = await apiFetch(`/api/admin/folders/${id}`,{method:'DELETE'});
+  if (!r?.ok) alert(r?.data?.error || 'Fehler beim Löschen');
+  loadDocuments();
 }
 
 // ===== DOKUMENT BEARBEITEN =====
@@ -680,7 +667,9 @@ async function uploadDocument() {
 }
 async function deleteDocument(id,name) {
   if (!confirm(`„${name}" löschen?`)) return;
-  await apiFetch(`/api/admin/documents/${id}`,{method:'DELETE'}); loadDocuments();
+  const r = await apiFetch(`/api/admin/documents/${id}`,{method:'DELETE'});
+  if (!r?.ok) alert(r?.data?.error || 'Fehler beim Löschen');
+  loadDocuments();
 }
 
 // Drag & drop
@@ -714,13 +703,6 @@ async function loadAnnouncementsAdmin() {
 
 // Anhänge für die neue Ankündigung: hochgeladene Dateien (annFiles) und vorhandene Dokumente (annDocIds).
 let annFiles = [], annDocIds = [];
-function attachmentLinks(list) {
-  if (!list || !list.length) return '';
-  return `<div class="att-list">${list.map(a => {
-    const href = `/view.html?${a.kind === 'upload' ? 'att' : 'id'}=${a.id}&name=${encodeURIComponent(a.name)}`;
-    return `<a class="att" href="${href}" title="${escHtml(a.name)}">${icon('clip', 16)}<span>${escHtml(a.name)}</span></a>`;
-  }).join('')}</div>`;
-}
 function fillAnnDocPick() {
   const sel = document.getElementById('annDocPick');
   const folderName = new Map(docData.folders.map(f => [f.id, f.name]));
@@ -806,7 +788,7 @@ async function deleteAnnouncement(id) {
 // ===== CODES (Türen, WLAN, Schlösser, usw.) =====
 let editingCodeId = null;
 async function loadAccessCodes() {
-  const r = await apiFetch('/api/admin/access-codes');
+  const r = await apiFetch('/api/access-codes');
   if (!r) return;
   renderAccessCodeAdminList(r.data);
 }
@@ -865,15 +847,18 @@ async function saveAccessCode() {
 }
 async function deleteAccessCode(id) {
   if (!confirm('Code löschen?')) return;
-  await apiFetch(`/api/admin/access-codes/${id}`, { method:'DELETE' });
+  const r = await apiFetch(`/api/admin/access-codes/${id}`, { method:'DELETE' });
+  if (!r?.ok) alert(r?.data?.error || 'Fehler beim Löschen');
   loadAccessCodes();
 }
 
 // ===== PUSH =====
-function urlBase64ToUint8Array(b64) {
-  const pad='='.repeat((4-b64.length%4)%4);
-  const base64=(b64+pad).replace(/-/g,'+').replace(/_/g,'/');
-  return Uint8Array.from([...atob(base64)].map(c=>c.charCodeAt(0)));
+// Gehört das Browser-Abo zum aktuellen Schlüssel des Servers? Nach neuen Schlüsseln kämen sonst keine Mitteilungen an.
+function sameServerKey(sub, key) {
+  const old = sub.options && sub.options.applicationServerKey;
+  if (!old) return false;
+  const a = new Uint8Array(old), b = urlBase64ToUint8Array(key);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 // Eigene Benachrichtigungen auf diesem Gerät (Abo im Browser).
 function ownPushSupported() {
@@ -894,8 +879,8 @@ async function initOwnPush() {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (sub && Notification.permission === 'granted') {
-      setOwnPushState(true, 'Du bekommst hier Benachrichtigungen.');
-      await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+      const r = await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+      setOwnPushState(r.ok, r.ok ? 'Du bekommst hier Benachrichtigungen.' : 'Nicht gespeichert. Bitte erneut einschalten.');
     } else if (Notification.permission === 'denied') {
       setOwnPushState(false, 'Im Browser blockiert. Bitte in den Einstellungen erlauben.');
     } else {
@@ -923,8 +908,15 @@ async function toggleOwnPush(on) {
       return;
     }
     const { key } = await fetch('/api/push/vapid-public-key').then(r => r.json());
-    const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
-    await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+    let sub = existing;
+    if (sub && !sameServerKey(sub, key)) {
+      await fetch('/api/push/subscribe', { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+    const saved = await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
+    if (!saved.ok) throw new Error('Nicht gespeichert. Bitte erneut versuchen.');
     setOwnPushState(true, 'Du bekommst hier Benachrichtigungen.');
   } catch (err) {
     setOwnPushState(!on, `Fehler: ${err.message}`);
@@ -933,12 +925,11 @@ async function toggleOwnPush(on) {
   }
 }
 
-function escHtml(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-
 // Init
 (async () => {
   const r = await apiFetch('/api/me');
   if (!r || r.data.role !== 'admin') { window.location.href = '/login.html'; return; }
+  if (r.data.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (window.MFThemeMenu) MFThemeMenu.sync(r.data.theme);
   document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();

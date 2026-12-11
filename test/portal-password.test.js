@@ -44,3 +44,51 @@ test('Pflichtwechsel: erneutes Anmelden mit noch offener Sitzung führt zur Seit
   assert.equal((await h2.call('PUT', '/api/me/password', { current: 'Startpasswort1', password: 'MeinNeuesPasswort9' })).status, 200);
   assert.equal((await h2.call('GET', '/api/me')).json.mustChangePassword, false);
 });
+
+test('Startpasswort admin123 erzwingt einen Passwortwechsel, auch für Admins (S1)', async () => {
+  P.addUser('chef.start', 'admin123', 'admin', 'Chef Start');
+  const c = P.client();
+  const login = await c.login('chef.start', 'admin123');
+  assert.equal(login.status, 200);
+  assert.equal(login.json.mustChangePassword, true);
+  const me = await c.call('GET', '/api/me');
+  assert.equal(me.status, 200);
+  assert.equal(me.json.mustChangePassword, true);
+  assert.equal((await c.call('GET', '/api/admin/employees')).status, 403);
+  assert.equal((await c.call('GET', '/api/documents')).status, 403);
+  assert.equal((await c.call('PUT', '/api/me/password', { current: 'admin123', password: 'EinNeuesPasswort7' })).status, 200);
+  assert.equal((await c.call('GET', '/api/me')).json.mustChangePassword, false);
+  assert.equal((await c.call('GET', '/api/admin/employees')).status, 200);
+  // Mit dem neuen Passwort kein Pflichtwechsel mehr
+  const again = await P.client().login('chef.start', 'EinNeuesPasswort7');
+  assert.equal(again.json.mustChangePassword, false);
+});
+
+// I2: bcrypt liest ohnehin nur 72 Bytes; längere Eingaben werden gar nicht erst verarbeitet.
+test('Passwort ändern: über 200 Zeichen wird mit verständlicher Meldung abgelehnt', async () => {
+  P.addUser('lang.test', 'Startpasswort9', 'employee', 'Lang Test');
+  const c = P.client(); await c.login('lang.test', 'Startpasswort9');
+  const neu = await c.call('PUT', '/api/me/password', { current: 'Startpasswort9', password: 'x'.repeat(201) });
+  assert.equal(neu.status, 400);
+  assert.match(neu.json.error, /höchstens 200 Zeichen/);
+  const alt = await c.call('PUT', '/api/me/password', { current: 'x'.repeat(201), password: 'NeuesPasswort12' });
+  assert.equal(alt.status, 400);
+  assert.equal((await c.call('PUT', '/api/me/password', { current: 'Startpasswort9', password: 'y'.repeat(200) })).status, 200);
+});
+
+// M4: Eine Sitzung, die schon vor dem Pflichtwechsel mit dem Startpasswort lief (Markierung in der Datenbank fehlt),
+// wird sofort wie ein Pflichtwechsel behandelt, nicht erst beim nächsten Anmelden.
+test('laufende Sitzung mit Startpasswort: Pflichtwechsel greift sofort, nach dem Wechsel wieder frei', async () => {
+  const id = P.addUser('chef.alt', 'admin123', 'admin', 'Chef Alt');
+  const c = P.client(); await c.login('chef.alt', 'admin123');
+  P.db.prepare('UPDATE users SET must_change_password = 0 WHERE id = ?').run(id);
+  const gesperrt = await c.call('GET', '/api/admin/employees');
+  assert.equal(gesperrt.status, 403);
+  assert.equal(gesperrt.json.mustChangePassword, true);
+  assert.equal((await c.call('GET', '/api/me')).json.mustChangePassword, true, 'Seite Neues Passwort bleibt offen');
+  assert.equal((await c.call('PUT', '/api/me/password', { current: 'admin123', password: 'ChefAltNeu123' })).status, 200);
+  const me = await c.call('GET', '/api/me');
+  assert.equal(me.json.weakPassword, false);
+  assert.equal(me.json.mustChangePassword, false);
+  assert.equal((await c.call('GET', '/api/admin/employees')).status, 200);
+});

@@ -33,7 +33,7 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): Reiter Start, Dokumente, Mitarbeiter,
   Ankündigungen, Codes. Die Startseite zeigt offene Punkte (darunter „N Auslagen offen“ aus
-  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; fehlt still, wenn die Buchhaltung nicht antwortet), Schnellaktionen (Belege scannen, Ankündigung
+  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): ganz oben
@@ -63,9 +63,11 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   `--surface #161616`, `--surface-2 #1f1f1f`. Hell (`:root[data-theme="light"]`): `--bg #f4f4f5`,
   `--surface #fff`, `--surface-2 #ececef`. `--white` und `--black` bedeuten Vordergrund und Hintergrund und
   tauschen im hellen Modus (Hauptknöpfe sind also im Dunkeln weiß, im Hellen schwarz). Für Text auf farbigem
-  Grund `--on-color`. Das weiße Logo wird im hellen Modus per Filter schwarz.
+  Grund `--on-color`. Offene Punkte (Admin-Startseite, Punkt an der Glocke) in Orange `--attention` und
+  `--attention-border`. Das weiße Logo wird im hellen Modus per Filter schwarz.
 - Maße: `--radius 14px`, `--radius-sm 10px`, `--min-touch 48px`.
-- Icons als schlichte SVG-Linien (`ICON_PATHS` in `admin.js` und `employee.js`), keine Emojis.
+- Icons als schlichte SVG-Linien (`ICON_PATHS` in `public/js/icons.js`, gemeinsam für Admin und Mitarbeiter), keine Emojis.
+  Gemeinsame Hilfsfunktionen (`escHtml`, `attachmentLinks`, `logout` usw.) stehen in `public/js/shared.js`.
 - Passwortgeschützte Programme tragen in den Programmlisten `locked: true` und zeigen dadurch ein Schloss
   hinter dem Titel (`.prog-lock`, Test in `test/anfragen-start.test.js`).
 - Überschriften in normaler Schreibweise, Texte aus Sicht der Nutzer, kurz und konkret.

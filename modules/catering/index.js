@@ -6,14 +6,15 @@ const express = require('express');
 const { migrate } = require('./schema');
 const rentman = require('./rentman');
 const { UNITS } = require('./units');
-const { MODES } = require('./calc');
 const { createAudit } = require('./audit');
 const { ApiError } = require('./validate');
 const { createMasterdataRouter } = require('./routes/masterdata');
-const { createRecipesRouter } = require('./routes/recipes');
 const { createDishesRouter } = require('./routes/dishes');
 const { createOrdersRouter } = require('./routes/orders');
 const lock = require('./lock');
+
+// Kalkulationsarten der früheren Rezeptur-Rechnung (gestrichen, V8). Bleibt nur, damit /status gleich antwortet.
+const MODES = ['fest', 'pro_person', 'anteil', 'buffet', 'gramm_pro_person', 'manuell'];
 
 // Beispielprojekte nur für Oberfläche und Tests, nie als echte Daten ausgeben.
 const SAMPLE_PROJECTS = [
@@ -71,6 +72,7 @@ function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
   api.get('/status', (req, res) => {
     res.json({
       schemaVersion,
+      admin: req.session.role === 'admin',   // Oberfläche zeigt die Rentman-Diagnose nur Admins
       rentman: { configured: rentman.isConfigured(), cache: projectCache.info() },
       units: Object.fromEntries(Object.entries(UNITS).map(([k, v]) => [k, v.label])),
       modes: MODES,
@@ -118,8 +120,9 @@ function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
     }
   });
 
-  // Rohdaten eines Projekts zur Klärung der Datenfelder (nur lesend)
-  api.get('/rentman/diagnose/:id', async (req, res) => {
+  // Rohdaten eines Projekts zur Klärung der Datenfelder (nur lesend). Nur für Admins: enthält Kunde, Ansprechpartner
+  // und Preise beliebiger Projekte, die freigegebene Mitarbeiter zum Kalkulieren nicht brauchen.
+  api.get('/rentman/diagnose/:id', requireAdmin, async (req, res) => {
     if (!rentman.isConfigured()) return res.status(503).json({ error: 'Rentman ist nicht konfiguriert (RENTMAN_API fehlt)' });
     try {
       res.json(await rentman.diagnoseProject(req.params.id));
@@ -129,7 +132,6 @@ function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
   });
 
   api.use(createMasterdataRouter(db, audit));
-  api.use(createRecipesRouter(db, audit));
   api.use(createDishesRouter(db, audit));
   api.use(createOrdersRouter(db, audit));
 

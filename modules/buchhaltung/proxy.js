@@ -15,6 +15,7 @@ const EMPLOYEE_PAGES = new Set(['/scan', '/scan.js', '/style.css', '/amount.js',
 const EMPLOYEE_PREFIX = '/api/scanner/';
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const OHNE_SPERRE = new Set(['/api/auslagen/count']);   // GET, für die Admin-Startseite
+const SYSTEM_USER = 'portal-system';                    // Benutzer, mit dem auslagenPush.js die Buchhaltung abfragt
 
 const text = (res, status, msg) => res.status(status).type('text/plain; charset=utf-8').send(msg);
 
@@ -86,7 +87,11 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
     const pfad = canonicalize(req.url);
     if (!pfad) return text(res, 400, 'Ungültige Adresse.');
     // /internal beantwortet die Buchhaltung nur dem Portal-Server selbst (Push „Neue Auslage“), nie Besuchern.
-    if (pfad.path === '/internal' || pfad.path.startsWith('/internal/')) return text(res, 404, 'Nicht gefunden.');
+    // Groß/Klein egal, denn die Buchhaltung unterscheidet es auch nicht.
+    const lowerPath = pfad.path.toLowerCase();
+    if (lowerPath === '/internal' || lowerPath.startsWith('/internal/')) return text(res, 404, 'Nicht gefunden.');
+    // Unter diesem Namen fragt das Portal selbst die Buchhaltung ab; ein Konto mit diesem Namen kommt nie durch.
+    if (String(user.username).toLowerCase() === SYSTEM_USER) return text(res, 403, 'Kein Zugriff.');
     if (user.role !== 'admin' && !employeeAllowed(req.method, pfad.path)) {
       // Mitarbeiter, die die Buchhaltung über die Programmkarte öffnen, landen auf ihrer Scan-Seite.
       if ((req.method === 'GET' || req.method === 'HEAD') && pfad.path === '/') return res.redirect(302, '/buchhaltung/scan');
@@ -127,17 +132,25 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
       const antwort = { ...r.headers };
       delete antwort['set-cookie'];                       // Cookies der App dürfen das Portal-Cookie nicht berühren
       res.writeHead(r.statusCode, antwort);
+      r.on('error', fehler);                             // bricht mitten in der Antwort ab: Antwort an den Browser abbrechen
       r.pipe(res);
     });
     pr.setTimeout(timeoutMs, () => pr.destroy(Object.assign(new Error('Zeitüberschreitung'), { code: 'ZEIT' })));
-    pr.on('error', err => {
+    // Fehler kommen ins Log (nur der Fehlercode, ohne Adresse oder Inhalt), einmal je Anfrage.
+    let gemeldet = false, browserWeg = false;
+    function fehler(err) {
+      if (browserWeg) return;                            // Browser hat abgebrochen: kein Fehler der Buchhaltung
+      if (!gemeldet) console.error('Buchhaltung: Weiterleitung fehlgeschlagen,', err.code || 'ohne Fehlercode');
+      gemeldet = true;
       if (res.headersSent) return res.destroy();
       if (err.code === 'ZEIT') return res.status(504).json({ error: 'Die Buchhaltung antwortet nicht. Bitte später erneut versuchen.' });
       res.status(503).json({ error: 'Die Buchhaltung ist nicht erreichbar. Bitte in einer Minute erneut versuchen.' });
-    });
-    res.on('close', () => { if (!res.writableFinished) pr.destroy(); });   // Browser hat abgebrochen
+    }
+    pr.on('error', err => { if (!res.writableEnded && !res.destroyed) fehler(err); });
+    res.on('close', () => { if (!res.writableFinished) { browserWeg = true; pr.destroy(); } });   // Browser hat abgebrochen
     req.pipe(pr);
   };
 }
 
 module.exports = createBuchhaltungProxy;
+module.exports.SYSTEM_USER = SYSTEM_USER;

@@ -20,7 +20,7 @@ let browser;
 test.before(async () => { browser = await chromium.launch(); });
 test.after(async () => { await browser.close(); });
 
-async function openGenerator(contextOptions, initScript) {
+async function openGenerator(contextOptions, initScript, { entwurf = ENTWURF, merken } = {}) {
   const context = await browser.newContext(contextOptions);
   if (initScript) await context.addInitScript(initScript);
   const page = await context.newPage();
@@ -35,7 +35,8 @@ async function openGenerator(contextOptions, initScript) {
     if (p === 'api/einstellungen') return json({ bearbeiten: true, web: true, plattform: 'linux' });
     if (p === 'api/anstehende') return json({ projekte: [] });
     if (p === 'api/stand') return json({});
-    if (p === 'api/entwurf') return json(ENTWURF);
+    if (p === 'api/entwurf') return json(entwurf);
+    if (p === 'api/merken' && merken) return merken(route);
     if (p === 'api/vorschau') return json({ png: '', anzahl: '1 Eintrag', warnungen: [], token: 'tok1', datei: 'Testkarte Cocktails.pdf' });
     if (p === 'api/pdf') {
       pdfRequests++;
@@ -95,6 +96,34 @@ test('Kartengenerator am PC: PDF downloaden lädt die Datei wie bisher herunter'
   try {
     const [download] = await Promise.all([page.waitForEvent('download'), dl.click()]);
     assert.equal(download.suggestedFilename(), 'Testkarte Cocktails.pdf');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+// Q5: „In die Stammliste gemerkt“ erst, wenn der Server das Speichern bestätigt; sonst seine Fehlermeldung.
+const MIT_MERKEN = JSON.parse(JSON.stringify(ENTWURF));
+MIT_MERKEN.entwuerfe[0].items[0] = { ...MIT_MERKEN.entwuerfe[0].items[0], quelle: 'rentman', merken: true };
+
+test('Kartengenerator: Stammliste gemerkt erst nach Bestätigung des Servers', async () => {
+  const anfragen = [];
+  const merken = (route) => { anfragen.push(route.request().method()); return route.fulfill({ contentType: 'application/json', body: '{"gemerkt":1}' }); };
+  const { context, page, dl, errors } = await openGenerator({ acceptDownloads: true, viewport: { width: 1280, height: 900 } }, null, { entwurf: MIT_MERKEN, merken });
+  try {
+    await Promise.all([page.waitForEvent('download'), dl.click()]);
+    await page.locator('#erg0').getByText('wurden in die Stammliste gemerkt').waitFor();
+    assert.deepEqual(anfragen, ['POST']);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('Kartengenerator: Speichern in die Stammliste scheitert, Download klappt, Meldung des Servers erscheint', async () => {
+  const merken = (route) => route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ fehler: 'Stammliste gerade gesperrt' }) });
+  const { context, page, dl, errors } = await openGenerator({ acceptDownloads: true, viewport: { width: 1280, height: 900 } }, null, { entwurf: MIT_MERKEN, merken });
+  try {
+    const [download] = await Promise.all([page.waitForEvent('download'), dl.click()]);
+    assert.equal(download.suggestedFilename(), 'Testkarte Cocktails.pdf');
+    await page.locator('#erg0').getByText('Stammliste gerade gesperrt').waitFor();
+    assert.equal(await page.locator('#erg0').getByText('wurden in die Stammliste gemerkt').count(), 0);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

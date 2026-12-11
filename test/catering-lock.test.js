@@ -142,3 +142,14 @@ test('Standardpasswort: nur als Hash im Code, falsche Eingaben scheitern, Klarte
   const hits = walk(root).filter(f => /\.(js|html|md|json|css|py|txt)$/.test(f) && fs.readFileSync(f, 'utf8').includes(needle));
   assert.deepEqual(hits, []);
 });
+
+test('Warnung beim Start, solange CATERING_PASSWORT fehlt (S9)', () => {
+  clearEnv();
+  assert.match(lock.startupWarning(), /CATERING_PASSWORT/);
+  process.env.CATERING_PASSWORT = 'eigenes-passwort-zum-test';
+  assert.equal(lock.startupWarning(), null);
+  clearEnv();
+  process.env.CATERING_OHNE_PASSWORT = '1';
+  assert.equal(lock.startupWarning(), null, 'ohne Abfrage keine Warnung');
+  clearEnv();
+});

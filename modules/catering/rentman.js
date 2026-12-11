@@ -70,8 +70,20 @@ async function fetchProjects() {
 }
 
 // Cache: Speicher plus Tabelle rentman_cache (überlebt Neustarts)
+// Scheitert die Aktualisierung im Hintergrund, steht das im Log (nur der Status), und der nächste Versuch kommt
+// frühestens nach einer Minute, nicht bei jeder Anfrage.
+const RETRY_MS = 60 * 1000;
 function createProjectCache(db) {
   let mem = null;
+  let lastTry = 0, running = false;
+  const refreshInBackground = () => {
+    if (running || Date.now() - lastTry < RETRY_MS) return;
+    running = true;
+    lastTry = Date.now();
+    refresh()
+      .catch(err => console.error('Rentman-Projektliste: Aktualisierung fehlgeschlagen, Status', err.status || 'unbekannt'))
+      .finally(() => { running = false; });
+  };
   const load = () => {
     const row = db.prepare("SELECT payload, fetched_at FROM rentman_cache WHERE key = 'projects'").get();
     return row ? { data: JSON.parse(row.payload), at: Date.parse(row.fetched_at + 'Z') } : null;
@@ -86,7 +98,7 @@ function createProjectCache(db) {
     async get({ force = false } = {}) {
       mem = mem || load();
       if (force || !mem) return { ...(await refresh()), fresh: true };
-      if (Date.now() - mem.at > CACHE_TTL_MS) refresh().catch(() => {});   // veraltet: alte Liste sofort, neue im Hintergrund
+      if (Date.now() - mem.at > CACHE_TTL_MS) refreshInBackground();   // veraltet: alte Liste sofort, neue im Hintergrund
       return { ...mem, fresh: false };
     },
     info() { mem = mem || load(); return mem ? { at: new Date(mem.at).toISOString(), count: mem.data.length } : null; },
@@ -217,4 +229,4 @@ function createFoodCache(db, fetchFood = fetchProjectFood) {
   return { find, one };
 }
 
-module.exports = { token, fetchProjectFood, createFoodCache, extractCateringBlocks, fetchProjectCatering, plain, RentmanError, isConfigured, get, getAll, fetchProjects, createProjectCache, diagnoseProject };
+module.exports = { token, createFoodCache, extractCateringBlocks, fetchProjectCatering, plain, RentmanError, isConfigured, get, getAll, createProjectCache, diagnoseProject };

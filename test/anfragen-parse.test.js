@@ -196,3 +196,22 @@ test('noteText: Notiz im Aufbau der Vorlage, leere Angaben entfallen', () => {
   const leer = noteText(normalize([{ label: 'Name', value: 'Erika' }]));
   assert.equal(leer, 'Personenanzahl ca.\n\nEvent\n\nHinweise');
 });
+
+// Q6: Start ohne Jahr, Ende mit Jahr („12.6. - 13.6.2027“): Jahr vom Enddatum.
+test('parseDateRange: Starttag mit Monat, aber ohne Jahr', () => {
+  for (const t of ['12.6. - 13.6.2027', '12.6.-13.6.2027', '12.6. – 13.6.2027', '12.06.–13.06.2027']) {
+    assert.deepEqual(parseDateRange(t), { start: '2027-06-12', end: '2027-06-13' }, t);
+  }
+  assert.deepEqual(parseDateRange('30.6. - 2.7.2027'), { start: '2027-06-30', end: '2027-07-02' });
+  assert.deepEqual(parseDateRange('30.12. - 2.1.2028'), { start: '2027-12-30', end: '2028-01-02' }, 'über Silvester');
+});
+
+// Q9: Tausenderpunkte bei der Gästezahl.
+test('normalize: Gästezahl mit Tausenderpunkt', () => {
+  const g = value => normalize([{ key: 'g', label: 'Gäste', value }]).gaeste;
+  assert.equal(g('ca. 1.000'), 1000);
+  assert.equal(g('1.500 Gäste'), 1500);
+  assert.equal(g('150-200'), 150);
+  assert.equal(g('ca. 80'), 80);
+  assert.equal(g('12.000'), 12000);
+});

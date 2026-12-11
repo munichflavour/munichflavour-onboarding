@@ -270,7 +270,7 @@ async function suchen(e) {
       sperre(false); return;
     }
     if (projekte.length === 1) { await laden(projekte[0]); return; }
-    status(`${projekte.length} Projekte gefunden – bitte auswählen (das nächste Event steht oben):`);
+    status(`${projekte.length} Projekte gefunden. Bitte auswählen (das nächste Event steht oben):`);
     $('auswahl').innerHTML = '<div class="treffer">' + projekte.slice(0, 30).map(p =>
       `<button data-id="${p.id}"><span>${esc(p.name)}</span><small>Nr. ${p.nummer} &middot; ${datum(p.datum)}</small></button>`).join('') + '</div>';
     $('auswahl').querySelectorAll('button').forEach(b => b.onclick = () => laden(projekte.find(p => p.id == b.dataset.id)));
@@ -462,13 +462,21 @@ function teilenMoeglich() {
   return teilenCache;
 }
 
-function stammlisteMerken(e) {                                           // Stammliste bedienen, ohne den Download zu stoeren
-  const merken = eintraege(e).some(it => it.merken);
-  if (merken) {
-    navigator.sendBeacon('api/merken', new Blob([JSON.stringify({ entwurf: sauber(e) })], { type: 'application/json' }));
-    gemerktVerbuchen(e);
-  }
-  return merken ? '<br>Markierte Einträge wurden in die Stammliste gemerkt.' : '';
+// Stammliste bedienen, ohne den Download zu stoeren. keepalive: die Anfrage laeuft auch weiter, wenn die Seite wechselt.
+// Der Satz "gemerkt" erscheint erst, wenn der Server das Speichern bestaetigt, sonst seine Fehlermeldung.
+async function stammlisteMerken(e, i) {
+  if (!eintraege(e).some(it => it.merken)) return;
+  let fehler = '';
+  try {
+    const r = await fetch('api/merken', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entwurf: sauber(e) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) fehler = j.fehler || 'Die Stammliste ist gerade nicht erreichbar.';
+  } catch (err) { fehler = 'Die Stammliste ist gerade nicht erreichbar.'; }
+  if (!e._erg) e._erg = { text: '' };
+  if (fehler) e._erg.fehler = `Nicht in die Stammliste gemerkt: ${fehler}`;
+  else { gemerktVerbuchen(e); e._erg.text += '<br>Markierte Einträge wurden in die Stammliste gemerkt.'; }
+  const el = $('erg' + i); if (el) el.innerHTML = ergHtml(e);
 }
 
 function downloadStarten(ev, i) {
@@ -479,8 +487,9 @@ function downloadStarten(ev, i) {
     if (!e._v.blob) return;
     const datei = new File([e._v.blob], e.datei, { type: 'application/pdf' });
     navigator.share({ files: [datei], title: e.datei }).then(() => {
-      e._erg = { text: `<b>PDF bereit:</b> ${esc(e.datei)} (gespeichert oder geteilt, wie im Menü gewählt).${stammlisteMerken(e)}` };
+      e._erg = { text: `<b>PDF bereit:</b> ${esc(e.datei)} (gespeichert oder geteilt, wie im Menü gewählt).` };
       $('erg' + i).innerHTML = ergHtml(e);
+      stammlisteMerken(e, i);
     }).catch(err => {
       if (err && err.name === 'AbortError') return;                     // im Menü abgebrochen: nichts passiert
       const url = URL.createObjectURL(e._v.blob);                       // sonst das PDF zum Ansehen und Sichern öffnen
@@ -489,8 +498,9 @@ function downloadStarten(ev, i) {
     });
     return;
   }
-  e._erg = { text: `<b>Heruntergeladen:</b> ${esc(e.datei)} (in den Download-Ordner deines Browsers).${stammlisteMerken(e)}` };
+  e._erg = { text: `<b>Heruntergeladen:</b> ${esc(e.datei)} (in den Download-Ordner deines Browsers).` };
   $('erg' + i).innerHTML = ergHtml(e);
+  stammlisteMerken(e, i);
 }
 
 /* ---------- Bearbeiten (Ereignisse) ---------- */

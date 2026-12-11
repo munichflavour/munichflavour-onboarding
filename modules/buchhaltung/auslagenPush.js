@@ -24,6 +24,22 @@ function createAuslagenPoller({ db, url, token, send, fetchImpl = fetch, timeout
   };
   const setSeen = n => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(SEEN_KEY, String(n));
   let running = false;
+  // Probleme mit der Buchhaltung nur beim Wechsel ins Log, sonst wüchse es alle 3 Minuten um eine Zeile.
+  let problem = null;
+  const report = text => {
+    if (text === problem) return;
+    if (text) console.error('Auslagen-Abfrage fehlgeschlagen:', text);
+    else console.error('Auslagen-Abfrage klappt wieder.');
+    problem = text;
+  };
+  // send liefert { gesendet, fehler }. Scheitert der Versand an allen Geräten, bleibt die Stelle für den nächsten Lauf.
+  // Ohne Admin-Gerät (0 und 0) gilt die Auslage als gemeldet.
+  let totals;
+  const sendCounted = async (...args) => {
+    const r = await send(...args);
+    if (r && typeof r === 'object') { totals.gesendet += r.gesendet || 0; totals.fehler += r.fehler || 0; }
+    else totals.gesendet++;
+  };
 
   async function poll() {
     if (!url || !token || running) return;
@@ -35,19 +51,22 @@ function createAuslagenPoller({ db, url, token, send, fetchImpl = fetch, timeout
         headers: { 'x-buchhaltung-token': token, 'x-buchhaltung-user': SYSTEM_USER, accept: 'application/json' },
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data || !Number.isInteger(data.next) || !Array.isArray(data.items)) return;
+      if (!res.ok) return report(`Status ${res.status}`);
+      const data = await res.json().catch(() => null);
+      if (!data || !Number.isInteger(data.next) || !Array.isArray(data.items)) return report('unerwartete Antwort');
+      report(null);
       const items = data.items.filter(i => i && typeof i.person === 'string');
-      setSeen(data.next);
-      if (seen === null || !items.length) return;     // erster Lauf: nur die Stelle merken, Altes nicht melden
+      if (seen === null || !items.length) return setSeen(data.next);   // erster Lauf: nur die Stelle merken, Altes nicht melden
+      totals = { gesendet: 0, fehler: 0 };
       if (items.length > MAX_SINGLE) {
-        await send('Neue Auslagen', `${items.length} neue privat bezahlte Belege. Bitte zurücküberweisen.`, URL_LIST);
+        await sendCounted('Neue Auslagen', `${items.length} neue privat bezahlte Belege. Bitte zurücküberweisen.`, URL_LIST);
       } else {
-        for (const item of items) await send('Neue Auslage', message(item), URL_LIST);
+        for (const item of items) await sendCounted('Neue Auslage', message(item), URL_LIST);
       }
+      if (totals.gesendet === 0 && totals.fehler > 0) return;
+      setSeen(data.next);
     } catch (err) {
-      console.error('Auslagen-Abfrage fehlgeschlagen:', err.message);
+      report(err.message);
     } finally {
       running = false;
     }
@@ -55,4 +74,4 @@ function createAuslagenPoller({ db, url, token, send, fetchImpl = fetch, timeout
   return { poll };
 }
 
-module.exports = { createAuslagenPoller, SEEN_KEY };
+module.exports = { createAuslagenPoller };

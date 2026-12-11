@@ -57,3 +57,10 @@ test('Mitarbeiterliste zeigt, wann sich jemand zuletzt angemeldet hat', async ()
   carl = (await admin.call('GET', '/api/admin/employees')).json.find(e => e.username === 'carl');
   assert.match(carl.last_login_at, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
 });
+
+test('Benutzername portal-system ist für das Portal selbst reserviert (S8)', async () => {
+  for (const username of ['portal-system', 'Portal-System', ' PORTAL-SYSTEM ']) {
+    const r = await admin.call('POST', '/api/admin/employees', { username, full_name: 'Test System' });
+    assert.equal(r.status, 409, username);
+  }
+});

@@ -58,4 +58,4 @@ function mountIncoming(app, db, { secret, notify, formName = 'anfrage' }) {
   });
 }
 
-module.exports = { mountIncoming, pushBody };
+module.exports = { mountIncoming };

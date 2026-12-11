@@ -208,4 +208,4 @@ function mount(app, db, { requireAdmin }) {
   app.use('/api/anfragen', router);
 }
 
-module.exports = { mount, weekStartIso };
+module.exports = { mount };
