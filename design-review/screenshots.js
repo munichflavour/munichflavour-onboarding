@@ -294,7 +294,7 @@ function portalPages(base, ids) {
     // Ohne Anmeldung
     anonym: [
       { name: 'login', url: `${base}/login.html`, ready: (p) => waitText(p, 'form, input[type=password]') },
-      { name: 'einladung', url: `${base}/passwort.html#${ids.invite}`, ready: (p) => p.waitForFunction(() => /Sam/.test(document.body.innerText)) },
+      { name: 'einladung', url: `${base}/passwort.html#${ids.invite}`, ready: (p) => p.waitForFunction(() => /Sam/i.test(document.body.innerText)) },
     ],
     // Als Admin, Programme noch gesperrt
     adminGesperrt: [
@@ -318,11 +318,11 @@ function portalPages(base, ids) {
       { name: 'catering-bestellungen', url: `${base}/catering/#/start`, ready: (p) => waitText(p, '#list .row') },
       { name: 'catering-bestellung', url: `${base}/catering/#/bestellung/${ids.orders[0]}`, ready: (p) => waitText(p, '#backlink') },
       { name: 'catering-bestellung-abgeschlossen', url: `${base}/catering/#/bestellung/${ids.orders[1]}`, ready: (p) => waitText(p, '#backlink') },
-      { name: 'catering-speisen', url: `${base}/catering/#/speisen`, ready: (p) => p.waitForFunction(() => /Couscous/.test(document.getElementById('view').innerText)) },
-      { name: 'catering-lieferanten', url: `${base}/catering/#/lieferanten`, ready: (p) => p.waitForFunction(() => /Alpenblick/.test(document.getElementById('view').innerText)) },
-      { name: 'anfragen-offen', url: `${base}/anfragen/`, ready: (p) => p.waitForFunction(() => /Tech Campus/.test(document.getElementById('view').innerText)) },
-      { name: 'anfragen-erledigt', url: `${base}/anfragen/#erledigt`, ready: (p) => p.waitForFunction(() => /Stadtwerke/.test(document.getElementById('view').innerText)) },
-      { name: 'anfragen-detail', url: `${base}/anfragen/#1`, ready: (p) => p.waitForFunction(() => /jana\.probe/.test(document.getElementById('view').innerText)) },
+      { name: 'catering-speisen', url: `${base}/catering/#/speisen`, ready: (p) => p.waitForFunction(() => /Couscous/i.test(document.getElementById('view').innerText)) },
+      { name: 'catering-lieferanten', url: `${base}/catering/#/lieferanten`, ready: (p) => p.waitForFunction(() => /Alpenblick/i.test(document.getElementById('view').innerText)) },
+      { name: 'anfragen-offen', url: `${base}/anfragen/`, ready: (p) => p.waitForFunction(() => /Tech Campus/i.test(document.getElementById('view').innerText)) },
+      { name: 'anfragen-erledigt', url: `${base}/anfragen/#erledigt`, ready: (p) => p.waitForFunction(() => /Stadtwerke/i.test(document.getElementById('view').innerText)) },
+      { name: 'anfragen-detail', url: `${base}/anfragen/#1`, ready: (p) => p.waitForFunction(() => /jana\.probe/i.test(document.getElementById('view').innerText)) },
       { name: 'anfragen-von-hand', url: `${base}/anfragen/#von-hand`, ready: (p) => waitText(p, '#view input, #view textarea') },
       { name: 'karten-start', url: `${base}/karten/`, karten: true, ready: (p) => waitText(p, '#bald .chip') },
       { name: 'karten-entwurf', url: `${base}/karten/`, karten: true, ready: (p) => waitText(p, '#bald .chip'),
@@ -334,11 +334,11 @@ function portalPages(base, ids) {
         } },
     ],
     mitarbeiter: [
-      { name: 'mitarbeiter-start', url: `${base}/employee.html`, ready: (p) => p.waitForFunction(() => /Hygieneregeln/.test(document.body.innerText)) },
+      { name: 'mitarbeiter-start', url: `${base}/employee.html`, ready: (p) => p.waitForFunction(() => /Hygieneregeln/i.test(document.body.innerText)) },
       { name: 'mitarbeiter-ueberstunden', url: `${base}/employee.html`, ready: (p) => waitText(p, '#overtimeTile:not(.hidden)'),
         act: async (p) => { await p.evaluate(() => window.toggleOvertime()); await waitText(p, '#overtimePanel:not(.hidden)'); } },
-      { name: 'mitarbeiter-ordner', url: `${base}/employee.html`, ready: (p) => p.waitForFunction(() => /Hygieneregeln/.test(document.body.innerText)),
-        act: async (p) => { await p.evaluate((id) => window.openFolder(id), ids.folderRezepte); await p.waitForFunction(() => /Signature Drinks/.test(document.body.innerText)); } },
+      { name: 'mitarbeiter-ordner', url: `${base}/employee.html`, ready: (p) => p.waitForFunction(() => /Hygieneregeln/i.test(document.body.innerText)),
+        act: async (p) => { await p.evaluate((id) => window.openFolder(id), ids.folderRezepte); await p.waitForFunction(() => /Signature Drinks/i.test(document.body.innerText)); } },
     ],
     pflichtwechsel: [
       { name: 'neues-passwort', url: `${base}/neues-passwort.html`, ready: (p) => waitText(p, 'input[type=password]') },
@@ -430,7 +430,10 @@ async function main() {
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       page.on('pageerror', (e) => log(`  Fehler im Browser (${app}): ${e.message.split('\n')[0]}`));
+      // DR_SEITEN=login|admin-start fotografiert nur passende Seiten (Muster auf <app>-<seite>).
+      const seiten = process.env.DR_SEITEN ? new RegExp(process.env.DR_SEITEN) : null;
       for (const p of list) {
+        if (seiten && !seiten.test(`${app}-${p.name}`)) continue;
         if (p.karten && !karten) { skipped.push(`${p.name} (kein Kartengenerator)`); continue; }
         try {
           if (p.karten) await mockKarten(page);
@@ -441,6 +444,7 @@ async function main() {
           files.push(await shoot(page, dir, fileName(app, p.name, size, theme)));
         } catch (err) {
           skipped.push(`${app}-${p.name}-${size}-${theme}: ${err.message.split('\n')[0]}`);
+          if (process.env.DR_DEBUG) log(await page.evaluate(() => document.body.innerText).catch(() => '?'));
           log(`  übersprungen: ${app}-${p.name} ${size} ${theme}: ${err.message.split('\n')[0]}`);
         }
         if (p.karten) await page.unrouteAll({ behavior: 'ignoreErrors' });
