@@ -43,8 +43,7 @@ Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Bei
 | `COOKIE_SECURE=true` (oder `1`) | Nur setzen, wenn die App wirklich ausschließlich über **HTTPS** erreichbar ist (z.B. hinter einem Reverse Proxy mit TLS). Läuft die App per HTTP im lokalen Netz (Standardfall laut Installationsanleitung oben), **nicht** setzen, sonst funktioniert der Login nicht, weil der Browser das Session-Cookie verwirft. |
 | `TRUST_PROXY=1` | Setzen, wenn die App hinter einem Reverse Proxy (nginx, Heroku, Render, …) mit HTTPS-Terminierung läuft, sonst erkennt Express HTTPS-Anfragen nicht korrekt und alle teilen sich die Anmeldesperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein. |
 | `ANFRAGEN_WEBHOOK_SECRET` | Geheimnis (JWS, HS256), mit dem Netlify die Website-Anfragen an `/api/anfragen/eingang` signiert. Pflicht für die Anfragen; ohne Wert antwortet der Eingang mit 503. Muss in Netlify identisch eingetragen sein. Einrichtung: [`docs/anfragen-einrichtung.md`](docs/anfragen-einrichtung.md). |
-| `CATERING_PASSWORT` | Passwort des Catering-Kalkulators, siehe unten. Fehlt es, steht beim Start eine Warnung im Log. |
-| `BUCHHALTUNG_PASSWORT` | Passwort für Buchhaltung, Finanzen und Anfragen, siehe unten. |
+| `BUCHHALTUNG_PASSWORT` | Passwort für Buchhaltung, Finanzen, Anfragen und Catering-Kalkulator, siehe unten. |
 | `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, dessen Anfragen angenommen werden (Standard `anfrage`). Andere Formulare werden ignoriert. |
 
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)
@@ -125,8 +124,8 @@ Architektur und Entscheidungen: [`docs/catering-kalkulator-bestandsaufnahme.md`]
 **Passwortschutz (solange der Kalkulator in Entwicklung ist):** Wer angemeldet ist und Zugang hat, sieht beim Oeffnen des Kalkulators
 zuerst eine Passwortabfrage. Ohne Passwort sind Seite, Dateien und API gesperrt (HTTP 423). Das Entsperren gilt fuer die Sitzung
 (nach Abmelden wieder gesperrt; im Kalkulator sperrt der Schloss-Knopf sofort). Nach 5 Fehlversuchen gibt es eine Pause von 15 Minuten.
-- **`CATERING_PASSWORT` muss gesetzt sein.** Im Portal-Dienst die Variable mit einem eigenen Passwort setzen.
-- Ohne diese Variable gilt ein eingebautes Standardpasswort. Sein Prüfwert steht im Repository (`modules/catering/lock.js`) und ließe sich durchprobieren. Fehlt die Variable, schreibt das Portal beim Start eine Warnung ins Log.
+- **Es gilt dasselbe Passwort wie für Buchhaltung, Finanzen und Anfragen** (Variable `BUCHHALTUNG_PASSWORT`). Entsperrt wird trotzdem getrennt: Wer die Buchhaltung entsperrt hat, muss es im Kalkulator noch einmal eingeben und umgekehrt.
+- Ohne `BUCHHALTUNG_PASSWORT` bleibt der Kalkulator gesperrt (es gibt kein eingebautes Passwort mehr), und das Portal schreibt beim Start eine Warnung ins Log. Eine alte Variable `CATERING_PASSWORT` wird nicht mehr beachtet.
 - **Abfrage abschalten** (wenn der Kalkulator fertig ist): Im Portal-Dienst die Variable `CATERING_OHNE_PASSWORT` auf `1` setzen. Die Pruefung von Anmeldung und Freigabe bleibt bestehen.
 - Das ist ein zusaetzlicher Riegel, kein Ersatz fuer die Anmeldung. Der Schutz der Daten bleibt die Anmeldung mit Freigabe.
 - Die Rentman-Diagnose (Rohdaten eines Projekts, versteckte Seite `#/rentman`) gibt es nur fuer Admins.

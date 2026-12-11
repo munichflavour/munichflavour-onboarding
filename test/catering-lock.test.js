@@ -7,7 +7,7 @@ const lock = require('../modules/catering/lock');
 
 const PW = 'testpasswort-123';
 const HASH = lock.hash(PW).toString('hex');
-const clearEnv = () => { delete process.env.CATERING_PASSWORT; delete process.env.CATERING_OHNE_PASSWORT; };
+const clearEnv = () => { delete process.env.CATERING_PASSWORT; delete process.env.BUCHHALTUNG_PASSWORT; delete process.env.CATERING_OHNE_PASSWORT; };
 
 test('Ohne Passwort bleibt alles gesperrt: Seite zeigt nur die Passwortabfrage, Dateien und API sind zu', async () => {
   clearEnv();
@@ -99,14 +99,24 @@ test('Fehlversuche sind begrenzt: nach 5 Fehlern gesperrt, auch das richtige Pas
   } finally { t.close(); }
 });
 
-test('Eigenes Passwort über die Umgebungsvariable CATERING_PASSWORT', async () => {
+test('Dasselbe Passwort wie Buchhaltung, Finanzen und Anfragen (BUCHHALTUNG_PASSWORT)', async () => {
   clearEnv();
-  process.env.CATERING_PASSWORT = 'aus-der-umgebung';
+  process.env.BUCHHALTUNG_PASSWORT = 'gemeinsames-test-passwort';
   const t = await setup();                                                     // ohne Override: Variable gilt
   try {
-    assert.equal((await t.adminLocked('POST', '/api/catering/unlock', { password: 'aus-der-umgebung' })).status, 200);
-    const t2 = await setup();
-    try { assert.equal((await t2.adminLocked('POST', '/api/catering/unlock', { password: 'anderes' })).status, 401); } finally { t2.close(); }
+    assert.equal((await t.adminLocked('POST', '/api/catering/unlock', { password: 'anderes' })).status, 401);
+    assert.equal((await t.adminLocked('POST', '/api/catering/unlock', { password: 'gemeinsames-test-passwort' })).status, 200);
+  } finally { t.close(); clearEnv(); }
+});
+
+test('Ein altes CATERING_PASSWORT gilt nicht mehr', async () => {
+  clearEnv();
+  process.env.BUCHHALTUNG_PASSWORT = 'gemeinsames-test-passwort';
+  process.env.CATERING_PASSWORT = 'altes-catering-passwort';
+  const t = await setup();
+  try {
+    assert.equal((await t.adminLocked('POST', '/api/catering/unlock', { password: 'altes-catering-passwort' })).status, 401);
+    assert.equal((await t.adminLocked('POST', '/api/catering/unlock', { password: 'gemeinsames-test-passwort' })).status, 200);
   } finally { t.close(); clearEnv(); }
 });
 
@@ -123,30 +133,31 @@ test('CATERING_OHNE_PASSWORT=1 schaltet die Abfrage ab', async () => {
   } finally { t.close(); clearEnv(); }
 });
 
-test('Standardpasswort: nur als Hash im Code, falsche Eingaben scheitern, Klartext steht nirgends im Repository', async () => {
+test('Ohne BUCHHALTUNG_PASSWORT bleibt der Kalkulator zu, das frühere eingebaute Passwort gilt nicht mehr', async () => {
   clearEnv();
-  assert.match(lock.DEFAULT_HASH, /^[0-9a-f]{64}$/);
-  assert.equal(lock.check('falsch'), false);
-  assert.equal(lock.check(''), false);
-  assert.equal(lock.check(undefined), false);
-  const t = await setup();                                                       // ohne Override und ohne Variable: Standard
-  try { assert.equal((await t.adminLocked('POST', '/api/catering/unlock', { password: 'falsch' })).status, 401); } finally { t.close(); }
-  // Das Klartext-Passwort darf in keiner versionierten Datei vorkommen (es wurde dem Auftraggeber nur mitgeteilt)
-  const needle = Buffer.from('Rmxhdm91ci1LYWxrLTQ3MTE=', 'base64').toString();
+  const alt = Buffer.from('Rmxhdm91ci1LYWxrLTQ3MTE=', 'base64').toString();
+  assert.equal(lock.DEFAULT_HASH, undefined);
+  for (const pw of [alt, 'falsch', '', undefined]) assert.equal(lock.check(pw), false, String(pw));
+  const t = await setup();                                                       // ohne Override und ohne Variable
+  try {
+    assert.equal((await t.adminLocked('POST', '/api/catering/unlock', { password: alt })).status, 401);
+    assert.equal((await t.adminLocked('GET', '/api/catering/status')).status, 423);
+  } finally { t.close(); }
+  // Das frühere Klartext-Passwort darf in keiner versionierten Datei vorkommen
   const root = path.join(__dirname, '..');
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => {
     if (['node_modules', '.git', 'db'].includes(e.name)) return [];
     const f = path.join(d, e.name);
     return e.isDirectory() ? walk(f) : [f];
   });
-  const hits = walk(root).filter(f => /\.(js|html|md|json|css|py|txt)$/.test(f) && fs.readFileSync(f, 'utf8').includes(needle));
+  const hits = walk(root).filter(f => /\.(js|html|md|json|css|py|txt)$/.test(f) && fs.readFileSync(f, 'utf8').includes(alt));
   assert.deepEqual(hits, []);
 });
 
-test('Warnung beim Start, solange CATERING_PASSWORT fehlt (S9)', () => {
+test('Warnung beim Start, solange BUCHHALTUNG_PASSWORT fehlt', () => {
   clearEnv();
-  assert.match(lock.startupWarning(), /CATERING_PASSWORT/);
-  process.env.CATERING_PASSWORT = 'eigenes-passwort-zum-test';
+  assert.match(lock.startupWarning(), /BUCHHALTUNG_PASSWORT/);
+  process.env.BUCHHALTUNG_PASSWORT = 'eigenes-passwort-zum-test';
   assert.equal(lock.startupWarning(), null);
   clearEnv();
   process.env.CATERING_OHNE_PASSWORT = '1';
