@@ -1,0 +1,91 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Database = require('better-sqlite3');
+const { migrate, getMeta } = require('../modules/eventabschluss/schema');
+const { applySync, autoMatch, createSync } = require('../modules/eventabschluss/sync');
+
+function setup() {
+  const db = new Database(':memory:');
+  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, full_name TEXT, role TEXT)`);
+  migrate(db);
+  return db;
+}
+const NOW = Date.parse('2026-12-10T12:00:00Z');
+const data = (over = {}) => ({
+  crew: [{ id: '7', name: 'Max Beispiel', email: null }, { id: '8', name: 'Lisa Muster', email: null }],
+  projects: [
+    { id: '12', number: '1234', name: 'Firmenfeier', statusName: 'Bestätigt' },
+    { id: '13', number: '1235', name: 'Option Hochzeit', statusName: 'Optie' },
+  ],
+  assignments: [
+    { projectId: '12', crewId: '7', start: '2026-12-12T15:30:00.000Z', end: '2026-12-13T00:00:00.000Z' },
+    { projectId: '12', crewId: '8', start: '2026-12-13T14:00:00.000Z', end: '2026-12-13T22:00:00.000Z' },
+    { projectId: '13', crewId: '7', start: '2026-12-20T15:00:00.000Z', end: '2026-12-20T23:00:00.000Z' },
+  ],
+  ...over,
+});
+const ev = (db, id) => db.prepare('SELECT * FROM ea_events WHERE project_id = ?').get(id);
+
+test('applySync: nur bestätigte Projekte, Zeiten der spätesten Einteilung, Stichtag beim ersten Lauf', () => {
+  const db = setup();
+  applySync(db, data(), NOW);
+  const e = ev(db, '12');
+  assert.equal(e.name, 'Firmenfeier');
+  assert.equal(e.confirmed_seen, 1);
+  assert.equal(e.first_start, '2026-12-12T15:30:00.000Z');
+  assert.equal(e.last_start, '2026-12-13T14:00:00.000Z');
+  assert.equal(e.last_end, '2026-12-13T22:00:00.000Z');
+  assert.equal(ev(db, '13'), undefined, 'Option zählt nicht');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM ea_assignments WHERE project_id = '12'").get().n, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM ea_assignments WHERE project_id = '13'").get().n, 0);
+  assert.equal(getMeta(db, 'ab'), '2026-12-10');
+  applySync(db, data(), Date.parse('2027-01-05T12:00:00Z'));
+  assert.equal(getMeta(db, 'ab'), '2026-12-10', 'Stichtag bleibt');
+});
+
+test('applySync: einmal bestätigt bleibt Event, abgesagt wird markiert, entfernte Person ist weg, fehlendes Projekt gone', () => {
+  const db = setup();
+  applySync(db, data(), NOW);
+  const later = data();
+  later.projects[0].statusName = 'Abgerechnet';
+  later.assignments = later.assignments.filter(a => a.crewId !== '8');
+  applySync(db, later, NOW);
+  assert.equal(ev(db, '12').confirmed_seen, 1);
+  assert.equal(ev(db, '12').cancelled, 0);
+  assert.deepEqual(db.prepare("SELECT crew_id FROM ea_assignments WHERE project_id = '12'").all().map(r => r.crew_id), ['7']);
+  assert.equal(ev(db, '12').last_end, '2026-12-13T00:00:00.000Z');
+  later.projects[0].statusName = 'Abgesagt';
+  applySync(db, later, NOW);
+  assert.equal(ev(db, '12').cancelled, 1);
+  applySync(db, data({ projects: [], assignments: [] }), NOW);
+  assert.equal(ev(db, '12').gone, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM ea_assignments WHERE project_id = '12'").get().n, 0);
+});
+
+test('autoMatch: genau gleicher Name, nur eindeutig, vorhandene Zuordnung bleibt', () => {
+  const db = setup();
+  db.prepare("INSERT INTO users (id, username, full_name, role) VALUES (1, 'max', ' max beispiel ', 'employee'), (2, 'lisa', 'Lisa M.', 'employee'), (3, 'admin', 'Lisa Muster', 'admin'), (4, 'tom', 'Tom', 'employee')").run();
+  db.prepare("UPDATE users SET rentman_crew_id = '99' WHERE id = 4").run();
+  applySync(db, data({ crew: [...data().crew, { id: '9', name: 'Tom', email: null }] }), NOW);
+  const ids = db.prepare('SELECT id, rentman_crew_id c FROM users ORDER BY id').all();
+  assert.deepEqual(ids, [{ id: 1, c: '7' }, { id: 2, c: null }, { id: 3, c: '8' }, { id: 4, c: '99' }]);
+  assert.equal(autoMatch(db), 0);
+});
+
+test('autoMatch: zwei Konten mit gleichem Namen werden nicht zugeordnet', () => {
+  const db = setup();
+  db.prepare("INSERT INTO users (id, username, full_name, role) VALUES (1, 'a', 'Max Beispiel', 'employee'), (2, 'b', 'Max Beispiel', 'employee')").run();
+  applySync(db, data(), NOW);
+  assert.deepEqual(db.prepare('SELECT rentman_crew_id c FROM users').all().map(r => r.c), [null, null]);
+});
+
+test('createSync: Fehler beim Holen lässt alles stehen', async () => {
+  const db = setup();
+  applySync(db, data(), NOW);
+  const sync = createSync(db, { fetch: async () => { throw Object.assign(new Error('weg'), { status: 502 }); }, now: () => NOW, log: () => {} });
+  const r = await sync.run();
+  assert.equal(r.ok, false);
+  assert.equal(ev(db, '12').gone, 0);
+  const ok = createSync(db, { fetch: async () => data(), now: () => NOW, log: () => {} });
+  assert.equal((await ok.run()).ok, true);
+});

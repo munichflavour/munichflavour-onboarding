@@ -1,0 +1,105 @@
+// Abgleich der Crew-Planung: schreibt Personen, bestätigte Events und Einteilungen aus Rentman in die eigenen
+// Tabellen. Abgeschickte Listen (ea_reports) fasst der Abgleich nie an.
+const { getMeta, setMeta } = require('./schema');
+const { fetchCrewData } = require('./rentmanCrew');
+
+const CONFIRMED = /best[aä]tigt|confirmed/i;
+const CANCELLED = /abgesagt|storniert|cancel/i;
+const INTERVAL_MS = 15 * 60 * 1000;
+
+const BERLIN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
+const berlinDay = ms => BERLIN_DAY.format(new Date(ms));
+const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+function applySync(db, data, nowMs) {
+  const at = new Date(nowMs).toISOString();
+  db.transaction(() => {
+    if (!getMeta(db, 'ab')) setMeta(db, 'ab', berlinDay(nowMs));
+    const upCrew = db.prepare('INSERT INTO ea_crew (id, name, email) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email');
+    for (const c of data.crew) upCrew.run(c.id, c.name, c.email);
+
+    const byProject = new Map();
+    for (const a of data.assignments) {
+      if (!byProject.has(a.projectId)) byProject.set(a.projectId, []);
+      byProject.get(a.projectId).push(a);
+    }
+    const seen = new Set();
+    const getEvent = db.prepare('SELECT confirmed_seen FROM ea_events WHERE project_id = ?');
+    const delAssign = db.prepare('DELETE FROM ea_assignments WHERE project_id = ?');
+    const insAssign = db.prepare('INSERT OR IGNORE INTO ea_assignments (project_id, crew_id, start, end) VALUES (?, ?, ?, ?)');
+    const upEvent = db.prepare(`INSERT INTO ea_events (project_id, number, name, status_name, confirmed_seen, cancelled, gone, first_start, last_start, last_end, synced_at)
+      VALUES (@id, @number, @name, @status, 1, @cancelled, 0, @first, @lastStart, @lastEnd, @at)
+      ON CONFLICT(project_id) DO UPDATE SET number = excluded.number, name = excluded.name, status_name = excluded.status_name,
+        confirmed_seen = 1, cancelled = excluded.cancelled, gone = 0,
+        first_start = COALESCE(excluded.first_start, ea_events.first_start), last_start = COALESCE(excluded.last_start, ea_events.last_start),
+        last_end = COALESCE(excluded.last_end, ea_events.last_end), synced_at = excluded.synced_at`);
+    for (const p of data.projects) {
+      const known = getEvent.get(p.id);
+      const confirmed = CONFIRMED.test(p.statusName || '');
+      if (!confirmed && !known) continue;
+      seen.add(p.id);
+      const rows = byProject.get(p.id) || [];
+      delAssign.run(p.id);
+      for (const a of rows) insAssign.run(p.id, a.crewId, a.start, a.end);
+      if (!rows.length && !known) continue;
+      const latest = rows.reduce((m, a) => (!m || a.end > m.end ? a : m), null);
+      upEvent.run({ id: p.id, number: p.number, name: p.name, status: p.statusName, cancelled: CANCELLED.test(p.statusName || '') ? 1 : 0,
+        first: rows.length ? rows.map(a => a.start).sort()[0] : null, lastStart: latest ? latest.start : null, lastEnd: latest ? latest.end : null, at });
+    }
+    // Events, die Rentman nicht mehr kennt: als verschwunden markieren, Einteilungen weg.
+    for (const { project_id: id } of db.prepare('SELECT project_id FROM ea_events WHERE gone = 0').all()) {
+      if (seen.has(id)) continue;
+      db.prepare('UPDATE ea_events SET gone = 1, synced_at = ? WHERE project_id = ?').run(at, id);
+      delAssign.run(id);
+    }
+    autoMatch(db);
+  })();
+}
+
+// Konten ohne Rentman-Person bekommen die mit genau gleichem Namen, wenn das auf beiden Seiten eindeutig ist.
+function autoMatch(db) {
+  const users = db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin')").all();
+  const taken = new Set(db.prepare('SELECT rentman_crew_id c FROM users WHERE rentman_crew_id IS NOT NULL').all().map(r => r.c));
+  const crew = db.prepare('SELECT id, name FROM ea_crew').all();
+  const count = (list, key) => list.reduce((m, x) => m.set(key(x), (m.get(key(x)) || 0) + 1), new Map());
+  const userNames = count(users, u => norm(u.full_name));
+  const crewNames = count(crew, c => norm(c.name));
+  const set = db.prepare('UPDATE users SET rentman_crew_id = ? WHERE id = ? AND rentman_crew_id IS NULL');
+  let n = 0;
+  for (const u of db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin') AND rentman_crew_id IS NULL").all()) {
+    const key = norm(u.full_name);
+    if (!key || userNames.get(key) !== 1 || crewNames.get(key) !== 1) continue;
+    const c = crew.find(x => norm(x.name) === key);
+    if (taken.has(c.id)) continue;
+    n += set.run(c.id, u.id).changes;
+    taken.add(c.id);
+  }
+  return n;
+}
+
+function createSync(db, { fetch = fetchCrewData, now = Date.now, log = console.error } = {}) {
+  let running = null;
+  let last = { ok: null, at: null };
+  async function run() {
+    if (running) return running;
+    running = (async () => {
+      try {
+        const data = await fetch();
+        applySync(db, data, now());
+        last = { ok: true, at: new Date(now()).toISOString() };
+      } catch (err) {
+        log('Eventabschluss: Rentman-Abgleich fehlgeschlagen, Status', err.status || 'unbekannt');
+        last = { ok: false, at: new Date(now()).toISOString(), error: err.status ? `Rentman antwortet mit Fehler ${err.status}` : 'Rentman nicht erreichbar' };
+      }
+      return last;
+    })().finally(() => { running = null; });
+    return running;
+  }
+  return {
+    run,
+    last: () => last,
+    start() { run(); setInterval(run, INTERVAL_MS).unref(); },
+  };
+}
+
+module.exports = { applySync, autoMatch, createSync, berlinDay };
