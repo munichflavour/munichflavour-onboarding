@@ -145,7 +145,7 @@ function renderAttention() {
     sub: `Event seit über 2 Tagen vorbei: ${namesText(ea.open.filter(e => e.overdue).map(e => e.name))}.`, action: "showTab('eventabschluss')" });
   if (ea && ea.counts.unmatched > 0) items.push({ icon: 'userPlus',
     title: `${ea.counts.unmatched} ${ea.counts.unmatched === 1 ? 'Person' : 'Personen'} aus Rentman ohne App-Konto`,
-    sub: `${namesText(ea.unmatched.map(u => u.name))}. Beim Mitarbeiter die Rentman-Person wählen.`, action: "showTab('employees')" });
+    sub: `${namesText(ea.unmatched.map(u => u.name))}. Den Namen in Rentman und in der App gleich schreiben oder die Person ausblenden.`, action: "showTab('employees')" });
   const missing = [homeData.announcements ? '' : 'Ankündigungen', homeData.employees ? '' : 'Mitarbeiter',
     homeData.anfragen === null ? 'Anfragen' : '', homeData.eventabschluss ? '' : 'Eventabschlüsse'].filter(Boolean);
   if (missing.length) items.push({ icon: 'alert', title: `${missing.join(', ')} konnten nicht geladen werden`,
@@ -456,23 +456,35 @@ function openEditEmpModal(id, name) {
     </label>`).join('');
   document.getElementById('editEmpModal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
-  fillRentmanSelect(id);
 }
-// Auswahl der Rentman-Person: freie Personen und die eigene; schon vergebene sind nicht wählbar.
-async function fillRentmanSelect(id) {
-  const sel = document.getElementById('editRentman');
-  const current = (employeesById[id] && employeesById[id].rentman_crew_id) || '';
-  sel.innerHTML = '<option value="">Keine</option>';
-  sel.value = '';
-  delete sel.dataset.initial;   // erst nach dem Laden wird eine Änderung gespeichert
-  const r = await apiFetch('/api/admin/rentman-crew');
-  if (!r?.ok || editingEmpId !== id) return;
-  sel.innerHTML = '<option value="">Keine</option>' + r.data.map(c => {
-    const taken = c.userId && c.userId !== id;
-    return `<option value="${escHtml(c.id)}" ${taken ? 'disabled' : ''}>${escHtml(c.name)}${taken ? ' (schon zugeordnet)' : ''}</option>`;
-  }).join('');
-  sel.value = current;
-  sel.dataset.initial = current;
+function closeEditEmpModal() { document.getElementById('editEmpModal').classList.add('hidden'); document.body.style.overflow = ''; editingEmpId = null; }
+
+async function saveEmployee() {
+  const errEl = document.getElementById('editEmpError'); errEl.classList.add('hidden');
+  const body = { full_name: document.getElementById('editName').value.trim() };
+  if (!body.full_name) { errEl.textContent='Name erforderlich.'; errEl.classList.remove('hidden'); return; }
+  const r = await apiFetch(`/api/admin/employees/${editingEmpId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if (!r?.ok) { errEl.textContent=r?.data?.error||'Fehler'; errEl.classList.remove('hidden'); return; }
+  const programs = [...document.querySelectorAll('#editPrograms input[data-program]:checked')].map(i => i.dataset.program);
+  const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
+  if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
+  closeEditEmpModal(); loadEmployees();
+  openInviteModal(emp.full_name, emp.username, r.data.invite, true);
+}
+
+function openEditEmpModal(id, name) {
+  editingEmpId = id;
+  document.getElementById('editName').value = name;
+  document.getElementById('editEmpError').classList.add('hidden');
+  const granted = (employeesById[id] && employeesById[id].programs) || [];
+  document.getElementById('editPrograms').innerHTML = EMPLOYEE_PROGRAMS.map(p => `
+    <label style="display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer;text-transform:none;letter-spacing:normal;">
+      <span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--text);">${escHtml(p.title)}</span>
+      <span style="display:block;font-size:12px;color:var(--text-secondary);font-weight:400;">${escHtml(p.text)}</span></span>
+      <span class="switch"><input type="checkbox" data-program="${p.key}" ${granted.includes(p.key) ? 'checked' : ''}><span class="switch-slider"></span></span>
+    </label>`).join('');
+  document.getElementById('editEmpModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
 }
 function closeEditEmpModal() { document.getElementById('editEmpModal').classList.add('hidden'); document.body.style.overflow = ''; editingEmpId = null; }
 

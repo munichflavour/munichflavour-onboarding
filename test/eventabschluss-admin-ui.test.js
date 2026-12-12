@@ -1,6 +1,6 @@
 'use strict';
 // Eventabschluss aus Sicht des Admins: Hinweise auf der Startseite, Unterseite, Zusammenfassung, Kopieren, Drucken,
-// Wieder öffnen, Ohne Liste schließen, Rentman-Person beim Mitarbeiter. Nur Testpersonen.
+// Wieder öffnen, Ohne Liste schließen. Nur Testpersonen.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
@@ -108,7 +108,7 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await context.close();
 });
 
-test('Sprung #eventabschluss=12 öffnet die Liste; Rentman-Person beim Mitarbeiter setzen', async () => {
+test('Sprung #eventabschluss=12 öffnet die Liste; kein Feld Rentman-Person beim Mitarbeiter', async () => {
   const { context, page } = await adminPage(390);
   await page.goto(portal.base + '/admin.html#eventabschluss=12');
   await page.locator('#eaDetail').getByText('Firmenfeier Test').waitFor();
@@ -117,13 +117,8 @@ test('Sprung #eventabschluss=12 öffnet die Liste; Rentman-Person beim Mitarbeit
   await page.goto(portal.base + '/admin.html');
   await page.locator('#nav-employees').click();
   await page.getByRole('button', { name: 'Bearbeiten: Tom Ohne' }).click();
-  const sel = page.locator('#editRentman');
-  await sel.locator('option', { hasText: 'Thomas Rentman' }).waitFor({ state: 'attached' });
-  assert.equal(await sel.locator('option', { hasText: 'Max Beispiel' }).isDisabled(), true, 'schon vergeben');
-  await sel.selectOption({ label: 'Thomas Rentman' });
-  await page.getByRole('button', { name: 'Speichern' }).click();
-  await page.locator('#editEmpModal').waitFor({ state: 'hidden' });
-  assert.equal(portal.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(tomId).c, '9');
+  await page.locator('#editEmpModal').waitFor();
+  assert.equal(await page.locator('#editRentman').count(), 0, 'kein Feld Rentman-Person');
   await context.close();
 });
 

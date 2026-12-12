@@ -213,3 +213,11 @@ Die Liste zeigt beim Verbrauch nur, was beim Event laut Rentman-Material gebucht
 - Rentman-Personen ausblenden (Admin, Eventabschlüsse, „Aus Rentman ohne App-Konto“): für Platzhalter wie „Aushilfe“
   und Personen, die keine Liste ausfüllen. Kein Hinweis mehr auf der Admin-Startseite, kein vorgeschlagener Name in
   der Auftragszeit. Rückgängig mit „Wieder zeigen“. Der Abgleich ändert die Einstellung nicht.
+
+## Nachtrag: keine Zuordnung von Hand
+
+- Auf Wunsch des Inhabers ist das Feld „Rentman-Person“ beim Mitarbeiter entfernt (samt `GET /api/admin/rentman-crew`
+  und `PUT /api/admin/employees/:id/rentman`). Die App ordnet nur noch über den eindeutig gleichen Namen zu.
+- Frühere Zuordnungen von Hand (auch „Keine“) werden beim nächsten Start einmalig aufgelöst; der nächste Abgleich
+  ordnet über den Namen neu zu. Wer in Rentman anders heißt, wird über den Namen angeglichen oder ausgeblendet.
+

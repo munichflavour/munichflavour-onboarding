@@ -124,20 +124,9 @@ test('Admin: Übersicht, Zusammenfassung, wieder öffnen, bearbeiten, ohne Liste
   assert.equal(hist[1].by_name, 'Chef');
 });
 
-test('Admin: Rentman-Person von Hand zuordnen', async () => {
-  const crew = await admin.call('GET', '/api/admin/rentman-crew');
-  assert.deepEqual(crew.json.find(c => c.id === '7'), { id: '7', name: 'Max Beispiel', userId: aId });
-  assert.equal((await admin.call('PUT', `/api/admin/employees/${bId}/rentman`, { crewId: '7' })).status, 409, 'schon vergeben');
-  assert.equal((await admin.call('PUT', `/api/admin/employees/${bId}/rentman`, { crewId: '404' })).status, 400);
-  assert.equal((await admin.call('PUT', `/api/admin/employees/${bId}/rentman`, { crewId: '9' })).status, 200);
-  assert.equal(P.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(bId).c, '9');
-  assert.equal((await admin.call('PUT', `/api/admin/employees/${bId}/rentman`, { crewId: null })).status, 200);
-  assert.equal(P.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(bId).c, null);
-  // Die Hand-Zuordnung gewinnt: Der nächste Abgleich ordnet Lisa nicht wieder „Lisa Muster“ zu.
-  autoMatch(P.db);
-  assert.equal(P.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(bId).c, null, 'Keine bleibt Keine');
-  const emps = await admin.call('GET', '/api/admin/employees');
-  assert.equal(emps.json.find(e => e.id === aId).rentman_crew_id, '7');
+test('Zuordnung von Hand gibt es nicht mehr', async () => {
+  assert.equal((await admin.call('GET', '/api/admin/rentman-crew')).status, 404);
+  assert.equal((await admin.call('PUT', `/api/admin/employees/${bId}/rentman`, { crewId: '9' })).status, 404);
 });
 
 test('Admin: Rentman-Person ausblenden und wieder zeigen', async () => {
@@ -146,9 +135,8 @@ test('Admin: Rentman-Person ausblenden und wieder zeigen', async () => {
   assert.equal((await a.call('PUT', '/api/admin/rentman-crew/9/ignored', { ignored: true })).status, 403);
   assert.equal((await admin.call('PUT', '/api/admin/rentman-crew/9/ignored', { ignored: true })).status, 200);
   let list = (await admin.call('GET', '/api/admin/eventabschluss')).json;
-  // Lisa ist seit dem Test davor von Hand auf „Keine“ gesetzt und bleibt im Hinweis.
-  assert.deepEqual(list.unmatched.map(u => u.crewId), ['8'], 'ausgeblendet: kein Hinweis mehr');
-  assert.equal(list.counts.unmatched, 1);
+  assert.deepEqual(list.unmatched, [], 'ausgeblendet: kein Hinweis mehr');
+  assert.equal(list.counts.unmatched, 0);
   assert.deepEqual(list.ignored, [{ crewId: '9', name: 'Ohne Konto' }]);
   const det = await a.call('GET', '/api/eventabschluss/event/12');
   assert.deepEqual(det.json.crew.map(c => [c.name, c.ignored]), [['Max Beispiel', false], ['Ohne Konto', true]]);
@@ -170,8 +158,8 @@ test('Admin: erkanntes Material der anstehenden Events', async () => {
 
 test('Mitarbeiter auf Admin-Routen: 403', async () => {
   for (const [m, p] of [['GET', '/api/admin/eventabschluss'], ['GET', '/api/admin/eventabschluss/12'], ['PUT', '/api/admin/eventabschluss/12'],
-    ['POST', '/api/admin/eventabschluss/12/reopen'], ['POST', '/api/admin/eventabschluss/12/close'], ['GET', '/api/admin/rentman-crew'],
-    ['PUT', `/api/admin/employees/${aId}/rentman`], ['POST', '/api/admin/eventabschluss/sync'], ['GET', '/api/admin/eventabschluss/diagnose']]) {
+    ['POST', '/api/admin/eventabschluss/12/reopen'], ['POST', '/api/admin/eventabschluss/12/close'], 
+    ['POST', '/api/admin/eventabschluss/sync'], ['GET', '/api/admin/eventabschluss/diagnose']]) {
     assert.equal((await a.call(m, p, m === 'GET' ? undefined : {})).status, 403, `${m} ${p}`);
   }
 });
