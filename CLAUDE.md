@@ -37,7 +37,8 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
-- Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): ganz oben
+- Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Überschrift ist der Gruß „Servus, <Vorname>.“
+  (`.page-hello-title`), darunter das Datum (Test `test/mitarbeiter-start-ui.test.js`); dann ganz oben
   Pflicht-Ankündigungen und Ankündigungen, dann Suche, Kacheln (Belege scannen, Überstunden
   mit aufklappbarem Verlauf), Bereich „Für dich freigeschaltete Programme“ (z. B. Kartengenerator), Codes, Neues, Ablage.
 - Ankündigungen können Anhänge haben (Tabelle `announcement_attachments`): hochgeladene Dateien in

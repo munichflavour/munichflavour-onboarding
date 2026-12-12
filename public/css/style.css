@@ -529,8 +529,9 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 .page-head { margin: var(--sp-2) 0 var(--sp-7); }
 .page-hello { font-family: var(--f-serif); font-style: italic; font-weight: 400; font-size: 34px; line-height: 1.05; color: var(--text-secondary); }
 .page-title { font-family: var(--f-sans); font-size: var(--fs-display); font-weight: 900; line-height: 0.95; letter-spacing: -0.02em; text-transform: uppercase; margin-top: var(--sp-2); overflow-wrap: break-word; }
+.page-hello-title { font-size: var(--fs-display); color: var(--text); overflow-wrap: break-word; }
 .page-meta { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-tertiary); margin-top: var(--sp-3); }
-@media (max-width: 600px) { .page-hello { font-size: 28px; } .page-title { font-size: 30px; } .page-head { margin-bottom: var(--sp-6); } }
+@media (max-width: 600px) { .page-hello { font-size: 28px; } .page-hello-title { font-size: 40px; } .page-title { font-size: 30px; } .page-head { margin-bottom: var(--sp-6); } }
 
 /* Beschriftungen, Daten und Nummern in Space Mono */
 .mono { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: 0.06em; }
