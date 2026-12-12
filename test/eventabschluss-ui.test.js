@@ -105,6 +105,10 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   await page.locator('#tn-2').fill('Aushilfe Anna');
   await page.getByLabel('Nein').check();
   await page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
+  await page.getByText('Verbrauch: Bitte bei „Spezi“ eine Zahl eintragen, auch 0.').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'n-f-spezi', 'leeres Pflichtfeld hat den Fokus');
+  await page.locator('#n-f-spezi').fill('0');
+  await page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
   await page.getByText('Auftragszeit: Bitte bei jeder Person Ankunft und Abfahrt eintragen.').waitFor();
   for (const [i, a, l] of [[0, '16:00', '22:00'], [1, '16:00', '23:00'], [2, '18:00', '23:00']]) {
     await page.locator(`#ta-${i}`).fill(a); await page.locator(`#tl-${i}`).fill(l);
@@ -138,6 +142,7 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
 
   // Lisa schickt jetzt ab und bekommt den Hinweis, ihre Eingaben werden nicht gespeichert.
   await lisa.page.getByLabel('Nein').check();
+  for (const k of ['#n-g-cocktails-und-longdrinks', '#n-f-bier', '#n-f-spezi']) await lisa.page.locator(k).fill('0');
   for (const i of [0, 1]) { await lisa.page.locator(`#ta-${i}`).fill('16:00'); await lisa.page.locator(`#tl-${i}`).fill('22:00'); }
   await lisa.page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
   await lisa.page.getByRole('button', { name: 'Abschicken', exact: true }).click();

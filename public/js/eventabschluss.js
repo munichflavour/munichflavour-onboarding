@@ -75,7 +75,7 @@ function initialState() {
   if (isAdmin) return base;
   try {
     const d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
-    if (d && typeof d === 'object' && d.times && d.counts && d.other) return d.diverse ? { ...toForm(d), counts: d.counts } : d;
+    if (d && typeof d === 'object' && d.times && d.counts && d.other) return d.diverse ? { ...toForm({ ...d, counts: [] }), counts: d.counts } : d;
   } catch { /* kaputter Entwurf: ignorieren */ }
   return base;
 }
@@ -86,7 +86,9 @@ function toForm(data) {
     other.unshift({ label: data.diverse.text || 'Diverse Getränke', qty: data.diverse.n ? `${data.diverse.n} Flaschen` : '' });
   }
   while (other.length < 3) other.push({ label: '', qty: '' });
-  const counts = Object.fromEntries((data.counts || []).map(c => [c.key, c.n ? String(c.n) : '']));
+  // Gespeichert sind nur Werte über 0: Felder einer schon abgeschickten Liste ohne Wert waren 0.
+  const counts = Object.fromEntries(detail.fields.counts.map(f => [f.key, '0']));
+  for (const c of data.counts || []) counts[c.key] = String(c.n);
   return { counts, other, times: (data.times || []).map(t => ({ ...t })),
     issues: { any: data.issues ? data.issues.any : null, list: [...((data.issues && data.issues.list) || [])], text: (data.issues && data.issues.text) || '' } };
 }
@@ -120,7 +122,7 @@ const fmtH = min => (min === null ? '' : `${Math.floor(min / 60)}:${String(min %
 function numField(f) {
   const id = `n-${f.key.replace(':', '-')}`;
   return `<div class="ea-num"><label for="${id}">${escHtml(f.label)}</label>
-    <input type="text" id="${id}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"
+    <input type="text" id="${id}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required
       data-count="${escHtml(f.key)}" value="${escHtml(state.counts[f.key] || '')}"></div>`;
 }
 const andList = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} und ${list[list.length - 1]}` : list[0] || '');
@@ -147,6 +149,7 @@ function renderForm() {
   root.innerHTML = head() + `
     <form id="eaForm" novalidate>
       <section class="ea-section" aria-labelledby="s1"><h2 id="s1">Verbrauch von Getränken</h2>
+        <p class="ea-note ea-other-hint">Bitte jedes Feld ausfüllen, auch wenn es 0 war.</p>
         ${consumptionHtml(F)}
         <div class="ea-sub">Sonstige Getränke</div>
         <p class="ea-note ea-other-hint">Was es sonst noch gab, mit Menge.</p>
@@ -258,6 +261,13 @@ function showError(text) {
 }
 function askSubmit() {
   document.getElementById('formError').classList.add('hidden');
+  // Jedes Zählfeld ist Pflicht (0 erlaubt), nur „Sonstige Getränke“ darf leer bleiben.
+  const missing = detail.fields.counts.find(f => !String(state.counts[f.key] ?? '').trim());
+  if (missing) {
+    showError(`Verbrauch: Bitte bei „${missing.label}“ eine Zahl eintragen, auch 0.`);
+    document.querySelector(`[data-count="${CSS.escape(missing.key)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   if (state.issues.any === null) return showError('Besonderheiten: Bitte Nein oder Ja wählen.');
   if (state.issues.any && !state.issues.text.trim()) return showError('Bitte kurz beschreiben, was los war.');
   if (state.times.some(t => !t.name.trim())) return showError('Auftragszeit: Bitte bei jeder Person einen Namen eintragen.');
