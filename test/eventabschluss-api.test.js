@@ -38,8 +38,9 @@ test.before(async () => {
 });
 test.after(() => P.close());
 
+const { fieldsFor } = require('../modules/eventabschluss/logic');
 const report = () => ({
-  counts: { 'g:cocktails': '160', 'f:bier': '24' }, diverse: { n: '', text: '' }, other: [],
+  counts: { ...Object.fromEntries(fieldsFor(null).counts.map(c => [c.key, '0'])), 'g:cocktails': '160', 'f:bier': '24' }, diverse: { n: '', text: '' }, other: [],
   times: [{ name: 'Max Beispiel', crewId: '7', day: '2026-12-12', arrive: '16:30', leave: '01:15' }],
   issues: { any: false, list: [], text: '' },
 });

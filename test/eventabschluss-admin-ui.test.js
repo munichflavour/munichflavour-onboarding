@@ -34,7 +34,7 @@ before(async () => {
     ],
   }, now);
   setMeta(portal.db, 'ab', '2000-01-01');
-  const data = L.validateReport({ counts: { 'g:cocktails': '160' }, other: [],
+  const data = L.validateReport({ counts: { ...Object.fromEntries(L.fieldsFor(null).counts.map(c => [c.key, '0'])), 'g:cocktails': '160' }, other: [],
     times: [{ name: 'Max Beispiel', day: '2026-12-12', arrive: '16:30', leave: '01:15' }], issues: { any: false } }).data;
   L.submitReport(portal.db, '12', data, { id: maxId, name: 'Max Beispiel' }, now);
 });

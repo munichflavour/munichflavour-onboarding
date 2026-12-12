@@ -158,7 +158,9 @@ function validateReport(input, fields) {
   }
   const src = input.counts && typeof input.counts === 'object' ? input.counts : {};
   const counts = [];
+  // Jedes Zählfeld ist Pflicht (0 erlaubt); nur „Sonstige Getränke“ darf leer bleiben.
   for (const c of f.counts) {
+    if (str(src[c.key]) === '') return fail(`Verbrauch: Bitte bei „${c.label}“ eine Zahl eintragen, auch 0.`);
     const n = count(src[c.key]);
     if (Number.isNaN(n)) return fail(`${c.label}: bitte eine ganze Zahl ab 0 eintragen.`);
     if (n > 0) counts.push({ key: c.key, label: c.label, unit: c.unit, section: c.section, n });
