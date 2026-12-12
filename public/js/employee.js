@@ -40,7 +40,7 @@ async function init() {
   renderProgramTiles(me ? me.programs || [] : []);
   // Ordner aus der Adresse übernehmen (z. B. nach "Zurück" aus der Dokumentansicht).
   currentFolderId = folderFromHash();
-  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes()]);
+  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents()]);
   initPush();
   initOfflineBanner();
 }
@@ -53,6 +53,31 @@ function updateView() {
   document.getElementById('browserView').classList.toggle('hidden', searchActive);
   document.getElementById('searchView').classList.toggle('hidden', !searchActive);
   document.getElementById('docsTitle').classList.toggle('hidden', !!currentFolderId);
+}
+
+// ===== EVENTS UND ABSCHLUSSLISTE (Einteilung aus Rentman) =====
+const eaLink = id => `/eventabschluss.html?id=${encodeURIComponent(id)}`;
+async function loadEvents() {
+  const data = await apiFetch('/api/eventabschluss/mine');
+  // Ohne Rentman-Zuordnung (oder offline) bleiben beide Bereiche weg.
+  const linked = !!(data && data.linked);
+  const open = linked ? data.open : [];
+  document.getElementById('eaOpenSection').classList.toggle('hidden', !open.length);
+  document.getElementById('eaOpenList').innerHTML = open.map(e => `<div class="ea-open">
+    <div class="ea-open-info"><div class="ea-open-title">${escHtml(e.name)}</div>
+      <div class="ea-open-sub">${escHtml(eaDay(e.start))}${e.number ? ', Rentman ' + escHtml(e.number) : ''}</div></div>
+    <a class="btn btn-accent btn-sm" href="${eaLink(e.projectId)}">Jetzt ausfüllen</a></div>`).join('');
+  document.getElementById('eaWeekSection').classList.toggle('hidden', !linked);
+  if (!linked) return;
+  const openIds = new Set(open.map(e => e.projectId));
+  document.getElementById('eaWeekList').innerHTML = data.week.length ? data.week.map(e => {
+    const done = e.report && e.report.status !== 'offen';
+    const action = done ? `<span class="ea-week-done">Abschlussliste von ${escHtml(e.report.byName || 'jemandem')} ausgefüllt</span>`
+      : e.fillable && !openIds.has(e.projectId) ? `<a class="btn btn-secondary btn-sm" href="${eaLink(e.projectId)}">Abschlussliste ausfüllen</a>` : '';
+    return `<div class="ea-week-row"><span class="ea-week-day">${escHtml(eaDay(e.myStart))}</span>
+      <span class="ea-week-name">${escHtml(e.name)}</span>
+      <span class="ea-week-time">${eaTime(e.myStart)} bis ${eaTime(e.myEnd)}${eaIsoDay(e.myEnd) !== eaIsoDay(e.myStart) ? ' (' + escHtml(eaDay(e.myEnd)) + ')' : ''}</span>${action}</div>`;
+  }).join('') : '<p class="ea-empty">Diese Woche bist du für kein Event eingeplant.</p>';
 }
 
 // ===== ÜBERSTUNDEN =====

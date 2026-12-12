@@ -33,3 +33,11 @@ async function logout() {
   await clearOfflineDocs();
   window.location.href = '/login.html';
 }
+
+// Datum und Uhrzeit in deutscher Zeit (Events kommen als ISO in UTC). eaDay: „Sa 12.12.“, eaTime: „16:30“.
+const EA_DAY_FMT = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit' });
+const EA_TIME_FMT = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const EA_ISO_DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
+function eaDay(iso) { return EA_DAY_FMT.format(new Date(iso)).replace(/\.,/, '').replace(',', ''); }
+function eaTime(iso) { return EA_TIME_FMT.format(new Date(iso)); }
+function eaIsoDay(iso) { return EA_ISO_DAY_FMT.format(new Date(iso)); }

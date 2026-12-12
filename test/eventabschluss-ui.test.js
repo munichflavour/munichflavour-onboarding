@@ -1,0 +1,128 @@
+'use strict';
+// Eventabschluss aus Sicht der Mitarbeiter: Startseite, Formular, Entwurf, Abschicken, zweite Abgabe. Nur Testpersonen.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { startPortal } = require('./portal-helpers');
+const { applySync } = require('../modules/eventabschluss/sync');
+const { setMeta } = require('../modules/eventabschluss/schema');
+
+const H = 3600 * 1000;
+const iso = ms => new Date(ms).toISOString();
+let portal, browser;
+
+before(async () => {
+  portal = await startPortal();
+  browser = await chromium.launch();
+  portal.addUser('max', 'pw-max-123456', 'employee', 'Max Beispiel');
+  portal.addUser('lisa', 'pw-lisa-123456', 'employee', 'Lisa Muster');
+  portal.addUser('tom', 'pw-tom-123456', 'employee', 'Tom Ohne');
+  const now = Date.now();
+  applySync(portal.db, {
+    crew: [{ id: '7', name: 'Max Beispiel', email: null }, { id: '8', name: 'Lisa Muster', email: null }],
+    projects: [
+      { id: '12', number: '1234', name: 'Firmenfeier Test', statusName: 'Bestätigt' },
+      { id: '13', number: '1235', name: 'Sommerfest Test', statusName: 'Bestätigt' },
+    ],
+    assignments: [
+      { projectId: '12', crewId: '7', start: iso(now - 8 * H), end: iso(now - 1 * H) },
+      { projectId: '12', crewId: '8', start: iso(now - 8 * H), end: iso(now - 2 * H) },
+      { projectId: '13', crewId: '7', start: iso(now - 1 * H), end: iso(now + 3 * H) },
+    ],
+  }, now);
+  setMeta(portal.db, 'ab', '2000-01-01');
+  portal.app.locals.eventabschlussNotify = () => {};
+});
+after(async () => {
+  if (browser) await browser.close();
+  if (portal) await portal.close();
+});
+
+async function pageFor(user, pw, width = 390) {
+  const c = portal.client();
+  assert.equal((await c.login(user, pw)).status, 200);
+  const [name, ...rest] = c.cookie.split('=');
+  const context = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  return { context, page: await context.newPage() };
+}
+const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+test('Ohne Rentman-Zuordnung kein Bereich „Deine Events“', async () => {
+  const { context, page } = await pageFor('tom', 'pw-tom-123456');
+  await page.goto(portal.base + '/employee.html');
+  await page.getByRole('heading', { level: 2, name: 'Servus, Tom.' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await page.locator('#eaWeekSection').isHidden(), true);
+  assert.equal(await page.locator('#eaOpenSection').isHidden(), true);
+  await context.close();
+});
+
+test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon ausgefüllt“', async () => {
+  // Lisa hat die Liste schon offen, bevor Max abschickt.
+  const lisa = await pageFor('lisa', 'pw-lisa-123456');
+  await lisa.page.goto(portal.base + '/eventabschluss.html?id=12');
+  await lisa.page.getByRole('heading', { name: 'Firmenfeier Test' }).waitFor();
+
+  const { context, page } = await pageFor('max', 'pw-max-123456');
+  await page.goto(portal.base + '/employee.html');
+  const open = page.locator('#eaOpenSection');
+  await open.getByText('Firmenfeier Test').waitFor();
+  assert.equal(await open.locator('.ea-open').evaluate(el => getComputedStyle(el).borderLeftWidth), '4px');
+  const week = page.locator('#eaWeekList');
+  await week.getByText('Sommerfest Test').waitFor();
+  assert.equal(await week.getByRole('link', { name: 'Abschlussliste ausfüllen' }).count(), 1, 'nur das laufende Event, das offene steht oben');
+  assert.ok(await noOverflow(page));
+
+  await open.getByRole('link', { name: 'Jetzt ausfüllen' }).click();
+  await page.getByRole('heading', { name: 'Firmenfeier Test' }).waitFor();
+  assert.equal(await page.locator('#n-mixed-cocktails').getAttribute('inputmode'), 'numeric');
+  assert.deepEqual(await page.locator('#timeList input[data-field="name"]').evaluateAll(els => els.map(e => e.value)), ['Lisa Muster', 'Max Beispiel'], 'nach Beginn, dann Name');
+  assert.match(await page.locator('#th-0').textContent(), /^6:00 h$/);
+  await page.locator('#n-mixed-cocktails').fill('16a0');
+  assert.equal(await page.locator('#n-mixed-cocktails').inputValue(), '160', 'nur Ziffern');
+  await page.locator('#n-drinks-bier').fill('24');
+  await page.reload();
+  await page.getByRole('heading', { name: 'Firmenfeier Test' }).waitFor();
+  assert.equal(await page.locator('#n-mixed-cocktails').inputValue(), '160', 'Entwurf nach Neuladen');
+
+  await page.getByRole('button', { name: 'Person hinzufügen' }).click();
+  await page.locator('#tn-2').fill('Aushilfe Anna');
+  assert.equal(await page.locator('#issueBox').isHidden(), true);
+  await page.getByLabel('Ja').check();
+  assert.equal(await page.locator('#issueBox').isVisible(), true);
+  await page.getByLabel('Verlängerte Barzeit').check();
+  await page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
+  await page.getByText('Bitte kurz beschreiben, was los war.').waitFor();
+  await page.getByLabel('Was war los?').fill('Barzeit um 1 Stunde verlängert');
+  assert.ok(await noOverflow(page), 'kein Überlauf bei 390 px');
+  await page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
+  await page.getByText('Danach kann nur noch der Admin etwas ändern.').waitFor();
+  await page.getByRole('button', { name: 'Abschicken', exact: true }).click();
+  await page.waitForURL(/employee\.html$/);
+  await page.getByRole('heading', { level: 2, name: 'Servus, Max.' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await page.locator('#eaOpenSection').isHidden(), true);
+  assert.equal(await page.evaluate(() => localStorage.getItem('ea-entwurf-12')), null);
+  const saved = JSON.parse(portal.db.prepare("SELECT data FROM ea_reports WHERE project_id = '12'").get().data);
+  assert.equal(saved.mixed.cocktails, 160);
+  assert.deepEqual(saved.times.map(t => t.name), ['Lisa Muster', 'Max Beispiel', 'Aushilfe Anna']);
+  assert.deepEqual(saved.issues.list, ['barzeit']);
+  await context.close();
+
+  // Lisa schickt jetzt ab und bekommt den Hinweis, ihre Eingaben werden nicht gespeichert.
+  await lisa.page.getByLabel('Nein').check();
+  await lisa.page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
+  await lisa.page.getByRole('button', { name: 'Abschicken', exact: true }).click();
+  await lisa.page.getByText(/^Schon ausgefüllt von Max Beispiel um \d\d:\d\d\. Deine Eingaben wurden nicht gespeichert\.$/).waitFor();
+  await lisa.page.locator('.ea-summary').getByText(/Cocktails 160 Stück/).waitFor();
+  await lisa.context.close();
+});
+
+test('Formular am Desktop ohne Überlauf', async () => {
+  const { context, page } = await pageFor('max', 'pw-max-123456', 1280);
+  await page.goto(portal.base + '/eventabschluss.html?id=13');
+  await page.getByRole('heading', { name: 'Sommerfest Test' }).waitFor();
+  assert.ok(await noOverflow(page));
+  await context.close();
+});
