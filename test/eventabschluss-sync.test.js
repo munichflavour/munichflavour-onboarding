@@ -113,3 +113,33 @@ test('applySync: nur Events von 60 Tagen zurück bis 14 Tage voraus, ältere ble
   assert.equal(ev(db, '22').gone, 0);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM ea_assignments WHERE project_id = '22'").get().n, 1);
 });
+
+test('createSync: liest das Material anstehender Events ohne Liste, Fehler je Event lassen alten Stand stehen', async () => {
+  const db = setup();
+  let t = NOW;
+  const calls = [];
+  let failFor = null;
+  const fetchMaterial = async id => {
+    calls.push(id);
+    if (id === failFor) throw Object.assign(new Error('x'), { status: 500 });
+    return { groups: [{ name: 'Getränke', kind: 'flaschen', items: ['Bier'] }], all: [] };
+  };
+  const s = createSync(db, { fetch: async () => data(), fetchMaterial, now: () => t, log: () => {} });
+  await s.run();
+  assert.deepEqual(calls, ['12'], 'nur bestätigte Events');
+  assert.deepEqual(JSON.parse(ev(db, '12').material).groups[0].items, ['Bier']);
+  // 30 Minuten später: Event beginnt in unter 24 Stunden? Nein (2 Tage), also erst nach 2 Stunden wieder.
+  t = NOW + 30 * 60000; calls.length = 0;
+  await s.run();
+  assert.deepEqual(calls, []);
+  // Kurz vor dem Event wird bei jedem Lauf neu gelesen; ein Fehler lässt den alten Stand stehen.
+  t = Date.parse('2026-12-12T10:00:00Z'); failFor = '12';
+  await s.run();
+  assert.deepEqual(calls, ['12']);
+  assert.deepEqual(JSON.parse(ev(db, '12').material).groups[0].items, ['Bier']);
+  // Liste abgeschickt: kein Abruf mehr.
+  db.prepare("INSERT INTO ea_reports (project_id, status, data, snapshot, by_user, by_name, at) VALUES ('12', 'eingegangen', '{}', '{}', 1, 'X', 'x')").run();
+  t += 60 * 60000; calls.length = 0; failFor = null;
+  await s.run();
+  assert.deepEqual(calls, []);
+});

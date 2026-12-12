@@ -38,6 +38,58 @@ function normalizeRentman({ crew = [], crewRows = [], functions = [], projects =
   return { crew: outCrew, projects: outProjects, assignments };
 }
 
+// ---- Material eines Projekts: welche Getränke gab es? ----
+// Erkennung wie im Kartengenerator (tools/cocktailkarte/cocktailkarte.py). Eine Gruppe gilt als gebucht, wenn sie oben
+// eine Zeile mit Menge über 0 hat. Arten: flaschen (Gruppe „Getränke“, jeder Artikel einzeln, Abrechnung nach Verbrauch),
+// gesamt (Cocktails, Smoothies, Shakes usw.: eine Gesamtzahl je Gruppe), pauschal (Kaffee, Hot Drinks, Tee: nicht zählen).
+const plain = t => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const GRUPPE_ESSEN = /^catering\b/i;
+const GRUPPE_PAUSCHAL = /^(kaffee|coffee)|^(hot\s*drinks?|hei(ß|ss)getränke?|te[ea]\b|tee\b)/i;
+const GRUPPE_FLASCHEN = /^getr[aä]nke/i;
+const GRUPPE_DRINKS = /cocktail|longdrink|aperitif|\bdrinks?\b|smoothie|matcha|shake|shot|slush|limonade/i;
+const groupLabel = name => plain(name).replace(/\s*-?\s*optional\s*-?\s*$/i, '').trim();
+function groupKind(name) {
+  if (GRUPPE_ESSEN.test(name)) return null;
+  if (GRUPPE_PAUSCHAL.test(name)) return 'pauschal';
+  if (GRUPPE_FLASCHEN.test(name)) return 'flaschen';
+  if (GRUPPE_DRINKS.test(name)) return 'gesamt';
+  return null;
+}
+
+function normalizeMaterial(rows = [], groups = []) {
+  const all = [], out = [];
+  for (const g of groups) {
+    const url = `/projectequipmentgroup/${g.id}`;
+    const name = groupLabel(g.name);
+    const kind = groupKind(name);
+    const blocks = rows.filter(r => !r.parent && r.equipment_group === url && (Number(r.quantity) || 0) > 0);
+    all.push({ name, kind, booked: blocks.length > 0 });
+    if (!kind || !blocks.length) continue;
+    const items = [];
+    if (kind === 'flaschen') {
+      const seen = new Set();
+      for (const b of blocks) {
+        const children = rows.filter(r => r.parent === `/projectequipment/${b.id}`);
+        for (const r of children.length ? children : [b]) {
+          const n = plain(r.name);
+          if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); items.push(n); }
+        }
+      }
+    }
+    out.push({ name, kind, items });
+  }
+  return { groups: out, all };
+}
+
+async function fetchMaterial(projectId) {
+  if (!/^\d+$/.test(String(projectId))) throw new Error('Projekt-ID muss eine Zahl sein');
+  const [rows, groups] = await Promise.all([
+    rentman.getAll(`/projects/${projectId}/projectequipment`),
+    rentman.getAll(`/projects/${projectId}/projectequipmentgroup`),
+  ]);
+  return normalizeMaterial(rows, groups);
+}
+
 async function fetchRaw() {
   const [crew, crewRows, functions, projects, subprojects, statuses] = await Promise.all([
     rentman.getAll('/crew'),
@@ -66,4 +118,4 @@ async function diagnoseCrew() {
   return out;
 }
 
-module.exports = { normalizeRentman, fetchCrewData, diagnoseCrew };
+module.exports = { normalizeRentman, fetchCrewData, diagnoseCrew, normalizeMaterial, fetchMaterial };

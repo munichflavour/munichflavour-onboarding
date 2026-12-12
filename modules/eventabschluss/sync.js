@@ -1,7 +1,7 @@
 // Abgleich der Crew-Planung: schreibt Personen, bestätigte Events und Einteilungen aus Rentman in die eigenen
 // Tabellen. Abgeschickte Listen (ea_reports) fasst der Abgleich nie an.
 const { getMeta, setMeta } = require('./schema');
-const { fetchCrewData } = require('./rentmanCrew');
+const { fetchCrewData, fetchMaterial: fetchMaterialDefault } = require('./rentmanCrew');
 
 const CONFIRMED = /best[aä]tigt|confirmed/i;
 const CANCELLED = /abgesagt|storniert|cancel/i;
@@ -84,7 +84,28 @@ function autoMatch(db) {
   return n;
 }
 
-function createSync(db, { fetch = fetchCrewData, now = Date.now, log = console.error } = {}) {
+// Material (gebuchte Getränkegruppen) anstehender Events ohne abgeschickte Liste lesen. Ab 24 Stunden vor Beginn
+// bei jedem Lauf, sonst höchstens alle 2 Stunden. Ein Fehler bei einem Event lässt dessen alten Stand stehen.
+const MATERIAL_MAX = 20, MATERIAL_AGE_MS = 2 * 3600 * 1000;
+async function refreshMaterial(db, fetchMaterial, nowMs, log) {
+  const list = db.prepare(`SELECT project_id, first_start, material_at FROM ea_events e
+    WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0 AND last_end >= ? AND first_start <= ?
+      AND NOT EXISTS (SELECT 1 FROM ea_reports r WHERE r.project_id = e.project_id AND r.status IN ('eingegangen', 'ohne'))
+    ORDER BY first_start LIMIT ?`).all(new Date(nowMs - 2 * DAY_MS).toISOString(), new Date(nowMs + AHEAD_DAYS * DAY_MS).toISOString(), MATERIAL_MAX);
+  const save = db.prepare('UPDATE ea_events SET material = ?, material_at = ? WHERE project_id = ?');
+  for (const ev of list) {
+    const near = Date.parse(ev.first_start) <= nowMs + DAY_MS;
+    if (!near && ev.material_at && nowMs - Date.parse(ev.material_at) < MATERIAL_AGE_MS) continue;
+    try {
+      const m = await fetchMaterial(ev.project_id);
+      save.run(JSON.stringify(m), new Date(nowMs).toISOString(), ev.project_id);
+    } catch (err) {
+      log('Eventabschluss: Material nicht lesbar, Projekt', ev.project_id, 'Status', err.status || 'unbekannt');
+    }
+  }
+}
+
+function createSync(db, { fetch = fetchCrewData, fetchMaterial = fetchMaterialDefault, now = Date.now, log = console.error } = {}) {
   let running = null;
   let last = { ok: null, at: null };
   async function run() {
@@ -93,6 +114,7 @@ function createSync(db, { fetch = fetchCrewData, now = Date.now, log = console.e
       try {
         const data = await fetch();
         applySync(db, data, now());
+        await refreshMaterial(db, fetchMaterial, now(), log);
         last = { ok: true, at: new Date(now()).toISOString() };
       } catch (err) {
         log('Eventabschluss: Rentman-Abgleich fehlgeschlagen, Status', err.status || 'unbekannt');

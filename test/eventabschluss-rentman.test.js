@@ -57,3 +57,46 @@ test('normalizeRentman: Einteilung ohne jede Zeit oder mit unbekannter Funktion 
   const out = normalizeRentman(r);
   assert.deepEqual(out.assignments.map(a => a.crewId), ['7', '8']);
 });
+
+test('normalizeMaterial: gebuchte Gruppen, Art je Gruppe, Getränke-Artikel einzeln', () => {
+  const { normalizeMaterial } = require('../modules/eventabschluss/rentmanCrew');
+  const groups = [
+    { id: 1, name: 'Cocktails und Longdrinks' }, { id: 2, name: 'Getränke' }, { id: 3, name: 'Kaffee' },
+    { id: 4, name: 'Catering' }, { id: 5, name: 'Technik' }, { id: 6, name: 'Smoothies -optional-' }, { id: 7, name: 'Matcha' },
+  ];
+  const g = id => `/projectequipmentgroup/${id}`;
+  const rows = [
+    { id: 10, parent: null, equipment_group: g(1), quantity: 150, name: 'Cocktail-Paket' },
+    { id: 11, parent: '/projectequipment/10', equipment_group: g(1), quantity: 0, name: 'Hugo' },
+    { id: 20, parent: null, equipment_group: g(2), quantity: 48, name: 'Bier' },
+    { id: 21, parent: null, equipment_group: g(2), quantity: 24, name: '<b>Spezi</b>' },
+    { id: 22, parent: null, equipment_group: g(2), quantity: 12, name: 'bier' },
+    { id: 30, parent: null, equipment_group: g(3), quantity: 1, name: 'Kaffeebar' },
+    { id: 40, parent: null, equipment_group: g(4), quantity: 80, name: 'Speisen im Weckglas' },
+    { id: 50, parent: null, equipment_group: g(5), quantity: 2, name: 'Kühlschrank' },
+    { id: 60, parent: null, equipment_group: g(6), quantity: 0, name: 'Smoothie-Paket' },
+    { id: 70, parent: null, equipment_group: g(7), quantity: 30, name: 'Matcha Latte' },
+  ];
+  const m = normalizeMaterial(rows, groups);
+  assert.deepEqual(m.groups, [
+    { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] },
+    { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] },
+    { name: 'Kaffee', kind: 'pauschal', items: [] },
+    { name: 'Matcha', kind: 'gesamt', items: [] },
+  ]);
+  const all = Object.fromEntries(m.all.map(x => [x.name, x]));
+  assert.equal(all['Smoothies'].booked, false, 'Menge 0, -optional- weg');
+  assert.equal(all['Technik'].kind, null);
+  assert.equal(all['Catering'].kind, null);
+});
+
+test('normalizeMaterial: Getränke als Block mit Artikeln darunter', () => {
+  const { normalizeMaterial } = require('../modules/eventabschluss/rentmanCrew');
+  const rows = [
+    { id: 1, parent: null, equipment_group: '/projectequipmentgroup/2', quantity: 1, name: 'Getränke-Catering' },
+    { id: 2, parent: '/projectequipment/1', equipment_group: '/projectequipmentgroup/2', quantity: 0, name: 'Radler' },
+    { id: 3, parent: '/projectequipment/1', equipment_group: '/projectequipmentgroup/2', quantity: 0, name: 'Wasser' },
+  ];
+  const m = normalizeMaterial(rows, [{ id: 2, name: 'Getränke Catering' }]);
+  assert.deepEqual(m.groups, [{ name: 'Getränke Catering', kind: 'flaschen', items: ['Radler', 'Wasser'] }]);
+});

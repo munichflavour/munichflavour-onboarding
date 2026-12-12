@@ -50,6 +50,11 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_ea_history_project ON ea_history(project_id, id);
   `,
+  // 2: gebuchtes Material je Event (Getränkegruppen aus Rentman, JSON) und Zeitpunkt des letzten Lesens.
+  `
+  ALTER TABLE ea_events ADD COLUMN material TEXT;
+  ALTER TABLE ea_events ADD COLUMN material_at TEXT;
+  `,
 ];
 
 function migrate(db) {
