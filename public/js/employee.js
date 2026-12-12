@@ -34,6 +34,8 @@ async function init() {
     const first = String(me.full_name || '').trim().split(/\s+/)[0];
     document.getElementById('helloLine').textContent = first ? `Servus, ${first}.` : 'Servus.';
   }
+  document.getElementById('todayLine').textContent =
+    new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   if (me && window.MFThemeMenu) MFThemeMenu.sync(me.theme);
   renderProgramTiles(me ? me.programs || [] : []);
   // Ordner aus der Adresse übernehmen (z. B. nach "Zurück" aus der Dokumentansicht).
