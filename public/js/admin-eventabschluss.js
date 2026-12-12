@@ -19,6 +19,21 @@ function eaRow(e, sub) {
     <span class="prog-arrow" aria-hidden="true">›</span></button>`;
 }
 
+function eaCrewRow(u, hide) {
+  return `<div class="list-row" style="cursor:default;"><span class="list-row-info"><span class="list-row-title">${escHtml(u.name)}</span></span>
+    <button type="button" class="btn btn-secondary btn-sm" data-ea-hide="${hide ? '1' : '0'}" data-crew="${escHtml(u.crewId)}"
+      aria-label="${escHtml(u.name)} ${hide ? 'ausblenden' : 'wieder zeigen'}">${hide ? 'Ausblenden' : 'Wieder zeigen'}</button></div>`;
+}
+
+// Ausblenden: kein Hinweis „ohne App-Konto“ mehr, und die Person steht nicht mehr vorgeschlagen in der Auftragszeit.
+async function eaHideCrew(btn) {
+  btn.disabled = true;
+  const r = await apiFetch(`/api/admin/rentman-crew/${encodeURIComponent(btn.dataset.crew)}/ignored`,
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ignored: btn.dataset.eaHide === '1' }) });
+  if (!r?.ok) { btn.disabled = false; alert((r?.data?.error) || 'Hat nicht geklappt. Bitte noch einmal versuchen.'); return; }
+  loadEventabschluss(eaSelected);
+}
+
 function renderEaLists() {
   const d = eaData;
   const q = eaQuery.trim().toLowerCase();
@@ -40,10 +55,12 @@ function renderEaLists() {
         : `${e.start ? eaDay(e.start) + ', ' : ''}von ${e.byName} um ${eaTime(e.at)}`)).join('')
         : `<p class="ea-muted">${q ? 'Keine Liste passt zur Suche.' : 'Noch keine Liste eingegangen.'}</p>`}</div>
     </section>
-    ${d.unmatched.length ? `<section class="home-block" aria-labelledby="eaUnHead">
+    ${d.unmatched.length || (d.ignored || []).length ? `<section class="home-block" aria-labelledby="eaUnHead">
       <h3 class="section-title" id="eaUnHead">Aus Rentman ohne App-Konto</h3>
-      <p class="ea-muted">Diese Personen sind eingeplant, aber keinem Mitarbeiter zugeordnet. Zuordnen unter Mitarbeiter, Stift, „Rentman-Person“.</p>
-      <div class="row-list">${d.unmatched.map(u => `<div class="list-row" style="cursor:default;"><span class="list-row-info"><span class="list-row-title">${escHtml(u.name)}</span></span></div>`).join('')}</div>
+      ${d.unmatched.length ? `<p class="ea-muted">Diese Personen sind eingeplant, aber keinem Mitarbeiter zugeordnet. Zuordnen unter Mitarbeiter, Stift, „Rentman-Person“. Platzhalter wie „Aushilfe“ oder Personen ohne Liste blendest du aus.</p>
+      <div class="row-list">${d.unmatched.map(u => eaCrewRow(u, true)).join('')}</div>` : '<p class="ea-muted">Alle eingeplanten Personen sind zugeordnet.</p>'}
+      ${(d.ignored || []).length ? `<div class="ea-sub">Ausgeblendet</div>
+      <div class="row-list">${d.ignored.map(u => eaCrewRow(u, false)).join('')}</div>` : ''}
     </section>` : ''}
     <section class="home-block" aria-labelledby="eaSyncHead">
       <h3 class="section-title" id="eaSyncHead">Rentman</h3>
@@ -55,6 +72,7 @@ function renderEaLists() {
   document.querySelectorAll('#eaLists [data-ea]').forEach(b => b.addEventListener('click', () => openEaDetail(b.dataset.ea)));
   const s = document.getElementById('eaSearch');
   s.addEventListener('input', () => { eaQuery = s.value; renderEaLists(); const n = document.getElementById('eaSearch'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+  document.querySelectorAll('#eaLists [data-ea-hide]').forEach(b => b.addEventListener('click', () => eaHideCrew(b)));
   document.getElementById('eaSyncBtn').addEventListener('click', eaSyncNow);
   document.getElementById('eaDiagBtn').addEventListener('click', eaDiagnose);
 }

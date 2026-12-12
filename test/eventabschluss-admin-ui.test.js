@@ -65,6 +65,12 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await view.waitFor();
   await view.getByRole('button', { name: /Altes Fest Test/ }).waitFor();
   await view.getByText('Thomas Rentman', { exact: true }).waitFor();
+  await view.getByRole('button', { name: 'Thomas Rentman ausblenden' }).click();
+  await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).waitFor();
+  await view.getByText('Alle eingeplanten Personen sind zugeordnet.').waitFor();
+  assert.equal(portal.db.prepare("SELECT ignored FROM ea_crew WHERE id = '9'").get().ignored, 1);
+  await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).click();
+  await view.getByRole('button', { name: 'Thomas Rentman ausblenden' }).waitFor();
 
   await view.getByRole('button', { name: /Firmenfeier Test/ }).click();
   const summary = page.locator('#eaPrint');

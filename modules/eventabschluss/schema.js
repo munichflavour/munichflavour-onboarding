@@ -55,6 +55,11 @@ const MIGRATIONS = [
   ALTER TABLE ea_events ADD COLUMN material TEXT;
   ALTER TABLE ea_events ADD COLUMN material_at TEXT;
   `,
+  // 3: Rentman-Personen, die der Admin ausblendet (Platzhalter wie „Aushilfe“, Inhaber): kein Hinweis „ohne App-Konto“,
+  // nicht vorgeschlagen in der Auftragszeit.
+  `
+  ALTER TABLE ea_crew ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 function migrate(db) {

@@ -202,3 +202,14 @@ Die Liste zeigt beim Verbrauch nur, was beim Event laut Rentman-Material gebucht
   ab Beginn am letzten Tag (Liste ausfüllbar) nicht mehr, nur für Events ohne abgeschickte Liste, höchstens 20 je Lauf.
   Zahlen zu Feldern, die das Formular gezeigt hat, bleiben gültig, auch wenn sich das Material geändert hat.
 - **Prüfen:** „Rentman-Daten prüfen“ zeigt zusätzlich je anstehendem Event die gefundenen Gruppen und ihre Art.
+
+## Nachtrag: Feinschliff nach dem ersten Test
+
+- „Diverse Getränke“ entfällt im Formular. Was es sonst noch gab, steht unter „Sonstige Getränke“ (Getränk und Menge,
+  frei). Alte Listen mit „Diverse Getränke“ zeigen den Wert weiter in der Zusammenfassung; beim Bearbeiten wird er zu
+  einer Zeile unter „Sonstige Getränke“.
+- Auftragszeit: Namen aus der Crew-Planung, Ankunft und Abfahrt leer, denn geplant ist nicht gearbeitet. Abschicken
+  geht erst, wenn bei jeder Person beide Zeiten stehen.
+- Rentman-Personen ausblenden (Admin, Eventabschlüsse, „Aus Rentman ohne App-Konto“): für Platzhalter wie „Aushilfe“
+  und Personen, die keine Liste ausfüllen. Kein Hinweis mehr auf der Admin-Startseite, kein vorgeschlagener Name in
+  der Auftragszeit. Rückgängig mit „Wieder zeigen“. Der Abgleich ändert die Einstellung nicht.

@@ -151,3 +151,11 @@ test('createSync: liest das Material anstehender Events ohne Liste, Fehler je Ev
   await s.run();
   assert.deepEqual(calls, []);
 });
+
+test('applySync: ausgeblendete Rentman-Person bleibt ausgeblendet', () => {
+  const db = setup();
+  applySync(db, data(), NOW);
+  db.prepare("UPDATE ea_crew SET ignored = 1 WHERE id = '8'").run();
+  applySync(db, data({ crew: [{ id: '7', name: 'Max Beispiel', email: null }, { id: '8', name: 'Lisa M.', email: null }] }), NOW);
+  assert.deepEqual(db.prepare("SELECT name, ignored FROM ea_crew WHERE id = '8'").get(), { name: 'Lisa M.', ignored: 1 });
+});

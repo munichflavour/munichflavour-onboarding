@@ -140,6 +140,23 @@ test('Admin: Rentman-Person von Hand zuordnen', async () => {
   assert.equal(emps.json.find(e => e.id === aId).rentman_crew_id, '7');
 });
 
+test('Admin: Rentman-Person ausblenden und wieder zeigen', async () => {
+  assert.equal((await admin.call('PUT', '/api/admin/rentman-crew/404/ignored', { ignored: true })).status, 404);
+  assert.equal((await admin.call('PUT', '/api/admin/rentman-crew/9/ignored', { ignored: 'ja' })).status, 400);
+  assert.equal((await a.call('PUT', '/api/admin/rentman-crew/9/ignored', { ignored: true })).status, 403);
+  assert.equal((await admin.call('PUT', '/api/admin/rentman-crew/9/ignored', { ignored: true })).status, 200);
+  let list = (await admin.call('GET', '/api/admin/eventabschluss')).json;
+  // Lisa ist seit dem Test davor von Hand auf „Keine“ gesetzt und bleibt im Hinweis.
+  assert.deepEqual(list.unmatched.map(u => u.crewId), ['8'], 'ausgeblendet: kein Hinweis mehr');
+  assert.equal(list.counts.unmatched, 1);
+  assert.deepEqual(list.ignored, [{ crewId: '9', name: 'Ohne Konto' }]);
+  const det = await a.call('GET', '/api/eventabschluss/event/12');
+  assert.deepEqual(det.json.crew.map(c => [c.name, c.ignored]), [['Max Beispiel', false], ['Ohne Konto', true]]);
+  assert.equal((await admin.call('PUT', '/api/admin/rentman-crew/9/ignored', { ignored: false })).status, 200);
+  list = (await admin.call('GET', '/api/admin/eventabschluss')).json;
+  assert.deepEqual(list.ignored, []);
+});
+
 test('Admin: erkanntes Material der anstehenden Events', async () => {
   P.db.prepare("UPDATE ea_events SET material = ?, material_at = ? WHERE project_id = '13'").run(JSON.stringify({ groups: [],
     all: [{ name: 'Getränke', kind: 'flaschen', booked: true }, { name: 'Technik', kind: null, booked: true }] }), new Date().toISOString());

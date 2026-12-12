@@ -89,10 +89,11 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     const unmatched = db.prepare(`SELECT c.id crewId, c.name FROM ea_crew c
       WHERE EXISTS (SELECT 1 FROM ea_assignments a JOIN ea_events e ON e.project_id = a.project_id
         WHERE a.crew_id = c.id AND e.confirmed_seen = 1 AND a.end >= ? AND a.start <= ?)
-      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = c.id)
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = c.id) AND c.ignored = 0
       ORDER BY c.name`).all(new Date(t - WINDOW_BACK_MS).toISOString(), new Date(t + WINDOW_AHEAD_MS).toISOString());
     const last = sync.last();
-    return { open, done, unmatched, counts: { overdue: open.filter(e => e.overdue).length, unmatched: unmatched.length }, sync: last };
+    const ignored = db.prepare('SELECT id crewId, name FROM ea_crew WHERE ignored = 1 ORDER BY name').all();
+    return { open, done, unmatched, ignored, counts: { overdue: open.filter(e => e.overdue).length, unmatched: unmatched.length }, sync: last };
   }
 
   app.get('/api/admin/eventabschluss', requireAdmin, (req, res) => {
@@ -190,6 +191,15 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
 
   app.get('/api/admin/rentman-crew', requireAdmin, (req, res) => {
     res.json(db.prepare('SELECT c.id, c.name, (SELECT u.id FROM users u WHERE u.rentman_crew_id = c.id) userId FROM ea_crew c ORDER BY c.name').all());
+  });
+
+  // Ausblenden: Platzhalter oder Personen ohne App-Konto (z. B. Inhaber) erzeugen keinen Hinweis mehr.
+  app.put('/api/admin/rentman-crew/:id/ignored', requireAdmin, (req, res) => {
+    const flag = req.body ? req.body.ignored : undefined;
+    if (typeof flag !== 'boolean') return res.status(400).json({ error: 'Ungültige Angabe.' });
+    const r = db.prepare('UPDATE ea_crew SET ignored = ? WHERE id = ?').run(flag ? 1 : 0, String(req.params.id));
+    if (!r.changes) return res.status(404).json({ error: 'Diese Rentman-Person gibt es nicht.' });
+    res.json({ ok: true });
   });
 
   app.put('/api/admin/employees/:id/rentman', requireAdmin, (req, res) => {
