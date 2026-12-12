@@ -70,8 +70,8 @@ const INACTIVE_DAYS = 60;
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps, auslagen, anfragen] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadAnfragenCount(), loadDocuments()]);
-  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen };
+  const [ann, emps, auslagen, anfragen, payables] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadAnfragenCount(), loadPayablesCount(), loadDocuments()]);
+  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables };
   renderAttention();
 }
 
@@ -83,6 +83,16 @@ async function loadAuslagenCount() {
     if (!r.ok) return null;
     const d = await r.json();
     return Number.isInteger(d.offen) && Number.isInteger(d.totalCents) ? d : null;
+  } catch { return null; }
+}
+// Eingangsrechnungen, die noch zu bezahlen sind (Buchhaltung, Reiter „Zu bezahlen“). Ist die Buchhaltung nicht
+// erreichbar, kommt null zurück; den Hinweis darauf gibt schon die Zeile der Auslagen.
+async function loadPayablesCount() {
+  try {
+    const r = await fetch('/buchhaltung/api/zu-bezahlen/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return ['offen', 'totalCents', 'ueberfaellig', 'baldFaellig'].every(k => Number.isInteger(d[k])) ? d : null;
   } catch { return null; }
 }
 // Neue Anfragen von der Website. Antwortet der Server nicht, kommt null zurück.
@@ -116,6 +126,14 @@ function renderAttention() {
     sub: 'Später noch einmal laden.', action: 'loadHome()' });
   if (ausl && ausl.offen > 0) items.push({ icon: 'receipt', title: `${ausl.offen} ${ausl.offen === 1 ? 'Auslage' : 'Auslagen'} offen`,
     sub: `${euro(ausl.totalCents)} an Mitarbeiter zurücküberweisen.`, action: "location.href='/buchhaltung/#auslagen'" });
+  const pay = homeData.payables;
+  if (pay && pay.baldFaellig > 0) {
+    const n = pay.ueberfaellig || pay.baldFaellig;
+    items.push({ icon: pay.ueberfaellig ? 'alert' : 'clock',
+      title: `${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} ${pay.ueberfaellig ? 'überfällig' : 'bald fällig'}`,
+      sub: `${pay.offen} ${pay.offen === 1 ? 'Rechnung' : 'Rechnungen'} offen, zusammen ${euro(pay.totalCents)}.`,
+      action: "location.href='/buchhaltung/#zu-bezahlen'" });
+  }
   const neu = homeData.anfragen;
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });

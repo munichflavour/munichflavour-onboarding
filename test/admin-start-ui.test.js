@@ -20,13 +20,14 @@ after(async () => {
   if (portal) await portal.close();
 });
 
-async function attention({ auslagen, employees } = {}) {
+async function attention({ auslagen, employees, payables } = {}) {
   const [name, ...rest] = cookie.split('=');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
   const page = await context.newPage();
   if (auslagen) await page.route('**/buchhaltung/api/auslagen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(auslagen) }));
   if (employees) await page.route('**/api/admin/employees', r => r.fulfill(employees));
+  if (payables) await page.route('**/buchhaltung/api/zu-bezahlen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payables) }));
   await page.goto(portal.base + '/admin.html');
   await page.waitForSelector('#attentionList .att-item, #attentionList .att-done');
   const text = await page.locator('#attentionList').innerText();
@@ -82,5 +83,30 @@ test('Ohne Reiter: Startseite führt über „Verwalten“ in die Bereiche, „S
     await page.waitForFunction(() => !document.getElementById('view-home').classList.contains('hidden'));
     assert.deepEqual(await visible(), ['home']);
     assert.match(page.url(), /\/admin\.html$/, 'Zurück bleibt im Admin-Bereich');
+  } finally { await context.close(); }
+});
+
+test('Rechnungen mit Frist in 7 Tagen oder überfällig: Hinweis mit Summe, führt zu Zu bezahlen', async () => {
+  let text = await attention({ auslagen: { offen: 0, totalCents: 0 }, payables: { offen: 3, totalCents: 60950, ueberfaellig: 1, baldFaellig: 2 } });
+  assert.match(text, /1 Rechnung überfällig/);
+  assert.match(text, /3 Rechnungen offen, zusammen 609,50 EUR/);
+  text = await attention({ auslagen: { offen: 0, totalCents: 0 }, payables: { offen: 2, totalCents: 1000, ueberfaellig: 0, baldFaellig: 2 } });
+  assert.match(text, /2 Rechnungen bald fällig/);
+  text = await attention({ auslagen: { offen: 0, totalCents: 0 }, payables: { offen: 2, totalCents: 1000, ueberfaellig: 0, baldFaellig: 0 } });
+  assert.doesNotMatch(text, /Rechnung/);
+});
+
+test('Klick auf den Rechnungs-Hinweis öffnet Zu bezahlen in der Buchhaltung', async () => {
+  const [name, ...rest] = cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  await page.route('**/buchhaltung/api/auslagen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"offen":0,"totalCents":0}' }));
+  await page.route('**/buchhaltung/api/zu-bezahlen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"offen":1,"totalCents":100,"ueberfaellig":1,"baldFaellig":1}' }));
+  await page.route('**/buchhaltung/', r => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+  try {
+    await page.goto(portal.base + '/admin.html');
+    await page.getByRole('button', { name: /1 Rechnung überfällig/ }).click();
+    await page.waitForURL(/\/buchhaltung\/#zu-bezahlen$/);
   } finally { await context.close(); }
 });

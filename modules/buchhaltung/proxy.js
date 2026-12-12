@@ -14,7 +14,7 @@ const MAX_NAME = 80;
 const EMPLOYEE_PAGES = new Set(['/scan', '/scan.js', '/style.css', '/amount.js', '/theme.js', '/auth/me']);   // nur GET/HEAD
 const EMPLOYEE_PREFIX = '/api/scanner/';
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const OHNE_SPERRE = new Set(['/api/auslagen/count']);   // GET, für die Admin-Startseite
+const OHNE_SPERRE = new Set(['/api/auslagen/count', '/api/zu-bezahlen/count']);   // GET, Zähler für die Admin-Startseite
 const SYSTEM_USER = 'portal-system';                    // Benutzer, mit dem auslagenPush.js die Buchhaltung abfragt
 
 const text = (res, status, msg) => res.status(status).type('text/plain; charset=utf-8').send(msg);

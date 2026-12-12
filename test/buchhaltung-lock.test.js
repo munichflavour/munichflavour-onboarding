@@ -41,12 +41,15 @@ test('gesperrt: Seiten zeigen die Passwortabfrage, API 423, die App sieht nichts
   assert.deepEqual(seen, []);
 });
 
-test('ohne Passwort erreichbar: Scan (Admin und Mitarbeiter) und Auslagen-Zähler', async () => {
+test('ohne Passwort erreichbar: Scan (Admin und Mitarbeiter), Auslagen- und Rechnungs-Zähler (nur Admin)', async () => {
   seen.length = 0;
   assert.equal((await admin.call('GET', '/buchhaltung/scan')).status, 200);
   assert.equal((await admin.call('GET', '/buchhaltung/api/auslagen/count')).status, 200);
+  assert.equal((await admin.call('GET', '/buchhaltung/api/zu-bezahlen/count')).status, 200);
   assert.equal((await emp.call('GET', '/buchhaltung/scan')).status, 200);
-  assert.deepEqual(seen, ['/scan', '/api/auslagen/count', '/scan']);
+  assert.equal((await emp.call('GET', '/buchhaltung/api/zu-bezahlen/count')).status, 403);
+  assert.equal((await admin.call('GET', '/buchhaltung/api/zu-bezahlen')).status, 423);
+  assert.deepEqual(seen, ['/scan', '/api/auslagen/count', '/api/zu-bezahlen/count', '/scan']);
 });
 
 test('Finanzen brauchen dasselbe Passwort: Seite zeigt die Passwortabfrage, Finanz-API und Aktionen 423', async () => {
