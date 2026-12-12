@@ -1,0 +1,75 @@
+// Tabellen des Eventabschlusses. Änderungen als neuer Eintrag in MIGRATIONS, bestehende Einträge nie ändern.
+// ea_crew, ea_events und ea_assignments sind ein Abbild der Crew-Planung aus Rentman (Abgleich in sync.js),
+// ea_reports und ea_history gehören der App: abgeschickte Listen bleiben, auch wenn Rentman sich ändert.
+const MIGRATIONS = [
+  `
+  CREATE TABLE ea_crew (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT
+  );
+  CREATE TABLE ea_events (
+    project_id TEXT PRIMARY KEY,
+    number TEXT,
+    name TEXT NOT NULL,
+    status_name TEXT,
+    confirmed_seen INTEGER NOT NULL DEFAULT 0,   -- einmal bestätigt gesehen, bleibt es ein Event
+    cancelled INTEGER NOT NULL DEFAULT 0,        -- abgesagt oder storniert
+    gone INTEGER NOT NULL DEFAULT 0,             -- fehlt in Rentman
+    first_start TEXT,                            -- frühester Beginn einer Einteilung (ISO, UTC)
+    last_start TEXT,                             -- Beginn der spätesten Einteilung: ab hier ausfüllbar
+    last_end TEXT,                               -- Ende der spätesten Einteilung: ab hier offen
+    synced_at TEXT
+  );
+  CREATE TABLE ea_assignments (
+    project_id TEXT NOT NULL,
+    crew_id TEXT NOT NULL,
+    start TEXT NOT NULL,
+    end TEXT NOT NULL,
+    PRIMARY KEY (project_id, crew_id, start)
+  );
+  CREATE INDEX idx_ea_assignments_crew ON ea_assignments(crew_id, start);
+  CREATE TABLE ea_reports (
+    project_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL CHECK (status IN ('offen','eingegangen','ohne')),
+    data TEXT,                                   -- JSON der Angaben
+    snapshot TEXT,                               -- JSON: Name, Nummer, Datum beim Abschicken
+    by_user INTEGER,
+    by_name TEXT,
+    at TEXT,
+    reason TEXT                                  -- Grund bei "ohne Liste geschlossen"
+  );
+  CREATE TABLE ea_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id TEXT NOT NULL,
+    action TEXT NOT NULL,                        -- abgeschickt, geaendert, geoeffnet, ohne
+    by_user INTEGER,
+    by_name TEXT,
+    at TEXT NOT NULL,
+    before TEXT                                  -- JSON der vorherigen Fassung
+  );
+  CREATE INDEX idx_ea_history_project ON ea_history(project_id, id);
+  `,
+];
+
+function migrate(db) {
+  db.exec('CREATE TABLE IF NOT EXISTS ea_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  const row = db.prepare("SELECT value FROM ea_meta WHERE key = 'schema_version'").get();
+  let version = row ? Number(row.value) : 0;
+  while (version < MIGRATIONS.length) {
+    const sql = MIGRATIONS[version];
+    db.transaction(() => {
+      db.exec(sql);
+      version += 1;
+      db.prepare("INSERT OR REPLACE INTO ea_meta (key, value) VALUES ('schema_version', ?)").run(String(version));
+    })();
+  }
+  const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  if (cols.length && !cols.includes('rentman_crew_id')) db.exec('ALTER TABLE users ADD COLUMN rentman_crew_id TEXT');
+  return version;
+}
+
+const getMeta = (db, key) => db.prepare('SELECT value FROM ea_meta WHERE key = ?').get(key)?.value ?? null;
+const setMeta = (db, key, value) => db.prepare('INSERT OR REPLACE INTO ea_meta (key, value) VALUES (?, ?)').run(key, String(value));
+
+module.exports = { migrate, MIGRATIONS, getMeta, setMeta };
