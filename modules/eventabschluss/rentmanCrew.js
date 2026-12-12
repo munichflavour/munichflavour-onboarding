@@ -44,15 +44,19 @@ function normalizeRentman({ crew = [], crewRows = [], functions = [], projects =
 // gesamt (Cocktails, Smoothies, Shakes usw.: eine Gesamtzahl je Gruppe), pauschal (Kaffee, Hot Drinks, Tee: nicht zählen).
 const plain = t => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const GRUPPE_ESSEN = /^catering\b/i;
-const GRUPPE_PAUSCHAL = /^(kaffee|coffee)|^(hot\s*drinks?|hei(ß|ss)getränke?|te[ea]\b|tee\b)/i;
-const GRUPPE_FLASCHEN = /^getr[aä]nke/i;
-const GRUPPE_DRINKS = /cocktail|longdrink|aperitif|\bdrinks?\b|smoothie|matcha|shake|shot|slush|limonade/i;
-const groupLabel = name => plain(name).replace(/\s*-?\s*optional\s*-?\s*$/i, '').trim();
+const GRUPPE_DRINKS = /cocktail|longdrink|aperitif|\bdrinks?\b|smoothie|matcha|shake|shot|slush|limonade|spritz|bowle/i;
+const GRUPPE_HEISS = /^(hot\s*drinks?|hei(ß|ss)getränke?|te[ea]\b|tee\b)/i;
+const GRUPPE_KAFFEE = /^(kaffee|coffee)/i;
+const GRUPPE_FLASCHEN = /getr[aä]nke|softdrink|\bbier|\bwein|weine\b|sekt|prosecco|wasser/i;
+// „-optional-“ vorn oder hinten fällt weg (z. B. „Optional - Getränke“, „Smoothies -optional-“).
+const groupLabel = name => plain(name).replace(/\s*-?\s*optional\s*-?\s*$/i, '').replace(/^\s*-?\s*optional\s*-?\s*/i, '').trim();
+// Reihenfolge zählt: Essen nie; Hot Drinks/Tee pauschal; Cocktails & Co. vor Kaffee (Kaffee-Cocktails werden gezählt).
 function groupKind(name) {
   if (GRUPPE_ESSEN.test(name)) return null;
-  if (GRUPPE_PAUSCHAL.test(name)) return 'pauschal';
-  if (GRUPPE_FLASCHEN.test(name)) return 'flaschen';
+  if (GRUPPE_HEISS.test(name)) return 'pauschal';
   if (GRUPPE_DRINKS.test(name)) return 'gesamt';
+  if (GRUPPE_KAFFEE.test(name)) return 'pauschal';
+  if (GRUPPE_FLASCHEN.test(name)) return 'flaschen';
   return null;
 }
 

@@ -269,7 +269,7 @@ document.getElementById('confirmYes').addEventListener('click', () => { document
 async function send() {
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
-  const body = { ...state, other: state.other.filter(o => o.label.trim() || o.qty.trim()) };
+  const body = { ...state, other: state.other.filter(o => o.label.trim() || o.qty.trim()), shown: detail.fields.counts };
   let res, data = {};
   try {
     res = await fetch(isAdmin ? `/api/admin/eventabschluss/${encodeURIComponent(projectId)}` : `/api/eventabschluss/event/${encodeURIComponent(projectId)}`,

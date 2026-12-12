@@ -137,6 +137,14 @@ test('createSync: liest das Material anstehender Events ohne Liste, Fehler je Ev
   await s.run();
   assert.deepEqual(calls, ['12']);
   assert.deepEqual(JSON.parse(ev(db, '12').material).groups[0].items, ['Bier']);
+  // Ab Beginn am letzten Tag (Liste ausfüllbar) bleibt das Material stehen, damit sich die Felder nicht mehr ändern.
+  t = Date.parse('2026-12-13T15:00:00Z'); calls.length = 0; failFor = null;
+  await s.run();
+  assert.deepEqual(calls, []);
+  // Wurde es nie gelesen, wird es auch dann noch einmal gelesen.
+  db.prepare("UPDATE ea_events SET material = NULL, material_at = NULL WHERE project_id = '12'").run();
+  await s.run();
+  assert.deepEqual(calls, ['12']);
   // Liste abgeschickt: kein Abruf mehr.
   db.prepare("INSERT INTO ea_reports (project_id, status, data, snapshot, by_user, by_name, at) VALUES ('12', 'eingegangen', '{}', '{}', 1, 'X', 'x')").run();
   t += 60 * 60000; calls.length = 0; failFor = null;

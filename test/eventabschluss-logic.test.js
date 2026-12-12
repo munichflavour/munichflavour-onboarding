@@ -186,3 +186,21 @@ test('fieldsFor: Felder aus dem Rentman-Material, sonst Standard; Pauschales in 
   const text = L.summaryText({ data: v.data, snapshot: { name: 'Fest', number: null, start: null }, byName: null, at: null });
   assert.match(text, /Verbrauch: Cocktails und Longdrinks 150 Stück\nGetränke: Bier 24 Flaschen\nPauschal: Kaffee\n/);
 });
+
+test('fieldsFor: gleiche Gruppen und Artikel aus mehreren Unterprojekten werden zusammengeführt', () => {
+  const material = { groups: [
+    { name: 'Cocktails', kind: 'gesamt', items: [] }, { name: 'Cocktails', kind: 'gesamt', items: [] },
+    { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] }, { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Wasser'] },
+  ] };
+  assert.deepEqual(L.fieldsFor({ material: JSON.stringify(material) }).counts.map(c => c.key), ['g:cocktails', 'f:bier', 'f:spezi', 'f:wasser']);
+});
+
+test('validateReport: Zahlen zu Feldern, die das Formular gezeigt hat, gehen nicht verloren, wenn sich das Material geändert hat', () => {
+  const now = L.fieldsFor({ material: JSON.stringify({ groups: [{ name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }] }) });
+  const input = { counts: { 'g:cocktails': '120', 'f:bier': '10' }, diverse: { n: '', text: '' }, other: [], times: [], issues: { any: false, list: [], text: '' },
+    shown: [{ key: 'g:cocktails', label: 'Cocktails', unit: 'Stück', section: 'gesamt' }, { key: 'f:bier', label: 'Bier', unit: 'Flaschen', section: 'flaschen' },
+      { key: 'x:<b>', label: 'böse', unit: 'Stück' }, { key: 'g:lang', label: 'x'.repeat(101), unit: 'Stück' }] };
+  const v = L.validateReport(input, now);
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.data.counts.map(c => [c.key, c.label, c.unit, c.n]), [['g:cocktails', 'Cocktails', 'Stück', 120], ['f:bier', 'Bier', 'Flaschen', 10]]);
+});

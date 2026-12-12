@@ -198,6 +198,7 @@ Die Liste zeigt beim Verbrauch nur, was beim Event laut Rentman-Material gebucht
   alle Standardfelder plus „Diverse Getränke“. So kann nie etwas nicht eintragbar sein. „Sonstiges“ bleibt immer.
 - **Gespeichert** wird jede Zahl mit Bezeichnung und Einheit, damit die Zusammenfassung stimmt, auch wenn sich das
   Material in Rentman später ändert. Pauschal abgerechnete Gruppen stehen in der Zusammenfassung als eigene Zeile.
-- **Abfrage-Last:** Material wird je Event höchstens alle 2 Stunden gelesen, ab 24 Stunden vor Beginn bis 2 Tage nach
-  Ende bei jedem Abgleich, nur für Events ohne abgeschickte Liste, höchstens 20 Events je Lauf.
+- **Abfrage-Last:** Material wird je Event höchstens alle 2 Stunden gelesen, ab 24 Stunden vor Beginn bei jedem Abgleich,
+  ab Beginn am letzten Tag (Liste ausfüllbar) nicht mehr, nur für Events ohne abgeschickte Liste, höchstens 20 je Lauf.
+  Zahlen zu Feldern, die das Formular gezeigt hat, bleiben gültig, auch wenn sich das Material geändert hat.
 - **Prüfen:** „Rentman-Daten prüfen“ zeigt zusätzlich je anstehendem Event die gefundenen Gruppen und ihre Art.

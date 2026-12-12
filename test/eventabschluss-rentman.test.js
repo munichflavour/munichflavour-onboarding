@@ -100,3 +100,13 @@ test('normalizeMaterial: Getränke als Block mit Artikeln darunter', () => {
   const m = normalizeMaterial(rows, [{ id: 2, name: 'Getränke Catering' }]);
   assert.deepEqual(m.groups, [{ name: 'Getränke Catering', kind: 'flaschen', items: ['Radler', 'Wasser'] }]);
 });
+
+test('normalizeMaterial: weitere Gruppennamen werden richtig erkannt', () => {
+  const { normalizeMaterial } = require('../modules/eventabschluss/rentmanCrew');
+  const names = ['Optional - Getränke', 'Bier & Wein', 'Alkoholfreie Getränke', 'Softdrinks', 'Kaffee-Cocktails', 'Spritz', 'Heißgetränke', 'Hot Drinks', 'Kaffee', 'Technik'];
+  const groups = names.map((name, i) => ({ id: i + 1, name }));
+  const rows = names.map((_, i) => ({ id: 100 + i, parent: null, equipment_group: `/projectequipmentgroup/${i + 1}`, quantity: 1, name: `Artikel ${i}` }));
+  const kinds = Object.fromEntries(normalizeMaterial(rows, groups).all.map(g => [g.name, g.kind]));
+  assert.deepEqual(kinds, { 'Getränke': 'flaschen', 'Bier & Wein': 'flaschen', 'Alkoholfreie Getränke': 'flaschen', 'Softdrinks': 'flaschen',
+    'Kaffee-Cocktails': 'gesamt', 'Spritz': 'gesamt', 'Heißgetränke': 'pauschal', 'Hot Drinks': 'pauschal', 'Kaffee': 'pauschal', 'Technik': null });
+});

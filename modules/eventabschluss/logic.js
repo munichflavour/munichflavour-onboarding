@@ -34,10 +34,10 @@ function fieldsFor(ev, report) {
   let counts = [], pauschal = [];
   if (!known.length) counts = STANDARD_COUNTS.map(c => ({ ...c }));
   else {
+    // Gleiche Gruppen oder Artikel (z. B. aus mehreren Unterprojekten) ergeben ein gemeinsames Feld.
     const add = (prefix, label, unit, section) => {
-      let key = `${prefix}:${slug(label)}`;
-      for (let i = 2; counts.some(c => c.key === key); i++) key = `${prefix}:${slug(label)}-${i}`;
-      counts.push({ key, label, unit, section });
+      const key = `${prefix}:${slug(label)}`;
+      if (!counts.some(c => c.key === key)) counts.push({ key, label, unit, section });
     };
     for (const g of known.filter(x => x.kind === 'gesamt')) add('g', g.name, 'Stück', 'gesamt');
     for (const g of known.filter(x => x.kind === 'flaschen')) for (const item of g.items || []) add('f', item, 'Flaschen', 'flaschen');
@@ -144,7 +144,17 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 function validateReport(input, fields) {
   const fail = error => ({ ok: false, error });
   if (!input || typeof input !== 'object') return fail('Die Angaben fehlen.');
-  const f = fields || fieldsFor(null);
+  const f = { ...(fields || fieldsFor(null)) };
+  // Felder, die das Formular beim Öffnen gezeigt hat, gelten weiter, auch wenn sich das Material seitdem geändert hat.
+  // So geht keine eingetippte Zahl verloren. Nur saubere Schlüssel, kurze Bezeichnungen und bekannte Einheiten.
+  const shown = Array.isArray(input.shown) ? input.shown.slice(0, 100) : [];
+  f.counts = [...f.counts];
+  for (const c of shown) {
+    if (!c || !/^[gf]:[a-z0-9-]{1,80}$/.test(String(c.key)) || f.counts.some(x => x.key === c.key)) continue;
+    const label = str(c.label), unit = c.unit === 'Stück' ? 'Stück' : c.unit === 'Flaschen' ? 'Flaschen' : null;
+    if (!label || label.length > 100 || !unit) continue;
+    f.counts.push({ key: c.key, label, unit, section: unit === 'Stück' ? 'gesamt' : 'flaschen' });
+  }
   const src = input.counts && typeof input.counts === 'object' ? input.counts : {};
   const counts = [];
   for (const c of f.counts) {
