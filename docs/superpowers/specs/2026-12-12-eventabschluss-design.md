@@ -178,3 +178,26 @@ Die Mitarbeiter-Anleitung (PDF) bekommt ein Kapitel „Nach dem Event: Abschluss
 - Aufteilung in Dateien (Vorschlag: `modules/eventabschluss/` mit Rentman-Abgleich, Routen, Webseiten).
 - Aussehen im Rahmen der „Bar-Karte“ (`DESIGN.md` Teil B), hell und dunkel.
 - Texte im Detail, solange kurz und aus Sicht der Mitarbeiter.
+
+## Nachtrag: Verbrauch aus dem Rentman-Material (Wunsch des Inhabers vom 12.12.2026)
+
+Die Liste zeigt beim Verbrauch nur, was beim Event laut Rentman-Material gebucht ist.
+
+- **Quelle:** Für jedes anstehende oder laufende Event liest der Abgleich `/projects/{id}/projectequipment` und
+  `/projectequipmentgroup` (nur lesen). Eine Materialgruppe gilt als gebucht, wenn sie oben eine Zeile mit Menge über 0
+  hat (wie im Kartengenerator). Der Zusatz „-optional-“ im Gruppennamen fällt weg.
+- **Gruppenarten** (Erkennung wie im Kartengenerator):
+  - **Getränke** (Name beginnt mit „Getränke“): jede Flasche zählt, weil nach Verbrauch abgerechnet wird. Ein Feld
+    je Artikel der Gruppe (Bier, Spezi usw.), dazu immer „Diverse Getränke“ in Flaschen mit kurzer Angabe, was es war.
+  - **Cocktails und Longdrinks, Smoothies, Shakes, Matcha, Aperitif und alle anderen Drinkgruppen:** ein Feld je Gruppe
+    „Anzahl insgesamt“ in Stück, keine einzelnen Sorten.
+  - **Kaffee, Hot Drinks, Tee:** wird pauschal abgerechnet, kein Zählfeld, nur ein Hinweis. Der Rest der Liste
+    (Zeiten, Besonderheiten) bleibt Pflicht.
+  - **Catering (Essen) und alles andere** (Technik, Mobiliar): erscheint nicht.
+- **Rückfall:** Ist das Material noch nicht gelesen oder wird keine bekannte Gruppe erkannt, zeigt die Liste wie bisher
+  alle Standardfelder plus „Diverse Getränke“. So kann nie etwas nicht eintragbar sein. „Sonstiges“ bleibt immer.
+- **Gespeichert** wird jede Zahl mit Bezeichnung und Einheit, damit die Zusammenfassung stimmt, auch wenn sich das
+  Material in Rentman später ändert. Pauschal abgerechnete Gruppen stehen in der Zusammenfassung als eigene Zeile.
+- **Abfrage-Last:** Material wird je Event höchstens alle 2 Stunden gelesen, ab 24 Stunden vor Beginn bis 2 Tage nach
+  Ende bei jedem Abgleich, nur für Events ohne abgeschickte Liste, höchstens 20 Events je Lauf.
+- **Prüfen:** „Rentman-Daten prüfen“ zeigt zusätzlich je anstehendem Event die gefundenen Gruppen und ihre Art.
