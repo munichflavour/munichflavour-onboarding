@@ -1,4 +1,4 @@
-// Service Worker: Unique Flavor
+// Service Worker: Munich Flavour
 // Strategie: "network-first, cache als Offline-Fallback" für App-Shell, Dokumentenliste und einmal
 // geöffnete Dokumente (view). Online kommt immer der aktuelle Stand vom Server; nur ohne Netz
 // bleiben zuvor gesehene Inhalte lesbar. Gelöschte oder nicht mehr erlaubte Dokumente fliegen aus dem Cache.

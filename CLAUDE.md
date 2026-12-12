@@ -1,7 +1,7 @@
-# Unique Flavor (Portal): Hinweise für Claude
+# Munich Flavour App (Portal): Hinweise für Claude
 
-Munich Flavour ist eine mobile Bar und ein Event-Catering. Dieses Repository enthält die App **Unique Flavor** (früher „Mitarbeiterportal“, im Code weiter „Portal“). So heißt sie in
-allen Texten für Mitarbeiter und Admin, die Firma bleibt Munich Flavour. Dazu kommen die Programme,
+Munich Flavour ist eine mobile Bar und ein Event-Catering. Dieses Repository enthält die App von Munich Flavour. In allen Texten für Mitarbeiter und Admin heißt sie einfach
+**„Munich Flavour“** bzw. „die App“, nicht mehr „Mitarbeiterportal“ (im Code weiter „Portal“). Dazu kommen die Programme,
 die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 
 ## Zusammenarbeit mit dem Inhaber

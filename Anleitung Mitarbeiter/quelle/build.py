@@ -28,5 +28,5 @@ if len(sys.argv)>1: # Seitenzahlen
   pages=json.loads(sys.argv[1])
   for k,v in pages.items(): html=html.replace(f'<span class="pg" data-for="{k}"></span>',f'<span class="pg" data-for="{k}">{v}</span>')
 assert '—' not in html and '–' not in html
-open(R+'/Anleitung Mitarbeiter/Unique_Flavor_Anleitung.html','w').write(html)
+open(R+'/Anleitung Mitarbeiter/Munich_Flavour_Anleitung.html','w').write(html)
 print(len(html))

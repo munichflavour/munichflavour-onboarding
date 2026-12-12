@@ -1,7 +1,7 @@
 {
-  "name": "Unique Flavor",
-  "short_name": "Unique Flavor",
-  "description": "Unique Flavor, die App von Munich Flavour: Anleitungen, Rezepte, Belege und Programme",
+  "name": "Munich Flavour",
+  "short_name": "Munich Flavour",
+  "description": "Die App von Munich Flavour: Anleitungen, Rezepte, Belege und Programme",
   "start_url": "/login.html",
   "display": "standalone",
   "background_color": "#ffffff",

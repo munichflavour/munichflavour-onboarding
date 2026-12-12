@@ -5,8 +5,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const DOC_NAME = 'Unique Flavor Anleitung.pdf';
-const DESCRIPTION = 'So funktioniert Unique Flavor: Anmelden, App aufs Handy, Belege scannen und alles andere.';
+const DOC_NAME = 'Munich Flavour Anleitung.pdf';
+const DESCRIPTION = 'So funktioniert die App: Anmelden, App aufs Handy, Belege scannen und alles andere.';
 const FOLDER = 'Anleitungen';
 
 function setting(db, key) {

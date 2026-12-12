@@ -83,6 +83,6 @@ test('Neue Fassung übernimmt auch den aktuellen Namen und die Beschreibung (z. 
   assert.equal(await s.run(), 'aktualisiert');
   const [d] = s.docs();
   assert.equal(d.original_name, DOC_NAME);
-  assert.match(d.description, /Unique Flavor/);
-  assert.equal(DOC_NAME, 'Unique Flavor Anleitung.pdf');
+  assert.match(d.description, /So funktioniert die App/);
+  assert.equal(DOC_NAME, 'Munich Flavour Anleitung.pdf');
 });
