@@ -143,6 +143,9 @@ function renderAttention() {
   if (ea && ea.counts.overdue > 0) items.push({ icon: 'alert',
     title: `${ea.counts.overdue} ${ea.counts.overdue === 1 ? 'Abschlussliste' : 'Abschlusslisten'} offen`,
     sub: `Event seit über 2 Tagen vorbei: ${namesText(ea.open.filter(e => e.overdue).map(e => e.name))}.`, action: "showTab('eventabschluss')" });
+  if (ea && ea.counts.invoice > 0) items.push({ icon: 'fileText',
+    title: `${ea.counts.invoice} ${ea.counts.invoice === 1 ? 'Rechnung' : 'Rechnungen'} stellen`,
+    sub: `Abschlussliste eingegangen: ${namesText(ea.toInvoice.map(e => e.name))}. In Rentman abrechnen.`, action: "showTab('eventabschluss')" });
   if (ea && ea.counts.unmatched > 0) items.push({ icon: 'userPlus',
     title: `${ea.counts.unmatched} ${ea.counts.unmatched === 1 ? 'Person' : 'Personen'} aus Rentman ohne App-Konto`,
     sub: `${namesText(ea.unmatched.map(u => u.name))}. Den Namen in Rentman und in der App gleich schreiben oder die Person ausblenden.`, action: "showTab('employees')" });

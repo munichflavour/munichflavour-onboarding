@@ -26,11 +26,13 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
   function reportFull(projectId) {
     const r = db.prepare('SELECT * FROM ea_reports WHERE project_id = ?').get(String(projectId));
     if (!r) return null;
-    return { status: r.status, data: parse(r.data), snapshot: parse(r.snapshot), byName: r.by_name, at: r.at, reason: r.reason };
+    return { status: r.status, data: parse(r.data), snapshot: parse(r.snapshot), byName: r.by_name, at: r.at, reason: r.reason,
+      invoicedAt: r.invoiced_at || null, invoicedBy: r.invoiced_by || null };
   }
   // Felder beim Verbrauch: aus dem Rentman-Material des Events, dazu schon gespeicherte Zahlen der Liste.
   const fieldsOf = (id, report) => L.fieldsFor(db.prepare('SELECT material FROM ea_events WHERE project_id = ?').get(String(id)), report && report.data);
   const summaryOf = r => (r && r.data && r.snapshot ? L.summaryText(r) : null);
+  const partsOf = r => (r && r.status === 'eingegangen' && r.data && r.snapshot ? L.summaryParts(r) : null);
   const hm = at => L.berlin(at).hm;
 
   // ---- Mitarbeiter ----
@@ -63,7 +65,7 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     const user = me(req);
     const r = L.submitReport(db, req.params.id, v.data, { id: user.id, name: user.name }, now());
     if (r.conflict) return conflict(r.conflict);
-    notify('Abschlussliste eingegangen', d.event.name, `/admin.html#eventabschluss=${encodeURIComponent(d.event.projectId)}`);
+    notify('Abschlussliste eingegangen', `${d.event.name}: Die Rechnung kann gestellt werden.`, `/admin.html#eventabschluss=${encodeURIComponent(d.event.projectId)}`);
     res.json({ ok: true });
   });
 
@@ -84,7 +86,7 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
       const snap = parse(r.snapshot) || {};
       const ev = db.prepare('SELECT name, number, first_start, last_end FROM ea_events WHERE project_id = ?').get(r.project_id) || {};
       return { projectId: r.project_id, status: r.status, name: snap.name || ev.name || 'Unbekannt', number: snap.number || ev.number || null,
-        start: snap.start || ev.first_start || null, byName: r.by_name, at: r.at, reason: r.reason };
+        start: snap.start || ev.first_start || null, byName: r.by_name, at: r.at, reason: r.reason, invoiced: !!r.invoiced_at };
     });
     const unmatched = db.prepare(`SELECT c.id crewId, c.name FROM ea_crew c
       WHERE EXISTS (SELECT 1 FROM ea_assignments a JOIN ea_events e ON e.project_id = a.project_id
@@ -93,7 +95,10 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
       ORDER BY c.name`).all(new Date(t - WINDOW_BACK_MS).toISOString(), new Date(t + WINDOW_AHEAD_MS).toISOString());
     const last = sync.last();
     const ignored = db.prepare('SELECT id crewId, name FROM ea_crew WHERE ignored = 1 ORDER BY name').all();
-    return { open, done, unmatched, ignored, counts: { overdue: open.filter(e => e.overdue).length, unmatched: unmatched.length }, sync: last };
+    // Eingegangen, aber noch keine Rechnung in Rentman gestellt: Hinweis auf der Admin-Startseite.
+    const toInvoice = done.filter(e => e.status === 'eingegangen' && !e.invoiced);
+    return { open, done, unmatched, ignored, toInvoice,
+      counts: { overdue: open.filter(e => e.overdue).length, unmatched: unmatched.length, invoice: toInvoice.length }, sync: last };
   }
 
   app.get('/api/admin/eventabschluss', requireAdmin, (req, res) => {
@@ -132,7 +137,7 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     const report = reportFull(id);
     if (!d && !report) return res.status(404).json({ error: 'Nicht gefunden' });
     const history = db.prepare('SELECT action, by_name byName, at FROM ea_history WHERE project_id = ? ORDER BY id').all(id);
-    res.json({ event: d ? d.event : null, crew: d ? d.crew : [], report, history, summary: summaryOf(report), fields: fieldsOf(id, report) });
+    res.json({ event: d ? d.event : null, crew: d ? d.crew : [], report, history, summary: summaryOf(report), parts: partsOf(report), fields: fieldsOf(id, report) });
   });
 
   const admin = req => { const u = me(req); return { id: u.id, name: u.name }; };
@@ -160,12 +165,28 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     res.json({ ok: true });
   });
 
+  // Rechnung in Rentman gestellt (oder zurücknehmen). Nur für eingegangene Listen.
+  app.post('/api/admin/eventabschluss/:id/invoiced', requireAdmin, (req, res) => {
+    const id = String(req.params.id);
+    const done = req.body ? req.body.done : undefined;
+    if (typeof done !== 'boolean') return res.status(400).json({ error: 'Ungültige Angabe.' });
+    const rep = db.prepare('SELECT status FROM ea_reports WHERE project_id = ?').get(id);
+    if (!rep || rep.status !== 'eingegangen') return res.status(409).json({ error: 'Die Rechnung gibt es erst, wenn die Liste eingegangen ist.' });
+    const user = admin(req);
+    db.transaction(() => {
+      db.prepare('UPDATE ea_reports SET invoiced_at = ?, invoiced_by = ? WHERE project_id = ?')
+        .run(done ? new Date(now()).toISOString() : null, done ? user.name : null, id);
+      addHistory(id, done ? 'rechnung' : 'rechnung_zurueck', user, null);
+    })();
+    res.json({ ok: true });
+  });
+
   app.post('/api/admin/eventabschluss/:id/reopen', requireAdmin, (req, res) => {
     const id = String(req.params.id);
     const before = db.prepare('SELECT * FROM ea_reports WHERE project_id = ?').get(id);
     if (!before || before.status === 'offen') return res.status(409).json({ error: 'Die Liste ist schon offen.' });
     db.transaction(() => {
-      db.prepare("UPDATE ea_reports SET status = 'offen', reason = NULL WHERE project_id = ?").run(id);
+      db.prepare("UPDATE ea_reports SET status = 'offen', reason = NULL, invoiced_at = NULL, invoiced_by = NULL WHERE project_id = ?").run(id);
       addHistory(id, 'geoeffnet', admin(req), before);
     })();
     res.json({ ok: true });
