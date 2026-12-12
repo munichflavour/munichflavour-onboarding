@@ -32,3 +32,32 @@ test('Startseite: Gruß als Überschrift mit Datum, keine Schichtzentrale', asyn
   assert.equal((await page.locator('#todayLine').textContent()).trim(), today);
   await context.close();
 });
+
+test('Neu-Schild bleibt bei langen Dokumentnamen ganz sichtbar', async () => {
+  portal.addUser('test.drei', 'pw-drei-12345', 'employee', 'Testperson Drei');
+  portal.db.prepare("INSERT INTO documents (original_name, stored_name, uploaded_at) VALUES (?, ?, datetime('now'))")
+    .run('Checkliste Aufbau mobile Bar mit Zelt und Strom.pdf', 'lang-neu.pdf');
+  const c = portal.client();
+  assert.equal((await c.login('test.drei', 'pw-drei-12345')).status, 200);
+  const [name, ...rest] = c.cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  await page.goto(portal.base + '/employee.html');
+  const badge = page.locator('#newList .row-new').first();
+  await badge.waitFor();
+  const r = await badge.evaluate((b) => {
+    const box = b.getBoundingClientRect();
+    const clip = b.closest('.list-row-info').getBoundingClientRect();
+    return { right: box.right, clipRight: clip.right, full: b.scrollWidth <= b.clientWidth + 1 };
+  });
+  assert.ok(r.right <= r.clipRight + 0.5, `Schild ragt über die Zeile hinaus (${r.right} > ${r.clipRight})`);
+  assert.ok(r.full, 'Schild ist abgeschnitten');
+  // Der Name selbst darf gekürzt werden, das Schild nicht.
+  const titleClips = await page.locator('#newList .list-row-title').first().evaluate((t) => {
+    const b = t.querySelector('.row-new').getBoundingClientRect();
+    return b.right <= t.getBoundingClientRect().right + 0.5;
+  });
+  assert.ok(titleClips, 'Schild liegt außerhalb des sichtbaren Titels');
+  await context.close();
+});

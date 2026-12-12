@@ -366,7 +366,7 @@ function fileItemHtml(doc, withPath = false) {
   return `<a href="/view.html?id=${doc.id}&name=${encodeURIComponent(doc.original_name)}" class="list-row" title="${escHtml(doc.original_name)}">
     <span class="icon-badge">${icon(fileIconName(doc.original_name))}</span>
     <span class="list-row-info">
-      <span class="list-row-title">${escHtml(displayName(doc.original_name))}${badge}</span>
+      <span class="list-row-title${badge ? ' has-new' : ''}"><span class="row-name">${escHtml(displayName(doc.original_name))}</span>${badge}</span>
       ${doc.description ? `<span class="row-desc">${escHtml(doc.description)}</span>` : ''}
       <span class="list-row-sub">${where ? escHtml(where) + ', ' : ''}${formatDate(doc.uploaded_at)}</span>
     </span>
