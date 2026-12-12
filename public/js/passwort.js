@@ -28,7 +28,7 @@
     $('title').textContent = r.data.reset ? 'Neues Passwort vergeben' : 'Willkommen, ' + first;
     $('intro').textContent = r.data.reset
       ? 'Dein Passwort wurde zurückgesetzt. Vergib jetzt ein neues.'
-      : 'Vergib dein Passwort für das Mitarbeiterportal. Merk dir auch deinen Benutzernamen, du brauchst ihn bei jeder Anmeldung.';
+      : 'Vergib dein Passwort für Unique Flavor. Merk dir auch deinen Benutzernamen, du brauchst ihn bei jeder Anmeldung.';
     $('username').value = r.data.username;
     $('pwForm').classList.remove('hidden');
     $('password').focus();

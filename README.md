@@ -1,6 +1,6 @@
-# Munich Flavour Mitarbeiterportal
+# Unique Flavor
 
-Mitarbeiterportal für Munich Flavour zum Austausch von Dokumenten und Infos (Rezepte, Anleitungen, Geräte, Hygiene), dazu die Programme des Betriebs (Catering-Kalkulator, Kartengenerator, Anfragen, Buchhaltung). Mobil-optimiert, installierbar als PWA.
+Unique Flavor ist die App von Munich Flavour zum Austausch von Dokumenten und Infos (Rezepte, Anleitungen, Geräte, Hygiene), dazu die Programme des Betriebs (Catering-Kalkulator, Kartengenerator, Anfragen, Buchhaltung). Mobil-optimiert, installierbar als PWA.
 
 Frühere Version war eine Onboarding-App mit Checklisten und Unterschriften. Diese Funktion wurde entfernt; das Portal dient jetzt ausschließlich dem Dokumenten- und Infoaustausch. Inhaltliche Ausrichtung siehe [`docs/portal-inhalte.md`](docs/portal-inhalte.md).
 
@@ -158,7 +158,7 @@ Beim Schreiben einer Ankündigung lassen sich Dateien hochladen (bis 10 Stück, 
 
 ## Mitarbeiter-Anleitung
 
-Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF). Beim Start legt das Portal das PDF als „Mitarbeiterportal Anleitung.pdf“ unter Dokumente, „Anleitungen“ ab (`modules/anleitung.js`). Ändert sich das PDF, ersetzt der nächste Start die Datei im Portal, setzt das Datum neu (Markierung „Neu“), ohne Push-Mitteilung. Nur das erste Ablegen meldet sich per Push. Löscht ein Admin die Anleitung im Portal, kommt sie erst mit der nächsten Fassung wieder.
+Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF). Beim Start legt das Portal das PDF als „Unique Flavor Anleitung.pdf“ unter Dokumente, „Anleitungen“ ab (`modules/anleitung.js`). Ändert sich das PDF, ersetzt der nächste Start die Datei im Portal, setzt das Datum neu (Markierung „Neu“), ohne Push-Mitteilung. Nur das erste Ablegen meldet sich per Push. Löscht ein Admin die Anleitung im Portal, kommt sie erst mit der nächsten Fassung wieder.
 
 ## Funktionen
 

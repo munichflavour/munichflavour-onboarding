@@ -1,7 +1,7 @@
 {
   "name": "munich-flavour-portal",
   "version": "1.1.0",
-  "description": "Mitarbeiterportal für Munich Flavour – Dokumente, Anleitungen und Infos zum Nachlesen",
+  "description": "Unique Flavor, die App von Munich Flavour: Dokumente, Anleitungen, Infos und Programme",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

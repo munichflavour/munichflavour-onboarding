@@ -1,4 +1,4 @@
-# Munich Flavour Mitarbeiterportal: Dokumente für den Einsatz
+# Unique Flavor: Dokumente für den Einsatz
 
 Das Portal dient zum schnellen Nachlesen von Anleitungen und Rezepten auf dem Handy. Mitarbeiterplanung und Einsatzorganisation bleiben in der bereits genutzten anderen App. Im Portal gibt es Ordner, Suche, Dokumentenansicht und Download; keine Lernrunden oder Wissensprüfungen.
 

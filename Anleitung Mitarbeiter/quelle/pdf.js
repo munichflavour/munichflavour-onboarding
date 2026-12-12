@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const DIR = path.resolve(__dirname, '..');
-const NAME = 'Munich_Flavour_Mitarbeiterportal_Anleitung';
+const NAME = 'Unique_Flavor_Anleitung';
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
   await p.goto(pathToFileURL(path.join(DIR, NAME + '.html')).href);

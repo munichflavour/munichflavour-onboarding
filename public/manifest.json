@@ -1,7 +1,7 @@
 {
-  "name": "Munich Flavour Mitarbeiterportal",
-  "short_name": "Munich Flavour",
-  "description": "Mitarbeiterportal für Munich Flavour – Anleitungen, Rezepte und mehr",
+  "name": "Unique Flavor",
+  "short_name": "Unique Flavor",
+  "description": "Unique Flavor, die App von Munich Flavour: Anleitungen, Rezepte, Belege und Programme",
   "start_url": "/login.html",
   "display": "standalone",
   "background_color": "#ffffff",

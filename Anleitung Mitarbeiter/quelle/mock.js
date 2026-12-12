@@ -24,7 +24,7 @@ const android = `<style>${base}
 .menu{position:absolute;right:6px;top:52px;width:230px;background:#303134;color:#e8eaed;border-radius:6px;padding:6px 0;box-shadow:0 6px 20px rgba(0,0,0,.6)}
 .menu div{padding:13px 16px}</style>
 <div class="bg"></div><div class="dim"></div>
-<div class="top"><span class="u">Mitarbeiterportal</span><span class="dots hl">⋮</span></div>
+<div class="top"><span class="u">Unique Flavor</span><span class="dots hl">⋮</span></div>
 <div class="menu"><div>Neuer Tab</div><div>Verlauf</div><div>Lesezeichen</div><div class="hl"><b>App installieren</b></div><div>Teilen …</div></div>`;
 (async () => {
   const b = await chromium.launch();

@@ -1042,13 +1042,13 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`Munich Flavour Portal läuft auf http://localhost:${PORT}`));
+  app.listen(PORT, () => console.log(`Unique Flavor läuft auf http://localhost:${PORT}`));
   const cateringWarnung = require('./modules/catering/lock').startupWarning();
   if (cateringWarnung) console.warn(cateringWarnung);
   // Mitarbeiter-Anleitung aus dem Repository unter Dokumente, „Anleitungen“ ablegen bzw. ersetzen (modules/anleitung.js).
   const { syncAnleitung } = require('./modules/anleitung');
   syncAnleitung({
-    db, uploadsDir, src: path.join(__dirname, 'Anleitung Mitarbeiter', 'Munich_Flavour_Mitarbeiterportal_Anleitung.pdf'),
+    db, uploadsDir, src: path.join(__dirname, 'Anleitung Mitarbeiter', 'Unique_Flavor_Anleitung.pdf'),
     send: (title, body) => sendPushToAllEmployees(title, body),
   }).then((r) => console.log(`Anleitung: ${r}`)).catch((err) => console.error('Anleitung ablegen fehlgeschlagen:', err.message));
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
