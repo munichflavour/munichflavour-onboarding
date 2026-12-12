@@ -67,21 +67,22 @@ function fromCrew() {
   return detail.crew.map(c => ({ name: c.name, crewId: c.crewId, day: eaIsoDay(c.start), arrive: eaTime(c.start), leave: eaTime(c.end) }));
 }
 function initialState() {
-  const blank = { mixed: {}, drinks: {}, other: [{ label: '', qty: '' }, { label: '', qty: '' }, { label: '', qty: '' }],
+  const blank = { counts: {}, diverse: { n: '', text: '' }, other: [{ label: '', qty: '' }, { label: '', qty: '' }, { label: '', qty: '' }],
     times: fromCrew(), issues: { any: null, list: [], text: '' } };
   const base = detail.report && detail.report.data ? toForm(detail.report.data) : blank;
   if (isAdmin) return base;
   try {
     const d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
-    if (d && typeof d === 'object' && d.times) return d;
+    if (d && typeof d === 'object' && d.times && d.counts && d.diverse) return d;
   } catch { /* kaputter Entwurf: ignorieren */ }
   return base;
 }
 function toForm(data) {
-  const nums = obj => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [k, v ? String(v) : '']));
   const other = (data.other || []).map(o => ({ ...o }));
   while (other.length < 3) other.push({ label: '', qty: '' });
-  return { mixed: nums(data.mixed), drinks: nums(data.drinks), other, times: (data.times || []).map(t => ({ ...t })),
+  const counts = Object.fromEntries((data.counts || []).map(c => [c.key, c.n ? String(c.n) : '']));
+  const diverse = { n: data.diverse && data.diverse.n ? String(data.diverse.n) : '', text: (data.diverse && data.diverse.text) || '' };
+  return { counts, diverse, other, times: (data.times || []).map(t => ({ ...t })),
     issues: { any: data.issues ? data.issues.any : null, list: [...((data.issues && data.issues.list) || [])], text: (data.issues && data.issues.text) || '' } };
 }
 function saveDraft() {
@@ -111,11 +112,31 @@ function minutes(t) {
 const fmtH = min => (min === null ? '' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`);
 
 // ---- Formular ----
-function numField(group, f) {
-  const id = `n-${group}-${f.key}`;
+function numField(f) {
+  const id = `n-${f.key.replace(':', '-')}`;
   return `<div class="ea-num"><label for="${id}">${escHtml(f.label)}</label>
     <input type="text" id="${id}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"
-      data-group="${group}" data-key="${f.key}" value="${escHtml(state[group][f.key] || '')}"></div>`;
+      data-count="${escHtml(f.key)}" value="${escHtml(state.counts[f.key] || '')}"></div>`;
+}
+const andList = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} und ${list[list.length - 1]}` : list[0] || '');
+
+// Verbrauch: nur, was laut Rentman gebucht ist (sonst alle Standardfelder). Diverse Getränke und Sonstiges gibt es immer.
+function consumptionHtml(F) {
+  const gesamt = F.counts.filter(c => c.section === 'gesamt');
+  const flaschen = F.counts.filter(c => c.section !== 'gesamt');
+  const diverse = `<div class="ea-num"><label for="n-diverse">Diverse Getränke</label>
+      <input type="text" id="n-diverse" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" value="${escHtml(state.diverse.n)}"></div>`;
+  const diverseText = `<div class="form-group ea-diverse-text"><label for="diverseText">Diverse Getränke: welche?</label>
+      <input type="text" id="diverseText" maxlength="100" autocomplete="off" value="${escHtml(state.diverse.text)}"></div>`;
+  let html = '';
+  if (gesamt.length) {
+    html += `<div class="ea-sub">${F.source === 'rentman' ? 'Anzahl insgesamt in Stück' : 'Cocktails, Smoothies und Aperitifs in Stück'}</div>
+      <div class="ea-grid ${F.source === 'rentman' ? '' : 'three'}">${gesamt.map(numField).join('')}</div>`;
+  }
+  html += `<div class="ea-sub">${flaschen.length ? 'Getränke in Flaschen, jede Flasche zählt' : 'Weitere Getränke in Flaschen'}</div>
+    <div class="ea-grid">${flaschen.map(numField).join('')}${diverse}</div>${diverseText}`;
+  if (F.pauschal.length) html += `<p class="ea-note ea-pauschal">${escHtml(andList(F.pauschal))}: wird pauschal abgerechnet, hier nichts zählen.</p>`;
+  return html;
 }
 
 function renderForm() {
@@ -123,10 +144,7 @@ function renderForm() {
   root.innerHTML = head() + `
     <form id="eaForm" novalidate>
       <section class="ea-section" aria-labelledby="s1"><h2 id="s1">Verbrauch von Getränken</h2>
-        <div class="ea-sub">Cocktails, Smoothies und Aperitifs in Stück</div>
-        <div class="ea-grid three">${F.mixed.map(f => numField('mixed', f)).join('')}</div>
-        <div class="ea-sub">Getränke-Catering in Flaschen</div>
-        <div class="ea-grid">${F.drinks.map(f => numField('drinks', f)).join('')}</div>
+        ${consumptionHtml(F)}
         <div class="ea-sub">Sonstiges</div>
         <div id="otherList"></div>
         <button type="button" class="btn btn-secondary btn-sm ea-add" id="addOther">Zeile hinzufügen</button>
@@ -206,11 +224,12 @@ function updateTotal() {
 
 function onInput(e) {
   const el = e.target;
-  if (el.dataset.group) {
+  if (el.dataset.count !== undefined || el.id === 'n-diverse') {
     const digits = el.value.replace(/\D/g, '');   // nur ganze Zahlen ab 0
     if (digits !== el.value) el.value = digits;
-    state[el.dataset.group][el.dataset.key] = digits;
+    if (el.id === 'n-diverse') state.diverse.n = digits; else state.counts[el.dataset.count] = digits;
   }
+  if (el.id === 'diverseText') state.diverse.text = el.value;
   if (el.dataset.other !== undefined) state.other[Number(el.dataset.other)][el.dataset.field] = el.value;
   if (el.dataset.time !== undefined) {
     const i = Number(el.dataset.time);

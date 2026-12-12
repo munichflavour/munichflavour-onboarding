@@ -120,3 +120,22 @@ test('Sprung #eventabschluss=12 öffnet die Liste; Rentman-Person beim Mitarbeit
   assert.equal(portal.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(tomId).c, '9');
   await context.close();
 });
+
+test('Rentman-Daten prüfen zeigt die erkannten Getränkegruppen je Event, auch ohne Rentman-Zugang', async () => {
+  portal.db.prepare("UPDATE ea_events SET material = ?, material_at = ? WHERE project_id = '12'").run(JSON.stringify({ groups: [], all: [
+    { name: 'Cocktails und Longdrinks', kind: 'gesamt', booked: true }, { name: 'Getränke', kind: 'flaschen', booked: true },
+    { name: 'Kaffee', kind: 'pauschal', booked: true }, { name: 'Technik', kind: null, booked: true }, { name: 'Smoothies', kind: 'gesamt', booked: false }] }),
+  new Date().toISOString());
+  const { page, context } = await adminPage(390);
+  await page.goto(`${portal.base}/admin.html#eventabschluss`);
+  await page.getByRole('button', { name: 'Rentman-Daten prüfen' }).click();
+  const diag = page.locator('#eaDiag');
+  await diag.getByText('Firmenfeier Test').waitFor();
+  const text = await diag.textContent();
+  assert.match(text, /Cocktails und Longdrinks: eine Zahl insgesamt/);
+  assert.match(text, /Getränke: jede Flasche einzeln/);
+  assert.match(text, /Kaffee: pauschal, nicht zählen/);
+  assert.match(text, /Technik: kommt nicht in die Liste/);
+  assert.match(text, /Smoothies: nicht gebucht/);
+  await context.close();
+});

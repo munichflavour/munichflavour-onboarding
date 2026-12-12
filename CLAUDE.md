@@ -56,6 +56,11 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   danach ändert nur der Admin (Bearbeiten, Wieder öffnen, Ohne Liste schließen mit Grund, jeweils im Verlauf). Admins
   bekommen eine Push-Nachricht mit Link `/admin.html#eventabschluss=<id>`. Logik in `logic.js` (Prüfung, Stunden über
   Mitternacht, Zusammenfassung für die Rechnung). Uhr in Tests über `app.locals.eventabschlussNow`.
+  Verbrauchsfelder kommen aus dem Rentman-Material des Events (`normalizeMaterial`/`fetchMaterial` in `rentmanCrew.js`,
+  gespeichert in `ea_events.material`, `fieldsFor` in `logic.js`): Gruppe „Getränke…“ je Artikel in Flaschen, andere
+  Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha usw.) eine Gesamtzahl je Gruppe, Kaffee/Hot Drinks/Tee pauschal ohne
+  Zählfeld; nichts erkannt ergibt die Standardfelder. „Diverse Getränke“ und „Sonstiges“ gibt es immer. „Rentman-Daten
+  prüfen“ zeigt die erkannten Gruppen (`GET /api/admin/eventabschluss/material`).
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.

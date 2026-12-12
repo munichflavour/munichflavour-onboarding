@@ -68,11 +68,25 @@ async function eaSyncNow() {
   loadEventabschluss(eaSelected);
 }
 
+// Prüfen: zuerst, welche Getränkegruppen die App bei den nächsten Events erkannt hat (aus der eigenen Datenbank),
+// danach die Feldnamen, die Rentman liefert (direkte Abfrage).
+const EA_KIND = { gesamt: 'eine Zahl insgesamt', flaschen: 'jede Flasche einzeln', pauschal: 'pauschal, nicht zählen' };
+function eaMaterialText(list) {
+  if (!list || !list.length) return 'Keine anstehenden Events.';
+  return list.map(e => {
+    const head = `${eaDay(e.start)} ${e.name}${e.number ? ` (${e.number})` : ''}`;
+    if (!e.groups) return `${head}\n  Material noch nicht gelesen, die Liste zeigt alle Standardfelder.`;
+    if (!e.groups.length) return `${head}\n  Kein Material gebucht, die Liste zeigt alle Standardfelder.`;
+    return `${head}\n${e.groups.map(g => `  ${g.name}: ${!g.booked ? 'nicht gebucht' : EA_KIND[g.kind] || 'kommt nicht in die Liste'}`).join('\n')}`;
+  }).join('\n\n');
+}
 async function eaDiagnose() {
   const out = document.getElementById('eaDiag');
   out.classList.remove('hidden'); out.textContent = 'Frage Rentman ab …';
-  const r = await apiFetch('/api/admin/eventabschluss/diagnose');
-  out.textContent = r?.ok ? JSON.stringify(r.data, null, 2) : (r?.data?.error || 'Rentman antwortet gerade nicht.');
+  const [m, r] = await Promise.all([apiFetch('/api/admin/eventabschluss/material'), apiFetch('/api/admin/eventabschluss/diagnose')]);
+  out.textContent = 'Erkannte Getränke bei den nächsten Events\n\n'
+    + (m?.ok ? eaMaterialText(m.data) : 'Nicht lesbar.')
+    + '\n\nFelder aus Rentman\n\n' + (r?.ok ? JSON.stringify(r.data, null, 2) : (r?.data?.error || 'Rentman antwortet gerade nicht.'));
 }
 
 const EA_ACTIONS = { abgeschickt: 'abgeschickt', geaendert: 'geändert', geoeffnet: 'wieder geöffnet', ohne: 'ohne Liste geschlossen' };

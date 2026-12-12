@@ -31,6 +31,9 @@ before(async () => {
     ],
   }, now);
   setMeta(portal.db, 'ab', '2000-01-01');
+  portal.db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '12'").run(JSON.stringify({ groups: [
+    { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] },
+    { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
   portal.app.locals.eventabschlussNotify = () => {};
 });
 after(async () => {
@@ -76,15 +79,23 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
 
   await open.getByRole('link', { name: 'Jetzt ausfüllen' }).click();
   await page.getByRole('heading', { name: 'Firmenfeier Test' }).waitFor();
-  assert.equal(await page.locator('#n-mixed-cocktails').getAttribute('inputmode'), 'numeric');
+  const C = '#n-g-cocktails-und-longdrinks';
+  assert.equal(await page.locator(C).getAttribute('inputmode'), 'numeric');
+  assert.equal(await page.getByLabel('Cocktails und Longdrinks').count(), 1, 'eine Gesamtzahl je Gruppe');
+  assert.equal(await page.locator('#n-f-bier').count(), 1);
+  assert.equal(await page.locator('#n-f-wasser').count(), 0, 'nicht gebucht, nicht da');
+  await page.getByText('Kaffee: wird pauschal abgerechnet, hier nichts zählen.').waitFor();
   assert.deepEqual(await page.locator('#timeList input[data-field="name"]').evaluateAll(els => els.map(e => e.value)), ['Lisa Muster', 'Max Beispiel'], 'nach Beginn, dann Name');
   assert.match(await page.locator('#th-0').textContent(), /^6:00 h$/);
-  await page.locator('#n-mixed-cocktails').fill('16a0');
-  assert.equal(await page.locator('#n-mixed-cocktails').inputValue(), '160', 'nur Ziffern');
-  await page.locator('#n-drinks-bier').fill('24');
+  await page.locator(C).fill('16a0');
+  assert.equal(await page.locator(C).inputValue(), '160', 'nur Ziffern');
+  await page.locator('#n-f-bier').fill('24');
+  await page.locator('#n-diverse').fill('3');
+  await page.getByLabel('Diverse Getränke: welche?').fill('Club Mate');
   await page.reload();
   await page.getByRole('heading', { name: 'Firmenfeier Test' }).waitFor();
-  assert.equal(await page.locator('#n-mixed-cocktails').inputValue(), '160', 'Entwurf nach Neuladen');
+  assert.equal(await page.locator(C).inputValue(), '160', 'Entwurf nach Neuladen');
+  assert.equal(await page.getByLabel('Diverse Getränke: welche?').inputValue(), 'Club Mate');
 
   await page.getByRole('button', { name: 'Person hinzufügen' }).click();
   await page.locator('#tn-2').fill('Aushilfe Anna');
@@ -105,7 +116,9 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   assert.equal(await page.locator('#eaOpenSection').isHidden(), true);
   assert.equal(await page.evaluate(() => localStorage.getItem('ea-entwurf-12')), null);
   const saved = JSON.parse(portal.db.prepare("SELECT data FROM ea_reports WHERE project_id = '12'").get().data);
-  assert.equal(saved.mixed.cocktails, 160);
+  assert.deepEqual(saved.counts.map(c => [c.label, c.n]), [['Cocktails und Longdrinks', 160], ['Bier', 24]]);
+  assert.deepEqual(saved.diverse, { n: 3, text: 'Club Mate' });
+  assert.deepEqual(saved.pauschal, ['Kaffee']);
   assert.deepEqual(saved.times.map(t => t.name), ['Lisa Muster', 'Max Beispiel', 'Aushilfe Anna']);
   assert.deepEqual(saved.issues.list, ['barzeit']);
   await context.close();
@@ -115,7 +128,7 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   await lisa.page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
   await lisa.page.getByRole('button', { name: 'Abschicken', exact: true }).click();
   await lisa.page.getByText(/^Schon ausgefüllt von Max Beispiel um \d\d:\d\d\. Deine Eingaben wurden nicht gespeichert\.$/).waitFor();
-  await lisa.page.locator('.ea-summary').getByText(/Cocktails 160 Stück/).waitFor();
+  await lisa.page.locator('.ea-summary').getByText(/Cocktails und Longdrinks 160 Stück/).waitFor();
   await lisa.context.close();
 });
 

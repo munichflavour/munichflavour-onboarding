@@ -250,6 +250,11 @@ function seedEvents(app, db) {
     ],
   }, Date.parse(FIXED_NOW));
   setMeta(db, 'ab', '2026-12-01');
+  // Gebuchtes Material wie aus Rentman: Cocktails gesamt, Getränke je Flasche, Kaffee pauschal
+  db.prepare("UPDATE ea_events SET material = ? WHERE project_id = 'p1'").run(JSON.stringify({ groups: [
+    { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Smoothies', kind: 'gesamt', items: [] },
+    { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Radler', 'Spezi', 'Wasser', 'Weißwein', 'Prosecco'] },
+    { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
 }
 
 // Alle Zeitstempel, die der Server mit der echten Uhr setzt, auf feste Werte rund um FIXED_NOW (stabile Bilder).
@@ -376,8 +381,8 @@ function portalPages(base, ids) {
         act: async (p) => { await p.locator('#pushMenuBtn').click(); await p.waitForTimeout(400); } },
       { name: 'a-events-offen', el: '#eaOpenSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#eaOpenList .ea-open') },
       { name: 'a-events-woche', el: '#eaWeekSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#eaWeekList .ea-week-row') },
-      { name: 'a-abschluss', viewportOnly: true, url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#n-mixed-cocktails'),
-        act: async (p) => { await p.fill('#n-mixed-cocktails', '160'); await p.fill('#n-mixed-aperitifs', '40'); await p.fill('#n-drinks-bier', '24'); } },
+      { name: 'a-abschluss', el: 'section[aria-labelledby="s1"]', url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#n-g-cocktails-und-longdrinks'),
+        act: async (p) => { await p.evaluate(() => { for (const h of document.querySelectorAll('header')) h.style.position = 'static'; }); await p.fill('#n-g-cocktails-und-longdrinks', '160'); await p.fill('#n-g-smoothies', '40'); await p.fill('#n-f-bier', '24'); await p.fill('#n-f-spezi', '18'); } },
       { name: 'a-abschluss-zeit', el: 'section[aria-labelledby="s2"]', url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#timeList .ea-time') },
       { name: 'a-abschluss-besonders', el: 'section[aria-labelledby="s3"]', url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#submitBtn'),
         act: async (p) => { await p.getByLabel('Ja').check(); await p.getByLabel('Verlängerte Barzeit').check(); await p.fill('#issueText', 'Barzeit um 1 Stunde verlängert, mit dem Kunden abgesprochen.'); } },
