@@ -57,7 +57,7 @@ function renderEaLists() {
     </section>
     ${d.unmatched.length || (d.ignored || []).length ? `<section class="home-block" aria-labelledby="eaUnHead">
       <h3 class="section-title" id="eaUnHead">Aus Rentman ohne App-Konto</h3>
-      ${d.unmatched.length ? `<p class="ea-muted">Diese Personen sind eingeplant, aber keinem Mitarbeiter zugeordnet. Zuordnen unter Mitarbeiter, Stift, „Rentman-Person“. Platzhalter wie „Aushilfe“ oder Personen ohne Liste blendest du aus.</p>
+      ${d.unmatched.length ? `<p class="ea-muted">Diese Personen sind eingeplant, aber keinem Mitarbeiter zugeordnet. Die App ordnet über den Namen zu: Schreib ihn in Rentman und in der App genau gleich. Platzhalter wie „Aushilfe“ oder Personen ohne Liste blendest du aus.</p>
       <div class="row-list">${d.unmatched.map(u => eaCrewRow(u, true)).join('')}</div>` : '<p class="ea-muted">Alle eingeplanten Personen sind zugeordnet.</p>'}
       ${(d.ignored || []).length ? `<div class="ea-sub">Ausgeblendet</div>
       <div class="row-list">${d.ignored.map(u => eaCrewRow(u, false)).join('')}</div>` : ''}

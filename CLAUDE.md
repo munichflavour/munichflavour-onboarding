@@ -51,7 +51,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `server.js`). Nur bestätigte Projekte werden Events (bleiben es auch danach); abgesagte oder gelöschte zählen nicht.
   Tabellen `ea_crew`, `ea_events`, `ea_assignments`, `ea_reports`, `ea_history`, `ea_meta` (Schlüssel `ab`: Tag des
   ersten Abgleichs, ältere Events zählen nicht) und Spalte `users.rentman_crew_id`. Zuordnung Rentman-Person zu Konto
-  automatisch bei eindeutig gleichem Namen, sonst im Admin beim Mitarbeiter bearbeiten. Ausfüllen ab Beginn am letzten
+  nur automatisch bei eindeutig gleichem Namen (eine Zuordnung von Hand gibt es nicht mehr; frühere wurden einmalig
+  aufgelöst, Schlüssel `hand_aufgeloest` in `ea_meta`). Ausfüllen ab Beginn am letzten
   Event-Tag, offen ab Ende, überfällig 2 Tage nach Ende. Die erste Abgabe schließt die Liste für alle (409 für spätere);
   danach ändert nur der Admin (Bearbeiten, Wieder öffnen, Ohne Liste schließen mit Grund, jeweils im Verlauf). Admins
   bekommen eine Push-Nachricht mit Link `/admin.html#eventabschluss=<id>`. Logik in `logic.js` (Prüfung, Stunden über

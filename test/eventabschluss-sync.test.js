@@ -159,3 +159,19 @@ test('applySync: ausgeblendete Rentman-Person bleibt ausgeblendet', () => {
   applySync(db, data({ crew: [{ id: '7', name: 'Max Beispiel', email: null }, { id: '8', name: 'Lisa M.', email: null }] }), NOW);
   assert.deepEqual(db.prepare("SELECT name, ignored FROM ea_crew WHERE id = '8'").get(), { name: 'Lisa M.', ignored: 1 });
 });
+
+test('migrate: Zuordnungen von Hand werden einmalig aufgelöst, danach gilt nur der gleiche Name', () => {
+  const db = new Database(':memory:');
+  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, full_name TEXT, role TEXT,
+    rentman_crew_id TEXT, rentman_manual INTEGER NOT NULL DEFAULT 0)`);
+  db.prepare(`INSERT INTO users (id, username, full_name, role, rentman_crew_id, rentman_manual) VALUES
+    (1, 'test', 'Test Konto', 'employee', '8', 1), (2, 'max', 'Max Beispiel', 'employee', NULL, 1), (3, 'auto', 'Auto', 'employee', '5', 0)`).run();
+  migrate(db);
+  assert.deepEqual(db.prepare('SELECT id, rentman_crew_id c, rentman_manual m FROM users ORDER BY id').all(),
+    [{ id: 1, c: null, m: 0 }, { id: 2, c: null, m: 0 }, { id: 3, c: '5', m: 0 }]);
+  applySync(db, data(), NOW);
+  assert.equal(db.prepare('SELECT rentman_crew_id c FROM users WHERE id = 2').get().c, '7', 'Max wieder über den Namen');
+  db.prepare("UPDATE users SET rentman_manual = 1, rentman_crew_id = '8' WHERE id = 1").run();
+  migrate(db);
+  assert.equal(db.prepare('SELECT rentman_crew_id c FROM users WHERE id = 1').get().c, '8', 'nur einmal');
+});
