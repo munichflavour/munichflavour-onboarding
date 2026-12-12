@@ -119,6 +119,7 @@ test('Sprung #eventabschluss=12 öffnet die Liste; Rentman-Person beim Mitarbeit
   await page.getByRole('button', { name: 'Bearbeiten: Tom Ohne' }).click();
   const sel = page.locator('#editRentman');
   await sel.locator('option', { hasText: 'Thomas Rentman' }).waitFor({ state: 'attached' });
+  assert.equal(await sel.locator('option[value="__test__"]').textContent(), 'Testkonto: alle Events, nichts wird gespeichert');
   assert.equal(await sel.locator('option', { hasText: 'Max Beispiel' }).isDisabled(), true, 'schon vergeben');
   await sel.selectOption({ label: 'Thomas Rentman' });
   await page.getByRole('button', { name: 'Speichern' }).click();

@@ -175,3 +175,33 @@ test('Mitarbeiter auf Admin-Routen: 403', async () => {
     assert.equal((await a.call(m, p, m === 'GET' ? undefined : {})).status, 403, `${m} ${p}`);
   }
 });
+
+test('Testkonto: sieht alle Events, kann jede Liste durchgehen, Abschicken speichert nichts', async () => {
+  const wId = P.addUser('willi.test', 'passwort-willi-1', 'employee', 'Willi Test');
+  const w = P.client(); await w.login('willi.test', 'passwort-willi-1');
+  assert.equal((await w.call('GET', '/api/eventabschluss/mine')).json.linked, false);
+  assert.equal((await w.call('GET', '/api/eventabschluss/event/13')).status, 404);
+
+  assert.equal((await admin.call('PUT', `/api/admin/employees/${wId}/rentman`, { test: true })).status, 200);
+  const emp = (await admin.call('GET', '/api/admin/employees')).json.find(e => e.id === wId);
+  assert.equal(emp.ea_test, true);
+  const mine = (await w.call('GET', '/api/eventabschluss/mine')).json;
+  assert.equal(mine.linked, true);
+  assert.equal(mine.test, true);
+  assert.ok(mine.week.some(e => e.projectId === '13'), 'kommendes Event ohne Einteilung');
+
+  const det = await w.call('GET', '/api/eventabschluss/event/13');
+  assert.equal(det.status, 200);
+  assert.equal(det.json.event.fillable, true, 'Testkonto darf auch vor dem Event durchgehen');
+  pushes.length = 0;
+  const sent = await w.call('POST', '/api/eventabschluss/event/13', report());
+  assert.equal(sent.status, 200);
+  assert.equal(sent.json.test, true);
+  assert.match(sent.json.summary, /Cocktails 160 Stück/);
+  assert.equal(P.db.prepare("SELECT COUNT(*) n FROM ea_reports WHERE project_id = '13'").get().n, 0, 'nichts gespeichert');
+  assert.equal(pushes.length, 0, 'keine Push-Nachricht');
+  assert.equal((await w.call('POST', '/api/eventabschluss/event/13', { ...report(), issues: {} })).status, 400, 'Prüfung wie echt');
+
+  assert.equal((await admin.call('PUT', `/api/admin/employees/${wId}/rentman`, { crewId: null })).status, 200);
+  assert.equal((await w.call('GET', '/api/eventabschluss/mine')).json.linked, false, 'Keine schaltet das Testkonto ab');
+});

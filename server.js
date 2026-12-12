@@ -636,12 +636,12 @@ app.put('/api/me/password', requireAuth, (req, res) => {
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
   const rows = db.prepare(`
     SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, u.password_set, u.must_change_password,
-      u.rentman_crew_id, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
+      u.rentman_crew_id, u.ea_test, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
       (SELECT MAX(i.expires_at) FROM invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > datetime('now')) AS invite_expires_at
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role = 'employee' ORDER BY u.full_name ASC
   `).all();
-  res.json(rows.map(u => ({ ...u, password_set: !!u.password_set, must_change_password: !!u.must_change_password, programs: programsOf(u.id) })));
+  res.json(rows.map(u => ({ ...u, ea_test: !!u.ea_test, password_set: !!u.password_set, must_change_password: !!u.must_change_password, programs: programsOf(u.id) })));
 });
 // Mitarbeiter aus :id (id, full_name). Gibt es ihn nicht, antwortet die Funktion mit 404 und liefert null.
 function employeeOr404(req, res) {

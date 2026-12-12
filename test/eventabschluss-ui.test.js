@@ -17,6 +17,8 @@ before(async () => {
   portal.addUser('max', 'pw-max-123456', 'employee', 'Max Beispiel');
   portal.addUser('lisa', 'pw-lisa-123456', 'employee', 'Lisa Muster');
   portal.addUser('tom', 'pw-tom-123456', 'employee', 'Tom Ohne');
+  const willi = portal.addUser('willi.test', 'pw-willi-123456', 'employee', 'Willi Test');
+  portal.db.prepare('UPDATE users SET ea_test = 1 WHERE id = ?').run(willi);
   const now = Date.now();
   applySync(portal.db, {
     crew: [{ id: '7', name: 'Max Beispiel', email: null }, { id: '8', name: 'Lisa Muster', email: null }, { id: '9', name: 'Aushilfe', email: null }],
@@ -151,5 +153,22 @@ test('Formular am Desktop ohne Überlauf', async () => {
   await page.goto(portal.base + '/eventabschluss.html?id=13');
   await page.getByRole('heading', { name: 'Sommerfest Test' }).waitFor();
   assert.ok(await noOverflow(page));
+  await context.close();
+});
+
+test('Testkonto geht eine Liste durch, ohne dass etwas gespeichert wird', async () => {
+  const { context, page } = await pageFor('willi.test', 'pw-willi-123456');
+  await page.goto(portal.base + '/employee.html');
+  await page.locator('#eaWeekList').getByText('Sommerfest Test').waitFor();
+  await page.goto(portal.base + '/eventabschluss.html?id=13');
+  await page.getByText('Testkonto: Du kannst alles ausfüllen und abschicken, gespeichert wird nichts.').waitFor();
+  await page.locator('#ta-0').fill('16:00'); await page.locator('#tl-0').fill('22:00');
+  await page.getByLabel('Nein').check();
+  assert.ok(await noOverflow(page));
+  await page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
+  await page.getByRole('button', { name: 'Abschicken', exact: true }).click();
+  await page.getByText(/Testkonto: Nichts wurde gespeichert/).waitFor();
+  assert.match(await page.locator('.ea-summary').textContent(), /Ausgefüllt von Willi Test/);
+  assert.equal(portal.db.prepare("SELECT COUNT(*) n FROM ea_reports WHERE project_id = '13'").get().n, 0);
   await context.close();
 });

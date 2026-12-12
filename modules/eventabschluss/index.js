@@ -61,6 +61,13 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     const v = L.validateReport(req.body, fieldsOf(req.params.id, existing));
     if (!v.ok) return res.status(400).json({ error: v.error });
     const user = me(req);
+    if (d.test) {
+      // Testkonto: geprüft wie echt, aber nichts gespeichert und keine Push-Nachricht. Die Liste bleibt fürs Team offen.
+      const e = d.event;
+      const summary = L.summaryText({ data: v.data, snapshot: { name: e.name, number: e.number, start: e.start, end: e.end },
+        byName: user.name, at: new Date(now()).toISOString() });
+      return res.json({ ok: true, test: true, summary });
+    }
     const r = L.submitReport(db, req.params.id, v.data, { id: user.id, name: user.name }, now());
     if (r.conflict) return conflict(r.conflict);
     notify('Abschlussliste eingegangen', d.event.name, `/admin.html#eventabschluss=${encodeURIComponent(d.event.projectId)}`);
@@ -205,16 +212,20 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
   app.put('/api/admin/employees/:id/rentman', requireAdmin, (req, res) => {
     const user = db.prepare("SELECT id FROM users WHERE id = ? AND role = 'employee'").get(req.params.id);
     if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
+    if (req.body && req.body.test === true) {
+      db.prepare('UPDATE users SET rentman_crew_id = NULL, rentman_manual = 1, ea_test = 1 WHERE id = ?').run(user.id);
+      return res.json({ ok: true });
+    }
     const raw = req.body ? req.body.crewId : undefined;
     if (raw === null || raw === '') {
-      db.prepare('UPDATE users SET rentman_crew_id = NULL, rentman_manual = 1 WHERE id = ?').run(user.id);
+      db.prepare('UPDATE users SET rentman_crew_id = NULL, rentman_manual = 1, ea_test = 0 WHERE id = ?').run(user.id);
       return res.json({ ok: true });
     }
     const crewId = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : null;
     if (!crewId || !db.prepare('SELECT 1 FROM ea_crew WHERE id = ?').get(crewId)) return res.status(400).json({ error: 'Diese Rentman-Person gibt es nicht.' });
     const taken = db.prepare('SELECT full_name FROM users WHERE rentman_crew_id = ? AND id != ?').get(crewId, user.id);
     if (taken) return res.status(409).json({ error: `Diese Rentman-Person ist schon ${taken.full_name} zugeordnet.` });
-    db.prepare('UPDATE users SET rentman_crew_id = ?, rentman_manual = 1 WHERE id = ?').run(crewId, user.id);
+    db.prepare('UPDATE users SET rentman_crew_id = ?, rentman_manual = 1, ea_test = 0 WHERE id = ?').run(crewId, user.id);
     res.json({ ok: true });
   });
 

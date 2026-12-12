@@ -77,6 +77,8 @@ function migrate(db) {
   const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
   if (cols.length && !cols.includes('rentman_crew_id')) db.exec('ALTER TABLE users ADD COLUMN rentman_crew_id TEXT');
   // 1 = der Admin hat die Zuordnung von Hand gesetzt (auch „Keine“); der Abgleich ändert sie dann nicht mehr.
+  // Testkonto (z. B. „willi.test“): sieht alle Events ohne Rentman-Einteilung, Abschicken speichert nichts.
+  if (cols.length && !cols.includes('ea_test')) db.exec('ALTER TABLE users ADD COLUMN ea_test INTEGER NOT NULL DEFAULT 0');
   if (cols.length && !cols.includes('rentman_manual')) db.exec('ALTER TABLE users ADD COLUMN rentman_manual INTEGER NOT NULL DEFAULT 0');
   return version;
 }

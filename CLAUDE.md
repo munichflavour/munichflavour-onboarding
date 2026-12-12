@@ -62,7 +62,9 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Zählfeld; nichts erkannt ergibt die Standardfelder. „Sonstige Getränke“ (Getränk und Menge) gibt es immer; das frühere Feld
   „Diverse Getränke“ steht nur noch in alten Listen. In der Auftragszeit stehen die Namen aus der Planung, die Zeiten sind
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
-  kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit. „Rentman-Daten
+  kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit. Testkonto (z. B. willi.test): beim Mitarbeiter als Rentman-Person
+  „Testkonto“ wählen (`users.ea_test`); sieht alle Events, kann jede offene Liste auch vor dem Event durchgehen, Abschicken
+  prüft wie echt, speichert aber nichts und schickt keine Push-Nachricht. „Rentman-Daten
   prüfen“ zeigt die erkannten Gruppen (`GET /api/admin/eventabschluss/material`).
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab

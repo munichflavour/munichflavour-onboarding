@@ -37,7 +37,8 @@ async function init() {
 function head() {
   const e = detail.event;
   return `<div class="ea-head"><p class="page-meta">Abschlussliste</p><h2 class="page-title">${escHtml(e.name)}</h2>
-    <p class="page-meta">${escHtml(eaDay(e.start))}${e.number ? ', Rentman ' + escHtml(e.number) : ''}</p></div>`;
+    <p class="page-meta">${escHtml(eaDay(e.start))}${e.number ? ', Rentman ' + escHtml(e.number) : ''}</p></div>`
+    + (detail.test ? '<div class="ea-info" role="status">Testkonto: Du kannst alles ausfüllen und abschicken, gespeichert wird nichts.</div>' : '');
 }
 
 function render() {
@@ -283,6 +284,14 @@ async function send() {
   } catch {
     btn.disabled = false;
     return showError('Keine Verbindung. Deine Eingaben sind gespeichert, bitte gleich noch einmal abschicken.');
+  }
+  if (res.ok && data.test) {
+    try { localStorage.removeItem(draftKey()); } catch { /* egal */ }
+    root.innerHTML = head() + `<div class="ea-info" role="status">Testkonto: Nichts wurde gespeichert, die Liste bleibt für das Team offen. So sähe die Zusammenfassung aus:</div>
+      <pre class="ea-summary">${escHtml(data.summary)}</pre>
+      <a class="btn btn-secondary btn-full" href="${escHtml(document.getElementById('backLink').href)}">Zurück zur Startseite</a>`;
+    window.scrollTo(0, 0);
+    return;
   }
   if (res.ok) {
     if (!isAdmin) try { localStorage.removeItem(draftKey()); } catch { /* egal */ }

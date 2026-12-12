@@ -461,13 +461,14 @@ function openEditEmpModal(id, name) {
 // Auswahl der Rentman-Person: freie Personen und die eigene; schon vergebene sind nicht wählbar.
 async function fillRentmanSelect(id) {
   const sel = document.getElementById('editRentman');
-  const current = (employeesById[id] && employeesById[id].rentman_crew_id) || '';
+  const emp = employeesById[id] || {};
+  const current = emp.ea_test ? '__test__' : (emp.rentman_crew_id || '');
   sel.innerHTML = '<option value="">Keine</option>';
   sel.value = '';
   delete sel.dataset.initial;   // erst nach dem Laden wird eine Änderung gespeichert
   const r = await apiFetch('/api/admin/rentman-crew');
   if (!r?.ok || editingEmpId !== id) return;
-  sel.innerHTML = '<option value="">Keine</option>' + r.data.map(c => {
+  sel.innerHTML = '<option value="">Keine</option><option value="__test__">Testkonto: alle Events, nichts wird gespeichert</option>' + r.data.map(c => {
     const taken = c.userId && c.userId !== id;
     return `<option value="${escHtml(c.id)}" ${taken ? 'disabled' : ''}>${escHtml(c.name)}${taken ? ' (schon zugeordnet)' : ''}</option>`;
   }).join('');
@@ -487,7 +488,7 @@ async function saveEmployee() {
   if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
   const sel = document.getElementById('editRentman');
   if (sel.dataset.initial !== undefined && sel.value !== sel.dataset.initial) {
-    const rr = await apiFetch(`/api/admin/employees/${editingEmpId}/rentman`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ crewId: sel.value || null })});
+    const rr = await apiFetch(`/api/admin/employees/${editingEmpId}/rentman`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(sel.value === '__test__' ? { test: true } : { crewId: sel.value || null })});
     if (!rr?.ok) { errEl.textContent=rr?.data?.error||'Rentman-Person konnte nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
   }
   closeEditEmpModal(); loadEmployees();

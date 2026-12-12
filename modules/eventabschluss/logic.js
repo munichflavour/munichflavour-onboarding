@@ -75,6 +75,9 @@ function reportOf(db, projectId) {
   return r ? { status: r.status, byName: r.by_name, at: r.at } : null;
 }
 const isDone = report => !!report && report.status !== 'offen';
+const isTest = (db, userId) => !!(db.prepare('SELECT ea_test t FROM users WHERE id = ?').get(userId) || {}).t;
+// Testkonto: jede noch nicht abgeschickte Liste ist zum Durchgehen offen, auch vor dem Event.
+const asTest = st => ({ ...st, fillable: st.counts && !isDone(st.report) });
 
 // Zustand eines Events zum Zeitpunkt nowMs (für Mitarbeiter und Admin gleich).
 function eventState(db, ev, nowMs) {
@@ -91,9 +94,12 @@ function eventState(db, ev, nowMs) {
 }
 
 function eventsForUser(db, userId, nowMs) {
+  const test = isTest(db, userId);
   const crewId = crewOf(db, userId);
-  if (!crewId) return { linked: false, open: [], week: [] };
-  const rows = db.prepare(`SELECT e.*, a.start my_start, a.end my_end FROM ea_assignments a
+  if (!crewId && !test) return { linked: false, open: [], week: [] };
+  const rows = test
+    ? db.prepare('SELECT e.*, e.first_start my_start, e.last_end my_end FROM ea_events e WHERE e.confirmed_seen = 1 ORDER BY e.first_start').all()
+    : db.prepare(`SELECT e.*, a.start my_start, a.end my_end FROM ea_assignments a
     JOIN ea_events e ON e.project_id = a.project_id
     WHERE a.crew_id = ? AND e.confirmed_seen = 1 ORDER BY a.start`).all(crewId);
   const today = berlin(nowMs).day;
@@ -101,12 +107,13 @@ function eventsForUser(db, userId, nowMs) {
   const open = new Map();
   const week = [];
   for (const r of rows) {
-    const st = eventState(db, r, nowMs);
+    const real = eventState(db, r, nowMs);
+    const st = test ? asTest(real) : real;
     if (st.isOpen && !open.has(st.projectId)) open.set(st.projectId, st);
     if (r.cancelled || r.gone) continue;
     if (berlin(r.my_end).day >= today && berlin(r.my_start).day <= last) week.push({ ...st, myStart: r.my_start, myEnd: r.my_end });
   }
-  return { linked: true, open: [...open.values()].sort((a, b) => a.end.localeCompare(b.end)), week };
+  return { linked: true, test, open: [...open.values()].sort((a, b) => a.end.localeCompare(b.end)), week };
 }
 
 function crewList(db, projectId) {
@@ -117,6 +124,10 @@ function crewList(db, projectId) {
 
 // Event mit Einteilungen, nur für Eingeteilte (sonst null). Für Admins ohne Prüfung: eventDetail.
 function eventForUser(db, userId, projectId, nowMs) {
+  if (isTest(db, userId)) {
+    const d = eventDetail(db, projectId, nowMs);
+    return d && { ...d, event: asTest(d.event), test: true };
+  }
   const crewId = crewOf(db, userId);
   if (!crewId) return null;
   const mine = db.prepare('SELECT 1 FROM ea_assignments WHERE project_id = ? AND crew_id = ?').get(String(projectId), crewId);
