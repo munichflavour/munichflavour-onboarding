@@ -63,26 +63,31 @@ function renderRead() {
 }
 
 // ---- Daten ----
+// Namen aus der Crew-Planung, Zeiten trägt das Team selbst ein (geplant ist nicht gearbeitet).
+// Ausgeblendete Rentman-Personen (Platzhalter wie „Aushilfe“) kommen nicht in die Liste.
 function fromCrew() {
-  return detail.crew.map(c => ({ name: c.name, crewId: c.crewId, day: eaIsoDay(c.start), arrive: eaTime(c.start), leave: eaTime(c.end) }));
+  return detail.crew.filter(c => !c.ignored).map(c => ({ name: c.name, crewId: c.crewId, day: eaIsoDay(c.start), arrive: '', leave: '' }));
 }
 function initialState() {
-  const blank = { counts: {}, diverse: { n: '', text: '' }, other: [{ label: '', qty: '' }, { label: '', qty: '' }, { label: '', qty: '' }],
+  const blank = { counts: {}, other: [{ label: '', qty: '' }, { label: '', qty: '' }, { label: '', qty: '' }],
     times: fromCrew(), issues: { any: null, list: [], text: '' } };
   const base = detail.report && detail.report.data ? toForm(detail.report.data) : blank;
   if (isAdmin) return base;
   try {
     const d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
-    if (d && typeof d === 'object' && d.times && d.counts && d.diverse) return d;
+    if (d && typeof d === 'object' && d.times && d.counts && d.other) return d.diverse ? { ...toForm(d), counts: d.counts } : d;
   } catch { /* kaputter Entwurf: ignorieren */ }
   return base;
 }
 function toForm(data) {
   const other = (data.other || []).map(o => ({ ...o }));
+  // Ältere Listen hatten ein eigenes Feld „Diverse Getränke“: beim Bearbeiten als Zeile unter Sonstige Getränke.
+  if (data.diverse && (data.diverse.n || data.diverse.text)) {
+    other.unshift({ label: data.diverse.text || 'Diverse Getränke', qty: data.diverse.n ? `${data.diverse.n} Flaschen` : '' });
+  }
   while (other.length < 3) other.push({ label: '', qty: '' });
   const counts = Object.fromEntries((data.counts || []).map(c => [c.key, c.n ? String(c.n) : '']));
-  const diverse = { n: data.diverse && data.diverse.n ? String(data.diverse.n) : '', text: (data.diverse && data.diverse.text) || '' };
-  return { counts, diverse, other, times: (data.times || []).map(t => ({ ...t })),
+  return { counts, other, times: (data.times || []).map(t => ({ ...t })),
     issues: { any: data.issues ? data.issues.any : null, list: [...((data.issues && data.issues.list) || [])], text: (data.issues && data.issues.text) || '' } };
 }
 function saveDraft() {
@@ -120,21 +125,19 @@ function numField(f) {
 }
 const andList = list => (list.length > 1 ? `${list.slice(0, -1).join(', ')} und ${list[list.length - 1]}` : list[0] || '');
 
-// Verbrauch: nur, was laut Rentman gebucht ist (sonst alle Standardfelder). Diverse Getränke und Sonstiges gibt es immer.
+// Verbrauch: nur, was laut Rentman gebucht ist (sonst alle Standardfelder). Sonstige Getränke gibt es immer.
 function consumptionHtml(F) {
   const gesamt = F.counts.filter(c => c.section === 'gesamt');
   const flaschen = F.counts.filter(c => c.section !== 'gesamt');
-  const diverse = `<div class="ea-num"><label for="n-diverse">Diverse Getränke</label>
-      <input type="text" id="n-diverse" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" value="${escHtml(state.diverse.n)}"></div>`;
-  const diverseText = `<div class="form-group ea-diverse-text"><label for="diverseText">Diverse Getränke: welche?</label>
-      <input type="text" id="diverseText" maxlength="100" autocomplete="off" value="${escHtml(state.diverse.text)}"></div>`;
   let html = '';
   if (gesamt.length) {
     html += `<div class="ea-sub">${F.source === 'rentman' ? 'Anzahl insgesamt in Stück' : 'Cocktails, Smoothies und Aperitifs in Stück'}</div>
       <div class="ea-grid ${F.source === 'rentman' ? '' : 'three'}">${gesamt.map(numField).join('')}</div>`;
   }
-  html += `<div class="ea-sub">${flaschen.length ? 'Getränke in Flaschen, jede Flasche zählt' : 'Weitere Getränke in Flaschen'}</div>
-    <div class="ea-grid">${flaschen.map(numField).join('')}${diverse}</div>${diverseText}`;
+  if (flaschen.length) {
+    html += `<div class="ea-sub">Getränke in Flaschen, jede Flasche zählt</div>
+    <div class="ea-grid">${flaschen.map(numField).join('')}</div>`;
+  }
   if (F.pauschal.length) html += `<p class="ea-note ea-pauschal">${escHtml(andList(F.pauschal))}: wird pauschal abgerechnet, hier nichts zählen.</p>`;
   return html;
 }
@@ -145,7 +148,8 @@ function renderForm() {
     <form id="eaForm" novalidate>
       <section class="ea-section" aria-labelledby="s1"><h2 id="s1">Verbrauch von Getränken</h2>
         ${consumptionHtml(F)}
-        <div class="ea-sub">Sonstiges</div>
+        <div class="ea-sub">Sonstige Getränke</div>
+        <p class="ea-note ea-other-hint">Was es sonst noch gab, mit Menge.</p>
         <div id="otherList"></div>
         <button type="button" class="btn btn-secondary btn-sm ea-add" id="addOther">Zeile hinzufügen</button>
       </section>
@@ -184,7 +188,7 @@ function renderForm() {
   });
   document.getElementById('addPerson').addEventListener('click', () => {
     const last = state.times[state.times.length - 1];
-    state.times.push({ name: '', crewId: null, day: last ? last.day : days[days.length - 1] || eaIsoDay(detail.event.start), arrive: last ? last.arrive : '', leave: last ? last.leave : '' });
+    state.times.push({ name: '', crewId: null, day: last ? last.day : days[days.length - 1] || eaIsoDay(detail.event.start), arrive: '', leave: '' });
     saveDraft(); renderTimes();
     document.querySelector('#timeList .ea-time:last-child input').focus();
   });
@@ -192,7 +196,7 @@ function renderForm() {
 
 function renderOther() {
   document.getElementById('otherList').innerHTML = state.other.map((o, i) => `<div class="ea-other">
-    <div class="form-group" style="margin:0"><label for="ol-${i}">Bezeichnung</label><input type="text" id="ol-${i}" maxlength="100" data-other="${i}" data-field="label" value="${escHtml(o.label)}"></div>
+    <div class="form-group" style="margin:0"><label for="ol-${i}">Getränk</label><input type="text" id="ol-${i}" maxlength="100" data-other="${i}" data-field="label" value="${escHtml(o.label)}"></div>
     <div class="form-group" style="margin:0"><label for="oq-${i}">Menge</label><input type="text" id="oq-${i}" maxlength="50" data-other="${i}" data-field="qty" value="${escHtml(o.qty)}"></div>
     <button type="button" class="btn btn-secondary btn-sm ea-remove" data-remove-other="${i}" aria-label="Zeile ${i + 1} entfernen">×</button></div>`).join('');
   document.getElementById('addOther').classList.toggle('hidden', state.other.length >= MAX_OTHER);
@@ -224,12 +228,11 @@ function updateTotal() {
 
 function onInput(e) {
   const el = e.target;
-  if (el.dataset.count !== undefined || el.id === 'n-diverse') {
+  if (el.dataset.count !== undefined) {
     const digits = el.value.replace(/\D/g, '');   // nur ganze Zahlen ab 0
     if (digits !== el.value) el.value = digits;
-    if (el.id === 'n-diverse') state.diverse.n = digits; else state.counts[el.dataset.count] = digits;
+    state.counts[el.dataset.count] = digits;
   }
-  if (el.id === 'diverseText') state.diverse.text = el.value;
   if (el.dataset.other !== undefined) state.other[Number(el.dataset.other)][el.dataset.field] = el.value;
   if (el.dataset.time !== undefined) {
     const i = Number(el.dataset.time);
@@ -258,6 +261,7 @@ function askSubmit() {
   if (state.issues.any === null) return showError('Besonderheiten: Bitte Nein oder Ja wählen.');
   if (state.issues.any && !state.issues.text.trim()) return showError('Bitte kurz beschreiben, was los war.');
   if (state.times.some(t => !t.name.trim())) return showError('Auftragszeit: Bitte bei jeder Person einen Namen eintragen.');
+  if (state.times.some(t => !/^\d\d:\d\d$/.test(t.arrive || '') || !/^\d\d:\d\d$/.test(t.leave || ''))) return showError('Auftragszeit: Bitte bei jeder Person Ankunft und Abfahrt eintragen.');
   if (isAdmin) return send();
   const modal = document.getElementById('confirmModal');
   modal.classList.remove('hidden');
@@ -269,7 +273,8 @@ document.getElementById('confirmYes').addEventListener('click', () => { document
 async function send() {
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
-  const body = { ...state, other: state.other.filter(o => o.label.trim() || o.qty.trim()), shown: detail.fields.counts };
+  const { diverse: _alt, ...rest } = state;
+  const body = { ...rest, other: state.other.filter(o => o.label.trim() || o.qty.trim()), shown: detail.fields.counts };
   let res, data = {};
   try {
     res = await fetch(isAdmin ? `/api/admin/eventabschluss/${encodeURIComponent(projectId)}` : `/api/eventabschluss/event/${encodeURIComponent(projectId)}`,

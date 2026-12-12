@@ -146,7 +146,7 @@ test('summaryText: Nullwerte weg, Stunden je Person und zusammen', () => {
     '',
     'Verbrauch: Cocktails 160 Stück, Aperitifs 40 Stück',
     'Getränke: Bier 24 Flaschen, Wasser 30 Flaschen, Prosecco 6 Flaschen, Diverse Getränke 3 Flaschen (Club Mate)',
-    'Sonstiges: Eiswürfel 10 Säcke',
+    'Sonstige Getränke: Eiswürfel 10 Säcke',
     'Zeiten: Max 16:30 bis 01:15 (8:45 h), Lisa 16:30 bis 00:30 (8:00 h), zusammen 16:45 h',
     'Besonderheiten: Mehr Gäste als geplant, Verlängerte Barzeit',
     '„Barzeit um 1 Stunde verlängert, Kunde informiert“',

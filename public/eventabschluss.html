@@ -21,13 +21,13 @@
     .ea-sub { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase;
       color: var(--text-secondary); margin: var(--sp-5) 0 var(--sp-3); }
     .ea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); align-items: end; }
-    .ea-diverse-text { margin-top: var(--sp-3); }
     @media (min-width: 640px) { .ea-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ea-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .ea-num label { margin-bottom: 4px; }
     .ea-num input { text-align: right; font-variant-numeric: tabular-nums; }
     input[type="time"], input[type="number"] { width: 100%; padding: 12px 10px; font-family: var(--f-sans); font-size: var(--fs-base);
       border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); -webkit-appearance: none; }
-    .ea-other { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; margin-bottom: var(--sp-2); }
+    .ea-other { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; gap: var(--sp-2); align-items: end; margin-bottom: var(--sp-2); }
+    .ea-other-hint { margin: 0 0 var(--sp-3); }
     .ea-time { padding: var(--sp-4) 0; border-bottom: 1px solid var(--border); }
     .ea-time-top { display: flex; gap: var(--sp-2); align-items: end; }
     .ea-time-top .form-group { flex: 1; min-width: 0; margin: 0; }

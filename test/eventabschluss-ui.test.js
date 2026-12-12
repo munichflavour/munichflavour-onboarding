@@ -19,7 +19,7 @@ before(async () => {
   portal.addUser('tom', 'pw-tom-123456', 'employee', 'Tom Ohne');
   const now = Date.now();
   applySync(portal.db, {
-    crew: [{ id: '7', name: 'Max Beispiel', email: null }, { id: '8', name: 'Lisa Muster', email: null }],
+    crew: [{ id: '7', name: 'Max Beispiel', email: null }, { id: '8', name: 'Lisa Muster', email: null }, { id: '9', name: 'Aushilfe', email: null }],
     projects: [
       { id: '12', number: '1234', name: 'Firmenfeier Test', statusName: 'Bestätigt' },
       { id: '13', number: '1235', name: 'Sommerfest Test', statusName: 'Bestätigt' },
@@ -27,10 +27,12 @@ before(async () => {
     assignments: [
       { projectId: '12', crewId: '7', start: iso(now - 8 * H), end: iso(now - 1 * H) },
       { projectId: '12', crewId: '8', start: iso(now - 8 * H), end: iso(now - 2 * H) },
+      { projectId: '12', crewId: '9', start: iso(now - 8 * H), end: iso(now - 2 * H) },
       { projectId: '13', crewId: '7', start: iso(now - 1 * H), end: iso(now + 3 * H) },
     ],
   }, now);
   setMeta(portal.db, 'ab', '2000-01-01');
+  portal.db.prepare("UPDATE ea_crew SET ignored = 1 WHERE id = '9'").run();
   portal.db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '12'").run(JSON.stringify({ groups: [
     { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] },
     { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
@@ -85,20 +87,29 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   assert.equal(await page.locator('#n-f-bier').count(), 1);
   assert.equal(await page.locator('#n-f-wasser').count(), 0, 'nicht gebucht, nicht da');
   await page.getByText('Kaffee: wird pauschal abgerechnet, hier nichts zählen.').waitFor();
-  assert.deepEqual(await page.locator('#timeList input[data-field="name"]').evaluateAll(els => els.map(e => e.value)), ['Lisa Muster', 'Max Beispiel'], 'nach Beginn, dann Name');
-  assert.match(await page.locator('#th-0').textContent(), /^6:00 h$/);
+  assert.deepEqual(await page.locator('#timeList input[data-field="name"]').evaluateAll(els => els.map(e => e.value)), ['Lisa Muster', 'Max Beispiel'], 'nach Beginn, dann Name, ohne ausgeblendete Person');
+  assert.deepEqual(await page.locator('#timeList input[type="time"]').evaluateAll(els => els.map(e => e.value)), ['', '', '', ''], 'Zeiten nicht vorausgefüllt');
+  assert.equal(await page.locator('#n-diverse').count(), 0, 'kein Feld Diverse Getränke');
+  await page.getByText('Sonstige Getränke', { exact: true }).waitFor();
   await page.locator(C).fill('16a0');
   assert.equal(await page.locator(C).inputValue(), '160', 'nur Ziffern');
   await page.locator('#n-f-bier').fill('24');
-  await page.locator('#n-diverse').fill('3');
-  await page.getByLabel('Diverse Getränke: welche?').fill('Club Mate');
+  await page.locator('#ol-0').fill('Club Mate');
+  await page.locator('#oq-0').fill('3 Flaschen');
   await page.reload();
   await page.getByRole('heading', { name: 'Firmenfeier Test' }).waitFor();
   assert.equal(await page.locator(C).inputValue(), '160', 'Entwurf nach Neuladen');
-  assert.equal(await page.getByLabel('Diverse Getränke: welche?').inputValue(), 'Club Mate');
+  assert.equal(await page.locator('#ol-0').inputValue(), 'Club Mate');
 
   await page.getByRole('button', { name: 'Person hinzufügen' }).click();
   await page.locator('#tn-2').fill('Aushilfe Anna');
+  await page.getByLabel('Nein').check();
+  await page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
+  await page.getByText('Auftragszeit: Bitte bei jeder Person Ankunft und Abfahrt eintragen.').waitFor();
+  for (const [i, a, l] of [[0, '16:00', '22:00'], [1, '16:00', '23:00'], [2, '18:00', '23:00']]) {
+    await page.locator(`#ta-${i}`).fill(a); await page.locator(`#tl-${i}`).fill(l);
+  }
+  assert.match(await page.locator('#th-0').textContent(), /^6:00 h$/);
   assert.equal(await page.locator('#issueBox').isHidden(), true);
   await page.getByLabel('Ja').check();
   assert.equal(await page.locator('#issueBox').isVisible(), true);
@@ -117,7 +128,9 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   assert.equal(await page.evaluate(() => localStorage.getItem('ea-entwurf-12')), null);
   const saved = JSON.parse(portal.db.prepare("SELECT data FROM ea_reports WHERE project_id = '12'").get().data);
   assert.deepEqual(saved.counts.map(c => [c.label, c.n]), [['Cocktails und Longdrinks', 160], ['Bier', 24]]);
-  assert.deepEqual(saved.diverse, { n: 3, text: 'Club Mate' });
+  assert.equal(saved.diverse, null);
+  assert.deepEqual(saved.other, [{ label: 'Club Mate', qty: '3 Flaschen' }]);
+  assert.deepEqual(saved.times.map(t => t.arrive), ['16:00', '16:00', '18:00']);
   assert.deepEqual(saved.pauschal, ['Kaffee']);
   assert.deepEqual(saved.times.map(t => t.name), ['Lisa Muster', 'Max Beispiel', 'Aushilfe Anna']);
   assert.deepEqual(saved.issues.list, ['barzeit']);
@@ -125,6 +138,7 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
 
   // Lisa schickt jetzt ab und bekommt den Hinweis, ihre Eingaben werden nicht gespeichert.
   await lisa.page.getByLabel('Nein').check();
+  for (const i of [0, 1]) { await lisa.page.locator(`#ta-${i}`).fill('16:00'); await lisa.page.locator(`#tl-${i}`).fill('22:00'); }
   await lisa.page.getByRole('button', { name: 'Abschlussliste abschicken' }).click();
   await lisa.page.getByRole('button', { name: 'Abschicken', exact: true }).click();
   await lisa.page.getByText(/^Schon ausgefüllt von Max Beispiel um \d\d:\d\d\. Deine Eingaben wurden nicht gespeichert\.$/).waitFor();

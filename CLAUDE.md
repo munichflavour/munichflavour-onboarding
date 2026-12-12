@@ -59,7 +59,10 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Verbrauchsfelder kommen aus dem Rentman-Material des Events (`normalizeMaterial`/`fetchMaterial` in `rentmanCrew.js`,
   gespeichert in `ea_events.material`, `fieldsFor` in `logic.js`): Gruppe „Getränke…“ je Artikel in Flaschen, andere
   Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha usw.) eine Gesamtzahl je Gruppe, Kaffee/Hot Drinks/Tee pauschal ohne
-  Zählfeld; nichts erkannt ergibt die Standardfelder. „Diverse Getränke“ und „Sonstiges“ gibt es immer. „Rentman-Daten
+  Zählfeld; nichts erkannt ergibt die Standardfelder. „Sonstige Getränke“ (Getränk und Menge) gibt es immer; das frühere Feld
+  „Diverse Getränke“ steht nur noch in alten Listen. In der Auftragszeit stehen die Namen aus der Planung, die Zeiten sind
+  leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
+  kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit. „Rentman-Daten
   prüfen“ zeigt die erkannten Gruppen (`GET /api/admin/eventabschluss/material`).
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab

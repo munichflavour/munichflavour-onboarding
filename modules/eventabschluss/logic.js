@@ -20,7 +20,7 @@ const ISSUES = [
 // ---- Felder beim Verbrauch ----
 // Aus dem Rentman-Material des Events (sync.js liest es): je Drinkgruppe eine Gesamtzahl in Stück, in der Gruppe
 // „Getränke“ jeder Artikel einzeln in Flaschen, Kaffee und Co. nur als Hinweis (pauschal). Ist nichts erkannt,
-// gelten die Standardfelder. „Diverse Getränke“ und „Sonstiges“ gibt es immer.
+// gelten die Standardfelder. „Sonstige Getränke“ gibt es immer; „Diverse Getränke“ nur noch in alten Listen.
 const slug = t => String(t).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'feld';
 const STANDARD_COUNTS = [
@@ -110,8 +110,9 @@ function eventsForUser(db, userId, nowMs) {
 }
 
 function crewList(db, projectId) {
-  return db.prepare(`SELECT a.crew_id crewId, COALESCE(c.name, 'Unbekannt') name, a.start, a.end FROM ea_assignments a
-    LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ? ORDER BY a.start, c.name`).all(projectId);
+  return db.prepare(`SELECT a.crew_id crewId, COALESCE(c.name, 'Unbekannt') name, a.start, a.end, COALESCE(c.ignored, 0) ignored
+    FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ? ORDER BY a.start, c.name`).all(projectId)
+    .map(c => ({ ...c, ignored: c.ignored === 1 }));
 }
 
 // Event mit Einteilungen, nur für Eingeteilte (sonst null). Für Admins ohne Prüfung: eventDetail.
@@ -171,11 +172,11 @@ function validateReport(input, fields) {
   for (const row of Array.isArray(input.other) ? input.other : []) {
     const label = str(row && row.label), qty = str(row && row.qty);
     if (!label && !qty) continue;
-    if (!label) return fail('Sonstiges: Bitte eine Bezeichnung eintragen.');
-    if (label.length > 100 || qty.length > 50) return fail('Sonstiges: Eintrag zu lang.');
+    if (!label) return fail('Sonstige Getränke: Bitte eintragen, welches Getränk.');
+    if (label.length > 100 || qty.length > 50) return fail('Sonstige Getränke: Eintrag zu lang.');
     other.push({ label, qty });
   }
-  if (other.length > MAX_OTHER) return fail(`Sonstiges: höchstens ${MAX_OTHER} Zeilen.`);
+  if (other.length > MAX_OTHER) return fail(`Sonstige Getränke: höchstens ${MAX_OTHER} Zeilen.`);
 
   const times = [];
   const rawTimes = Array.isArray(input.times) ? input.times : [];
@@ -262,7 +263,7 @@ function summaryText({ data, snapshot, byName, at }) {
   if (mixed.length) lines.push(`Verbrauch: ${mixed.join(', ')}`);
   if (drinks.length) lines.push(`Getränke: ${drinks.join(', ')}`);
   if ((data.pauschal || []).length) lines.push(`Pauschal: ${data.pauschal.join(', ')}`);
-  if (other.length) lines.push(`Sonstiges: ${other.join(', ')}`);
+  if (other.length) lines.push(`Sonstige Getränke: ${other.join(', ')}`);
   const times = data.times || [];
   if (!times.length) lines.push('Zeiten: keine');
   else {
