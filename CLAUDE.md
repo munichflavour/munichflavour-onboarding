@@ -22,6 +22,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 | Portal (Login, Mitarbeiter, Admin, Dokumentansicht) | `server.js`, `public/`, `lib/` | Railway-Dienst „Portal“ | `/` |
 | Catering-Kalkulator | `modules/catering/` | im Portal-Dienst | `/catering/`, `/api/catering/*` |
 | Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst, gesperrt mit dem Buchhaltungs-Passwort | `/anfragen/`, `/api/anfragen/*` |
+| Eventabschluss (Abschlusslisten aus Rentman-Crew) | `modules/eventabschluss/` | im Portal-Dienst | `/eventabschluss.html?id=…`, `/api/eventabschluss/*`, `/api/admin/eventabschluss*` |
 | Kartengenerator (Python) | `tools/cocktailkarte/` | eigener Railway-Dienst, nur intern erreichbar | `/karten/` (Proxy in `server.js`) |
 | Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`, Passwortabfrage `lock.js` mit `BUCHHALTUNG_PASSWORT`) |
 
@@ -33,18 +34,28 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite führt im Block
-  „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
-  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die Startseite zeigt offene Punkte (darunter „N Auslagen offen“ aus
+  „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
+  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
   `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; beide Zähler sind in `OHNE_SPERRE` des Proxys und brauchen kein Buchhaltungs-Passwort; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Überschrift ist der Gruß „Servus, <Vorname>.“
   (`.page-hello-title`), darunter das Datum (Test `test/mitarbeiter-start-ui.test.js`); dann ganz oben
-  Pflicht-Ankündigungen und Ankündigungen, dann Suche, Kacheln (Belege scannen, Überstunden
+  Pflicht-Ankündigungen, „Abschlussliste offen“ (Eventabschluss) und Ankündigungen, dann „Deine Events“ (eingeplante Events der nächsten 7 Tage), Suche, Kacheln (Belege scannen, Überstunden
   mit aufklappbarem Verlauf), Bereich „Für dich freigeschaltete Programme“ (z. B. Kartengenerator), Codes, Neues, Ablage.
 - Ankündigungen können Anhänge haben (Tabelle `announcement_attachments`): hochgeladene Dateien in
   `db/uploads/announcements` (werden mit der Ankündigung gelöscht, öffnen über `view.html?att=ID`) oder
   Verweise auf vorhandene Dokumente (`view.html?id=ID`, fallen weg, wenn das Dokument gelöscht wird).
+- **Eventabschluss** (`modules/eventabschluss/`, Entwurf in `docs/superpowers/specs/2026-12-12-eventabschluss-design.md`):
+  `sync.js` liest mit `RENTMAN_API` alle 15 Minuten Crew, Projekte und Crew-Planung (nur lesen, Start im Hauptblock von
+  `server.js`). Nur bestätigte Projekte werden Events (bleiben es auch danach); abgesagte oder gelöschte zählen nicht.
+  Tabellen `ea_crew`, `ea_events`, `ea_assignments`, `ea_reports`, `ea_history`, `ea_meta` (Schlüssel `ab`: Tag des
+  ersten Abgleichs, ältere Events zählen nicht) und Spalte `users.rentman_crew_id`. Zuordnung Rentman-Person zu Konto
+  automatisch bei eindeutig gleichem Namen, sonst im Admin beim Mitarbeiter bearbeiten. Ausfüllen ab Beginn am letzten
+  Event-Tag, offen ab Ende, überfällig 2 Tage nach Ende. Die erste Abgabe schließt die Liste für alle (409 für spätere);
+  danach ändert nur der Admin (Bearbeiten, Wieder öffnen, Ohne Liste schließen mit Grund, jeweils im Verlauf). Admins
+  bekommen eine Push-Nachricht mit Link `/admin.html#eventabschluss=<id>`. Logik in `logic.js` (Prüfung, Stunden über
+  Mitternacht, Zusammenfassung für die Rechnung). Uhr in Tests über `app.locals.eventabschlussNow`.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.

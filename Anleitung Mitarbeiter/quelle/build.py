@@ -12,6 +12,8 @@ IM={ 'einladung':('portal-einladung'+m,None), 'passwort':('portal-neues-passwort
  'pflicht':('portal-a-pflicht'+m,None), 'ankuendigungen':('portal-a-ankuendigungen'+m,None),
  'ueberstunden':('portal-a-ueberstunden'+m,None), 'neu':('portal-a-neu'+m,None), 'ordner':('portal-mitarbeiter-ordner'+m,(0,330,780,830)),
  'suche':('portal-a-suche'+m,(0,0,780,860)), 'codes':('portal-a-codes'+m,None), 'programme':('portal-a-programme'+m,None),
+ 'eaoffen':('portal-a-events-offen'+m,None), 'eawoche':('portal-a-events-woche'+m,None),
+ 'eaform':('portal-a-abschluss'+m,None), 'eazeit':('portal-a-abschluss-zeit'+m,None), 'eabesonders':('portal-a-abschluss-besonders'+m,None),
  'darstellung':('portal-a-darstellung'+m,(0,0,780,820)), 'glocke':('portal-a-glocke'+m,(0,0,780,360)) }
 def uri(name):
   if name=='logo':

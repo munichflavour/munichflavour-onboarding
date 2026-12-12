@@ -228,6 +228,30 @@ async function seedPortal({ base, db, browser, bcrypt, password }) {
   return ids;
 }
 
+// Eingeplante Events aus Rentman (erfunden) für Lena und Jonas: eins vorbei mit offener Abschlussliste, zwei in dieser Woche.
+// Der Server rechnet für den Eventabschluss mit FIXED_NOW, damit die Bilder stabil bleiben.
+function seedEvents(app, db) {
+  const { applySync } = require(path.join(REPO, 'modules', 'eventabschluss', 'sync'));
+  const { setMeta } = require(path.join(REPO, 'modules', 'eventabschluss', 'schema'));
+  app.locals.eventabschlussNow = () => Date.parse(FIXED_NOW);
+  applySync(db, {
+    crew: [{ id: 'c1', name: 'Lena Beispiel', email: null }, { id: 'c2', name: 'Jonas Muster', email: null }],
+    projects: [
+      { id: 'p1', number: '2026-133', name: 'Firmenfeier Eventhaus Nordlicht', statusName: 'Bestätigt' },
+      { id: 'p2', number: '2026-144', name: 'Glühweinabend Tech Campus', statusName: 'Bestätigt' },
+      { id: 'p3', number: '2026-140', name: 'Weihnachtsfeier Eventhaus Nordlicht', statusName: 'Bestätigt' },
+    ],
+    assignments: [
+      { projectId: 'p1', crewId: 'c1', start: '2026-12-05T16:00:00.000Z', end: '2026-12-06T00:00:00.000Z' },
+      { projectId: 'p1', crewId: 'c2', start: '2026-12-05T16:00:00.000Z', end: '2026-12-05T23:30:00.000Z' },
+      { projectId: 'p2', crewId: 'c1', start: '2026-12-09T15:00:00.000Z', end: '2026-12-09T21:00:00.000Z' },
+      { projectId: 'p3', crewId: 'c1', start: '2026-12-12T15:00:00.000Z', end: '2026-12-12T23:00:00.000Z' },
+      { projectId: 'p3', crewId: 'c2', start: '2026-12-12T15:00:00.000Z', end: '2026-12-12T23:00:00.000Z' },
+    ],
+  }, Date.parse(FIXED_NOW));
+  setMeta(db, 'ab', '2026-12-01');
+}
+
 // Alle Zeitstempel, die der Server mit der echten Uhr setzt, auf feste Werte rund um FIXED_NOW (stabile Bilder).
 function normalizeTimes(db, ids) {
   const u = db.prepare('UPDATE users SET created_at = ?, last_login_at = ? WHERE username = ?');
@@ -350,6 +374,15 @@ function portalPages(base, ids) {
         act: async (p) => { await p.locator('#themeMenuBtn').click(); await waitText(p, '#themePanel:not(.hidden)'); } },
       { name: 'a-glocke', viewportOnly: true, url: `${base}/employee.html`, ready: (p) => waitText(p, '#pushMenuBtn'),
         act: async (p) => { await p.locator('#pushMenuBtn').click(); await p.waitForTimeout(400); } },
+      { name: 'a-events-offen', el: '#eaOpenSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#eaOpenList .ea-open') },
+      { name: 'a-events-woche', el: '#eaWeekSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#eaWeekList .ea-week-row') },
+      { name: 'a-abschluss', viewportOnly: true, url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#n-mixed-cocktails'),
+        act: async (p) => { await p.fill('#n-mixed-cocktails', '160'); await p.fill('#n-mixed-aperitifs', '40'); await p.fill('#n-drinks-bier', '24'); } },
+      { name: 'a-abschluss-zeit', el: 'section[aria-labelledby="s2"]', url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#timeList .ea-time') },
+      { name: 'a-abschluss-besonders', el: 'section[aria-labelledby="s3"]', url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#submitBtn'),
+        act: async (p) => { await p.getByLabel('Ja').check(); await p.getByLabel('Verlängerte Barzeit').check(); await p.fill('#issueText', 'Barzeit um 1 Stunde verlängert, mit dem Kunden abgesprochen.'); } },
+      { name: 'a-abschluss-senden', viewportOnly: true, url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#submitBtn'),
+        act: async (p) => { await p.getByLabel('Nein').check(); await p.locator('#submitBtn').click(); await waitText(p, '#confirmModal:not(.hidden)'); } },
       { name: 'a-scan', url: `${base}/buchhaltung/scan`, ready: (p) => waitText(p, '#uploads li') },
       { name: 'a-scan-bezahlt', viewportOnly: true, url: `${base}/buchhaltung/scan`, ready: (p) => waitText(p, '#uploads li'),
         act: async (p) => { await p.evaluate(() => document.getElementById('paid-dialog').showModal()); await p.waitForTimeout(300); } },
@@ -401,7 +434,7 @@ async function main() {
     fs.rmSync(tmp, { recursive: true, force: true });
   };
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch({ args: ['--lang=de-DE'], env: { ...process.env, LANG: 'de_DE.UTF-8', LANGUAGE: 'de' } });
 
     // Buchhaltung (Nachbar-Repository) mit Demodaten
     const bhDemo = path.join(BUCHHALTUNG_DIR, 'design-review', 'demo.js');
@@ -441,6 +474,7 @@ async function main() {
     }
 
     const ids = await seedPortal({ base, db, browser, bcrypt, password });
+    seedEvents(portal.app, db);
     ids.folderRezepte = db.prepare("SELECT id FROM document_folders WHERE name = 'Rezepte'").get().id;
     log('Demodaten angelegt.');
 
