@@ -74,8 +74,8 @@ test('eventForUser: nur für Eingeteilte, mit allen Einteilungen', () => {
 });
 
 const good = () => ({
-  mixed: { cocktails: '160', smoothies: '', aperitifs: 40 },
-  drinks: { bier: '24', wasser: '30', prosecco: '6' },
+  counts: { 'g:cocktails': '160', 'g:smoothies': '', 'g:aperitifs': 40, 'f:bier': '24', 'f:wasser': '30', 'f:prosecco': '6' },
+  diverse: { n: '3', text: 'Club Mate' },
   other: [{ label: 'Eiswürfel', qty: '10 Säcke' }, { label: '', qty: '' }],
   times: [
     { name: 'Max', crewId: '7', day: '2026-12-12', arrive: '16:30', leave: '01:15' },
@@ -87,13 +87,18 @@ const good = () => ({
 test('validateReport: leer ist 0, ungültige Eingaben werden abgelehnt', () => {
   const ok = L.validateReport(good());
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.data.mixed, { cocktails: 160, smoothies: 0, aperitifs: 40 });
-  assert.equal(ok.data.drinks.bier, 24);
-  assert.equal(ok.data.drinks.cola ?? ok.data.drinks.kola, 0);
+  assert.deepEqual(ok.data.counts.map(c => [c.key, c.label, c.unit, c.n]), [
+    ['g:cocktails', 'Cocktails', 'Stück', 160], ['g:aperitifs', 'Aperitifs', 'Stück', 40],
+    ['f:bier', 'Bier', 'Flaschen', 24], ['f:wasser', 'Wasser', 'Flaschen', 30], ['f:prosecco', 'Prosecco', 'Flaschen', 6]], 'nur Werte über 0');
+  assert.deepEqual(ok.data.diverse, { n: 3, text: 'Club Mate' });
   assert.deepEqual(ok.data.other, [{ label: 'Eiswürfel', qty: '10 Säcke' }]);
   const bad = (fn, msg) => { const d = good(); fn(d); const r = L.validateReport(d); assert.equal(r.ok, false, msg); return r.error; };
-  bad(d => { d.mixed.cocktails = '-1'; }, 'negativ');
-  bad(d => { d.drinks.bier = '2,5'; }, 'Komma');
+  bad(d => { d.counts['g:cocktails'] = '-1'; }, 'negativ');
+  bad(d => { d.counts['f:bier'] = '2,5'; }, 'Komma');
+  bad(d => { d.diverse.n = 'x'; }, 'Diverse keine Zahl');
+  bad(d => { d.diverse.text = 'x'.repeat(101); }, 'Diverse zu lang');
+  const extra = L.validateReport({ ...good(), counts: { 'f:unbekannt': '5' } });
+  assert.deepEqual(extra.data.counts, [], 'Felder, die es nicht gibt, werden nicht gespeichert');
   assert.equal(bad(d => { d.issues.text = ' '; }), 'Bitte kurz beschreiben, was los war.');
   bad(d => { d.issues.text = 'x'.repeat(2001); }, 'zu lang');
   bad(d => { d.other = Array.from({ length: 11 }, (_, i) => ({ label: 'a' + i, qty: '1' })); }, 'zu viele');
@@ -140,12 +145,44 @@ test('summaryText: Nullwerte weg, Stunden je Person und zusammen', () => {
     'Ausgefüllt von Max Beispiel am 13.12. um 01:20',
     '',
     'Verbrauch: Cocktails 160 Stück, Aperitifs 40 Stück',
-    'Getränke: Bier 24 Flaschen, Wasser 30 Flaschen, Prosecco 6 Flaschen',
+    'Getränke: Bier 24 Flaschen, Wasser 30 Flaschen, Prosecco 6 Flaschen, Diverse Getränke 3 Flaschen (Club Mate)',
     'Sonstiges: Eiswürfel 10 Säcke',
     'Zeiten: Max 16:30 bis 01:15 (8:45 h), Lisa 16:30 bis 00:30 (8:00 h), zusammen 16:45 h',
     'Besonderheiten: Mehr Gäste als geplant, Verlängerte Barzeit',
     '„Barzeit um 1 Stunde verlängert, Kunde informiert“',
   ].join('\n'));
-  const empty = { ...report, data: { mixed: {}, drinks: {}, other: [], times: [], issues: { any: false, list: [], text: '' } } };
+  const empty = { ...report, data: { counts: [], other: [], times: [], issues: { any: false, list: [], text: '' } } };
   assert.match(L.summaryText(empty), /Verbrauch: nichts eingetragen\nZeiten: keine\nBesonderheiten: keine$/);
+});
+
+test('fieldsFor: Felder aus dem Rentman-Material, sonst Standard; Pauschales in der Zusammenfassung', () => {
+  const material = { groups: [
+    { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] },
+    { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi', 'Weißwein 0,75 l'] },
+    { name: 'Kaffee', kind: 'pauschal', items: [] },
+  ] };
+  const f = L.fieldsFor({ material: JSON.stringify(material) });
+  assert.equal(f.source, 'rentman');
+  assert.deepEqual(f.counts.map(c => [c.key, c.label, c.unit, c.section]), [
+    ['g:cocktails-und-longdrinks', 'Cocktails und Longdrinks', 'Stück', 'gesamt'],
+    ['f:bier', 'Bier', 'Flaschen', 'flaschen'], ['f:spezi', 'Spezi', 'Flaschen', 'flaschen'],
+    ['f:weisswein-0-75-l', 'Weißwein 0,75 l', 'Flaschen', 'flaschen']]);
+  assert.deepEqual(f.pauschal, ['Kaffee']);
+  assert.ok(f.issues.length > 0);
+  // Nur Kaffee gebucht: keine Zählfelder, Rest bleibt
+  const kaffee = L.fieldsFor({ material: JSON.stringify({ groups: [material.groups[2]] }) });
+  assert.deepEqual([kaffee.source, kaffee.counts.length, kaffee.pauschal], ['rentman', 0, ['Kaffee']]);
+  // Nichts erkannt oder noch nicht gelesen: Standardfelder
+  assert.equal(L.fieldsFor({ material: JSON.stringify({ groups: [] }) }).source, 'standard');
+  assert.equal(L.fieldsFor({ material: null }).counts.find(c => c.key === 'f:bier').label, 'Bier');
+  // Eine schon gespeicherte Zahl bleibt bearbeitbar, auch wenn das Material sich geändert hat
+  const withOld = L.fieldsFor({ material: JSON.stringify(material) }, { counts: [{ key: 'f:radler', label: 'Radler', unit: 'Flaschen', section: 'flaschen', n: 4 }] });
+  assert.ok(withOld.counts.some(c => c.key === 'f:radler'));
+
+  const v = L.validateReport({ counts: { 'g:cocktails-und-longdrinks': '150', 'f:bier': '24' }, diverse: { n: '', text: '' }, other: [], times: [],
+    issues: { any: false, list: [], text: '' } }, f);
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.data.pauschal, ['Kaffee']);
+  const text = L.summaryText({ data: v.data, snapshot: { name: 'Fest', number: null, start: null }, byName: null, at: null });
+  assert.match(text, /Verbrauch: Cocktails und Longdrinks 150 Stück\nGetränke: Bier 24 Flaschen\nPauschal: Kaffee\n/);
 });

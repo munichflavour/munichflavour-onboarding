@@ -8,7 +8,6 @@ const L = require('./logic');
 const OVERDUE_MS = 2 * 24 * 3600 * 1000;
 const WINDOW_BACK_MS = 60 * 24 * 3600 * 1000;
 const WINDOW_AHEAD_MS = 14 * 24 * 3600 * 1000;
-const FIELDS = { mixed: L.MIXED, drinks: L.DRINKS, issues: L.ISSUES };
 
 const parse = text => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
 
@@ -29,6 +28,8 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     if (!r) return null;
     return { status: r.status, data: parse(r.data), snapshot: parse(r.snapshot), byName: r.by_name, at: r.at, reason: r.reason };
   }
+  // Felder beim Verbrauch: aus dem Rentman-Material des Events, dazu schon gespeicherte Zahlen der Liste.
+  const fieldsOf = (id, report) => L.fieldsFor(db.prepare('SELECT material FROM ea_events WHERE project_id = ?').get(String(id)), report && report.data);
   const summaryOf = r => (r && r.data && r.snapshot ? L.summaryText(r) : null);
   const hm = at => L.berlin(at).hm;
 
@@ -44,7 +45,7 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     const d = detailFor(req, req.params.id);
     if (!d) return res.status(404).json({ error: 'Dieses Event gibt es für dich nicht.' });
     const report = reportFull(req.params.id);
-    res.json({ ...d, report, summary: report && report.status === 'eingegangen' ? summaryOf(report) : null, fields: FIELDS });
+    res.json({ ...d, report, summary: report && report.status === 'eingegangen' ? summaryOf(report) : null, fields: fieldsOf(req.params.id, report) });
   });
 
   app.post('/api/eventabschluss/event/:id', requireAuth, (req, res) => {
@@ -57,7 +58,7 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
       return conflict(existing);
     }
     if (!d.event.fillable) return res.status(403).json({ error: 'Die Liste kann erst am letzten Event-Tag ausgefüllt werden.' });
-    const v = L.validateReport(req.body);
+    const v = L.validateReport(req.body, fieldsOf(req.params.id, existing));
     if (!v.ok) return res.status(400).json({ error: v.error });
     const user = me(req);
     const r = L.submitReport(db, req.params.id, v.data, { id: user.id, name: user.name }, now());
@@ -106,6 +107,19 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     }
   });
 
+  // Welche Materialgruppen hat die App bei den anstehenden Events gefunden? Nur aus der eigenen Datenbank.
+  app.get('/api/admin/eventabschluss/material', requireAdmin, (req, res) => {
+    const t = now();
+    const rows = db.prepare(`SELECT project_id, name, number, first_start, material, material_at FROM ea_events
+      WHERE confirmed_seen = 1 AND gone = 0 AND last_end >= ? AND first_start <= ? ORDER BY first_start LIMIT 30`)
+      .all(new Date(t - OVERDUE_MS).toISOString(), new Date(t + WINDOW_AHEAD_MS).toISOString());
+    res.json(rows.map(r => {
+      const m = parse(r.material);
+      return { projectId: r.project_id, name: r.name, number: r.number, start: r.first_start, readAt: r.material_at,
+        groups: m ? (m.all || m.groups.map(g => ({ name: g.name, kind: g.kind, booked: true }))) : null };
+    }));
+  });
+
   app.post('/api/admin/eventabschluss/sync', requireAdmin, async (req, res) => {
     const r = await sync.run();
     res.status(r.ok ? 200 : 502).json(r);
@@ -117,7 +131,7 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     const report = reportFull(id);
     if (!d && !report) return res.status(404).json({ error: 'Nicht gefunden' });
     const history = db.prepare('SELECT action, by_name byName, at FROM ea_history WHERE project_id = ? ORDER BY id').all(id);
-    res.json({ event: d ? d.event : null, crew: d ? d.crew : [], report, history, summary: summaryOf(report), fields: FIELDS });
+    res.json({ event: d ? d.event : null, crew: d ? d.crew : [], report, history, summary: summaryOf(report), fields: fieldsOf(id, report) });
   });
 
   const admin = req => { const u = me(req); return { id: u.id, name: u.name }; };
@@ -128,7 +142,7 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
   // Bearbeiten: eine eingegangene Liste überschreiben; eine offene füllt der Admin damit selbst aus.
   app.put('/api/admin/eventabschluss/:id', requireAdmin, (req, res) => {
     const id = String(req.params.id);
-    const v = L.validateReport(req.body);
+    const v = L.validateReport(req.body, fieldsOf(id, reportFull(id)));
     if (!v.ok) return res.status(400).json({ error: v.error });
     const user = admin(req);
     const before = db.prepare('SELECT * FROM ea_reports WHERE project_id = ?').get(id);

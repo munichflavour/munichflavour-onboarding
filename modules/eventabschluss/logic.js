@@ -17,6 +17,38 @@ const ISSUES = [
   ['beschwerde', 'Beschwerde / Reklamation'], ['sonstiges', 'Sonstiges'],
 ].map(([key, label]) => ({ key, label }));
 
+// ---- Felder beim Verbrauch ----
+// Aus dem Rentman-Material des Events (sync.js liest es): je Drinkgruppe eine Gesamtzahl in Stück, in der Gruppe
+// „Getränke“ jeder Artikel einzeln in Flaschen, Kaffee und Co. nur als Hinweis (pauschal). Ist nichts erkannt,
+// gelten die Standardfelder. „Diverse Getränke“ und „Sonstiges“ gibt es immer.
+const slug = t => String(t).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'feld';
+const STANDARD_COUNTS = [
+  ...MIXED.map(m => ({ key: `g:${m.key}`, label: m.label, unit: 'Stück', section: 'gesamt' })),
+  ...DRINKS.map(d => ({ key: `f:${d.key}`, label: d.label, unit: 'Flaschen', section: 'flaschen' })),
+];
+function fieldsFor(ev, report) {
+  let groups = [];
+  try { groups = ((ev && ev.material ? JSON.parse(ev.material) : null) || {}).groups || []; } catch { groups = []; }
+  const known = groups.filter(g => ['gesamt', 'flaschen', 'pauschal'].includes(g.kind));
+  let counts = [], pauschal = [];
+  if (!known.length) counts = STANDARD_COUNTS.map(c => ({ ...c }));
+  else {
+    const add = (prefix, label, unit, section) => {
+      let key = `${prefix}:${slug(label)}`;
+      for (let i = 2; counts.some(c => c.key === key); i++) key = `${prefix}:${slug(label)}-${i}`;
+      counts.push({ key, label, unit, section });
+    };
+    for (const g of known.filter(x => x.kind === 'gesamt')) add('g', g.name, 'Stück', 'gesamt');
+    for (const g of known.filter(x => x.kind === 'flaschen')) for (const item of g.items || []) add('f', item, 'Flaschen', 'flaschen');
+    pauschal = known.filter(x => x.kind === 'pauschal').map(g => g.name);
+  }
+  for (const c of (report && report.counts) || []) {
+    if (!counts.some(x => x.key === c.key)) counts.push({ key: c.key, label: c.label, unit: c.unit, section: c.section || (c.unit === 'Stück' ? 'gesamt' : 'flaschen') });
+  }
+  return { source: known.length ? 'rentman' : 'standard', counts, pauschal, issues: ISSUES };
+}
+
 const MAX_COUNT = 100000;
 const MAX_OTHER = 10;
 const MAX_TIMES = 60;
@@ -109,22 +141,21 @@ const str = v => (typeof v === 'string' ? v.trim() : v === null || v === undefin
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-function validateReport(input) {
+function validateReport(input, fields) {
   const fail = error => ({ ok: false, error });
   if (!input || typeof input !== 'object') return fail('Die Angaben fehlen.');
-  const counts = (list, src) => {
-    const out = {};
-    for (const { key, label } of list) {
-      const n = count(src && src[key]);
-      if (Number.isNaN(n)) return { error: `${label}: bitte eine ganze Zahl ab 0 eintragen.` };
-      out[key] = n;
-    }
-    return { out };
-  };
-  const mixed = counts(MIXED, input.mixed);
-  if (mixed.error) return fail(mixed.error);
-  const drinks = counts(DRINKS, input.drinks);
-  if (drinks.error) return fail(drinks.error);
+  const f = fields || fieldsFor(null);
+  const src = input.counts && typeof input.counts === 'object' ? input.counts : {};
+  const counts = [];
+  for (const c of f.counts) {
+    const n = count(src[c.key]);
+    if (Number.isNaN(n)) return fail(`${c.label}: bitte eine ganze Zahl ab 0 eintragen.`);
+    if (n > 0) counts.push({ key: c.key, label: c.label, unit: c.unit, section: c.section, n });
+  }
+  const dn = count(input.diverse && input.diverse.n), dText = str(input.diverse && input.diverse.text);
+  if (Number.isNaN(dn)) return fail('Diverse Getränke: bitte eine ganze Zahl ab 0 eintragen.');
+  if (dText.length > 100) return fail('Diverse Getränke: Angabe zu lang.');
+  const diverse = dn > 0 || dText ? { n: dn, text: dText } : null;
 
   const other = [];
   for (const row of Array.isArray(input.other) ? input.other : []) {
@@ -160,7 +191,7 @@ function validateReport(input) {
     list = ISSUES.map(i => i.key).filter(k => given.includes(k));
     if (!text) return fail('Bitte kurz beschreiben, was los war.');
   }
-  return { ok: true, data: { mixed: mixed.out, drinks: drinks.out, other, times, issues: { any: iss.any, list, text } } };
+  return { ok: true, data: { counts, diverse, pauschal: [...f.pauschal], other, times, issues: { any: iss.any, list, text } } };
 }
 
 // Zeitpunkt einer Berliner Uhrzeit an einem Tag (berücksichtigt Sommer- und Winterzeit).
@@ -210,13 +241,17 @@ function summaryText({ data, snapshot, byName, at }) {
   lines.push([snapshot.name, start ? `${start.wd} ${start.dm}${start.year}` : null, snapshot.number ? `Rentman-Projekt ${snapshot.number}` : null].filter(Boolean).join(', '));
   if (byName && at) { const b = berlin(at); lines.push(`Ausgefüllt von ${byName} am ${b.dm} um ${b.hm}`); }
   lines.push('');
-  const pick = (list, src, unit) => list.filter(i => (src[i.key] || 0) > 0).map(i => `${i.label} ${src[i.key]} ${unit}`);
-  const mixed = pick(MIXED, data.mixed || {}, 'Stück');
-  const drinks = pick(DRINKS, data.drinks || {}, 'Flaschen');
+  const counts = data.counts || [];
+  const fmt = c => `${c.label} ${c.n} ${c.unit}`;
+  const mixed = counts.filter(c => c.unit === 'Stück').map(fmt);
+  const drinks = counts.filter(c => c.unit !== 'Stück').map(fmt);
+  const d = data.diverse;
+  if (d && (d.n || d.text)) drinks.push(`Diverse Getränke ${d.n} Flaschen${d.text ? ` (${d.text})` : ''}`);
   const other = (data.other || []).map(o => (o.qty ? `${o.label} ${o.qty}` : o.label));
   if (!mixed.length && !drinks.length && !other.length) lines.push('Verbrauch: nichts eingetragen');
   if (mixed.length) lines.push(`Verbrauch: ${mixed.join(', ')}`);
   if (drinks.length) lines.push(`Getränke: ${drinks.join(', ')}`);
+  if ((data.pauschal || []).length) lines.push(`Pauschal: ${data.pauschal.join(', ')}`);
   if (other.length) lines.push(`Sonstiges: ${other.join(', ')}`);
   const times = data.times || [];
   if (!times.length) lines.push('Zeiten: keine');
@@ -242,7 +277,7 @@ function summaryText({ data, snapshot, byName, at }) {
 }
 
 module.exports = {
-  MIXED, DRINKS, ISSUES, berlin, addDays,
+  MIXED, DRINKS, ISSUES, berlin, addDays, fieldsFor,
   eventsForUser, eventForUser, eventDetail, eventState, crewList,
   validateReport, hoursOf, fmtMinutes, submitReport, summaryText,
 };

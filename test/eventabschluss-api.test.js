@@ -39,7 +39,7 @@ test.before(async () => {
 test.after(() => P.close());
 
 const report = () => ({
-  mixed: { cocktails: '160' }, drinks: { bier: '24' }, other: [],
+  counts: { 'g:cocktails': '160', 'f:bier': '24' }, diverse: { n: '', text: '' }, other: [],
   times: [{ name: 'Max Beispiel', crewId: '7', day: '2026-12-12', arrive: '16:30', leave: '01:15' }],
   issues: { any: false, list: [], text: '' },
 });
@@ -61,12 +61,20 @@ test('Mitarbeiter sieht nur eigene Events, fremde sind 404', async () => {
   assert.equal(ev.status, 200);
   assert.equal(ev.json.event.name, 'Firmenfeier');
   assert.deepEqual(ev.json.crew.map(c => c.name), ['Max Beispiel', 'Ohne Konto']);
-  assert.ok(ev.json.fields.drinks.some(d => d.key === 'bier'));
+  assert.equal(ev.json.fields.source, 'standard', 'Material noch nicht gelesen');
+  assert.ok(ev.json.fields.counts.some(d => d.key === 'f:bier'));
+  // Mit gelesenem Material: nur die gebuchten Gruppen
+  P.db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '13'").run(JSON.stringify({ groups: [
+    { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] },
+    { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
+  const withMat = (await a.call('GET', '/api/eventabschluss/event/13')).json.fields;
+  assert.deepEqual(withMat.counts.map(c => c.label), ['Cocktails und Longdrinks', 'Bier', 'Spezi']);
+  assert.deepEqual(withMat.pauschal, ['Kaffee']);
 });
 
 test('Noch nicht ausfüllbar: 403; ungültig: 400', async () => {
   assert.equal((await a.call('POST', '/api/eventabschluss/event/13', report())).status, 403);
-  const bad = report(); bad.mixed.cocktails = '-3';
+  const bad = report(); bad.counts['g:cocktails'] = '-3';
   const r = await a.call('POST', '/api/eventabschluss/event/12', bad);
   assert.equal(r.status, 400);
   assert.match(r.json.error, /Cocktails/);
@@ -98,14 +106,14 @@ test('Admin: Übersicht, Zusammenfassung, wieder öffnen, bearbeiten, ohne Liste
   assert.equal(det.status, 200);
   assert.match(det.json.summary, /^Firmenfeier, .*Rentman-Projekt 1234\nAusgefüllt von Max Beispiel/);
 
-  const edited = report(); edited.mixed.cocktails = '170';
+  const edited = report(); edited.counts['g:cocktails'] = '170';
   assert.equal((await admin.call('PUT', '/api/admin/eventabschluss/12', edited)).status, 200);
   assert.match((await admin.call('GET', '/api/admin/eventabschluss/12')).json.summary, /Cocktails 170 Stück/);
 
   assert.equal((await admin.call('POST', '/api/admin/eventabschluss/12/reopen')).status, 200);
   const reopened = await a.call('GET', '/api/eventabschluss/event/12');
   assert.equal(reopened.json.report.status, 'offen');
-  assert.equal(reopened.json.report.data.mixed.cocktails, 170, 'alte Angaben bleiben als Vorlage');
+  assert.equal(reopened.json.report.data.counts.find(c => c.key === 'g:cocktails').n, 170, 'alte Angaben bleiben als Vorlage');
   assert.deepEqual((await a.call('GET', '/api/eventabschluss/mine')).json.open.map(e => e.projectId), ['12']);
 
   assert.equal((await admin.call('POST', '/api/admin/eventabschluss/14/close', { reason: ' ' })).status, 400);
@@ -130,6 +138,17 @@ test('Admin: Rentman-Person von Hand zuordnen', async () => {
   assert.equal(P.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(bId).c, null, 'Keine bleibt Keine');
   const emps = await admin.call('GET', '/api/admin/employees');
   assert.equal(emps.json.find(e => e.id === aId).rentman_crew_id, '7');
+});
+
+test('Admin: erkanntes Material der anstehenden Events', async () => {
+  P.db.prepare("UPDATE ea_events SET material = ?, material_at = ? WHERE project_id = '13'").run(JSON.stringify({ groups: [],
+    all: [{ name: 'Getränke', kind: 'flaschen', booked: true }, { name: 'Technik', kind: null, booked: true }] }), new Date().toISOString());
+  const r = await admin.call('GET', '/api/admin/eventabschluss/material');
+  assert.equal(r.status, 200);
+  const e = r.json.find(x => x.projectId === '13');
+  assert.equal(e.name, 'Morgen');
+  assert.deepEqual(e.groups, [{ name: 'Getränke', kind: 'flaschen', booked: true }, { name: 'Technik', kind: null, booked: true }]);
+  assert.equal((await a.call('GET', '/api/admin/eventabschluss/material')).status, 403);
 });
 
 test('Mitarbeiter auf Admin-Routen: 403', async () => {
