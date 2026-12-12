@@ -109,6 +109,23 @@
     .prog-title { font-size:var(--fs-base);font-weight:700; }
     .prog-text { font-size:var(--fs-sm);color:var(--text-secondary); }
     .prog-arrow { font-size:24px;color:var(--text-tertiary);flex-shrink:0; }
+    /* Eventabschlüsse */
+    .ea-muted { color: var(--text-secondary); font-size: var(--fs-sm); padding: var(--sp-3) 0; }
+    .ea-row { width: 100%; font: inherit; text-align: left; }
+    .ea-row.ea-overdue { border-left: 4px solid var(--accent); padding-left: var(--sp-4); }
+    .ea-row.ea-selected { background: var(--surface-2); }
+    .ea-btns { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0; }
+    .ea-summary { white-space: pre-wrap; font-family: var(--f-sans); font-size: var(--fs-base); line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
+    .ea-diag { white-space: pre-wrap; font-family: var(--f-mono); font-size: var(--fs-xs); background: var(--surface); border: 1px solid var(--border); padding: var(--sp-4); overflow-x: auto; }
+    .ea-sub { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary); margin: var(--sp-5) 0 var(--sp-2); }
+    .ea-hist-row { font-size: var(--fs-sm); color: var(--text-secondary); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+    .ea-closeform { margin-top: var(--sp-4); }
+    #view-eventabschluss .search-bar { margin-bottom: var(--sp-3); }
+    @media print {
+      body * { visibility: hidden; }
+      #eaPrint, #eaPrint * { visibility: visible; }
+      #eaPrint { position: absolute; left: 0; top: 0; width: 100%; color: black; background: white; font-size: 12pt; }
+    }
     /* Startseite */
     .home-block { margin-bottom: var(--sp-7); }
     .home-block > .section-title, .home-block > .card-header { margin-bottom: var(--sp-4); }
@@ -239,6 +256,11 @@
             <span class="prog-info"><span class="prog-title">Ankündigungen</span><span class="prog-text">Schreiben und sehen, wer bestätigt hat</span></span>
             <span class="prog-arrow" aria-hidden="true">›</span>
           </button>
+          <button type="button" class="prog-card" id="nav-eventabschluss" onclick="showTab('eventabschluss')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 3v2h6V3"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Eventabschlüsse</span><span class="prog-text">Abschlusslisten nach dem Event, Zusammenfassung für die Rechnung</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
           <button type="button" class="prog-card" id="nav-codes" onclick="showTab('codes')">
             <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/></svg></span>
             <span class="prog-info"><span class="prog-title">Codes</span><span class="prog-text">WLAN, Türen und Tresor für das Team</span></span>
@@ -342,6 +364,16 @@
       <div id="accessCodeAdminList"></div>
     </div>
 
+    <!-- EVENTABSCHLÜSSE -->
+    <div id="view-eventabschluss" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
+      <div class="card-header" style="margin-bottom:12px;">
+        <span class="section-title" style="margin:0;">Eventabschlüsse</span>
+      </div>
+      <div id="eaDetail" class="card ea-detail hidden"></div>
+      <div id="eaLists"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
+    </div>
+
   </main>
 
   <!-- New Employee Modal -->
@@ -368,6 +400,11 @@
         <label>Programme freigeben</label>
         <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Erscheinen auf der Startseite des Mitarbeiters. Der Mitarbeiter bleibt Mitarbeiter und sieht keine Verwaltung.</div>
         <div id="editPrograms"></div>
+      </div>
+      <div class="form-group">
+        <label for="editRentman">Rentman-Person</label>
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Damit sieht der Mitarbeiter seine eingeplanten Events und die Abschlussliste.</div>
+        <select id="editRentman"><option value="">Keine</option></select>
       </div>
       <div class="form-group">
         <label>Passwort</label>
@@ -506,5 +543,6 @@
   <script src="/js/icons.js"></script>
   <script src="/js/shared.js"></script>
   <script src="/js/admin.js"></script>
+  <script src="/js/admin-eventabschluss.js"></script>
 </body>
 </html>

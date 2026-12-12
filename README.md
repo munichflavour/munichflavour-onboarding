@@ -144,6 +144,8 @@ Einige Tabellen der gestrichenen Zutaten und Rezepturen werden nicht mehr benutz
    liest nur. Die Anfragen (`/anfragen/`) nutzen denselben Token und legen Kunden, Orte und Projekte an, der Benutzer braucht
    deshalb Lese- und Schreibrechte, aber keine Löschrechte. Es ist derselbe Token wie beim Kartengenerator, aber die
    Variable muss im Portal-Dienst **zusaetzlich** gesetzt werden, die Dienste teilen keine Variablen.
+   Auch die **Eventabschlüsse** nutzen ihn: Das Portal liest alle 15 Minuten bestätigte Projekte und die eingeplante Crew
+   (nur lesen). Ohne `RENTMAN_API` bleibt der Eventabschluss leer.
 3. Im Portal **Kalkulator > Speisen > Salate (Kugler) anlegen** (einmalig), Werte pruefen, dann eine Testbestellung anlegen.
 
 Ohne `RENTMAN_API` laeuft der Kalkulator weiter, zeigt aber nur einen Hinweis und manuell angelegte Bestellungen. Optional kann

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Abschlussliste: Munich Flavour</title>
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/logo.jpg">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    main { padding-top: var(--sp-5); max-width: 760px; }
+    .ea-head { margin-bottom: var(--sp-6); }
+    .ea-head .page-title { font-size: clamp(28px, 6vw, 44px); overflow-wrap: anywhere; }
+    .ea-section { margin-bottom: var(--sp-7); }
+    .ea-section > h2 { font-size: var(--fs-md); font-weight: 800; text-transform: uppercase; line-height: 1.15;
+      padding-bottom: var(--sp-3); margin-bottom: var(--sp-4); border-bottom: 2px solid var(--text); }
+    .ea-sub { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase;
+      color: var(--text-secondary); margin: var(--sp-5) 0 var(--sp-3); }
+    .ea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); align-items: end; }
+    .ea-diverse-text { margin-top: var(--sp-3); }
+    @media (min-width: 640px) { .ea-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ea-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .ea-num label { margin-bottom: 4px; }
+    .ea-num input { text-align: right; font-variant-numeric: tabular-nums; }
+    input[type="time"], input[type="number"] { width: 100%; padding: 12px 10px; font-family: var(--f-sans); font-size: var(--fs-base);
+      border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); -webkit-appearance: none; }
+    .ea-other { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; margin-bottom: var(--sp-2); }
+    .ea-time { padding: var(--sp-4) 0; border-bottom: 1px solid var(--border); }
+    .ea-time-top { display: flex; gap: var(--sp-2); align-items: end; }
+    .ea-time-top .form-group { flex: 1; min-width: 0; margin: 0; }
+    .ea-time-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 4.5rem; gap: var(--sp-2); align-items: end; margin-top: var(--sp-3); }
+    .ea-time-row.with-day { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 4.5rem; }
+    .ea-time-row .form-group { margin: 0; min-width: 0; }
+    .ea-hours { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; padding-bottom: 14px; white-space: nowrap; }
+    .ea-total { text-align: right; font-weight: 800; padding-top: var(--sp-3); font-variant-numeric: tabular-nums; }
+    .ea-remove { min-height: 48px; }
+    .ea-add { margin-top: var(--sp-3); }
+    .ea-choice { display: flex; gap: var(--sp-3); flex-wrap: wrap; }
+    .ea-choice label, .ea-check { display: flex; align-items: center; gap: 10px; min-height: var(--min-touch); padding: 0 var(--sp-4);
+      border: 1.5px solid var(--border-strong); border-radius: var(--radius); cursor: pointer;
+      font-family: var(--f-sans); font-size: var(--fs-base); letter-spacing: normal; text-transform: none; color: var(--text); margin: 0; }
+    .ea-choice label:has(input:checked), .ea-check:has(input:checked) { border-color: var(--text); background: var(--surface-2); }
+    .ea-choice input, .ea-check input { width: 20px; height: 20px; accent-color: var(--text); }
+    .ea-checks { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); }
+    @media (min-width: 640px) { .ea-checks { grid-template-columns: 1fr 1fr; } }
+    .ea-actions { margin: var(--sp-6) 0 var(--sp-9); }
+    .ea-note { color: var(--text-secondary); font-size: var(--fs-sm); margin-top: var(--sp-3); }
+    .ea-summary { white-space: pre-wrap; font-family: var(--f-sans); font-size: var(--fs-base); line-height: 1.6; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-5); overflow-wrap: anywhere; }
+    .ea-info { padding: var(--sp-5); border-left: 4px solid var(--accent); background: var(--accent-soft); margin-bottom: var(--sp-5); }
+    @media (max-width: 420px) {
+      .ea-time-row.with-day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .ea-time-row.with-day .ea-day { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    <div class="header-title">
+      <h1>Munich Flavour</h1>
+      <div class="header-sub">Abschlussliste</div>
+    </div>
+    <a class="logout-btn portal-back" id="backLink" href="/employee.html" aria-label="Zurück" title="Zurück"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="logout-text">Zurück</span></a>
+  </header>
+
+  <main>
+    <div id="eaRoot"><div style="padding:32px;text-align:center;"><span class="spinner"></span></div></div>
+  </main>
+
+  <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal">
+      <div class="modal-title" id="confirmTitle">Abschicken?</div>
+      <p style="color:var(--text-secondary);margin-bottom:var(--sp-5);">Danach kann nur noch der Admin etwas ändern.</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" style="flex:1" type="button" id="confirmNo">Zurück</button>
+        <button class="btn btn-accent" style="flex:1" type="button" id="confirmYes">Abschicken</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/theme-menu.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/shared.js"></script>
+  <script src="/js/eventabschluss.js"></script>
+</body>
+</html>

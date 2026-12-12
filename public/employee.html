@@ -96,6 +96,20 @@
     .overtime-history-row.current .oh-hours::after { content: " aktuell"; font-weight: 600; font-size: 12px; color: var(--text-tertiary); }
     .tile-toggle { font-size: var(--fs-xs); font-weight: 700; color: var(--text); text-decoration: underline; text-underline-offset: 3px; margin-top: var(--sp-2); display: inline-block; }
     .tile[aria-expanded="true"] { border-color: var(--text); }
+    /* Eventabschluss: offene Liste mit goldener Leiste, darunter die eigenen Events der Woche */
+    .ea-open { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-4); margin-bottom: var(--sp-2);
+      border-left: 4px solid var(--accent); background: linear-gradient(90deg, var(--accent-soft), transparent 80%); }
+    .ea-open-info { flex: 1; min-width: 12rem; }
+    .ea-open-title { font-size: var(--fs-base); font-weight: 800; overflow-wrap: anywhere; }
+    .ea-open-sub { font-size: var(--fs-sm); color: var(--text-secondary); margin-top: 2px; }
+    .ea-week-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 2px var(--sp-3); align-items: baseline;
+      padding: var(--sp-4) var(--sp-2); border-bottom: 1px solid var(--border); }
+    .ea-week-day { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+    .ea-week-name { font-weight: 700; overflow-wrap: anywhere; }
+    .ea-week-time { grid-column: 2; font-size: var(--fs-sm); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .ea-week-row .btn { grid-column: 2; justify-self: start; margin-top: var(--sp-2); }
+    .ea-week-done { grid-column: 2; font-size: var(--fs-xs); color: var(--text-tertiary); }
+    .ea-empty { color: var(--text-secondary); font-size: var(--fs-sm); padding: var(--sp-3) var(--sp-2); }
     .ann-stale { font-size: var(--fs-xs); color: var(--text-tertiary); margin: calc(-1 * var(--sp-6)) 0 var(--sp-6); }
 
     /* Codes */
@@ -197,6 +211,11 @@
         <div id="mustList"></div>
       </section>
 
+      <section id="eaOpenSection" class="block hidden" aria-labelledby="eaOpenTitle">
+        <h2 class="block-title" id="eaOpenTitle">Abschlussliste offen</h2>
+        <div id="eaOpenList"></div>
+      </section>
+
       <section id="announcementsSection" class="block hidden" aria-labelledby="annTitle">
         <h2 class="block-title"><span id="annTitle">Ankündigungen</span><button class="link hidden" id="announcementsMore" type="button" onclick="toggleAnnouncements()"></button></h2>
         <div class="ann-list" id="announcementsList"></div>
@@ -219,6 +238,10 @@
         <button class="btn btn-primary btn-sm" type="button" onclick="enablePushFromHint()">Einschalten</button>
         <button class="search-clear" type="button" aria-label="Hinweis ausblenden" onclick="dismissPushHint()"><span class="ico" data-icon="x"></span></button>
       </div>
+      <section id="eaWeekSection" class="block hidden" aria-labelledby="eaWeekTitle">
+        <h2 class="block-title" id="eaWeekTitle">Deine Events</h2>
+        <div id="eaWeekList"></div>
+      </section>
       <section class="block" aria-label="Schnellzugriff">
         <div class="tiles" id="quickTiles">
           <a class="tile" href="/buchhaltung/scan">

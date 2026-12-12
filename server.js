@@ -512,6 +512,11 @@ require('./modules/catering').mount(app, db, {
 // ===== ANFRAGEN (modules/anfragen, nur Admins, zusätzlich mit dem Buchhaltungs-Passwort) =====
 require('./modules/anfragen').mount(app, db, { requireAdmin });
 
+// ===== EVENTABSCHLUSS (modules/eventabschluss: Abschlussliste nach dem Event, Einteilung aus Rentman) =====
+const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
+  requireAuth, requireAdmin, notifyAdmins: (title, body, url) => sendPushToAdmins(title, body, url),
+});
+
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
 // Nur Adressen der Push-Dienste von Chrome/Android, Firefox, Windows und Apple; so kann niemand eine eigene
@@ -631,7 +636,7 @@ app.put('/api/me/password', requireAuth, (req, res) => {
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
   const rows = db.prepare(`
     SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, u.password_set, u.must_change_password,
-      ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
+      u.rentman_crew_id, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
       (SELECT MAX(i.expires_at) FROM invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > datetime('now')) AS invite_expires_at
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role = 'employee' ORDER BY u.full_name ASC
@@ -1051,6 +1056,8 @@ if (require.main === module) {
     db, uploadsDir, src: path.join(__dirname, 'Anleitung Mitarbeiter', 'Munich_Flavour_Anleitung.pdf'),
     send: (title, body) => sendPushToAllEmployees(title, body),
   }).then((r) => console.log(`Anleitung: ${r}`)).catch((err) => console.error('Anleitung ablegen fehlgeschlagen:', err.message));
+  // Crew-Planung aus Rentman alle 15 Minuten abgleichen (modules/eventabschluss/sync.js), nur mit Rentman-Zugang.
+  if (process.env.RENTMAN_API) eventabschluss.sync.start();
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
   if (process.env.BUCHHALTUNG_URL && process.env.BUCHHALTUNG_TOKEN) {
     const { createAuslagenPoller } = require('./modules/buchhaltung/auslagenPush');

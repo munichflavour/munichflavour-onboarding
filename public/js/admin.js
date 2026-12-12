@@ -31,13 +31,14 @@ function renderPrograms() {
 }
 
 let currentTab = 'home';
+let eaOpenId = null;   // Event, dessen Abschlussliste beim Öffnen der Unterseite gleich aufgeht (Sprung #eventabschluss=ID)
 // Bereiche ohne Reiter: Die Startseite führt über "Verwalten" hinein. Eine Unterseite bekommt einen Eintrag im
 // Browserverlauf, damit die Zurück-Geste am Handy zur Startseite führt statt aus dem Portal heraus.
 // fromHistory: Aufruf aus popstate (Verlauf nicht noch einmal ändern).
 function showTab(tab, fromHistory) {
   const wasHome = currentTab === 'home';
   currentTab = tab;
-  ['home','documents','employees','announcements','codes'].forEach(t => {
+  ['home','documents','employees','announcements','codes','eventabschluss'].forEach(t => {
     document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
   });
   if (tab === 'home') loadHome();
@@ -45,6 +46,7 @@ function showTab(tab, fromHistory) {
   if (tab === 'employees') loadEmployees();
   if (tab === 'announcements') loadAnnouncementsAdmin();
   if (tab === 'codes') loadAccessCodes();
+  if (tab === 'eventabschluss') { loadEventabschluss(eaOpenId); eaOpenId = null; }
   // Ein Hash in der Adresse (z. B. #programme von /zurueck) wird nicht ausgewertet, nur entfernt. Der Start öffnet
   // immer die Startseite, dort stehen die Programme.
   const url = location.pathname + location.search;
@@ -70,8 +72,8 @@ const INACTIVE_DAYS = 60;
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps, auslagen, anfragen, payables] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadAnfragenCount(), loadPayablesCount(), loadDocuments()]);
-  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables };
+  const [ann, emps, auslagen, anfragen, payables, ea] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadAnfragenCount(), loadPayablesCount(), apiFetch('/api/admin/eventabschluss'), loadDocuments()]);
+  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, eventabschluss: ea?.ok ? ea.data : null };
   renderAttention();
 }
 
@@ -137,8 +139,15 @@ function renderAttention() {
   const neu = homeData.anfragen;
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
+  const ea = homeData.eventabschluss;
+  if (ea && ea.counts.overdue > 0) items.push({ icon: 'alert',
+    title: `${ea.counts.overdue} ${ea.counts.overdue === 1 ? 'Abschlussliste' : 'Abschlusslisten'} offen`,
+    sub: `Event seit über 2 Tagen vorbei: ${namesText(ea.open.filter(e => e.overdue).map(e => e.name))}.`, action: "showTab('eventabschluss')" });
+  if (ea && ea.counts.unmatched > 0) items.push({ icon: 'userPlus',
+    title: `${ea.counts.unmatched} ${ea.counts.unmatched === 1 ? 'Person' : 'Personen'} aus Rentman ohne App-Konto`,
+    sub: `${namesText(ea.unmatched.map(u => u.name))}. Beim Mitarbeiter die Rentman-Person wählen.`, action: "showTab('employees')" });
   const missing = [homeData.announcements ? '' : 'Ankündigungen', homeData.employees ? '' : 'Mitarbeiter',
-    homeData.anfragen === null ? 'Anfragen' : ''].filter(Boolean);
+    homeData.anfragen === null ? 'Anfragen' : '', homeData.eventabschluss ? '' : 'Eventabschlüsse'].filter(Boolean);
   if (missing.length) items.push({ icon: 'alert', title: `${missing.join(', ')} konnten nicht geladen werden`,
     sub: 'Offene Punkte können fehlen. Tippen zum neu Laden.', action: 'loadHome()' });
   const emps = homeData.employees || [];
@@ -447,6 +456,23 @@ function openEditEmpModal(id, name) {
     </label>`).join('');
   document.getElementById('editEmpModal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
+  fillRentmanSelect(id);
+}
+// Auswahl der Rentman-Person: freie Personen und die eigene; schon vergebene sind nicht wählbar.
+async function fillRentmanSelect(id) {
+  const sel = document.getElementById('editRentman');
+  const current = (employeesById[id] && employeesById[id].rentman_crew_id) || '';
+  sel.innerHTML = '<option value="">Keine</option>';
+  sel.value = '';
+  delete sel.dataset.initial;   // erst nach dem Laden wird eine Änderung gespeichert
+  const r = await apiFetch('/api/admin/rentman-crew');
+  if (!r?.ok || editingEmpId !== id) return;
+  sel.innerHTML = '<option value="">Keine</option>' + r.data.map(c => {
+    const taken = c.userId && c.userId !== id;
+    return `<option value="${escHtml(c.id)}" ${taken ? 'disabled' : ''}>${escHtml(c.name)}${taken ? ' (schon zugeordnet)' : ''}</option>`;
+  }).join('');
+  sel.value = current;
+  sel.dataset.initial = current;
 }
 function closeEditEmpModal() { document.getElementById('editEmpModal').classList.add('hidden'); document.body.style.overflow = ''; editingEmpId = null; }
 
@@ -459,6 +485,11 @@ async function saveEmployee() {
   const programs = [...document.querySelectorAll('#editPrograms input[data-program]:checked')].map(i => i.dataset.program);
   const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
   if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
+  const sel = document.getElementById('editRentman');
+  if (sel.dataset.initial !== undefined && sel.value !== sel.dataset.initial) {
+    const rr = await apiFetch(`/api/admin/employees/${editingEmpId}/rentman`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ crewId: sel.value || null })});
+    if (!rr?.ok) { errEl.textContent=rr?.data?.error||'Rentman-Person konnte nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
+  }
   closeEditEmpModal(); loadEmployees();
 }
 
@@ -975,5 +1006,12 @@ function setGreeting(fullName) {
   initOfflineBanner();
   renderPushMenuBtn();
   loadPushSetting();
-  showTab('home');
+  // Sprung aus der Push-Mitteilung oder vom Formular: #eventabschluss oder #eventabschluss=<Rentman-Projekt>
+  const m = location.hash.match(/^#eventabschluss(?:=([^&]+))?$/);
+  if (m) {
+    eaOpenId = m[1] ? decodeURIComponent(m[1]) : null;
+    history.replaceState(null, '', location.pathname + location.search);
+    showTab('home');
+    showTab('eventabschluss');
+  } else showTab('home');
 })();
