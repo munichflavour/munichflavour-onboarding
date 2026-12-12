@@ -248,6 +248,36 @@ function submitReport(db, projectId, data, user, nowMs) {
 }
 
 // ---- Zusammenfassung ----
+// Gegliedert für die Ansicht im Admin (Abschnitte mit Zeilen); summaryText ist dieselbe Liste als Text zum Kopieren.
+function summaryParts({ data, snapshot, byName, at }) {
+  const start = snapshot.start ? berlin(snapshot.start) : null;
+  const filled = byName && at ? (b => `${byName} am ${b.dm} um ${b.hm}`)(berlin(at)) : null;
+  const counts = data.counts || [];
+  const row = c => ({ label: c.label, value: `${c.n} ${c.unit}` });
+  const flaschen = counts.filter(c => c.unit !== 'Stück').map(row);
+  const d = data.diverse;
+  if (d && (d.n || d.text)) flaschen.push({ label: `Diverse Getränke${d.text ? ` (${d.text})` : ''}`, value: `${d.n} Flaschen` });
+  const times = data.times || [];
+  const multiDay = new Set(times.map(t => t.day)).size > 1;
+  let total = 0;
+  const zeiten = times.map(t => {
+    const min = hoursOf(t.day, t.arrive, t.leave);
+    total += min;
+    return { name: t.name, day: multiDay ? dayLabel(t.day) : null, from: t.arrive, to: t.leave, duration: fmtMinutes(min) };
+  });
+  const iss = data.issues || {};
+  return {
+    head: { name: snapshot.name, date: start ? `${start.wd} ${start.dm}${start.year}` : null, number: snapshot.number || null, filled },
+    stueck: counts.filter(c => c.unit === 'Stück').map(row),
+    flaschen,
+    sonstige: (data.other || []).map(o => ({ label: o.label, value: o.qty || '' })),
+    pauschal: [...(data.pauschal || [])],
+    zeiten,
+    total: times.length > 1 ? fmtMinutes(total) : null,
+    issues: { any: !!iss.any, list: ISSUES.filter(i => (iss.list || []).includes(i.key)).map(i => i.label), text: iss.text || '' },
+  };
+}
+
 function summaryText({ data, snapshot, byName, at }) {
   const lines = [];
   const start = snapshot.start ? berlin(snapshot.start) : null;
@@ -292,5 +322,5 @@ function summaryText({ data, snapshot, byName, at }) {
 module.exports = {
   MIXED, DRINKS, ISSUES, berlin, addDays, fieldsFor,
   eventsForUser, eventForUser, eventDetail, eventState, crewList,
-  validateReport, hoursOf, fmtMinutes, submitReport, summaryText,
+  validateReport, hoursOf, fmtMinutes, submitReport, summaryText, summaryParts,
 };

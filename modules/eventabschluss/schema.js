@@ -60,6 +60,11 @@ const MIGRATIONS = [
   `
   ALTER TABLE ea_crew ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0;
   `,
+  // 4: Rechnung in Rentman gestellt (vom Admin markiert); Wieder öffnen setzt zurück.
+  `
+  ALTER TABLE ea_reports ADD COLUMN invoiced_at TEXT;
+  ALTER TABLE ea_reports ADD COLUMN invoiced_by TEXT;
+  `,
 ];
 
 function migrate(db) {

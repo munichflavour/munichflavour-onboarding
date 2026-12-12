@@ -138,6 +138,25 @@ test('submitReport: erste Abgabe gewinnt, Schnappschuss und Verlauf', () => {
   assert.deepEqual(ids(L.eventsForUser(db, 2, now).open), [], 'eingegangen ist nicht mehr offen');
 });
 
+test('summaryParts: Abschnitte für die Ansicht im Admin, gleiche Inhalte wie der Text', () => {
+  const p = L.summaryParts({
+    data: L.validateReport(good()).data,
+    snapshot: { name: 'Firmenfeier Beispiel GmbH', number: '1234', start: '2026-12-12T15:30:00.000Z', end: '2026-12-13T00:15:00.000Z' },
+    byName: 'Max Beispiel', at: '2026-12-13T00:20:00.000Z',
+  });
+  assert.deepEqual(p.head, { name: 'Firmenfeier Beispiel GmbH', date: 'Sa 12.12.2026', number: '1234', filled: 'Max Beispiel am 13.12. um 01:20' });
+  assert.deepEqual(p.stueck, [{ label: 'Cocktails', value: '160 Stück' }, { label: 'Aperitifs', value: '40 Stück' }]);
+  assert.deepEqual(p.flaschen.map(r => r.value), ['24 Flaschen', '30 Flaschen', '6 Flaschen', '3 Flaschen']);
+  assert.deepEqual(p.flaschen[3], { label: 'Diverse Getränke (Club Mate)', value: '3 Flaschen' });
+  assert.deepEqual(p.sonstige, [{ label: 'Eiswürfel', value: '10 Säcke' }]);
+  assert.deepEqual(p.pauschal, []);
+  assert.deepEqual(p.zeiten, [
+    { name: 'Max', day: null, from: '16:30', to: '01:15', duration: '8:45 h' },
+    { name: 'Lisa', day: null, from: '16:30', to: '00:30', duration: '8:00 h' }]);
+  assert.equal(p.total, '16:45 h');
+  assert.deepEqual(p.issues, { any: true, list: ['Mehr Gäste als geplant', 'Verlängerte Barzeit'], text: 'Barzeit um 1 Stunde verlängert, Kunde informiert' });
+});
+
 test('summaryText: Nullwerte weg, Stunden je Person und zusammen', () => {
   const report = {
     data: L.validateReport(good()).data,

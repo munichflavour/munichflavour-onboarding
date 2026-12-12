@@ -14,7 +14,7 @@ async function loadEventabschluss(openId) {
 }
 
 function eaRow(e, sub) {
-  return `<button type="button" class="list-row ea-row${e.overdue ? ' ea-overdue' : ''}${eaSelected === e.projectId ? ' ea-selected' : ''}" data-ea="${escHtml(e.projectId)}">
+  return `<button type="button" class="list-row ea-row${e.overdue || (e.status === 'eingegangen' && !e.invoiced) ? ' ea-overdue' : ''}${eaSelected === e.projectId ? ' ea-selected' : ''}" data-ea="${escHtml(e.projectId)}">
     <span class="list-row-info"><span class="list-row-title">${escHtml(e.name)}</span><span class="list-row-sub">${escHtml(sub)}</span></span>
     <span class="prog-arrow" aria-hidden="true">›</span></button>`;
 }
@@ -52,7 +52,7 @@ function renderEaLists() {
       <div class="search-bar"><input type="search" id="eaSearch" placeholder="Event suchen" aria-label="Eingegangene Listen nach Eventname suchen" value="${escHtml(eaQuery)}" autocomplete="off"></div>
       <div class="row-list">${done.length ? done.map(e => eaRow(e, e.status === 'ohne'
         ? `${e.start ? eaDay(e.start) + ', ' : ''}ohne Liste geschlossen: ${e.reason || ''}`
-        : `${e.start ? eaDay(e.start) + ', ' : ''}von ${e.byName} um ${eaTime(e.at)}`)).join('')
+        : `${e.start ? eaDay(e.start) + ', ' : ''}von ${e.byName} um ${eaTime(e.at)}, ${e.invoiced ? 'Rechnung gestellt' : 'Rechnung offen'}`)).join('')
         : `<p class="ea-muted">${q ? 'Keine Liste passt zur Suche.' : 'Noch keine Liste eingegangen.'}</p>`}</div>
     </section>
     ${d.unmatched.length || (d.ignored || []).length ? `<section class="home-block" aria-labelledby="eaUnHead">
@@ -107,7 +107,37 @@ async function eaDiagnose() {
     + '\n\nFelder aus Rentman\n\n' + (r?.ok ? JSON.stringify(r.data, null, 2) : (r?.data?.error || 'Rentman antwortet gerade nicht.'));
 }
 
-const EA_ACTIONS = { abgeschickt: 'abgeschickt', geaendert: 'geändert', geoeffnet: 'wieder geöffnet', ohne: 'ohne Liste geschlossen' };
+const EA_ACTIONS = { abgeschickt: 'abgeschickt', geaendert: 'geändert', geoeffnet: 'wieder geöffnet', ohne: 'ohne Liste geschlossen',
+  rechnung: 'Rechnung gestellt', rechnung_zurueck: 'Rechnung zurückgenommen' };
+
+// Zusammenfassung als Abschnitte mit Zeilen: links was, rechts wie viel.
+function eaSumRows(rows) {
+  return `<div class="ea-sum-rows">${rows.map(r => `<div class="ea-sum-row"><span>${escHtml(r.label)}</span><span class="ea-sum-val">${escHtml(r.value)}</span></div>`).join('')}</div>`;
+}
+function eaSummaryHtml(p) {
+  const sec = (title, body) => `<section class="ea-sum-sec"><h4 class="ea-sub">${escHtml(title)}</h4>${body}</section>`;
+  const meta = [p.head.date, p.head.number ? `Rentman-Projekt ${p.head.number}` : null].filter(Boolean).join(', ');
+  let html = `<p class="ea-sum-meta">${escHtml(meta)}${p.head.filled ? `<br>Ausgefüllt von ${escHtml(p.head.filled)}` : ''}</p>`;
+  if (!p.stueck.length && !p.flaschen.length && !p.sonstige.length) html += sec('Verbrauch', '<p class="ea-muted">Kein Verbrauch eingetragen.</p>');
+  if (p.stueck.length) html += sec('Verbrauch in Stück', eaSumRows(p.stueck));
+  if (p.flaschen.length) html += sec('Getränke in Flaschen', eaSumRows(p.flaschen));
+  if (p.sonstige.length) html += sec('Sonstige Getränke', eaSumRows(p.sonstige));
+  if (p.pauschal.length) html += sec('Pauschal', `<p class="ea-sum-text">${escHtml(p.pauschal.join(', '))}, nicht gezählt</p>`);
+  const times = p.zeiten.map(t => ({ label: `${t.name}${t.day ? `, ${t.day}` : ''}`, value: `${t.from} bis ${t.to}, ${t.duration}` }));
+  html += sec('Auftragszeit', times.length ? eaSumRows(times) + (p.total ? `<div class="ea-sum-row ea-sum-total"><span>Zusammen</span><span class="ea-sum-val">${escHtml(p.total)}</span></div>` : '')
+    : '<p class="ea-muted">Keine Zeiten eingetragen.</p>');
+  html += sec('Besonderheiten', !p.issues.any ? '<p class="ea-sum-text">Keine</p>'
+    : `${p.issues.list.length ? `<ul class="ea-sum-list">${p.issues.list.map(l => `<li>${escHtml(l)}</li>`).join('')}</ul>` : ''}
+       ${p.issues.text ? `<blockquote class="ea-sum-quote">${escHtml(p.issues.text)}</blockquote>` : ''}`);
+  return html;
+}
+function eaInvoiceHtml(rep) {
+  return rep.invoicedAt
+    ? `<div class="ea-invoice ea-invoice-done" role="status"><span>Rechnung gestellt${rep.invoicedBy ? ` von ${escHtml(rep.invoicedBy)}` : ''} am ${escHtml(eaDay(rep.invoicedAt))}.</span>
+        <button type="button" class="home-link" id="eaInvoice" data-done="0">Zurücknehmen</button></div>`
+    : `<div class="ea-invoice" role="status"><span>Liste vollständig. Du kannst die Rechnung in Rentman stellen.</span>
+        <button type="button" class="btn btn-primary btn-sm" id="eaInvoice" data-done="1">Rechnung gestellt</button></div>`;
+}
 
 async function openEaDetail(id) {
   eaSelected = id;
@@ -124,9 +154,9 @@ async function openEaDetail(id) {
   panel.innerHTML = `
     <div class="card-header" style="margin-bottom:var(--sp-3);"><span class="section-title" style="margin:0;">${escHtml(name)}</span>
       <button type="button" class="home-link" id="eaClose">Schließen</button></div>
-    ${status === 'eingegangen' ? `<pre class="ea-summary" id="eaPrint">${escHtml(d.summary || '')}</pre>
-      <div class="ea-btns"><button type="button" class="btn btn-primary btn-sm" id="eaCopy">Zusammenfassung kopieren</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="eaPrintBtn">Drucken oder als PDF</button>
+    ${status === 'eingegangen' ? `${eaInvoiceHtml(rep)}
+      <div class="ea-sum" id="eaSummary">${d.parts ? eaSummaryHtml(d.parts) : `<pre class="ea-summary">${escHtml(d.summary || '')}</pre>`}</div>
+      <div class="ea-btns"><button type="button" class="btn btn-secondary btn-sm" id="eaCopy">Zusammenfassung kopieren</button>
         <a class="btn btn-secondary btn-sm" href="${editHref}">Bearbeiten</a>
         <button type="button" class="btn btn-secondary btn-sm" id="eaReopen">Wieder öffnen</button></div>` : ''}
     ${status === 'ohne' ? `<p class="ea-muted">Ohne Liste geschlossen von ${escHtml(rep.byName || '')}: ${escHtml(rep.reason || '')}</p>
@@ -146,8 +176,14 @@ async function openEaDetail(id) {
     catch { copy.textContent = 'Kopieren nicht möglich'; }
     setTimeout(() => { copy.textContent = 'Zusammenfassung kopieren'; }, 2000);
   });
-  const pr = document.getElementById('eaPrintBtn');
-  if (pr) pr.addEventListener('click', () => window.print());
+  const inv = document.getElementById('eaInvoice');
+  if (inv) inv.addEventListener('click', async () => {
+    inv.disabled = true;
+    const x = await apiFetch(`/api/admin/eventabschluss/${encodeURIComponent(id)}/invoiced`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ done: inv.dataset.done === '1' }) });
+    if (!x?.ok) { inv.disabled = false; alert(x?.data?.error || 'Hat nicht geklappt. Bitte noch einmal versuchen.'); return; }
+    loadEventabschluss(id);
+  });
   const reopen = document.getElementById('eaReopen');
   if (reopen) reopen.addEventListener('click', async () => {
     if (!confirm('Liste wieder öffnen? Die Eingeteilten sehen sie dann wieder als offen, die bisherigen Angaben bleiben als Vorlage.')) return;

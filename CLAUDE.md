@@ -55,7 +55,11 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   aufgelöst, Schlüssel `hand_aufgeloest` in `ea_meta`). Ausfüllen ab Beginn am letzten
   Event-Tag, offen ab Ende, überfällig 2 Tage nach Ende. Die erste Abgabe schließt die Liste für alle (409 für spätere);
   danach ändert nur der Admin (Bearbeiten, Wieder öffnen, Ohne Liste schließen mit Grund, jeweils im Verlauf). Admins
-  bekommen eine Push-Nachricht mit Link `/admin.html#eventabschluss=<id>`. Logik in `logic.js` (Prüfung, Stunden über
+  bekommen eine Push-Nachricht „<Event>: Die Rechnung kann gestellt werden.“ mit Link `/admin.html#eventabschluss=<id>`.
+  Eingegangene Listen zeigt der Admin als gegliederte Zusammenfassung (`summaryParts` in `logic.js`; Kopiertext weiter
+  `summaryText`, kein Drucken). Darüber der Hinweis „Rechnung in Rentman stellen“ mit Knopf „Rechnung gestellt“
+  (`POST /api/admin/eventabschluss/:id/invoiced`, Spalten `invoiced_at`/`invoiced_by`, Wieder öffnen setzt zurück);
+  offene Rechnungen erscheinen auf der Admin-Startseite als „N Rechnungen stellen“. Logik in `logic.js` (Prüfung, Stunden über
   Mitternacht, Zusammenfassung für die Rechnung). Uhr in Tests über `app.locals.eventabschlussNow`.
   Verbrauchsfelder kommen aus dem Rentman-Material des Events (`normalizeMaterial`/`fetchMaterial` in `rentmanCrew.js`,
   gespeichert in `ea_events.material`, `fieldsFor` in `logic.js`): Gruppe „Getränke…“ je Artikel in Flaschen, andere

@@ -121,11 +121,17 @@
     .ea-hist-row { font-size: var(--fs-sm); color: var(--text-secondary); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
     .ea-closeform { margin-top: var(--sp-4); }
     #view-eventabschluss .search-bar { margin-bottom: var(--sp-3); }
-    @media print {
-      body * { visibility: hidden; }
-      #eaPrint, #eaPrint * { visibility: visible; }
-      #eaPrint { position: absolute; left: 0; top: 0; width: 100%; color: black; background: white; font-size: 12pt; }
-    }
+    .ea-invoice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3);
+      padding: var(--sp-4); border-left: 4px solid var(--accent); background: var(--accent-soft); margin-bottom: var(--sp-5); }
+    .ea-invoice.ea-invoice-done { border-left-color: var(--border-strong); background: var(--surface-2); }
+    .ea-sum-meta { color: var(--text-secondary); font-size: var(--fs-sm); margin: 0 0 var(--sp-2); }
+    .ea-sum-sec .ea-sub { margin-top: var(--sp-5); }
+    .ea-sum-row { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+    .ea-sum-val { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; font-weight: 600; }
+    .ea-sum-total { border-bottom: 0; border-top: 2px solid var(--border-strong); font-weight: 700; }
+    .ea-sum-text { margin: 0; }
+    .ea-sum-list { margin: 0; padding-left: var(--sp-5); }
+    .ea-sum-quote { margin: var(--sp-3) 0 0; padding-left: var(--sp-4); border-left: 2px solid var(--border-strong); color: var(--text-secondary); }
     /* Startseite */
     .home-block { margin-bottom: var(--sp-7); }
     .home-block > .section-title, .home-block > .card-header { margin-bottom: var(--sp-4); }

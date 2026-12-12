@@ -84,7 +84,7 @@ test('Noch nicht ausfüllbar: 403; ungültig: 400', async () => {
 test('Abgabe: erste gewinnt, Push an Admins, Verlauf, danach nicht mehr offen', async () => {
   const r = await a.call('POST', '/api/eventabschluss/event/12', report());
   assert.equal(r.status, 200);
-  assert.deepEqual(pushes, [['Abschlussliste eingegangen', 'Firmenfeier', '/admin.html#eventabschluss=12']]);
+  assert.deepEqual(pushes, [['Abschlussliste eingegangen', 'Firmenfeier: Die Rechnung kann gestellt werden.', '/admin.html#eventabschluss=12']]);
   const again = await a.call('POST', '/api/eventabschluss/event/12', report());
   assert.equal(again.status, 409);
   assert.match(again.json.error, /^Schon ausgefüllt von Max Beispiel um \d\d:\d\d\./);
@@ -100,7 +100,7 @@ test('Admin: Übersicht, Zusammenfassung, wieder öffnen, bearbeiten, ohne Liste
   assert.equal(list.status, 200);
   assert.deepEqual(list.json.done.map(e => e.projectId), ['12']);
   assert.deepEqual(list.json.open.map(e => e.projectId), ['14']);
-  assert.deepEqual(list.json.counts, { overdue: 1, unmatched: 1 });
+  assert.deepEqual(list.json.counts, { overdue: 1, unmatched: 1, invoice: 1 });
   assert.deepEqual(list.json.unmatched, [{ crewId: '9', name: 'Ohne Konto' }]);
 
   const det = await admin.call('GET', '/api/admin/eventabschluss/12');
@@ -128,6 +128,33 @@ test('Admin: Übersicht, Zusammenfassung, wieder öffnen, bearbeiten, ohne Liste
 test('Zuordnung von Hand gibt es nicht mehr', async () => {
   assert.equal((await admin.call('GET', '/api/admin/rentman-crew')).status, 404);
   assert.equal((await admin.call('PUT', `/api/admin/employees/${bId}/rentman`, { crewId: '9' })).status, 404);
+});
+
+test('Admin: Rechnung gestellt markieren, Hinweis zählt offene Rechnungen, Wieder öffnen setzt zurück', async () => {
+  const id = '15';
+  P.db.prepare(`INSERT INTO ea_events (project_id, number, name, status_name, confirmed_seen, first_start, last_start, last_end)
+    VALUES (?, '1240', 'Rechnungsfest', 'Bestätigt', 1, ?, ?, ?)`).run(id, iso(Date.now() - 5 * H), iso(Date.now() - 5 * H), iso(Date.now() - 2 * H));
+  assert.equal((await admin.call('POST', `/api/admin/eventabschluss/${id}/invoiced`, { done: true })).status, 409, 'erst nach Eingang');
+  assert.equal((await admin.call('PUT', `/api/admin/eventabschluss/${id}`, report())).status, 200);
+  let list = (await admin.call('GET', '/api/admin/eventabschluss')).json;
+  assert.ok(list.counts.invoice >= 1);
+  assert.ok(list.toInvoice.some(e => e.projectId === id && e.name === 'Rechnungsfest'));
+  let det = (await admin.call('GET', `/api/admin/eventabschluss/${id}`)).json;
+  assert.equal(det.report.invoicedAt, null);
+  assert.equal(det.parts.head.name, 'Rechnungsfest');
+  assert.equal((await admin.call('POST', `/api/admin/eventabschluss/${id}/invoiced`, { done: 'ja' })).status, 400);
+  assert.equal((await a.call('POST', `/api/admin/eventabschluss/${id}/invoiced`, { done: true })).status, 403);
+  assert.equal((await admin.call('POST', `/api/admin/eventabschluss/${id}/invoiced`, { done: true })).status, 200);
+  det = (await admin.call('GET', `/api/admin/eventabschluss/${id}`)).json;
+  assert.ok(det.report.invoicedAt);
+  assert.equal(det.report.invoicedBy, 'Chef');
+  list = (await admin.call('GET', '/api/admin/eventabschluss')).json;
+  assert.ok(!list.toInvoice.some(e => e.projectId === id));
+  assert.equal(list.done.find(e => e.projectId === id).invoiced, true);
+  assert.equal((await admin.call('POST', `/api/admin/eventabschluss/${id}/reopen`)).status, 200);
+  assert.equal(P.db.prepare('SELECT invoiced_at FROM ea_reports WHERE project_id = ?').get(id).invoiced_at, null, 'nach Wieder öffnen neu abrechnen');
+  const hist = P.db.prepare('SELECT action FROM ea_history WHERE project_id = ? ORDER BY id').all(id).map(h => h.action);
+  assert.deepEqual(hist, ['abgeschickt', 'rechnung', 'geoeffnet']);
 });
 
 test('Admin: Rentman-Person ausblenden und wieder zeigen', async () => {

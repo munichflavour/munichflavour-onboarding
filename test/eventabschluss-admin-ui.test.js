@@ -1,5 +1,5 @@
 'use strict';
-// Eventabschluss aus Sicht des Admins: Hinweise auf der Startseite, Unterseite, Zusammenfassung, Kopieren, Drucken,
+// Eventabschluss aus Sicht des Admins: Hinweise auf der Startseite, Unterseite, Zusammenfassung, Kopieren,
 // Wieder öffnen, Ohne Liste schließen. Nur Testpersonen.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -55,11 +55,12 @@ async function adminPage(width = 1280) {
   return { context, page };
 }
 
-test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zusammenfassung, Kopieren, Drucken', async () => {
+test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zusammenfassung und Kopieren', async () => {
   const { context, page } = await adminPage();
   await page.goto(portal.base + '/admin.html');
   await page.getByText('1 Abschlussliste offen').waitFor();
   await page.getByText('1 Person aus Rentman ohne App-Konto').waitFor();
+  await page.getByText('1 Rechnung stellen').waitFor();
   await page.getByText('1 Abschlussliste offen').click();
   const view = page.locator('#view-eventabschluss');
   await view.waitFor();
@@ -73,17 +74,28 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await view.getByRole('button', { name: 'Thomas Rentman ausblenden' }).waitFor();
 
   await view.getByRole('button', { name: /Firmenfeier Test/ }).click();
-  const summary = page.locator('#eaPrint');
+  const summary = page.locator('#eaSummary');
   await summary.waitFor();
-  const text = await summary.textContent();
-  assert.match(text, /^Firmenfeier Test, .*Rentman-Projekt 1234\nAusgefüllt von Max Beispiel/);
-  assert.match(text, /Verbrauch: Cocktails 160 Stück/);
+  await summary.getByRole('heading', { name: 'Verbrauch in Stück' }).waitFor();
+  const row = summary.locator('.ea-sum-row', { hasText: 'Cocktails' });
+  assert.equal(await row.locator('.ea-sum-val').textContent(), '160 Stück');
+  await summary.getByText('Ausgefüllt von Max Beispiel', { exact: false }).waitFor();
+  await summary.locator('.ea-sum-row', { hasText: 'Max Beispiel' }).getByText('16:30 bis 01:15, 8:45 h').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Drucken oder als PDF' }).count(), 0, 'kein Drucken mehr');
   await page.getByRole('button', { name: 'Zusammenfassung kopieren' }).click();
   await page.getByRole('button', { name: 'Kopiert' }).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
-  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
-  await page.getByRole('button', { name: 'Drucken oder als PDF' }).click();
-  assert.equal(await page.evaluate(() => window.__printed), 1);
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Verbrauch: Cocktails 160 Stück/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein Überlauf');
+
+  // Hinweis Rechnung: in der Liste, auf der Startseite, und als erledigt markieren
+  await view.locator('[data-ea="12"]').getByText(/Rechnung offen/).waitFor();
+  await page.getByText('Liste vollständig. Du kannst die Rechnung in Rentman stellen.').waitFor();
+  await page.locator('#eaInvoice').click();
+  await page.locator('.ea-invoice').getByText(/^Rechnung gestellt von Chef Test am /).waitFor();
+  await view.locator('[data-ea="12"]').getByText(/Rechnung gestellt/).waitFor();
+  assert.ok(portal.db.prepare("SELECT invoiced_at FROM ea_reports WHERE project_id = '12'").get().invoiced_at);
+  await page.getByRole('button', { name: 'Zurücknehmen' }).click();
+  await page.locator('#eaInvoice[data-done="1"]').waitFor();
 
   // Suche bei den eingegangenen
   await page.getByLabel('Eingegangene Listen nach Eventname suchen').fill('xyz');
