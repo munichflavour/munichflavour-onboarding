@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mitarbeiterportal: Anleitung | Munich Flavour</title>
+<style>
+  @font-face { font-family: 'Archivo'; src: url(FONT:Archivo-400-900-normal.woff2) format('woff2'); font-weight: 400 900; font-style: normal; }
+  @font-face { font-family: 'Space Mono'; src: url(FONT:SpaceMono-400-normal.woff2) format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Space Mono'; src: url(FONT:SpaceMono-700-normal.woff2) format('woff2'); font-weight: 700; }
+  @font-face { font-family: 'Instrument Serif'; src: url(FONT:InstrumentSerif-400-italic.woff2) format('woff2'); font-weight: 400; font-style: italic; }
+
+  :root {
+    --ink: #0d0d0d; --paper: #ffffff; --soft: #f2f1ee; --line: #d9d6cf; --muted: #5c5a55;
+    --gold: #f3bc66; --gold-text: #8a5a12;
+    --sans: 'Archivo', Helvetica, Arial, sans-serif; --mono: 'Space Mono', ui-monospace, monospace; --serif: 'Instrument Serif', Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.6 var(--sans); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { font-family: var(--sans); text-transform: uppercase; line-height: 1.05; margin: 0; }
+  h2 { font-weight: 900; font-size: 36px; letter-spacing: -0.01em; }
+  h3 { font-weight: 800; font-size: 17px; letter-spacing: 0.01em; margin: 26px 0 10px; }
+  p { margin: 0 0 12px; }
+  strong { font-weight: 700; }
+  a { color: inherit; }
+  .meta { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+  /* Deckblatt */
+  header.cover { background: var(--ink); color: #fff; padding: 48px 0; }
+  .cover-inner { display: flex; flex-direction: column; gap: 56px; }
+  .brand { display: flex; align-items: center; gap: 16px; font-family: var(--mono); font-weight: 700; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; }
+  .brand img { width: 64px; height: 64px; }
+  .cover-hello { font-family: var(--serif); font-style: italic; font-size: 44px; line-height: 1; margin: 0 0 14px; color: var(--gold); }
+  .cover h1 { font-weight: 900; font-size: 64px; letter-spacing: -0.02em; line-height: 0.95; }
+  .cover-lead { font-size: 20px; line-height: 1.45; max-width: 26em; margin: 22px 0 0; color: #d9d6cf; }
+  .cover-foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 3px solid var(--gold); padding-top: 14px;
+    font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #d9d6cf; }
+
+  /* Inhalt */
+  nav.toc { padding: 48px 0 8px; }
+  nav.toc ol { list-style: none; margin: 24px 0 0; padding: 0; border-top: 3px solid var(--ink); }
+  nav.toc li { border-bottom: 1px solid var(--line); }
+  nav.toc a { display: flex; align-items: baseline; gap: 18px; padding: 13px 0; text-decoration: none; font-size: 17px; }
+  nav.toc .n { font-family: var(--mono); font-size: 13px; width: 3ch; color: var(--muted); flex: 0 0 auto; }
+  nav.toc .t { flex: 1; }
+  nav.toc li.top .t { font-weight: 800; }
+  nav.toc li.top .n { color: var(--gold-text); font-weight: 700; }
+  nav.toc .pg { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+  @media screen { nav.toc .pg { display: none; } }
+
+  main section { padding: 56px 0 8px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 3px solid var(--ink); padding-bottom: 12px; margin-bottom: 22px; }
+  .sec-head .num { font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--gold-text); flex: 0 0 auto; }
+
+  .split { display: grid; grid-template-columns: 1fr 240px; gap: 36px; align-items: start; }
+  .split.two { grid-template-columns: 1fr 1fr; }
+
+  ol.steps { list-style: none; counter-reset: s; margin: 0 0 14px; padding: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding: 9px 0 9px 44px; border-bottom: 1px solid var(--line); }
+  ol.steps li:last-child { border-bottom: 0; }
+  ol.steps li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 11px; font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--gold-text); }
+  ul.plain { margin: 0 0 14px; padding: 0; list-style: none; }
+  ul.plain li { position: relative; padding: 5px 0 5px 22px; }
+  ul.plain li::before { content: ""; position: absolute; left: 2px; top: 15px; width: 9px; height: 2px; background: var(--ink); }
+
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 4px; border: 1px solid #2a2927; }
+  figure.phone img { max-width: 240px; }
+  figcaption { font-family: var(--mono); font-size: 11.5px; line-height: 1.45; letter-spacing: 0.04em; color: var(--muted); margin-top: 8px; }
+  .stack img + img { margin-top: 10px; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 22px 0 6px; align-items: start; }
+
+  .why { font-size: 17px; line-height: 1.55; }
+  .why strong:first-child { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; display: block; color: var(--gold-text); margin-bottom: 2px; }
+
+  .lead { background: var(--ink); color: #fff; border-left: 6px solid var(--gold); padding: 18px 22px; margin: 0 0 24px; font-size: 17px; }
+  .lead strong { display: block; font-weight: 900; text-transform: uppercase; font-size: 20px; line-height: 1.15; margin-bottom: 4px; }
+  .box { border-left: 4px solid var(--gold); background: var(--soft); padding: 14px 18px; margin: 14px 0; }
+  .box.important { background: var(--ink); color: #fff; }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  .note { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 12px; }
+  .cta { display: inline-block; margin-top: 18px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; padding: 14px 22px; border-radius: 4px; }
+
+  footer { background: var(--ink); color: #d9d6cf; padding: 28px 0; margin-top: 56px; font-size: 14px; }
+  footer strong { color: #fff; }
+
+  @media (max-width: 700px) {
+    .cover h1 { font-size: 40px; }
+    h2 { font-size: 28px; }
+    .split, .split.two, .shots { grid-template-columns: 1fr; }
+    figure.phone img, .split figure img { max-width: 280px; }
+  }
+
+  @media print {
+    @page { size: A4; margin: 14mm 0 15mm; }
+    @page :first { margin: 0; }
+    body { font-size: 10.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .wrap { max-width: none; padding: 0 17mm; }
+    header.cover { height: 297mm; padding: 24mm 0 20mm; }
+    header.cover .wrap { height: 100%; padding: 0 20mm; }
+    .cover-inner { height: 100%; justify-content: space-between; }
+    .brand img { width: 84px; height: 84px; }
+    .cover h1 { font-size: 76px; }
+    .cover-hello { font-size: 56px; }
+    nav.toc { break-before: page; padding-top: 2mm; }
+    main section { break-before: page; padding-top: 2mm; }
+    h2 { font-size: 30px; }
+    .why, .lead { font-size: 11.5pt; }
+    .split { grid-template-columns: 1fr 58mm; gap: 9mm; }
+    .split.two { grid-template-columns: 1fr 1fr; }
+    figure img { max-height: 118mm; width: auto; max-width: 100%; }
+    figure.phone img { max-height: 98mm; }
+    .shots figure img { max-height: 96mm; }
+    figure, .box, .lead, ol.steps li, ul.plain li { break-inside: avoid; }
+    h2, h3, .sec-head { break-after: avoid; }
+    footer { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="wrap cover-inner">
+    <div class="brand"><img src="IMG:logo" alt="">Munich Flavour</div>
+    <div>
+      <p class="cover-hello">Servus.</p>
+      <h1>Mitarbeiter&shy;portal</h1>
+      <p class="cover-lead">So nutzt du die App: anmelden, aufs Handy legen, Belege scannen und alles, was du sonst im Job brauchst.</p>
+    </div>
+    <div class="cover-foot"><span>Stand Dezember 2026</span><span>munichflavour.up.railway.app</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<nav class="toc" aria-labelledby="toc-title">
+  <h2 id="toc-title">Inhalt</h2>
+  <p class="meta" style="margin-top:14px">Am wichtigsten sind die ersten drei Punkte.</p>
+  <ol>
+    <li class="top"><a href="#anmelden"><span class="n">01</span><span class="t">Anmelden und Passwort</span><span class="pg" data-for="anmelden"></span></a></li>
+    <li class="top"><a href="#installieren"><span class="n">02</span><span class="t">Als App aufs Handy legen</span><span class="pg" data-for="installieren"></span></a></li>
+    <li class="top"><a href="#belege"><span class="n">03</span><span class="t">Belege scannen</span><span class="pg" data-for="belege"></span></a></li>
+    <li><a href="#startseite"><span class="n">04</span><span class="t">Die Startseite im Überblick</span><span class="pg" data-for="startseite"></span></a></li>
+    <li><a href="#ankuendigungen"><span class="n">05</span><span class="t">Ankündigungen</span><span class="pg" data-for="ankuendigungen"></span></a></li>
+    <li><a href="#ueberstunden"><span class="n">06</span><span class="t">Überstunden</span><span class="pg" data-for="ueberstunden"></span></a></li>
+    <li><a href="#dokumente"><span class="n">07</span><span class="t">Dokumente</span><span class="pg" data-for="dokumente"></span></a></li>
+    <li><a href="#suche"><span class="n">08</span><span class="t">Suche</span><span class="pg" data-for="suche"></span></a></li>
+    <li><a href="#codes"><span class="n">09</span><span class="t">Codes</span><span class="pg" data-for="codes"></span></a></li>
+    <li><a href="#programme"><span class="n">10</span><span class="t">Für dich freigeschaltete Programme</span><span class="pg" data-for="programme"></span></a></li>
+    <li><a href="#einstellungen"><span class="n">11</span><span class="t">Benachrichtigungen, Darstellung, Abmelden</span><span class="pg" data-for="einstellungen"></span></a></li>
+    <li><a href="#kurz"><span class="n"></span><span class="t">Das Wichtigste in Kürze</span><span class="pg" data-for="kurz"></span></a></li>
+  </ol>
+</nav>
+
+<section id="anmelden">
+  <div class="sec-head"><span class="num">01</span><h2>Anmelden und Passwort</h2></div>
+  <div class="split two">
+    <div>
+      <h3 style="margin-top:0">Neu im Team</h3>
+      <ol class="steps">
+        <li><strong>Einladungslink</strong> antippen. Er kommt von der Geschäftsführung, zum Beispiel per WhatsApp. Auf der Seite steht dein Benutzername.</li>
+        <li>Eigenes Passwort (mindestens 10 Zeichen) zweimal eingeben und <strong>Passwort speichern und anmelden</strong> antippen.</li>
+      </ol>
+      <figure class="phone"><img src="IMG:einladung" alt="Seite nach dem Einladungslink"><figcaption>Nach dem Einladungslink</figcaption></figure>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Schon dabei</h3>
+      <ol class="steps">
+        <li>Mit Benutzername und bisherigem Passwort anmelden.</li>
+        <li>Erscheint <strong>Neues Passwort vergeben</strong>: das bisherige und zweimal das neue Passwort eingeben, dann <strong>Passwort speichern</strong>.</li>
+      </ol>
+      <figure class="phone"><img src="IMG:passwort" alt="Seite Neues Passwort vergeben"><figcaption>Neues Passwort vergeben</figcaption></figure>
+    </div>
+  </div>
+  <p style="margin-top:18px">Dein Passwort kennst nur du. <strong>Vergessen?</strong> Kurz Bescheid geben, du bekommst einen neuen Link.</p>
+  <a class="cta" href="https://munichflavour.up.railway.app/login.html">Zum Mitarbeiterportal</a>
+</section>
+
+<section id="installieren">
+  <div class="sec-head"><span class="num">02</span><h2>Als App aufs Handy legen</h2></div>
+  <p class="why"><strong>Wofür?</strong> Einmal eingerichtet, öffnest du das Portal mit einem Tipp auf das Symbol, wie jede andere App. Benachrichtigungen funktionieren so am zuverlässigsten, und schon geöffnete Dokumente kannst du auch ohne Internet lesen.</p>
+  <div class="split two" style="margin-top:18px">
+    <div>
+      <h3 style="margin-top:0">iPhone (Safari)</h3>
+      <ol class="steps">
+        <li>Portal in <strong>Safari</strong> öffnen.</li>
+        <li>Unten auf <strong>Teilen</strong> tippen (Quadrat mit Pfeil nach oben).</li>
+        <li><strong>Zum Home-Bildschirm</strong> wählen und <strong>Hinzufügen</strong>.</li>
+      </ol>
+      <figure class="phone"><img src="IMG:ios" alt="Safari: Teilen und Zum Home-Bildschirm"><figcaption>Teilen, dann „Zum Home-Bildschirm“</figcaption></figure>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Android (Chrome)</h3>
+      <ol class="steps">
+        <li>Portal in <strong>Chrome</strong> öffnen.</li>
+        <li>Oben rechts auf die <strong>drei Punkte</strong> tippen.</li>
+        <li><strong>App installieren</strong> oder <strong>Zum Startbildschirm hinzufügen</strong> wählen.</li>
+      </ol>
+      <figure class="phone"><img src="IMG:android" alt="Chrome: drei Punkte und App installieren"><figcaption>Drei Punkte, dann „App installieren“</figcaption></figure>
+    </div>
+  </div>
+  <p class="note">Vereinfachte Darstellung. Je nach Handy und Version sehen die Menüs etwas anders aus.</p>
+</section>
+
+<section id="belege">
+  <div class="sec-head"><span class="num">03</span><h2>Belege scannen</h2></div>
+  <div class="lead"><strong>Jeden Beleg direkt in der App scannen.</strong>Wer etwas für die Firma einkauft, scannt den Kassenbon gleich nach dem Einkauf.</div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wofür?</strong> Egal ob Limetten, Eis, Deko oder Tankquittung: Jeder Einkauf für Munich Flavour braucht einen Beleg für die Buchhaltung. Gescannt landet er automatisch an der richtigen Stelle. Du musst nichts sortieren, beschriften oder weiterschicken, und kein Zettel geht verloren.</p>
+      <h3>So geht's</h3>
+      <ol class="steps">
+        <li>Auf der Startseite die Kachel <strong>Belege scannen</strong> antippen.</li>
+        <li>Den goldenen Knopf <strong>Beleg scannen</strong> antippen. Beim ersten Mal fragt das Handy, ob die App die Kamera nutzen darf: <strong>Erlauben</strong>.</li>
+        <li>Beleg auf einen dunklen Untergrund legen, ganz ins Bild nehmen und den runden Auslöser antippen.</li>
+        <li>Die App schneidet den Beleg zu und macht ihn gut lesbar. <strong>Prüfen, ob alles einwandfrei lesbar ist</strong>: Firma, Datum, Beträge und MwSt.</li>
+        <li><strong>Fertig, hochladen</strong> antippen.</li>
+        <li>Die App fragt <strong>Wie hast du bezahlt?</strong> Tippe <strong>Mit Firmengeld</strong> (Firmenkarte, Firmenkonto oder Kasse) oder <strong>Privat ausgelegt</strong> (mit deinem eigenen Geld). Erledigt. Unter <strong>Meine Uploads</strong> siehst du, dass er angekommen ist.</li>
+      </ol>
+    </div>
+    <figure><img src="IMG:scan" alt="Seite Belege hochladen"><figcaption>Kamera oder Datei wählen</figcaption></figure>
+  </div>
+
+  <div class="shots">
+    <figure><img src="IMG:vorschau" alt="Vorschau nach dem Scannen"><figcaption>Vorschau: prüfen, dann hochladen</figcaption></figure>
+    <figure><img src="IMG:bezahlt" alt="Frage Wie hast du bezahlt?"><figcaption>Angeben, wie du bezahlt hast</figcaption></figure>
+    <figure><img src="IMG:uploads" alt="Meine Uploads"><figcaption>„Meine Uploads“ mit Stand der Auslage</figcaption></figure>
+  </div>
+
+  <h3>Privat bezahlt? So bekommst du dein Geld zurück</h3>
+  <p>Hast du einen Einkauf für die Firma mit deinem eigenen Geld bezahlt, wähle beim Hochladen <strong>Privat ausgelegt</strong>. Die Geschäftsführung sieht dann, dass sie dir den Betrag zurücküberweisen muss, für jeden Beleg einzeln. Unter „Meine Uploads“ steht bei solchen Belegen <strong>Auslage offen</strong>. Sobald das Geld überwiesen ist, wechselt es auf <strong>Auslage erstattet</strong>. Ohne gescannten Beleg gibt es leider keine Erstattung, also bitte immer scannen.</p>
+
+  <h3>Papierbeleg: nur lesbar hochladen, dann darf er weg</h3>
+  <div class="box">
+    <p>Lade nur Belege hoch, die <strong>einwandfrei lesbar</strong> sind. Prüfe dafür die Vorschau, bevor du auf <strong>Fertig, hochladen</strong> tippst:</p>
+    <ul class="plain">
+      <li><strong>Firma, Datum, alle Beträge und die MwSt</strong> sind klar zu erkennen, nichts ist abgeschnitten, verschwommen oder verblasst.</li>
+      <li>Nicht gut? <strong>Neu aufnehmen</strong>, oben auf <strong>Original-Foto</strong> umschalten oder bei mehreren Seiten <strong>Weitere Seite</strong> nutzen.</li>
+    </ul>
+    <p>Ist der Beleg so hochgeladen, <strong>darfst du den Papierbeleg wegwerfen</strong>. Im Zweifel lieber noch einmal scannen.</p>
+  </div>
+
+  <h3>Gut zu wissen</h3>
+  <ul class="plain">
+    <li><strong>Langer Beleg oder mehrere Seiten?</strong> Nach dem ersten Bild <strong>Weitere Seite</strong> antippen. Alle Seiten werden zu einem Beleg zusammengefasst.</li>
+    <li><strong>Pro Einkauf ein Scan.</strong> Zwei verschiedene Einkäufe bitte nacheinander scannen, nicht auf ein Bild.</li>
+    <li><strong>Rand nicht richtig erkannt?</strong> Mit <strong>Ecken verschieben</strong> korrigieren oder <strong>Neu aufnehmen</strong>.</li>
+    <li><strong>Sieht der Scan schlecht aus</strong>, zum Beispiel bei farbigen Rechnungen? Oben auf <strong>Original-Foto</strong> umschalten.</li>
+    <li><strong>Rechnung als PDF</strong>, etwa per E-Mail von einem Onlineshop? Datei aufs Handy speichern und mit <strong>Datei auswählen</strong> hochladen. Fotos aus der Galerie gehen genauso.</li>
+    <li><strong>Am besten sofort scannen</strong>, solange der Bon noch glatt und gut lesbar ist. Kassenbons verblassen schnell.</li>
+    <li>Zum Scannen brauchst du Internet. Oben rechts führt der Pfeil zurück zum Portal.</li>
+  </ul>
+</section>
+
+<section id="startseite">
+  <div class="sec-head"><span class="num">04</span><h2>Die Startseite im Überblick</h2></div>
+  <div class="split">
+    <div>
+      <p>Nach der Anmeldung landest du auf deiner Startseite. Oben begrüßt sie dich mit <strong>„Servus“ und deinem Vornamen</strong>, darunter steht das heutige Datum. Dann von oben nach unten:</p>
+      <ol class="steps">
+        <li><strong>Bitte lesen und bestätigen</strong> und <strong>Ankündigungen</strong>, wenn es welche gibt (Punkt 05)</li>
+        <li><strong>Suche</strong> (Punkt 08)</li>
+        <li>Die Kacheln <strong>Belege scannen</strong> (Punkt 03) und <strong>Überstunden</strong> (Punkt 06)</li>
+        <li><strong>Für dich freigeschaltete Programme</strong>, nur wenn du eins hast (Punkt 10)</li>
+        <li><strong>Codes</strong> (Punkt 09)</li>
+        <li><strong>Neu in den letzten 7 Tagen</strong> und alle <strong>Dokumente</strong> (Punkt 07)</li>
+      </ol>
+      <h3>Oben rechts in der Kopfzeile</h3>
+      <figure style="max-width:330px;margin:0 0 10px"><img src="IMG:kopf" alt="Kopfzeile mit drei Knöpfen"></figure>
+      <ul class="plain">
+        <li><strong>Halb gefüllter Kreis:</strong> Darstellung und Passwort ändern</li>
+        <li><strong>Glocke:</strong> Benachrichtigungen</li>
+        <li><strong>Pfeil aus der Tür:</strong> Abmelden</li>
+      </ul>
+      <p>Mehr dazu in Punkt 11.</p>
+    </div>
+    <figure><img src="IMG:start" alt="Startseite"><figcaption>Startseite, oberer Teil (Beispiel)</figcaption></figure>
+  </div>
+</section>
+
+<section id="ankuendigungen">
+  <div class="sec-head"><span class="num">05</span><h2>Ankündigungen</h2></div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wofür?</strong> Über Ankündigungen sagt dir die Geschäftsführung, was das ganze Team wissen muss. Zum Beispiel:</p>
+      <ul class="plain">
+        <li><strong>Termine</strong>, etwa ein Teamtreffen oder eine Schulung</li>
+        <li><strong>Neue Abläufe</strong>, etwa „Belege ab sofort in der App scannen“</li>
+        <li><strong>Änderungen</strong> bei Geräten, Material, Lager oder Codes</li>
+        <li><strong>Regeln und Hinweise</strong>, etwa zu Sicherheit und Hygiene</li>
+      </ul>
+      <p>So steht alles Wichtige an <strong>einem Ort</strong> und geht nicht in WhatsApp-Verläufen unter. Du kannst jederzeit nachlesen, was gilt.</p>
+
+      <h3>Zwei Arten</h3>
+      <ul class="plain">
+        <li><strong>Bitte lesen und bestätigen:</strong> besonders wichtige Nachrichten, die jede Person gelesen haben muss. Sie stehen ganz oben und haben oben einen <strong>goldenen Balken</strong>. Lies sie und tippe auf <strong>Gelesen und verstanden</strong>. Die Geschäftsführung sieht, wer schon bestätigt hat. Danach rutscht die Nachricht zu den normalen Ankündigungen.</li>
+        <li><strong>Ankündigungen:</strong> Infos zum Lesen, ohne Bestätigung. Die neuesten stehen oben. Gibt es mehr als zwei, zeigt <strong>Alle anzeigen</strong> den Rest.</li>
+      </ul>
+      <h3>Anhänge</h3>
+      <p>Hat eine Ankündigung Anhänge, etwa einen Lageplan oder ein Dokument, stehen sie mit Büroklammer unter dem Text. <strong>Antippen</strong> öffnet die Datei.</p>
+      <h3>Gut zu wissen</h3>
+      <ul class="plain">
+        <li>Ohne Internet siehst du den <strong>Stand vom letzten Öffnen</strong>, auch schon geöffnete Anhänge.</li>
+        <li>Ist die Glocke an, bekommst du bei einer neuen Ankündigung sofort eine <strong>Benachrichtigung</strong> aufs Handy.</li>
+      </ul>
+    </div>
+    <figure class="stack"><img src="IMG:pflicht" alt="Ankündigung zum Bestätigen"><img src="IMG:ankuendigungen" alt="Ankündigungen"><figcaption>Oben zum Bestätigen, darunter normale Ankündigungen mit Anhang</figcaption></figure>
+  </div>
+</section>
+
+<section id="ueberstunden">
+  <div class="sec-head"><span class="num">06</span><h2>Überstunden</h2></div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wofür?</strong> Du siehst jederzeit selbst, wie viele Überstunden du hast, ohne nachfragen zu müssen.</p>
+      <ul class="plain">
+        <li>Die Kachel zeigt deinen <strong>aktuellen Stand</strong> und das Datum der letzten Eintragung.</li>
+        <li>Tippe auf <strong>Verlauf anzeigen</strong>: Darunter klappt eine Liste auf, wie sich dein Stand entwickelt hat, mit Datum und Anlass. Der oberste Eintrag ist der aktuelle Stand. <strong>Verlauf ausblenden</strong> klappt sie wieder zu.</li>
+        <li>Ändert sich dein Stand, bekommst du eine Benachrichtigung, wenn die Glocke an ist.</li>
+      </ul>
+      <div class="box">Stimmt etwas nicht? Sprich die Geschäftsführung an, sie pflegt die Einträge.</div>
+    </div>
+    <figure><img src="IMG:ueberstunden" alt="Überstunden mit Verlauf"><figcaption>Überstunden mit aufgeklapptem Verlauf</figcaption></figure>
+  </div>
+</section>
+
+<section id="dokumente">
+  <div class="sec-head"><span class="num">07</span><h2>Dokumente</h2></div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wofür?</strong> Hier liegt alles, was du im Job nachschlagen musst: <strong>Rezepte</strong> für unsere Drinks, <strong>Anleitungen</strong> für Geräte und den Aufbau, <strong>Datenblätter</strong> und Regeln zu <strong>Sicherheit und Hygiene</strong>. Immer in der aktuellen Fassung und griffbereit auf dem Handy, auch direkt an der Bar oder im Lager.</p>
+      <ol class="steps">
+        <li>Unten auf der Startseite unter <strong>Dokumente</strong> einen Ordner antippen, zum Beispiel <strong>Rezepte</strong>.</li>
+        <li>Ein Dokument antippen. Es öffnet sich direkt zum Lesen.</li>
+        <li>Mit <strong>Zurück</strong> geht es eine Ebene nach oben.</li>
+      </ol>
+      <ul class="plain">
+        <li>Goldenes <strong>Neu</strong>-Schild: Das Dokument ist in den letzten 7 Tagen dazugekommen. Ein <strong>goldener Punkt</strong> am Ordner zeigt, dass darin etwas Neues liegt. Alles Neue steht auch gesammelt unter <strong>Neu in den letzten 7 Tagen</strong>.</li>
+        <li><strong>Ohne Internet</strong> kannst du Dokumente lesen, die du schon einmal geöffnet hast.</li>
+        <li>Diese Anleitung liegt übrigens auch dort, im Ordner <strong>Anleitungen</strong>.</li>
+      </ul>
+    </div>
+    <figure class="stack"><img src="IMG:neu" alt="Neu in den letzten 7 Tagen"><img src="IMG:ordner" alt="Ordner Rezepte"><figcaption>Oben „Neu in den letzten 7 Tagen“, darunter der Ordner „Rezepte“</figcaption></figure>
+  </div>
+</section>
+
+<section id="suche">
+  <div class="sec-head"><span class="num">08</span><h2>Suche</h2></div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wofür?</strong> Du weißt, was du brauchst, aber nicht, in welchem Ordner es liegt? Die Suche findet es sofort.</p>
+      <ul class="plain">
+        <li>Ins Suchfeld tippen, zum Beispiel „Mojito“, „Eismaschine“ oder „Hygiene“. Die Treffer erscheinen schon beim Tippen.</li>
+        <li>Gesucht wird in den Namen und Beschreibungen der Dokumente und in den Ordnernamen.</li>
+        <li>Mit dem <strong>X</strong> im Suchfeld kommst du zurück zur Startseite.</li>
+        <li>Die Suche braucht eine Internetverbindung.</li>
+      </ul>
+    </div>
+    <figure><img src="IMG:suche" alt="Suche"><figcaption>Suche nach „Bar“</figcaption></figure>
+  </div>
+</section>
+
+<section id="codes">
+  <div class="sec-head"><span class="num">09</span><h2>Codes</h2></div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wofür?</strong> Hier stehen die Zugangscodes, die du für die Arbeit brauchst, zum Beispiel für das <strong>Lager</strong>, <strong>Türen</strong>, <strong>Schlösser</strong> oder das <strong>WLAN</strong>. So musst du niemanden anrufen, wenn du vor einer verschlossenen Tür stehst.</p>
+      <ul class="plain">
+        <li>Die Codes sind <strong>eingeklappt</strong>. Du siehst nur, welche es gibt. Tippe auf <strong>Codes anzeigen</strong> (zum Beispiel „4 Codes anzeigen“), um die Liste aufzuklappen, und auf <strong>Codes ausblenden</strong>, um sie wieder zu schließen.</li>
+        <li>Auch aufgeklappt sind die Codes erst verdeckt (Punkte). <strong>Zeigen</strong> macht einen Code sichtbar, <strong>Verbergen</strong> deckt ihn wieder ab. Beim Einklappen wird alles wieder verdeckt.</li>
+        <li><strong>Kopieren</strong> legt den Code in die Zwischenablage, praktisch zum Einfügen, etwa beim WLAN-Passwort.</li>
+        <li>Ändert sich ein Code, steht hier immer der aktuelle.</li>
+      </ul>
+      <div class="box important"><strong>Bitte vertraulich behandeln:</strong> Codes nicht an Personen außerhalb des Teams weitergeben und nicht in Gruppen posten.</div>
+    </div>
+    <figure><img src="IMG:codes" alt="Codes aufgeklappt"><figcaption>Aufgeklappt, alle Codes noch verdeckt</figcaption></figure>
+  </div>
+</section>
+
+<section id="programme">
+  <div class="sec-head"><span class="num">10</span><h2>Für dich freigeschaltete Programme</h2></div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wofür?</strong> Manche Aufgaben brauchen ein eigenes Programm. Die Geschäftsführung schaltet sie gezielt für die Personen frei, die damit arbeiten. Den Bereich siehst du nur, wenn du mindestens ein Programm freigeschaltet hast.</p>
+      <ul class="plain">
+        <li><strong>Kartengenerator:</strong> erstellt die Speisen- und Getränkekarten für unsere Events als PDF, fertig zum Ausdrucken.</li>
+        <li>Ganz rechts oben im Programm führt <strong>Zum Portal</strong> (am Handy nur der Pfeil nach links) zurück auf deine Startseite.</li>
+      </ul>
+      <div class="box">Du brauchst ein Programm für deine Arbeit, siehst es aber nicht? Frag die Geschäftsführung nach einer Freigabe.</div>
+    </div>
+    <figure><img src="IMG:programme" alt="Freigeschaltete Programme"><figcaption>Freigeschaltetes Programm</figcaption></figure>
+  </div>
+</section>
+
+<section id="einstellungen">
+  <div class="sec-head"><span class="num">11</span><h2>Benachrichtigungen, Darstellung, Abmelden</h2></div>
+  <div class="split">
+    <div>
+      <h3 style="margin-top:0">Benachrichtigungen (Glocke)</h3>
+      <p><strong>Wofür?</strong> Damit du nichts verpasst, ohne ständig nachzuschauen. Du bekommst Bescheid bei neuen Ankündigungen, neuen Dokumenten und wenn sich deine Überstunden ändern.</p>
+      <p>Oben rechts auf die <strong>Glocke</strong> tippen, den Schalter für dieses Gerät einschalten und die Nachfrage des Handys erlauben. Ist die Glocke durchgestrichen, sind Benachrichtigungen aus. Auf dem iPhone geht das nur, wenn das Portal als App auf dem Home-Bildschirm liegt (Punkt 02).</p>
+      <h3>Darstellung und Passwort</h3>
+      <p>Über den <strong>halb gefüllten Kreis</strong> wählst du <strong>Dunkel</strong>, <strong>Hell</strong> oder <strong>Automatisch</strong> (wie am Handy eingestellt). Die Wahl gilt für dein Konto, auf allen deinen Geräten und in allen Programmen. Darunter findest du <strong>Passwort ändern</strong>.</p>
+      <h3>Abmelden</h3>
+      <p>Der Pfeil ganz rechts oben. Wichtig, wenn du das Portal mal auf einem fremden Gerät genutzt hast.</p>
+    </div>
+    <figure class="stack"><img src="IMG:darstellung" alt="Menü Darstellung"><img src="IMG:glocke" alt="Benachrichtigungen"><figcaption>Oben Darstellung und Passwort, darunter die Glocke</figcaption></figure>
+  </div>
+</section>
+
+<section id="kurz">
+  <div class="sec-head"><span class="num">&nbsp;</span><h2>Das Wichtigste in Kürze</h2></div>
+  <ol class="steps">
+    <li><strong>Einmal ein eigenes Passwort vergeben</strong>, über den Einladungslink oder bei der nächsten Anmeldung.</li>
+    <li><strong>Portal als App aufs Handy legen</strong>, dann ist es mit einem Tipp offen.</li>
+    <li><strong>Einkauf für die Firma? Beleg sofort scannen:</strong> Belege scannen, Beleg scannen, Fertig, hochladen, dann angeben, wie du bezahlt hast.</li>
+    <li><strong>Privat ausgelegt?</strong> Beim Hochladen „Privat ausgelegt“ wählen, dann bekommst du das Geld zurücküberwiesen.</li>
+    <li><strong>Nur einwandfrei lesbare Belege hochladen.</strong> Dann darf der Papierbeleg weg.</li>
+    <li>Ankündigungen sind die wichtigen Infos der Geschäftsführung und stehen ganz oben. Nachrichten mit goldenem Balken bitte bestätigen. Anhänge öffnest du mit einem Tipp.</li>
+    <li>Überstunden und Verlauf siehst du jederzeit selbst.</li>
+    <li>Rezepte, Anleitungen und Infos zu Sicherheit findest du in den Dokumenten oder über die Suche.</li>
+    <li>Codes für Lager, Türen und WLAN stehen unter Codes. Bitte vertraulich behandeln.</li>
+    <li>Glocke einschalten, damit du nichts verpasst.</li>
+  </ol>
+  <p style="margin-top:20px"><strong>Fragen zur App?</strong> Einfach die Geschäftsführung ansprechen.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap"><strong>Munich Flavour</strong>. Fragen zur App? Einfach die Geschäftsführung ansprechen.</div>
+</footer>
+
+</body>
+</html>

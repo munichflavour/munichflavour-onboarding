@@ -86,6 +86,13 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
 
 ## Arbeiten im Repository
 
+- **Anleitung immer aktuell halten:** Jede Änderung an der Mitarbeiteransicht (Mitarbeiter-Startseite, Belege
+  scannen, Anmeldung, Einstellungen, für Mitarbeiter freigegebene Programme) aktualisiert im selben Branch auch die
+  Anleitung `Anleitung Mitarbeiter/` (Text, Screenshots, Inhaltsverzeichnis) und legt die neue PDF ab. Bauanleitung
+  und Skripte in `Anleitung Mitarbeiter/quelle/README.md`. Beim Serverstart ersetzt `modules/anleitung.js` die PDF
+  in Dokumente › Anleitungen. Ohne Änderung an der Mitarbeiteransicht die PDF nicht neu bauen (sie würde sonst bei
+  allen als „Neu“ erscheinen).
+
 - Tests: `npm test` (node:test, `test/*.test.js`). `test/portal-helpers.js` startet das echte Portal mit
   eigener Datenbank. Neue Server-Funktionen bekommen einen Test, der vorher fehlschlägt.
 - Oberflächen im Browser prüfen (Playwright ist installiert), am Handy (390 px) und am Desktop.
