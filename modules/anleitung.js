@@ -1,12 +1,12 @@
 // Legt die Mitarbeiter-Anleitung aus dem Repository („Anleitung Mitarbeiter/…pdf“) beim Start im Portal unter
-// Dokumente, „Anleitungen“ ab. Neue Fassung (anderer Inhalt): gleiche Datei im Portal ersetzen, Datum neu,
+// Dokumente, „Anleitungen“ ab. Neue Fassung (anderer Inhalt): gleiche Datei im Portal ersetzen, Name, Beschreibung und Datum neu,
 // ohne Push-Mitteilung (nur das erste Ablegen meldet sich). Hat ein Admin die Anleitung gelöscht, kommt sie erst mit der nächsten Fassung wieder.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const DOC_NAME = 'Mitarbeiterportal Anleitung.pdf';
-const DESCRIPTION = 'So funktioniert das Portal: Anmelden, App aufs Handy, Belege scannen und alles andere.';
+const DOC_NAME = 'Munich Flavour Anleitung.pdf';
+const DESCRIPTION = 'So funktioniert die App: Anmelden, App aufs Handy, Belege scannen und alles andere.';
 const FOLDER = 'Anleitungen';
 
 function setting(db, key) {
@@ -34,7 +34,8 @@ async function syncAnleitung({ db, uploadsDir, src, send = async () => {} }) {
   const existing = docId ? db.prepare('SELECT * FROM documents WHERE id = ?').get(Number(docId)) : null;
   let result;
   if (existing) {
-    db.prepare("UPDATE documents SET stored_name = ?, uploaded_at = datetime('now') WHERE id = ?").run(stored, existing.id);
+    db.prepare("UPDATE documents SET stored_name = ?, original_name = ?, description = ?, uploaded_at = datetime('now') WHERE id = ?")
+      .run(stored, DOC_NAME, DESCRIPTION, existing.id);
     if (existing.stored_name !== stored) fs.rmSync(path.join(uploadsDir, existing.stored_name), { force: true });
     result = 'aktualisiert';
   } else {

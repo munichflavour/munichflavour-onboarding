@@ -1,7 +1,8 @@
-# Munich Flavour Portal: Hinweise für Claude
+# Munich Flavour App (Portal): Hinweise für Claude
 
-Munich Flavour ist eine mobile Bar und ein Event-Catering. Dieses Repository enthält das Mitarbeiterportal
-und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
+Munich Flavour ist eine mobile Bar und ein Event-Catering. Dieses Repository enthält die App von Munich Flavour. In allen Texten für Mitarbeiter und Admin heißt sie einfach
+**„Munich Flavour“** bzw. „die App“, nicht mehr „Mitarbeiterportal“ (im Code weiter „Portal“). Dazu kommen die Programme,
+die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 
 ## Zusammenarbeit mit dem Inhaber
 
@@ -85,6 +86,13 @@ und die Programme, die darin laufen. Details zu Einrichtung und Betrieb stehen i
   sonst sehen Handys die alte Ansicht.
 
 ## Arbeiten im Repository
+
+- **Anleitung immer aktuell halten:** Jede Änderung an der Mitarbeiteransicht (Mitarbeiter-Startseite, Belege
+  scannen, Anmeldung, Einstellungen, für Mitarbeiter freigegebene Programme) aktualisiert im selben Branch auch die
+  Anleitung `Anleitung Mitarbeiter/` (Text, Screenshots, Inhaltsverzeichnis) und legt die neue PDF ab. Bauanleitung
+  und Skripte in `Anleitung Mitarbeiter/quelle/README.md`. Beim Serverstart ersetzt `modules/anleitung.js` die PDF
+  in Dokumente › Anleitungen. Ohne Änderung an der Mitarbeiteransicht die PDF nicht neu bauen (sie würde sonst bei
+  allen als „Neu“ erscheinen).
 
 - Tests: `npm test` (node:test, `test/*.test.js`). `test/portal-helpers.js` startet das echte Portal mit
   eigener Datenbank. Neue Server-Funktionen bekommen einen Test, der vorher fehlschlägt.

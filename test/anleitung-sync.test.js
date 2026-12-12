@@ -73,3 +73,16 @@ test('Ohne Quelldatei passiert nichts', async () => {
   assert.equal(await s.run(), 'keine Datei');
   assert.equal(s.docs().length, 0);
 });
+
+test('Neue Fassung übernimmt auch den aktuellen Namen und die Beschreibung (z. B. nach Umbenennen der App)', async () => {
+  const s = setup();
+  fs.writeFileSync(s.src, '%PDF-1.4 eins');
+  await s.run();
+  s.db.prepare("UPDATE documents SET original_name = 'Alter Name.pdf', description = 'alt'").run();
+  fs.writeFileSync(s.src, '%PDF-1.4 zwei');
+  assert.equal(await s.run(), 'aktualisiert');
+  const [d] = s.docs();
+  assert.equal(d.original_name, DOC_NAME);
+  assert.match(d.description, /So funktioniert die App/);
+  assert.equal(DOC_NAME, 'Munich Flavour Anleitung.pdf');
+});

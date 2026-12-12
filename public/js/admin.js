@@ -383,8 +383,8 @@ function openInviteModal(name, username, invite, reset) {
   const link = `${location.origin}/passwort.html#${invite.token}`;
   const first = name.split(' ')[0];
   inviteMessage = reset
-    ? `Hallo ${first}, dein Passwort für das Munich Flavour Mitarbeiterportal wurde zurückgesetzt. Über diesen Link vergibst du ein neues (gilt 7 Tage): ${link}`
-    : `Hallo ${first}, hier ist dein Zugang zum Munich Flavour Mitarbeiterportal. Dein Benutzername ist ${username}. Über diesen Link vergibst du dein Passwort (gilt 7 Tage): ${link}`;
+    ? `Hallo ${first}, dein Passwort für die App von Munich Flavour wurde zurückgesetzt. Über diesen Link vergibst du ein neues (gilt 7 Tage): ${link}`
+    : `Hallo ${first}, hier ist dein Zugang zur App von Munich Flavour. Dein Benutzername ist ${username}. Über diesen Link vergibst du dein Passwort (gilt 7 Tage): ${link}`;
   document.getElementById('inviteTitle').textContent = reset ? 'Neuer Link zum Passwort vergeben' : 'Einladungslink';
   document.getElementById('inviteText').textContent = `Schick diesen Link an ${name}. Benutzername: ${username}.`;
   document.getElementById('inviteLink').value = link;

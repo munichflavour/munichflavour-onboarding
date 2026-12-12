@@ -77,7 +77,7 @@ if (!alreadySeeded && freshDatabase) {
   const announcementCount = db.prepare('SELECT COUNT(*) as cnt FROM announcements').get().cnt;
   if (announcementCount === 0) {
     db.prepare('INSERT INTO announcements (title, body) VALUES (?, ?)').run(
-      'Willkommen im Mitarbeiterportal',
+      'Willkommen in der App von Munich Flavour',
       'Hier findet ihr ab jetzt Rezepte, Anleitungen und wichtige Infos zum Nachlesen.'
     );
     console.log('✓ Willkommens-Ankündigung angelegt');
