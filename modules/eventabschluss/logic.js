@@ -163,12 +163,24 @@ function validateReport(input) {
   return { ok: true, data: { mixed: mixed.out, drinks: drinks.out, other, times, issues: { any: iss.any, list, text } } };
 }
 
-// Minuten zwischen Ankunft und Abfahrt nach der Uhr; liegt die Abfahrt vor der Ankunft, ist es der nächste Tag.
-// In der Nacht der Zeitumstellung zählt die Uhr, nicht die tatsächlich vergangene Zeit.
+// Zeitpunkt einer Berliner Uhrzeit an einem Tag (berücksichtigt Sommer- und Winterzeit).
+const BERLIN_PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hourCycle: 'h23',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+function berlinOffset(ms) {
+  const p = Object.fromEntries(BERLIN_PARTS.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(ms / 60000) * 60000;
+}
+function berlinMs(day, hm) {
+  const guess = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), +hm.slice(0, 2), +hm.slice(3, 5));
+  return guess - berlinOffset(guess - berlinOffset(guess));
+}
+
+// Tatsächlich gearbeitete Minuten zwischen Ankunft und Abfahrt; liegt die Abfahrt vor der Ankunft, ist es der
+// nächste Tag. Gleiche Uhrzeiten zählen 0. In der Nacht der Zeitumstellung zählt die echte Zeit, nicht die Uhr.
 function hoursOf(day, arrive, leave) {
-  const m = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-  const d = m(leave) - m(arrive);
-  return d < 0 ? d + 1440 : d;
+  if (arrive === leave) return 0;
+  const leaveDay = leave < arrive ? addDays(day, 1) : day;
+  return Math.round((berlinMs(leaveDay, leave) - berlinMs(day, arrive)) / 60000);
 }
 const fmtMinutes = min => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`;
 

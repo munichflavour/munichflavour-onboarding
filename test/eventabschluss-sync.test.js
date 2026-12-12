@@ -89,3 +89,27 @@ test('createSync: Fehler beim Holen lässt alles stehen', async () => {
   const ok = createSync(db, { fetch: async () => data(), now: () => NOW, log: () => {} });
   assert.equal((await ok.run()).ok, true);
 });
+
+test('applySync: nur Events von 60 Tagen zurück bis 14 Tage voraus, ältere bleiben unangetastet', () => {
+  const db = setup();
+  const DAY = 86400000;
+  const at = d => new Date(NOW + d * DAY).toISOString();
+  const projects = [
+    { id: '20', number: '1', name: 'Alt', statusName: 'Bestätigt' },
+    { id: '21', number: '2', name: 'Weit voraus', statusName: 'Bestätigt' },
+    { id: '22', number: '3', name: 'Neulich', statusName: 'Bestätigt' },
+  ];
+  const assignments = [
+    { projectId: '20', crewId: '7', start: at(-90), end: at(-90 + 0.3) },
+    { projectId: '21', crewId: '7', start: at(30), end: at(30.3) },
+    { projectId: '22', crewId: '7', start: at(-50), end: at(-49.7) },
+  ];
+  applySync(db, data({ projects, assignments }), NOW);
+  assert.equal(ev(db, '20'), undefined, 'zu alt, wird nicht übernommen');
+  assert.equal(ev(db, '21'), undefined, 'zu weit voraus, noch nicht');
+  assert.ok(ev(db, '22'));
+  // 70 Tage später liegt "Neulich" außerhalb des Zeitraums: es bleibt mit Einteilung stehen, auch wenn Rentman es nicht mehr liefert.
+  applySync(db, data({ projects: [], assignments: [] }), NOW + 70 * DAY);
+  assert.equal(ev(db, '22').gone, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM ea_assignments WHERE project_id = '22'").get().n, 1);
+});

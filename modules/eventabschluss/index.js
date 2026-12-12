@@ -183,14 +183,14 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     if (!user) return res.status(404).json({ error: 'Nicht gefunden' });
     const raw = req.body ? req.body.crewId : undefined;
     if (raw === null || raw === '') {
-      db.prepare('UPDATE users SET rentman_crew_id = NULL WHERE id = ?').run(user.id);
+      db.prepare('UPDATE users SET rentman_crew_id = NULL, rentman_manual = 1 WHERE id = ?').run(user.id);
       return res.json({ ok: true });
     }
     const crewId = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : null;
     if (!crewId || !db.prepare('SELECT 1 FROM ea_crew WHERE id = ?').get(crewId)) return res.status(400).json({ error: 'Diese Rentman-Person gibt es nicht.' });
     const taken = db.prepare('SELECT full_name FROM users WHERE rentman_crew_id = ? AND id != ?').get(crewId, user.id);
     if (taken) return res.status(409).json({ error: `Diese Rentman-Person ist schon ${taken.full_name} zugeordnet.` });
-    db.prepare('UPDATE users SET rentman_crew_id = ? WHERE id = ?').run(crewId, user.id);
+    db.prepare('UPDATE users SET rentman_crew_id = ?, rentman_manual = 1 WHERE id = ?').run(crewId, user.id);
     res.json({ ok: true });
   });
 

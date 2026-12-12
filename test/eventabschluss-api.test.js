@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startPortal } = require('./portal-helpers');
-const { applySync } = require('../modules/eventabschluss/sync');
+const { applySync, autoMatch } = require('../modules/eventabschluss/sync');
 const { setMeta } = require('../modules/eventabschluss/schema');
 
 const H = 3600 * 1000;
@@ -125,6 +125,9 @@ test('Admin: Rentman-Person von Hand zuordnen', async () => {
   assert.equal(P.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(bId).c, '9');
   assert.equal((await admin.call('PUT', `/api/admin/employees/${bId}/rentman`, { crewId: null })).status, 200);
   assert.equal(P.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(bId).c, null);
+  // Die Hand-Zuordnung gewinnt: Der nächste Abgleich ordnet Lisa nicht wieder „Lisa Muster“ zu.
+  autoMatch(P.db);
+  assert.equal(P.db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(bId).c, null, 'Keine bleibt Keine');
   const emps = await admin.call('GET', '/api/admin/employees');
   assert.equal(emps.json.find(e => e.id === aId).rentman_crew_id, '7');
 });

@@ -107,7 +107,10 @@ test('validateReport: leer ist 0, ungültige Eingaben werden abgelehnt', () => {
 
 test('hoursOf: Wanduhr-Differenz, über Mitternacht in den nächsten Tag', () => {
   assert.equal(L.hoursOf('2026-12-12', '16:30', '01:15'), 525);
-  assert.equal(L.hoursOf('2026-10-24', '20:00', '04:00'), 480);
+  // Zeitumstellung: Ende Oktober eine Stunde mehr, Ende März eine weniger (tatsächlich gearbeitete Zeit).
+  assert.equal(L.hoursOf('2026-10-24', '22:00', '04:00'), 420);
+  assert.equal(L.hoursOf('2026-03-28', '22:00', '04:00'), 300);
+  assert.equal(L.hoursOf('2026-10-25', '10:00', '18:00'), 480);
   assert.equal(L.hoursOf('2026-12-12', '10:00', '18:00'), 480);
   assert.equal(L.hoursOf('2026-12-12', '10:00', '10:00'), 0);
 });

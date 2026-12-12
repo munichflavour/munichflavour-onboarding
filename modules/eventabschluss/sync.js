@@ -6,6 +6,9 @@ const { fetchCrewData } = require('./rentmanCrew');
 const CONFIRMED = /best[aä]tigt|confirmed/i;
 const CANCELLED = /abgesagt|storniert|cancel/i;
 const INTERVAL_MS = 15 * 60 * 1000;
+const DAY_MS = 86400000;
+// Zeitraum, den der Abgleich betrachtet. Ältere Events bleiben so stehen, wie sie sind.
+const BACK_DAYS = 60, AHEAD_DAYS = 14;
 
 const BERLIN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
 const berlinDay = ms => BERLIN_DAY.format(new Date(ms));
@@ -18,13 +21,15 @@ function applySync(db, data, nowMs) {
     const upCrew = db.prepare('INSERT INTO ea_crew (id, name, email) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email');
     for (const c of data.crew) upCrew.run(c.id, c.name, c.email);
 
+    const from = new Date(nowMs - BACK_DAYS * DAY_MS).toISOString(), to = new Date(nowMs + AHEAD_DAYS * DAY_MS).toISOString();
     const byProject = new Map();
     for (const a of data.assignments) {
+      if (a.end < from || a.start > to) continue;
       if (!byProject.has(a.projectId)) byProject.set(a.projectId, []);
       byProject.get(a.projectId).push(a);
     }
     const seen = new Set();
-    const getEvent = db.prepare('SELECT confirmed_seen FROM ea_events WHERE project_id = ?');
+    const getEvent = db.prepare('SELECT confirmed_seen, last_end FROM ea_events WHERE project_id = ?');
     const delAssign = db.prepare('DELETE FROM ea_assignments WHERE project_id = ?');
     const insAssign = db.prepare('INSERT OR IGNORE INTO ea_assignments (project_id, crew_id, start, end) VALUES (?, ?, ?, ?)');
     const upEvent = db.prepare(`INSERT INTO ea_events (project_id, number, name, status_name, confirmed_seen, cancelled, gone, first_start, last_start, last_end, synced_at)
@@ -39,6 +44,7 @@ function applySync(db, data, nowMs) {
       if (!confirmed && !known) continue;
       seen.add(p.id);
       const rows = byProject.get(p.id) || [];
+      if (known && !rows.length && known.last_end && known.last_end < from) continue;
       delAssign.run(p.id);
       for (const a of rows) insAssign.run(p.id, a.crewId, a.start, a.end);
       if (!rows.length && !known) continue;
@@ -46,8 +52,8 @@ function applySync(db, data, nowMs) {
       upEvent.run({ id: p.id, number: p.number, name: p.name, status: p.statusName, cancelled: CANCELLED.test(p.statusName || '') ? 1 : 0,
         first: rows.length ? rows.map(a => a.start).sort()[0] : null, lastStart: latest ? latest.start : null, lastEnd: latest ? latest.end : null, at });
     }
-    // Events, die Rentman nicht mehr kennt: als verschwunden markieren, Einteilungen weg.
-    for (const { project_id: id } of db.prepare('SELECT project_id FROM ea_events WHERE gone = 0').all()) {
+    // Events im Zeitraum, die Rentman nicht mehr kennt: als verschwunden markieren, Einteilungen weg.
+    for (const { project_id: id } of db.prepare('SELECT project_id FROM ea_events WHERE gone = 0 AND (last_end IS NULL OR last_end >= ?)').all(from)) {
       if (seen.has(id)) continue;
       db.prepare('UPDATE ea_events SET gone = 1, synced_at = ? WHERE project_id = ?').run(at, id);
       delAssign.run(id);
@@ -57,6 +63,7 @@ function applySync(db, data, nowMs) {
 }
 
 // Konten ohne Rentman-Person bekommen die mit genau gleichem Namen, wenn das auf beiden Seiten eindeutig ist.
+// Hat der Admin von Hand zugeordnet (auch „Keine“), bleibt es dabei.
 function autoMatch(db) {
   const users = db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin')").all();
   const taken = new Set(db.prepare('SELECT rentman_crew_id c FROM users WHERE rentman_crew_id IS NOT NULL').all().map(r => r.c));
@@ -66,7 +73,7 @@ function autoMatch(db) {
   const crewNames = count(crew, c => norm(c.name));
   const set = db.prepare('UPDATE users SET rentman_crew_id = ? WHERE id = ? AND rentman_crew_id IS NULL');
   let n = 0;
-  for (const u of db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin') AND rentman_crew_id IS NULL").all()) {
+  for (const u of db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin') AND rentman_crew_id IS NULL AND rentman_manual = 0").all()) {
     const key = norm(u.full_name);
     if (!key || userNames.get(key) !== 1 || crewNames.get(key) !== 1) continue;
     const c = crew.find(x => norm(x.name) === key);

@@ -89,11 +89,24 @@ function saveDraft() {
   try { localStorage.setItem(draftKey(), JSON.stringify(state)); } catch { /* Speicher voll oder gesperrt */ }
 }
 
-function minutes(arrive, leave) {
+// Wie hoursOf auf dem Server: echte Zeit, auch in der Nacht der Zeitumstellung.
+const BERLIN_PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hourCycle: 'h23',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+function berlinOffset(ms) {
+  const p = Object.fromEntries(BERLIN_PARTS.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(ms / 60000) * 60000;
+}
+function berlinMs(day, hm) {
+  const guess = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), +hm.slice(0, 2), +hm.slice(3, 5));
+  return guess - berlinOffset(guess - berlinOffset(guess));
+}
+function minutes(t) {
+  const { arrive, leave } = t;
   if (!/^\d\d:\d\d$/.test(arrive || '') || !/^\d\d:\d\d$/.test(leave || '')) return null;
-  const m = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-  const d = m(leave) - m(arrive);
-  return d < 0 ? d + 1440 : d;
+  if (arrive === leave) return 0;
+  const day = /^\d{4}-\d\d-\d\d$/.test(t.day || '') ? t.day : '2026-01-01';
+  const next = new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
+  return Math.round((berlinMs(leave < arrive ? next : day, leave) - berlinMs(day, arrive)) / 60000);
 }
 const fmtH = min => (min === null ? '' : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`);
 
@@ -179,7 +192,7 @@ function renderTimes() {
       ${multi ? `<div class="form-group ea-day"><label for="td-${i}">Tag</label><select id="td-${i}" data-time="${i}" data-field="day">${days.map(d => `<option value="${escHtml(d)}" ${d === t.day ? 'selected' : ''}>${escHtml(eaDay(d + 'T12:00:00Z'))}</option>`).join('')}</select></div>` : ''}
       <div class="form-group"><label for="ta-${i}">Ankunft</label><input type="time" id="ta-${i}" data-time="${i}" data-field="arrive" value="${escHtml(t.arrive)}"></div>
       <div class="form-group"><label for="tl-${i}">Abfahrt</label><input type="time" id="tl-${i}" data-time="${i}" data-field="leave" value="${escHtml(t.leave)}"></div>
-      <div class="ea-hours" id="th-${i}">${fmtH(minutes(t.arrive, t.leave))}</div>
+      <div class="ea-hours" id="th-${i}">${fmtH(minutes(t))}</div>
     </div></div>`).join('') || '<p class="ea-note">Noch niemand eingetragen.</p>';
   document.querySelectorAll('[data-remove-time]').forEach(b => b.addEventListener('click', () => {
     state.times.splice(Number(b.dataset.removeTime), 1); saveDraft(); renderTimes();
@@ -187,7 +200,7 @@ function renderTimes() {
   updateTotal();
 }
 function updateTotal() {
-  const all = state.times.map(t => minutes(t.arrive, t.leave)).filter(m => m !== null);
+  const all = state.times.map(t => minutes(t)).filter(m => m !== null);
   document.getElementById('timeTotal').textContent = state.times.length > 1 && all.length ? `Zusammen ${fmtH(all.reduce((a, b) => a + b, 0))}` : '';
 }
 
@@ -203,7 +216,7 @@ function onInput(e) {
     const i = Number(el.dataset.time);
     state.times[i][el.dataset.field] = el.value;
     const h = document.getElementById(`th-${i}`);
-    if (h) h.textContent = fmtH(minutes(state.times[i].arrive, state.times[i].leave));
+    if (h) h.textContent = fmtH(minutes(state.times[i]));
     updateTotal();
   }
   if (el.name === 'any') {
