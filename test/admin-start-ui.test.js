@@ -68,8 +68,8 @@ test('Ohne Reiter: Startseite führt über „Verwalten“ in die Bereiche, „S
     await page.goto(portal.base + '/admin.html');
     assert.equal(await page.locator('nav.tabs, .tab-btn').count(), 0, 'keine Reiterleiste mehr');
     const ids = await page.locator('#manageList .prog-card').evaluateAll(bs => bs.map(b => b.id));
-    assert.deepEqual(ids, ['nav-documents', 'nav-employees', 'nav-announcements', 'nav-codes']);
-    const visible = () => page.evaluate(() => ['home', 'documents', 'employees', 'announcements', 'codes']
+    assert.deepEqual(ids, ['nav-documents', 'nav-employees', 'nav-announcements', 'nav-eventabschluss', 'nav-codes']);
+    const visible = () => page.evaluate(() => ['home', 'documents', 'employees', 'announcements', 'codes', 'eventabschluss']
       .filter(t => !document.getElementById(`view-${t}`).classList.contains('hidden')));
 
     await page.click('#nav-employees');
