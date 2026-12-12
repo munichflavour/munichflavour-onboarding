@@ -59,9 +59,14 @@ eine saubere Zusammenfassung für die Rechnung.
 
 ### Wann ist eine Liste offen
 
-- Ein Event ist ein Rentman-Projekt mit mindestens einer eingeteilten Person.
-- Die Liste öffnet, wenn die letzte Einteilung des Projekts endet (spätestes Ende). Vorher steht das Event nur in der
-  Wochenübersicht.
+- Ein Event ist ein **bestätigtes** Rentman-Projekt (Status „Bestätigt“, Name ohne Groß-/Kleinschreibung) mit mindestens
+  einer eingeteilten Person. Einmal als bestätigt gesehen, bleibt es ein Event, auch wenn der Status danach weiterrückt
+  (z. B. abgerechnet). Wird es abgesagt, bevor eine Liste eingegangen ist, verschwindet die offene Liste.
+- **Eine Liste pro Projekt**, auch bei mehrtägigen Events. Die Zeitentabelle hat dann eine Zeile pro Person und Tag.
+- Die Mitarbeiter füllen die Liste **noch vor Ort zum Abschluss** aus. Darum kann man sie schon ab Beginn des letzten
+  Event-Tags ausfüllen (Beginn der spätesten Einteilung). Ab dem Ende der letzten Einteilung gilt sie als „offen“ und
+  steht mit goldener Leiste ganz oben. Vorher steht sie in „Deine Events“ beim heutigen Event als Knopf
+  „Abschlussliste ausfüllen“.
 - Nur Events, deren Ende nach dem Start der Funktion liegt (Einstellung `eventabschluss_ab`, beim ersten Start auf
   heute gesetzt).
 - Offen bleibt sie, bis jemand abschickt. Es gibt kein Ablaufdatum.
@@ -77,7 +82,7 @@ Deine Events
   Sa 13.12.  Hochzeit Muster             14:00 bis 23:00
 ```
 - „Abschlussliste offen“ steht ganz oben nach den Pflicht-Ankündigungen, mit goldener Leiste.
-- „Deine Events“: heute bis heute plus 7 Tage, nach Beginn sortiert, mit der eigenen eingeplanten Zeit. Leer: „Diese Woche
+- „Deine Events“: bestätigte Events von heute bis heute plus 7 Tage, nach Beginn sortiert, mit der eigenen eingeplanten Zeit. Leer: „Diese Woche
   bist du für kein Event eingeplant.“ Ohne Rentman-Zuordnung erscheint der Bereich nicht.
 
 ### Formular (eigene Seite, am Handy einspaltig)
