@@ -140,9 +140,13 @@ function renderAttention() {
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
   const ea = homeData.eventabschluss;
-  if (ea && ea.counts.overdue > 0) items.push({ icon: 'alert', urgent: true,
-    title: `${ea.counts.overdue} ${ea.counts.overdue === 1 ? 'Abschlussliste' : 'Abschlusslisten'} offen`,
-    sub: `Event seit über 2 Tagen vorbei: ${namesText(ea.open.filter(e => e.overdue).map(e => e.name))}.`, action: "showTab('eventabschluss')" });
+  // Abschlusslisten: überfällig (über 2 Tage nach dem Event) rot, sonst offen gold.
+  const eaLate = ea ? ea.open.filter(e => e.overdue) : [], eaOpen = ea ? ea.open.filter(e => !e.overdue) : [];
+  const lists = n => `${n} ${n === 1 ? 'Abschlussliste' : 'Abschlusslisten'}`;
+  if (eaLate.length) items.push({ icon: 'alert', urgent: true, title: `${lists(eaLate.length)} überfällig`,
+    sub: `Event seit über 2 Tagen vorbei: ${namesText(eaLate.map(e => e.name))}.`, action: "showTab('eventabschluss')" });
+  if (eaOpen.length) items.push({ icon: 'clipboard', title: `${lists(eaOpen.length)} offen`,
+    sub: `Event vorbei, noch nicht ausgefüllt: ${namesText(eaOpen.map(e => e.name))}.`, action: "showTab('eventabschluss')" });
   if (ea && ea.counts.invoice > 0) items.push({ icon: 'fileText',
     title: `${ea.counts.invoice} ${ea.counts.invoice === 1 ? 'Rechnung' : 'Rechnungen'} stellen`,
     sub: `Abschlussliste eingegangen: ${namesText(ea.toInvoice.map(e => e.name))}. In Rentman abrechnen.`, action: "showTab('eventabschluss')" });
