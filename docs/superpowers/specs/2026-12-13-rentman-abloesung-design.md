@@ -78,7 +78,8 @@ Der Inhaber hat sich für **C** entschieden, mit Rechnungen ebenfalls im Schatte
 ### 5.1 Unsichtbar veröffentlichen
 
 - Ein Schalter je Person: Tabelle `bt_access (user_id, since)`. Nur wer dort steht, sieht die neuen Bereiche.
-  Am Anfang nur der Inhaber; später auf Wunsch Testkonten oder einzelne Vertraute.
+  Am Anfang der Inhaber (Entwickler-Admin) und das Test-Mitarbeiterkonto (Abschnitt 10, Punkt 5); später auf
+  Wunsch einzelne Vertraute.
 - Alle neuen Seiten und `/api/betrieb/*`-Routen prüfen den Schalter serverseitig (404 für alle anderen, damit
   nicht einmal sichtbar ist, dass es sie gibt). Test: Mitarbeiter und Admin ohne Schalter bekommen 404.
 - Auf der Admin-Startseite erscheint die Kachel „Projekte (Test)“ nur mit Schalter.
@@ -205,10 +206,10 @@ Freigabe; erst dann wird gebaut. Jede Phase wird in kleinen Pull Requests veröf
 
 | Phase | Inhalt | Fertig, wenn |
 |---|---|---|
-| **0. Bestandsaufnahme und Gerüst** | Nur lesender Bericht, was in Rentman wirklich gefüllt ist (Felder, Gruppen, Projektarten, Status, Funktionen, Nummernformate, Steuerklassen, Mengen), ohne Namen und Beträge im Bericht. Schalter `bt_access`, `bt_meta`, Modul-Gerüst, Kachel „Projekte (Test)“, Sendefunktion mit Sperre | Bericht besprochen; Tests zeigen: ohne Schalter 404 und keine Nachrichten |
+| **0. Bestandsaufnahme und Gerüst** | Nur lesender Bericht, was in Rentman wirklich gefüllt ist (Felder, Gruppen, Projektarten, Status, Funktionen, Nummernformate, Steuerklassen, Mengen), ohne Namen und Beträge im Bericht. Schalter `bt_access`, `bt_meta`, Rechtestufe `developer`, Kennzeichen Testkonto, Modul-Gerüst, Kachel „Projekte (Test)“, Sendefunktion mit Sperre | Bericht besprochen; Tests zeigen: ohne Schalter 404 und keine Nachrichten; das Test-Mitarbeiterkonto bekommt eine Probe-Nachricht, echte Mitarbeiter nicht |
 | **1. Kunden und Lager** | Import und Ansicht von Kontakten, Artikeln, Gruppen, Sets, Beständen; Testdatensätze anlegen | Anzahlen und Stichproben stimmen mit Rentman überein |
 | **2. Projekte, Materialplanung, Packliste, Lieferschein** | Import der Projekte mit Material, Testprojekte, Verfügbarkeit, Packliste (Handy und PDF), Lieferschein (PDF) | Für mindestens 10 echte Events stimmen Material und Packliste mit Rentman und der Wirklichkeit; Überbuchungen werden erkannt |
-| **3. Einsatzplanung und Stunden** | Import der Crew-Planung und Zeiterfassung, Planung im Testbereich, Testkonten für die Mitarbeitersicht, Stunden mit Freigabe und Export | Einteilung für einen ganzen Monat stimmt mit Rentman; Export von der Lohnabrechnung als brauchbar bestätigt |
+| **3. Einsatzplanung und Stunden** | Import der Crew-Planung und Zeiterfassung, Planung im Testbereich, Mitarbeitersicht mit dem Test-Mitarbeiterkonto (eingeteilt in Testprojekte, Stunden eintragen, Nachrichten empfangen), Stunden mit Freigabe und Export | Einteilung für einen ganzen Monat stimmt mit Rentman; Export von der Lohnabrechnung als brauchbar bestätigt |
 | **4. Angebote** | Angebote aus Testprojekten, PDF, Versionen, Abgleichsbericht zu Rentman-Angeboten | Summen der Angebote der letzten Monate ohne ungeklärte Unterschiede; Inhaber findet das Angebot einfacher als in Rentman |
 | **5. Rechnungen (Test)** | Testrechnungen, Abschlag, Storno, Gutschrift, E-Rechnung, Übernahme des Verbrauchs aus dem Eventabschluss, Abgleichsbericht zu Rentman-Rechnungen | Summen und Steuer stimmen; E-Rechnung validiert; Steuerberater hat Musterrechnungen abgenommen |
 | **6. Anbindung der anderen Programme** | Anfragen, Eventabschluss, Catering, Kartengenerator und Buchhaltung bekommen die App als zweite Quelle, versteckt hinter `bt_meta.modus` | Für jedes Programm liefert die neue Quelle dasselbe wie Rentman |
@@ -275,3 +276,18 @@ Vom Bauenden entschieden (Vorschlag, der Inhaber kann widersprechen):
    Abgleich der Buchhaltung, lässt sich aber auch von Hand setzen (zum Beispiel bei Barzahlung). Zahlungserinnerung
    (und auf Wunsch weitere Mahnstufen) als PDF im eigenen Design, mit Datum im Verlauf der Rechnung. Im
    Schattenbetrieb nur als Test.
+5. **Test-Mitarbeiterkonto:** Es gibt ein Testkonto mit der Rolle Mitarbeiter, mit dem der Inhaber die
+   Mitarbeitersicht ausprobiert. Es wird von Anfang an einbezogen:
+   - Es steht in `bt_access` und sieht im Schattenbetrieb die neuen Teile der Mitarbeitersicht (eigene Einsätze,
+     Stunden eintragen, Packliste am Handy), genau so, wie echte Mitarbeiter sie ab dem Stichtag sehen. Admin-Teile
+     sieht es nie (Test: 404).
+   - Die gesperrte Sendefunktion stellt ihm Push-Nachrichten zu. So lassen sich Einteilungen, Erinnerungen und
+     Änderungen echt am Handy prüfen, ohne dass ein echter Mitarbeiter etwas bekommt.
+   - Es wird nur in Testprojekte eingeteilt, nie in importierte Rentman-Projekte; in Rentman muss es nicht angelegt
+     werden.
+   - Es trägt ein festes Kennzeichen „Testkonto“ (Spalte `users.is_test`, gesetzt vom Entwickler-Admin, nicht über
+     den Namen erkannt). Auch nach dem Stichtag zählt es nirgends mit: nicht in der Einsatzplanung echter Events,
+     nicht im Stunden-Export für die Lohnabrechnung, nicht in Auswertungen und nicht im Hinweis „ohne App-Konto“.
+   - Jede Phase mit Mitarbeitersicht (vor allem 2, 3 und 6) hat im Testprotokoll einen Durchgang mit diesem Konto.
+   - Screenshots für die Anleitung `Anleitung Mitarbeiter/` werden mit diesem Konto und Testdaten gemacht, damit
+     keine echten Namen darin stehen.
