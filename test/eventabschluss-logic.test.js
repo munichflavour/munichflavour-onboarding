@@ -227,3 +227,11 @@ test('validateReport: Zahlen zu Feldern, die das Formular gezeigt hat, gehen nic
   assert.equal(v.ok, true);
   assert.deepEqual(v.data.counts.map(c => [c.key, c.label, c.unit, c.n]), [['g:cocktails', 'Cocktails', 'Stück', 120], ['f:bier', 'Bier', 'Flaschen', 10]]);
 });
+
+test('fieldsFor: Wein ohne „0,2 im Glas“, Gläser kein Zählfeld, auch wenn es so im Material steht', () => {
+  const material = { groups: [{ name: 'Getränke', kind: 'flaschen', items: [
+    'Weißwein 0,2 im Glas', 'Rotwein (0,2l im Glas)', 'Weingläser', 'Sektgläser', 'Prosecco', 'Weißwein',
+  ] }] };
+  const labels = L.fieldsFor({ material: JSON.stringify(material) }).counts.map(c => c.label);
+  assert.deepEqual(labels, ['Weißwein', 'Rotwein', 'Prosecco']);
+});

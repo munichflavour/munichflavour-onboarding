@@ -62,7 +62,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   offene Rechnungen erscheinen auf der Admin-Startseite als „N Rechnungen stellen“. Logik in `logic.js` (Prüfung, Stunden über
   Mitternacht, Zusammenfassung für die Rechnung). Uhr in Tests über `app.locals.eventabschlussNow`.
   Verbrauchsfelder kommen aus dem Rentman-Material des Events (`normalizeMaterial`/`fetchMaterial` in `rentmanCrew.js`,
-  gespeichert in `ea_events.material`, `fieldsFor` in `logic.js`): Gruppe „Getränke…“ je Artikel in Flaschen, andere
+  gespeichert in `ea_events.material`, `fieldsFor` in `logic.js`): Gruppe „Getränke…“ je Artikel in Flaschen (Ausschank-Angaben wie „0,2 im Glas“ fallen aus dem Namen, Gläser wie „Weingläser“ bekommen kein Feld, `bottleLabel`/`GLAESER`), andere
   Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha usw.) eine Gesamtzahl je Gruppe, Kaffee/Hot Drinks/Tee pauschal ohne
   Zählfeld; nichts erkannt ergibt die Standardfelder. Jedes Zählfeld, die Zeiten und Besonderheiten sind Pflicht (0 erlaubt),
   sonst lässt sich die Liste nicht abschicken (Prüfung in `validateReport` und im Formular). „Sonstige Getränke“ (Getränk und Menge) gibt es immer; das frühere Feld
