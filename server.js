@@ -297,7 +297,7 @@ function checkSessionUser(req, res, next) {
   // Auch eine Sitzung, die schon vor der Markierung mit dem Startpasswort lief (weakPassword), muss sofort wechseln.
   if (user.must_change_password || req.session.weakPassword) {
     const p = req.originalUrl.split('?')[0];
-    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen)(\/|$)/.test(p);
+    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen|betrieb)(\/|$)/.test(p);
     if (guarded && !MUST_CHANGE_ALLOWED.has(p) && !p.startsWith('/api/invite/')) {
       // Seitenaufrufe (nicht die APIs der Programme) landen auf der Seite zum Passwort ändern.
       if (req.method === 'GET' && !p.includes('/api/')) return res.redirect(MUST_CHANGE_PAGE);
@@ -517,6 +517,11 @@ const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
   requireAuth, requireAdmin, notifyAdmins: (title, body, url) => sendPushToAdmins(title, body, url),
 });
 
+// ===== RENTMAN-ABLÖSUNG (modules/betrieb: Schattenbetrieb, nur für den Entwickler-Admin aus PORTAL_ENTWICKLER) =====
+const betrieb = require('./modules/betrieb');
+const betriebAccess = require('./modules/betrieb/access');
+betrieb.mount(app, db, { sendPushToUser: (...args) => sendPushToUser(...args) });
+
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
 // Nur Adressen der Push-Dienste von Chrome/Android, Firefox, Windows und Apple; so kann niemand eine eigene
@@ -600,7 +605,8 @@ app.get('/api/me', requireAuth, (req, res) => {
   const me = db.prepare('SELECT id, username, full_name, role, theme, must_change_password FROM users WHERE id = ?').get(req.session.userId);
   const { must_change_password: mustChange, ...rest } = me || {};
   res.json({ ...rest, mustChangePassword: !!mustChange || !!req.session.weakPassword, weakPassword: !!req.session.weakPassword,
-    programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId) });
+    programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId),
+    developer: betriebAccess.isDeveloper(db, req.session.userId) });
 });
 // Eigene Darstellung. Der Browser legt sie zusätzlich ins Cookie mf_theme (public/js/theme.js), das alle
 // Programme unter dieser Adresse lesen.
@@ -761,6 +767,7 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM announcement_reads WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM user_programs WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM invites WHERE user_id = ?').run(req.params.id);
+  db.prepare('DELETE FROM bt_access WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });

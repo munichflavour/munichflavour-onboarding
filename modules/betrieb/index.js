@@ -1,0 +1,55 @@
+// Rentman-Ablösung im Schattenbetrieb (Konzept docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md).
+// Phase 0: Zugang, Testkonto, gesperrte Sendefunktion, Bestandsaufnahme der Rentman-Daten.
+// Alle Seiten (/betrieb) und Routen (/api/betrieb) sind nur für den Entwickler-Admin da. Für alle anderen steigt der
+// Router mit next('router') aus: Sie bekommen dieselbe 404 wie für eine Adresse, die es nicht gibt.
+const path = require('path');
+const express = require('express');
+const { migrate } = require('./schema');
+const { getModus, isDeveloper, hasAccess } = require('./access');
+
+function mount(app, db) {
+  migrate(db);
+  const devOnly = (req, res, next) => (isDeveloper(db, req.session && req.session.userId) ? next() : next('router'));
+
+  const page = express.Router();
+  page.use(devOnly);
+  page.use(express.static(path.join(__dirname, 'web')));
+  app.use('/betrieb', page);
+
+  const api = express.Router();
+  api.use(devOnly);
+
+  api.get('/status', (req, res) => res.json({ modus: getModus(db) }));
+
+  api.get('/users', (req, res) => {
+    const rows = db.prepare('SELECT id, full_name, role, is_test FROM users ORDER BY full_name COLLATE NOCASE, id').all();
+    const users = rows.map(u => ({
+      id: u.id, name: u.full_name, role: u.role, access: hasAccess(db, u.id), test: !!u.is_test, developer: isDeveloper(db, u.id),
+    }));
+    users.sort((a, b) => a.name.localeCompare(b.name, 'de') || a.id - b.id);
+    res.json(users);
+  });
+
+  // { access?: boolean, test?: boolean }. Testkonto nur für Mitarbeiter; der Entwickler hat immer Zugang.
+  api.put('/users/:id', (req, res) => {
+    const id = /^\d+$/.test(req.params.id) ? Number(req.params.id) : null;
+    const user = id && db.prepare('SELECT id, role FROM users WHERE id = ?').get(id);
+    if (!user) return res.status(404).json({ error: 'Konto nicht gefunden.' });
+    const { access, test } = req.body || {};
+    if ((access !== undefined && typeof access !== 'boolean') || (test !== undefined && typeof test !== 'boolean')) {
+      return res.status(400).json({ error: 'Ungültige Angabe.' });
+    }
+    if (test === true && user.role !== 'employee') return res.status(400).json({ error: 'Nur Mitarbeiterkonten können Testkonto sein.' });
+    db.transaction(() => {
+      if (access === true) db.prepare('INSERT OR IGNORE INTO bt_access (user_id) VALUES (?)').run(id);
+      if (access === false) db.prepare('DELETE FROM bt_access WHERE user_id = ?').run(id);
+      if (test !== undefined) db.prepare('UPDATE users SET is_test = ? WHERE id = ?').run(test ? 1 : 0, id);
+    })();
+    res.json({ ok: true });
+  });
+
+  app.use('/api/betrieb', api);
+  return {};
+}
+
+module.exports = { mount };
