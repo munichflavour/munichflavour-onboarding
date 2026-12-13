@@ -184,3 +184,14 @@ test('nachtsPruefen startet den Import nur, wenn er fällig ist', async (t) => {
   assert.equal(importer.nachtsPruefen(new Date('2030-01-10T02:20:00Z')), false, 'läuft schon');
   for (let i = 0; i < 200 && importer.zustand.laeuft; i++) await new Promise(res => setTimeout(res, 10));
 });
+
+test('Fehler beim nächtlichen Prüfen bringt den Server nicht zum Absturz', () => {
+  const { createImporter } = require('../modules/betrieb/import/importer');
+  const kaputt = { prepare() { throw new Error('Datenbank kaputt'); } };
+  const importer = createImporter({ db: kaputt, app: P.app, teile: [] });
+  const orig = console.error;
+  const logs = [];
+  console.error = (...a) => logs.push(a.join(' '));
+  try { assert.equal(importer.nachtsTick(new Date('2030-01-10T02:10:00Z')), false); } finally { console.error = orig; }
+  assert.deepEqual(logs, ['Nächtlicher Import: Prüfen fehlgeschlagen.']);
+});

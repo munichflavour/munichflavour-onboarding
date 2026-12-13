@@ -5,7 +5,7 @@
 // Die Projekte werden nur für die Einteilung gelesen und nicht gespeichert.
 const { fetchAll, ImportError, LEER } = require('./fetch');
 const { mapKontakt, mapAnsprechpartner, normSuche, idOf } = require('./map');
-const { einteilen } = require('./einteilen');
+const { einteilen, projektRollen } = require('./einteilen');
 const { schreibeListe, pruefeNichtLeer, zaehleNicht } = require('./schreiben');
 const { ORTE_ORDNER } = require('../../anfragen/create');
 
@@ -55,6 +55,16 @@ function schreiben(db, daten, { jetzt }) {
     kontakteGeloescht += 1;
   }
 
+  // In Rentman gelöschte Privatkontakte ohne aktuelles Projekt ebenfalls löschen (die 3-Jahres-Regel gilt auch für sie);
+  // in Rentman gelöschte Firmen bleiben markiert stehen.
+  const { aktuell } = projektRollen(projekte, jetzt);
+  for (const alt of db.prepare("SELECT id, rentman_id FROM bt_kontakte WHERE herkunft = 'rentman' AND art = 'privat'").all()) {
+    if (einteilung.has(alt.rentman_id) || aktuell.has(alt.rentman_id)) continue;
+    personenGeloescht += delPersonenVon.run(alt.id).changes;
+    delKontakt.run(alt.id);
+    kontakteGeloescht += 1;
+  }
+
   const ordnerIds = new Map(db.prepare("SELECT id, rentman_id FROM bt_ordner WHERE herkunft = 'rentman'").all().map(r => [r.rentman_id, r.id]));
   const zeilen = [];
   for (const row of kontakte) {
@@ -84,6 +94,12 @@ function schreiben(db, daten, { jetzt }) {
     personZeilen.push({ ...rest, kontakt_id: k.ids.get(kontakt_rid) });
   }
   for (const [rid] of nicht) personenGeloescht += delPerson.run(rid).changes;
+  // In Rentman gelöschte Ansprechpartner von Kontakten ohne aktuelles Projekt löschen statt markieren.
+  const personIds = new Set(personen.map(p => Number(p.id)));
+  for (const alt of db.prepare(`SELECT p.rentman_id, k.rentman_id AS kontakt_rid FROM bt_ansprechpartner p
+    LEFT JOIN bt_kontakte k ON k.id = p.kontakt_id WHERE p.herkunft = 'rentman'`).all()) {
+    if (!personIds.has(alt.rentman_id) && !aktuell.has(alt.kontakt_rid)) personenGeloescht += delPerson.run(alt.rentman_id).changes;
+  }
   const a = schreibeListe(db, 'bt_ansprechpartner', personZeilen, { jetzt: zeit, rentman: personen.length });
   a.zahlen.geloescht = personenGeloescht;
   for (const [, grund] of nicht) zaehleNicht(a.zahlen, grund);

@@ -28,14 +28,21 @@ function createImporter({ db, app, teile }) {
     const letzter = db.prepare("SELECT begonnen_am FROM bt_import_laeufe WHERE ergebnis = 'ok' ORDER BY id DESC LIMIT 1").get();
     return istFaellig(letzter ? letzter.begonnen_am : null, jetzt) ? starten() : false;
   }
+  // Ein Fehler beim Prüfen darf den Server nie mitreißen (läuft in einem Timer): eigener Text ins Log, sonst nichts.
+  function nachtsTick(jetzt = new Date()) {
+    try { return nachtsPruefen(jetzt); } catch {
+      console.error('Nächtlicher Import: Prüfen fehlgeschlagen.');
+      return false;
+    }
+  }
   function nachts() {
     if (!timer) {
-      timer = setInterval(() => nachtsPruefen(), ALLE_10_MINUTEN);
+      timer = setInterval(() => nachtsTick(), ALLE_10_MINUTEN);
       timer.unref();
     }
     return timer;
   }
-  return { zustand, starten, bereit, get, nachts, nachtsPruefen };
+  return { zustand, starten, bereit, get, nachts, nachtsPruefen, nachtsTick };
 }
 
 module.exports = { createImporter };

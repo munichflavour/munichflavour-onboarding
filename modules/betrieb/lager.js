@@ -76,7 +76,7 @@ function ordnerMitUnterordnern(db, id) {
   return [...out];
 }
 
-function listArtikel(db, { q, ordnerId, art, filter, archiv } = {}) {
+function alleArtikel(db, { q, ordnerId, art, filter, archiv } = {}) {
   const where = [];
   const params = [];
   if (!archiv) where.push('a.verschwunden_am IS NULL AND a.archiviert = 0');
@@ -92,6 +92,10 @@ function listArtikel(db, { q, ordnerId, art, filter, archiv } = {}) {
   const arts = createArtResolver(db);
   let liste = rows.map(a => kurz(a, arts.artOf(a)));
   if (ARTEN.includes(art)) liste = liste.filter(a => a.art === art);
+  return liste;
+}
+function listArtikel(db, filter = {}) {
+  const liste = alleArtikel(db, filter);
   return { gesamt: liste.length, artikel: liste.slice(0, MAX_LISTE) };
 }
 
@@ -106,7 +110,7 @@ function getArtikel(db, id) {
 }
 
 function artPruefen(db) {
-  return listArtikel(db).artikel.filter(a => a.artQuelle === 'grundregel').map(({ id, name, ordnerId }) => ({ id, name, ordnerId }));
+  return alleArtikel(db).filter(a => a.artQuelle === 'grundregel').map(({ id, name, ordnerId }) => ({ id, name, ordnerId }));
 }
 
 function setArtRegel(db, { ziel, id, art }) {

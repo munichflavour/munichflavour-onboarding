@@ -126,3 +126,16 @@ test('nur GET mit fields und Seiten zu 300', async () => {
     assert.equal(c.params.limit, 300);
   }
 });
+
+test('leere Set-Inhalte oder Lagerbewegungen trotz vorhandener Daten brechen ab', async () => {
+  for (const pfad of ['/equipmentsetscontent', '/stockmovements']) {
+    const { db, fake, run } = setup();
+    assert.equal((await run()).ergebnis, 'ok');
+    fake.data[pfad] = [];
+    const r = await run();
+    assert.equal(r.ergebnis, 'fehler', pfad);
+    assert.equal(r.fehler, LEER, pfad);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM bt_set_inhalt').get().n, 2, pfad);
+    assert.equal(artikel(db, 100).menge, 8, pfad);
+  }
+});

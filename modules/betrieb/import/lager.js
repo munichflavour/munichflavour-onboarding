@@ -1,6 +1,6 @@
 // Import-Teil „lager“: Steuerklassen, Ordner (alle Listen, die der Artikel sind die Gruppen), Artikel, Sets mit
 // Inhalt und die Gesamtmenge des Mietmaterials (Summe der Lagerbewegungen; ein Bestandsfeld liefert Rentman nicht).
-const { fetchAll } = require('./fetch');
+const { fetchAll, ImportError, LEER } = require('./fetch');
 const { mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt, normSuche } = require('./map');
 const { schreibeListe, pruefeNichtLeer, leereZahlen, zaehleNicht } = require('./schreiben');
 
@@ -21,6 +21,7 @@ async function holen(get, { pause, onProgress = () => {} } = {}) {
   return daten;
 }
 
+// Set-Inhalte werden je Lauf gelöscht und neu geschrieben: ihre id ändert sich jede Nacht, später nie darauf verweisen.
 function schreibeSetInhalt(db, inhalte, artikelIds, setRids) {
   const zahlen = leereZahlen(inhalte.length);
   const alt = new Map(db.prepare(`SELECT si.rentman_id, si.set_id, si.artikel_id, si.menge, si.rang FROM bt_set_inhalt si
@@ -47,6 +48,11 @@ function schreiben(db, daten, { jetzt }) {
   pruefeNichtLeer(db, 'bt_steuerklassen', daten['/taxclasses'].length);
   pruefeNichtLeer(db, 'bt_ordner', daten['/folders'].length);
   pruefeNichtLeer(db, 'bt_artikel', daten['/equipment'].length);
+  // Auch Set-Inhalte und Lagerbewegungen: leer geliefert würden sonst alle Sets leer und alle Mengen 0.
+  if (!daten['/equipmentsetscontent'].length && db.prepare(`SELECT 1 FROM bt_set_inhalt si JOIN bt_artikel a ON a.id = si.set_id
+    WHERE a.herkunft = 'rentman' AND si.rentman_id IS NOT NULL LIMIT 1`).get()) throw new ImportError(LEER);
+  if (!daten['/stockmovements'].length && db.prepare(`SELECT 1 FROM bt_artikel WHERE herkunft = 'rentman' AND verschwunden_am IS NULL
+    AND menge > 0 LIMIT 1`).get()) throw new ImportError(LEER);
 
   const steuer = schreibeListe(db, 'bt_steuerklassen', daten['/taxclasses'].map(mapSteuerklasse), { jetzt: zeit });
 

@@ -21,7 +21,8 @@ function projektDatum(p) {
 
 // kontakte: Rentman-Zeilen (/contacts), projekte: Rentman-Zeilen (/projects).
 // Gibt Map rentman_id -> { uebernehmen, istKunde, istOrt, mitPersonen, grund } zurück.
-function einteilen(kontakte, projekte, { jetzt, ortsOrdnerId }) {
+// Kontakte (Rentman-IDs), die Kunde oder Ort eines aktuellen Projekts sind, dazu alle Kunden und Orte überhaupt.
+function projektRollen(projekte, jetzt) {
   const grenze = grenzeVon(jetzt).getTime();
   const kunde = new Set();
   const ort = new Set();
@@ -36,6 +37,11 @@ function einteilen(kontakte, projekte, { jetzt, ortsOrdnerId }) {
       if (neu) aktuell.add(rid);
     }
   }
+  return { kunde, ort, aktuell };
+}
+
+function einteilen(kontakte, projekte, { jetzt, ortsOrdnerId }) {
+  const { kunde, ort, aktuell } = projektRollen(projekte, jetzt);
   const ergebnis = new Map();
   for (const k of kontakte) {
     const rid = Number(k.id);
@@ -52,4 +58,4 @@ function einteilen(kontakte, projekte, { jetzt, ortsOrdnerId }) {
   return ergebnis;
 }
 
-module.exports = { einteilen, grenzeVon, projektDatum, GRUND_PRIVAT };
+module.exports = { einteilen, projektRollen, grenzeVon, projektDatum, GRUND_PRIVAT };

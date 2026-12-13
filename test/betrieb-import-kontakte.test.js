@@ -162,3 +162,28 @@ test('Protokoll enthält keine Namen', async () => {
   const text = db.prepare('SELECT zahlen FROM bt_import_laeufe').all().map(r => r.zahlen).join(' ');
   for (const name of ['Müller', 'Beispiel', 'Seeblick', 'Anna', 'Alt', 'example']) assert.ok(!text.includes(name), name);
 });
+
+test('in Rentman gelöschter Privatkontakt wird gelöscht, sobald er aus dem Zeitraum fällt', async () => {
+  const { db, fake, run } = setup();
+  await run();
+  fake.data['/contacts'] = fake.data['/contacts'].filter(c => c.id !== 202);
+  fake.data['/contactpersons'] = fake.data['/contactpersons'].filter(p => p.id !== 302);
+  fake.data['/projects'] = fake.data['/projects'].filter(p => p.id !== 4);
+  const r = await run();
+  assert.equal(r.ergebnis, 'ok', r.fehler);
+  assert.equal(kontakt(db, 202), undefined);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM bt_ansprechpartner WHERE vorname = 'Erika'").get().n, 0);
+  assert.ok(r.zahlen.kontakte.geloescht >= 1);
+  // In Rentman gelöschte Firma bleibt markiert stehen
+  fake.data['/contacts'] = fake.data['/contacts'].filter(c => c.id !== 209);
+  await run();
+  assert.ok(kontakt(db, 209).verschwunden_am);
+});
+
+test('in Rentman gelöschter Privatkontakt mit aktuellem Projekt bleibt markiert', async () => {
+  const { db, fake, run } = setup();
+  await run();
+  fake.data['/contacts'] = fake.data['/contacts'].filter(c => c.id !== 204);
+  await run();
+  assert.ok(kontakt(db, 204).verschwunden_am);
+});
