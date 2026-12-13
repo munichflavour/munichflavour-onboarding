@@ -127,3 +127,11 @@
 .bt-person { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
 .bt-doppelt { padding: var(--sp-3) 0; border-bottom: 1px solid var(--border-strong); }
 .bt-doppelt .bt-row { padding-left: var(--sp-3); }
+
+/* Import und Abgleich (Phase 1) */
+.bt-punkt { font-family: var(--f-sans); font-size: var(--fs-base); text-transform: none; letter-spacing: normal; color: var(--text); align-items: flex-start; padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
+.bt-punkt input { margin-top: 2px; flex-shrink: 0; }
+.bt-punkt-text { flex: 1; min-width: 0; }
+.bt-datum { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); white-space: nowrap; }
+.bt-unterschied { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) 0 var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border); }
+.bt-lauf .list-row-sub { white-space: normal; }

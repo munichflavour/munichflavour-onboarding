@@ -556,7 +556,7 @@ const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
 // ===== RENTMAN-ABLÖSUNG (modules/betrieb: Schattenbetrieb, nur für den Entwickler-Admin aus PORTAL_ENTWICKLER) =====
 const betrieb = require('./modules/betrieb');
 const betriebAccess = require('./modules/betrieb/access');
-betrieb.mount(app, db, { sendPushToUser: (...args) => sendPushToUser(...args) });
+const betriebModul = betrieb.mount(app, db, { sendPushToUser: (...args) => sendPushToUser(...args) });
 
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
@@ -1135,6 +1135,8 @@ if (require.main === module) {
   }).then((r) => console.log(`Anleitung: ${r}`)).catch((err) => console.error('Anleitung ablegen fehlgeschlagen:', err.message));
   // Crew-Planung aus Rentman alle 15 Minuten abgleichen (modules/eventabschluss/sync.js), nur mit Rentman-Zugang.
   if (process.env.RENTMAN_API) eventabschluss.sync.start();
+  // Rentman-Ablösung: nächtlicher Import (nur lesend) zwischen 3 und 6 Uhr Berliner Zeit
+  if (process.env.RENTMAN_API) betriebModul.importer.nachts();
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
   if (process.env.BUCHHALTUNG_URL && process.env.BUCHHALTUNG_TOKEN) {
     const { createAuslagenPoller } = require('./modules/buchhaltung/auslagenPush');

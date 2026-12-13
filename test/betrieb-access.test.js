@@ -21,7 +21,11 @@ test('migrate legt bt_meta, bt_access und users.is_test an und lässt sich wiede
   const db = freshDb();
   migrate(db);
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'bt_%' ORDER BY name").all().map(r => r.name);
-  assert.deepEqual(tables, ['bt_access', 'bt_meta']);
+  // Phase 0: bt_access, bt_meta; Phase 1 (Kunden, Orte, Lager): die Stammtabellen und das Importprotokoll
+  assert.deepEqual(tables, ['bt_access', 'bt_ansprechpartner', 'bt_art_regeln', 'bt_artikel', 'bt_import_laeufe', 'bt_kontakte',
+    'bt_meta', 'bt_ordner', 'bt_set_inhalt', 'bt_steuerklassen']);
+  migrate(db);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type = 'table' AND name LIKE 'bt_%'").get().n, tables.length);
   const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
   assert.ok(cols.includes('is_test'));
   const id = addUser(db, 'neu');

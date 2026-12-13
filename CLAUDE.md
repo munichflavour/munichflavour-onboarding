@@ -102,6 +102,21 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   längere Ziffernfolgen ersetzt, Nummern nur als Muster, Zeiträume bei Personenlisten nur für Anlage und Änderung, Zusatzfelder
   `custom.*` einzeln ohne Werte. Die Freigaben stehen zur Kontrolle noch einmal im Test. Antwortet Rentman nicht, bricht der
   Lauf ab und der letzte Bericht bleibt). Vor dem Freischalten eines Kontos, das kein Testkonto ist, fragt die Seite nach.
+  **Phase 1 (Kunden, Orte, Lager**, Entwurf `docs/superpowers/specs/2026-12-13-betrieb-phase-1-design.md`, Plan
+  `docs/superpowers/plans/2026-12-13-betrieb-phase-1.md`): Tabellen `bt_steuerklassen`, `bt_ordner`, `bt_artikel`, `bt_set_inhalt`,
+  `bt_kontakte`, `bt_ansprechpartner`, `bt_art_regeln`, `bt_import_laeufe` (`MIGRATIONS[1]`, gemeinsame Spalten `rentman_id`,
+  `herkunft` `rentman|app`, `test`, `verschwunden_am`, `pruefwert`). Import in `import/`: Teile `lager` und `kontakte` holen erst alles
+  (`fetchAll`, nur GET, seitenweise) und schreiben dann in **einer** Transaktion (`runImport`, jeder Lauf im Protokoll ohne Namen);
+  leere Liste bei vorhandenen Daten bricht mit `LEER` ab; nur `herkunft = 'rentman'` wird angefasst, Fehlendes bekommt
+  `verschwunden_am`. 3-Jahres-Regel in `einteilen.js` (Projektende, bei fehlendem oder zu frühem Ende die Anlage; jeder Status zählt):
+  Firmen immer, Privatkontakte und Ansprechpartner nur mit Projekt in 3 Jahren, sonst gelöscht (bei Firmen nur die Ansprechpartner).
+  Ohne Projekt: Ort, wenn im Rentman-Ordner der Orte (`ORTE_ORDNER` aus `modules/anfragen/create.js`), sonst Kunde. Bestand = Summe
+  der Lagerbewegungen. `importer.starten()` (Knopf) und `importer.nachts()` (3 bis 6 Uhr Berlin, `istFaellig` in `import/nachts.js`,
+  Start im Hauptblock von `server.js`). Importierte Datensätze sind über die API schreibgeschützt (409); Testdatensätze
+  (`herkunft = 'app'`, `test = 1`) frei änderbar und in keinem Abgleich. Seiten `lager.html`, `kontakte.html?liste=kunden|orte`,
+  `abgleich.html` (Abgleich der Anzahlen, Stichprobe, Testprotokoll in `bt_meta.testprotokoll_1`). In Tests ersetzen
+  `app.locals.betriebRentmanGet` und `app.locals.betriebImportPause` Rentman und die Pause; erfundene Daten in
+  `test/betrieb-fake-rentman.js`. Optional `RENTMAN_WEB_URL` für „In Rentman öffnen“.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.

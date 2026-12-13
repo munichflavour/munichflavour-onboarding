@@ -3,6 +3,9 @@
 // austauschbar.
 const rentman = require('../../catering/rentman');
 const { runImport } = require('./run');
+const { istFaellig } = require('./nachts');
+
+const ALLE_10_MINUTEN = 10 * 60 * 1000;
 
 function createImporter({ db, app, teile }) {
   const zustand = { laeuft: false, stand: null, fehler: null };
@@ -18,7 +21,21 @@ function createImporter({ db, app, teile }) {
       .finally(() => { zustand.laeuft = false; zustand.stand = null; });
     return true;
   }
-  return { zustand, starten, bereit, get };
+  // Nächtlicher Lauf: prüft alle 10 Minuten, ob er fällig ist. Ein fehlgeschlagener Lauf wird in derselben Nacht
+  // beim nächsten Prüfen wiederholt, weil nur erfolgreiche Läufe zählen.
+  let timer = null;
+  function nachtsPruefen(jetzt = new Date()) {
+    const letzter = db.prepare("SELECT begonnen_am FROM bt_import_laeufe WHERE ergebnis = 'ok' ORDER BY id DESC LIMIT 1").get();
+    return istFaellig(letzter ? letzter.begonnen_am : null, jetzt) ? starten() : false;
+  }
+  function nachts() {
+    if (!timer) {
+      timer = setInterval(() => nachtsPruefen(), ALLE_10_MINUTEN);
+      timer.unref();
+    }
+    return timer;
+  }
+  return { zustand, starten, bereit, get, nachts, nachtsPruefen };
 }
 
 module.exports = { createImporter };

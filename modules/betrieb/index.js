@@ -106,6 +106,7 @@ function mount(app, db, { sendPushToUser }) {
   require('./routes/import').register(api, { db, importer });
   require('./routes/lager').register(api, { db });
   require('./routes/kontakte').register(api, { db });
+  require('./routes/abgleich').register(api, { db, importer, app });
 
   app.use('/api/betrieb', api);
   return { sender, importer };
