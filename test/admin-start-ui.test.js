@@ -32,9 +32,11 @@ async function attention({ auslagen, employees, payables, ea } = {}) {
   await page.goto(portal.base + '/admin.html');
   await page.waitForSelector('#attentionList .att-item, #attentionList .att-done');
   const text = await page.locator('#attentionList').innerText();
+  lastTitle = await page.locator('#homeTitle').innerText();
   await context.close();
   return text;
 }
+let lastTitle = '';
 
 test('Buchhaltung nicht erreichbar: Hinweis statt „Alles erledigt“', async () => {
   const text = await attention();
@@ -122,4 +124,18 @@ test('Abschlusslisten: offen (gold) und überfällig (rot) getrennt auf der Star
   const only = await attention({ auslagen: { offen: 0, totalCents: 0 }, ea: { ...ea, open: [ev('Sommerfest Test', false)], counts: { overdue: 0, unmatched: 0, invoice: 0 } } });
   assert.match(only, /1 Abschlussliste offen/);
   assert.doesNotMatch(only, /überfällig|Alles erledigt/);
+});
+
+test('Überschrift der Startseite zeigt, wie viel ansteht; Fehler zählen nicht mit, ohne alles geladen keine Entwarnung', async () => {
+  const id = portal.addUser('test.zwei', 'pw-zwei-12345', 'employee', 'Testperson Zwei');
+  try {
+    await attention({ auslagen: { offen: 0, totalCents: 0 } });
+    assert.match(lastTitle, /^alles erledigt$/i);
+    await attention({ auslagen: { offen: 2, totalCents: 1000 } });
+    assert.match(lastTitle, /^1 Sache wartet auf dich$/i);
+    await attention({ auslagen: { offen: 2, totalCents: 1000 }, payables: { offen: 1, totalCents: 500, ueberfaellig: 1, baldFaellig: 1 } });
+    assert.match(lastTitle, /^2 Dinge warten auf dich$/i);
+    await attention();   // Buchhaltung nicht erreichbar: nur ein Fehler, keine Entwarnung
+    assert.match(lastTitle, /^nicht alles geladen$/i);
+  } finally { portal.db.prepare('DELETE FROM users WHERE id = ?').run(id); }
 });

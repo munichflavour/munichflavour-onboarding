@@ -164,6 +164,11 @@ function renderAttention() {
   if (homeData.employees && !emps.length) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
+  // Überschrift: wie viel ansteht. Ladefehler zählen nicht mit; ohne alles geladen keine Entwarnung.
+  const todo = items.filter(it => it.chip !== 'Fehler').length;
+  const title = document.getElementById('homeTitle');
+  if (title) title.textContent = todo ? `${todo} ${todo === 1 ? 'Sache wartet' : 'Dinge warten'} auf dich`
+    : items.length ? 'Nicht alles geladen' : 'Alles erledigt';
   el.innerHTML = items.length
     ? items.map(it => `<button type="button" class="att-item ${it.urgent ? 'att-urgent' : 'att-todo'}" onclick="${it.action}">
         <span class="prog-icon">${icon(it.icon, 20)}</span>
