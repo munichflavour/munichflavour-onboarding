@@ -1,0 +1,112 @@
+'use strict';
+// Erfundene Rentman-Daten und ein Ersatz für rentman.get (nur GET, seitenweise wie die echte Schnittstelle).
+// Für die Tests der Rentman-Ablösung, Phase 1. Alle Namen sind erfunden.
+
+// data: { '/equipment': [ ... ], ... }. Liefert { get, calls, fail(path, n, err), data }.
+// fail: der n-te Aufruf (ab 1) dieses Pfads wirft err.
+function createFakeRentman(data) {
+  const calls = [];
+  const failures = [];
+  const counts = {};
+  const get = async (path, params = {}) => {
+    calls.push({ path, params: { ...params } });
+    const base = path.replace(/\/\d+$/, '');
+    counts[base] = (counts[base] || 0) + 1;
+    const f = failures.find(x => x.path === base && x.n === counts[base]);
+    if (f) throw f.err;
+    const single = path.match(/^(\/[a-z_]+)\/(\d+)$/);
+    if (single) {
+      const row = (data[single[1]] || []).find(r => String(r.id) === single[2]);
+      if (!row) throw Object.assign(new Error('Rentman antwortet mit Fehler 404'), { status: 404 });
+      return { data: row };
+    }
+    const rows = data[path] || [];
+    const offset = Number(params.offset || 0);
+    const limit = Number(params.limit || 300);
+    return { data: rows.slice(offset, offset + limit) };
+  };
+  const fail = (path, n, err) => failures.push({ path, n, err });
+  return { get, calls, fail, data };
+}
+
+const ref = (list, id) => (id === null || id === undefined ? null : `/${list}/${id}`);
+
+function lagerDaten() {
+  return {
+    '/taxclasses': [
+      { id: 1, name: '19%' },
+      { id: 2, name: '7%' },
+      { id: 3, name: 'Kein Steuersatz' },
+    ],
+    '/folders': [
+      { id: 10, name: 'Bars', parent: null, order: 1, itemtype: 'equipment' },
+      { id: 11, name: 'Mobile Bars', parent: ref('folders', 10), order: 1, itemtype: 'equipment' },
+      { id: 12, name: 'Getränke', parent: null, order: 2, itemtype: 'equipment' },
+      { id: 13, name: 'Personal', parent: null, order: 3, itemtype: 'equipment' },
+      { id: 33, name: 'Kunden', parent: null, order: 1, itemtype: 'contact' },
+      { id: 35, name: 'Orte', parent: null, order: 2, itemtype: 'contact' },
+    ],
+    '/equipment': [
+      { id: 100, name: 'Barmodul Eiche', code: 'B1', folder: ref('folders', 11), type: 'item', rental_sales: 'Rental', price: 150, unit: '', taxclass: ref('taxclasses', 1), external_remark: 'Aufbau 30 Minuten', in_archive: false },
+      { id: 101, name: 'Glühwein', code: 'G1', folder: ref('folders', 12), type: 'item', rental_sales: 'Sale', price: 12.5, unit: 'Liter', taxclass: ref('taxclasses', 1), external_remark: '', in_archive: false },
+      { id: 102, name: 'Barkeeper', code: 'P1', folder: ref('folders', 13), type: 'item', rental_sales: 'Sale', price: 45, unit: 'Stunde', taxclass: ref('taxclasses', 1), external_remark: '', in_archive: false },
+      { id: 103, name: 'Eiswürfel', code: 'E1', folder: null, type: 'item', rental_sales: 'Sale', price: 0.9, unit: 'kg', taxclass: ref('taxclasses', 2), external_remark: '', in_archive: false },
+      { id: 104, name: 'Cocktailbar 4 Stunden', code: 'S1', folder: ref('folders', 10), type: 'set', rental_sales: 'Sale', price: 990, unit: '', taxclass: ref('taxclasses', 1), external_remark: 'Paket', in_archive: false },
+    ],
+    '/equipmentsetscontent': [
+      { id: 500, parent_equipment: ref('equipment', 104), equipment: ref('equipment', 100), quantity: 1, order: 1 },
+      { id: 501, parent_equipment: ref('equipment', 104), equipment: ref('equipment', 102), quantity: 4, order: 2 },
+    ],
+    '/stockmovements': [
+      { id: 900, equipment: ref('equipment', 100), amount: 10 },
+      { id: 901, equipment: ref('equipment', 100), amount: -2 },
+    ],
+  };
+}
+
+
+// Kontakte, Ansprechpartner und Projekte (nur customer, location, Ende, Anlage), Stand 13.12.2026.
+// Grenze der 3-Jahres-Regel ist damit der 13.12.2023.
+function kontakteDaten() {
+  const adr = (prefix, street, nr, plz, city) => ({ [`${prefix}_street`]: street, [`${prefix}_number`]: nr, [`${prefix}_postalcode`]: plz, [`${prefix}_city`]: city, [`${prefix}_country`]: 'de' });
+  const firma = (id, name, folder, extra = {}) => ({ id, type: 'company', displayname: name, name, firstname: '', surname: '', code: `K${id}`, folder: ref('folders', folder), country: 'de', email_1: '', phone_1: '', VAT_code: '', ...extra });
+  const privat = (id, vor, nach, extra = {}) => ({ id, type: 'private', displayname: `${vor} ${nach}`, name: '', firstname: vor, surname: nach, code: `K${id}`, folder: ref('folders', 33), country: 'de', email_1: '', phone_1: '', VAT_code: '', ...extra });
+  const projekt = (id, customer, location, end, created = '2023-01-01T10:00:00+01:00') => ({ id, customer: ref('contacts', customer), location: ref('contacts', location), planperiod_end: end, created });
+  return {
+    '/contacts': [
+      firma(200, 'Beispiel GmbH', 33, { ...adr('visit', 'Hauptstraße', '1', '80331', 'München'), ...adr('invoice', 'Postfach', '12', '80332', 'München'), VAT_code: 'DE 123 456 789', email_1: 'buero@beispiel-gmbh.example' }),
+      firma(201, 'Hotel Seeblick', 33, adr('visit', 'Seeweg', '5', '82211', 'Herrsching')),
+      privat(202, 'Erika', 'Müller', { ...adr('mailing', 'Lindenweg', '3', '80469', 'München'), email_1: 'Erika.Mueller@example.org' }),
+      privat(203, 'Bernd', 'Alt', adr('visit', 'Altweg', '9', '80333', 'München')),
+      privat(204, 'Clara', 'Zukunft'),
+      firma(205, 'Gartenhalle', 35, adr('visit', 'Parkallee', '7', '80335', 'München')),
+      firma(206, 'Interessent AG', 33, { email_1: 'ERIKA.MUELLER@example.org' }),
+      privat(207, 'Dora', 'Storno'),
+      privat(208, 'Emil', 'Datum'),
+      firma(209, 'Alte Firma KG', 33, { VAT_code: 'DE123456789' }),
+      privat(210, 'Frieda', 'Ort', adr('visit', 'Gartenweg', '2', '85521', 'Ottobrunn')),
+    ],
+    '/contactpersons': [
+      { id: 300, contact: ref('contacts', 200), firstname: 'Anna', lastname: 'Probe', function: 'Assistenz', email: 'anna@beispiel-gmbh.example', phone: '089 1', mobilephone: '' },
+      { id: 301, contact: ref('contacts', 201), firstname: 'Ben', lastname: 'Seeblick', function: '', email: '', phone: '089 2', mobilephone: '' },
+      { id: 302, contact: ref('contacts', 202), firstname: 'Erika', lastname: 'Müller', function: '', email: '', phone: '089 3', mobilephone: '' },
+      { id: 303, contact: ref('contacts', 203), firstname: 'Bernd', lastname: 'Alt', function: '', email: '', phone: '089 4', mobilephone: '' },
+      { id: 304, contact: ref('contacts', 206), firstname: 'Ida', lastname: 'Interesse', function: '', email: '', phone: '', mobilephone: '' },
+      { id: 305, contact: ref('contacts', 209), firstname: 'Otto', lastname: 'Alt', function: '', email: '', phone: '', mobilephone: '' },
+    ],
+    '/projects': [
+      projekt(1, 200, 205, '2026-06-01T23:00:00+02:00'),
+      projekt(2, 201, 201, '2026-03-01T23:00:00+01:00'),
+      projekt(3, 200, 201, '2025-09-01T23:00:00+02:00'),
+      projekt(4, 202, 205, '2024-01-10T23:00:00+01:00'),
+      projekt(5, 203, 205, '2023-11-30T23:00:00+01:00'),
+      projekt(6, 204, 201, '2027-05-01T23:00:00+02:00'),
+      projekt(7, 207, 201, '2025-02-01T23:00:00+01:00'),
+      projekt(8, 208, 201, '1979-01-01T23:00:00+01:00', '2025-05-01T10:00:00+02:00'),
+      projekt(9, 209, 205, '2020-05-01T23:00:00+02:00', '2022-09-01T10:00:00+02:00'),
+      projekt(10, 200, 210, '2026-08-01T23:00:00+02:00'),
+    ],
+  };
+}
+
+module.exports = { createFakeRentman, lagerDaten, kontakteDaten, ref };

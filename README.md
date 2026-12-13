@@ -92,6 +92,24 @@ Bis dahin ist alles Neue unsichtbar: Mitarbeiter und der Büro-Admin sehen und b
 4. Nichts davon liegt offen: In `public/` (für jeden ladbar) steht weder Name noch Adresse des Bereichs, die Kachel
    kommt nur für den Entwickler vom Server, und die Seite wird im Browser nicht gespeichert (`Cache-Control: no-store`).
 
+**Phase 1: Kunden, Orte und Lager** (Entwurf
+[`docs/superpowers/specs/2026-12-13-betrieb-phase-1-design.md`](docs/superpowers/specs/2026-12-13-betrieb-phase-1-design.md)):
+
+- **Import und Abgleich** (`/betrieb/abgleich.html`): „Jetzt importieren“ liest Steuerklassen, Ordner, Artikel, Sets,
+  Lagerbewegungen, Kontakte, Ansprechpartner und Projekte aus Rentman (nur lesend, braucht `RENTMAN_API`). Der Import
+  läuft außerdem jede Nacht zwischen 3 und 6 Uhr. Ein Lauf schreibt alles in einem Schritt; bricht Rentman ab, bleibt
+  der alte Stand. Liefert Rentman eine Liste leer, obwohl die App Daten daraus hat, bricht der Lauf ebenfalls ab.
+  Firmen kommen vollständig, Privatkontakte und Ansprechpartner nur mit einem Projekt (Kunde oder Ort) in den letzten
+  3 Jahren; wer herausfällt, wird beim nächsten Lauf gelöscht. Darunter: Abgleich der Anzahlen je Liste („erklärt“ oder
+  „ungeklärt“), „Stichprobe prüfen“ (10 zufällige Datensätze je Liste frisch aus Rentman, Feld für Feld), die letzten
+  Läufe und das Testprotokoll zum Abhaken.
+- **Lager**, **Kunden** und **Orte**: alles aus Rentman nur zum Ansehen. Je Gruppe stellst du ein, ob Verkaufsartikel
+  Verbrauch oder Leistung sind. Testartikel, Testkunden und Testorte lassen sich frei anlegen, ändern und löschen;
+  der Import fasst sie nie an, und sie zählen im Abgleich nicht mit. Unter Kunden stehen „Mögliche Doppelte“ (gleicher
+  Name, gleiche E-Mail oder gleiche USt-IdNr.); zusammengeführt wird in Rentman.
+- Optional im Portal-Dienst: `RENTMAN_WEB_URL` = Adresse eurer Rentman-Oberfläche (zum Beispiel
+  `https://firma.rentman.net`). Dann haben Artikel und Kontakte den Link „In Rentman öffnen“. Kein Geheimnis.
+
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)
 
 Der Kartengenerator (`tools/cocktailkarte`, Python) laeuft als **eigener Dienst** und ist ins Portal eingebunden: Im
