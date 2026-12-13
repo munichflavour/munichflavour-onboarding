@@ -11,15 +11,13 @@ function icon(name, size) { return svgIcon(name, size, 'style="vertical-align:mi
 
 // Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr.
 const PROGRAMS = [
-  { key: 'anfragen', icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/', locked: true },
-  { key: 'catering', icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen', href: '/catering/', locked: true },
+  { key: 'anfragen', icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/' },
+  { key: 'catering', icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen', href: '/catering/' },
   { key: 'karten', icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
-  { key: 'buchhaltung', icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/', locked: true },
-  { key: 'finanzen', icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen', locked: true },
+  { key: 'buchhaltung', icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
+  { key: 'finanzen', icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen' },
 ];
 
-// Schloss hinter passwortgeschützten Programmen (Anfragen, Buchhaltung, Finanzen, Catering).
-const LOCK_BADGE = `<span class="prog-lock" role="img" aria-label="passwortgeschützt" title="passwortgeschützt">${icon('lock', 14)}</span>`;
 
 // Programme mit key gibt der Inhaber einzeln frei (myPrograms aus /api/me); die Kacheln ohne key nennt der Server selbst.
 let myPrograms = [];
@@ -36,7 +34,7 @@ function renderPrograms() {
   document.getElementById('programList').innerHTML = visible.map(p => `
     <a class="prog-card" href="${escHtml(p.href)}">
       <span class="prog-icon">${icon(p.icon, 20)}</span>
-      <span class="prog-info"><span class="prog-title">${escHtml(p.title)}${p.locked ? LOCK_BADGE : ''}</span><span class="prog-text">${escHtml(p.text)}</span></span>
+      <span class="prog-info"><span class="prog-title">${escHtml(p.title)}</span><span class="prog-text">${escHtml(p.text)}</span></span>
       <span class="prog-arrow">›</span>
     </a>`).join('');
 }

@@ -21,11 +21,11 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 |---|---|---|---|
 | Portal (Login, Mitarbeiter, Admin, Dokumentansicht) | `server.js`, `public/`, `lib/` | Railway-Dienst „Portal“ | `/` |
 | Catering-Kalkulator | `modules/catering/` | im Portal-Dienst | `/catering/`, `/api/catering/*` |
-| Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst, gesperrt mit dem Buchhaltungs-Passwort | `/anfragen/`, `/api/anfragen/*` |
+| Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst, nur Admins mit Freigabe | `/anfragen/`, `/api/anfragen/*` |
 | Eventabschluss (Abschlusslisten aus Rentman-Crew) | `modules/eventabschluss/` | im Portal-Dienst | `/eventabschluss.html?id=…`, `/api/eventabschluss/*`, `/api/admin/eventabschluss*` |
 | Rentman-Ablösung im Schattenbetrieb („Projekte (Test)“) | `modules/betrieb/` | im Portal-Dienst, nur für den Entwickler-Admin, für alle anderen 404 | `/betrieb/`, `/api/betrieb/*` |
 | Kartengenerator (Python) | `tools/cocktailkarte/` | eigener Railway-Dienst, nur intern erreichbar | `/karten/` (Proxy in `server.js`) |
-| Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`, Passwortabfrage `lock.js` mit `BUCHHALTUNG_PASSWORT`) |
+| Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`) |
 
 - Datenbank: SQLite `db/onboarding.db` (better-sqlite3), Sitzungen in connect-sqlite3. In Tests setzt
   `PORTAL_DATA_DIR` einen eigenen Ordner.
@@ -41,13 +41,14 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Admin). `/api/me` liefert `programs` und `manageAdmins`, die Liste `owner` nur an den, der Admins verwaltet
   (Tests `test/admin-programme*.test.js`). Mitarbeiter können einzelne Programme freigegeben bekommen
   (Tabelle `user_programs`, Schlüssel `karten` und `catering`, Funktion `mayUseProgram` in `server.js`).
-  Die Freigabe wird bei jedem Aufruf geprüft. Der Catering-Kalkulator ist zusätzlich mit dem Buchhaltungs-Passwort (`BUCHHALTUNG_PASSWORT`) gesperrt, wird aber getrennt entsperrt.
+  Die Freigabe wird bei jedem Aufruf geprüft. Kein Programm hat ein eigenes Passwort mehr; allein Anmeldung und Freigabe
+  entscheiden (Test `test/programme-ohne-passwort.test.js`, Fehlversuchs-Begrenzung des Logins in `lib/limiter.js`).
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite führt im Block
   „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
   und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die große Überschrift der Startseite (`#homeTitle`) zeigt, wie viel ansteht: „1 Sache wartet auf dich“, „N Dinge warten auf dich“, „Alles erledigt“ oder bei Ladefehlern ohne andere Punkte „Nicht alles geladen“ (Fehlerpunkte zählen nicht mit). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 2 Tagen nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
-  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; beide Zähler sind in `OHNE_SPERRE` des Proxys und brauchen kein Buchhaltungs-Passwort; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
+  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Überschrift ist der Gruß „Servus, <Vorname>.“
@@ -110,7 +111,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Automatisch (wie am Gerät). Gespeichert im Konto (`users.theme`, `PUT /api/me/theme`) und im Cookie
   `mf_theme`. `public/js/theme.js` steht in jeder Seite im `<head>` vor dem Stylesheet und setzt
   `data-theme="light|dark"` am `<html>`, damit nichts aufblitzt. Den Schalter baut `public/js/theme-menu.js`
-  (bringt sein Aussehen selbst mit) in **jede** Kopfzeile: Portal, Anfragen, Catering, beide Passwortseiten,
+  (bringt sein Aussehen selbst mit) in **jede** Kopfzeile: Portal, Anfragen, Catering,
   Dokumentansicht, Kartengenerator und Buchhaltung (dort vom Buchhaltungs-Server im Portal-Betrieb eingefügt).
   Catering, Kartengenerator (`html.portal-light`) und Buchhaltung lesen dasselbe Cookie. PDFs bleiben unverändert.
 - **Kopfzeile der Programme:** Logo, Titel, eigene Knöpfe, dann „Darstellung“ und ganz rechts immer
@@ -137,8 +138,6 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `.list-row`), kleine Löschknöpfe nur mit rotem Umriss.
 - Icons als schlichte SVG-Linien (`ICON_PATHS` in `public/js/icons.js`, gemeinsam für Admin und Mitarbeiter), keine Emojis.
   Gemeinsame Hilfsfunktionen (`escHtml`, `attachmentLinks`, `logout` usw.) stehen in `public/js/shared.js`.
-- Passwortgeschützte Programme tragen in den Programmlisten `locked: true` und zeigen dadurch ein Schloss
-  hinter dem Titel (`.prog-lock`, Test in `test/anfragen-start.test.js`).
 - Überschriften im HTML in normaler Schreibweise (Versalien macht das CSS), Texte aus Sicht der Nutzer, kurz und konkret.
 - Nach Änderungen an Dateien in `public/` die Cache-Version `STATIC_CACHE` in `public/sw.js` erhöhen,
   sonst sehen Handys die alte Ansicht.

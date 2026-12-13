@@ -75,18 +75,14 @@ test('2 offene Anfragen zeigen Eintrag, Klick führt nach /anfragen/', async () 
   await context.close();
 });
 
-test('Programmkacheln: Schloss hinter allen passwortgeschützten Programmen', async () => {
+test('Programmkacheln ohne Schloss: kein Programm hat mehr ein eigenes Passwort', async () => {
   const { context, page } = await openAdmin();
-  const kachel = t => page.locator('#programList .prog-card', { has: page.locator('.prog-title', { hasText: new RegExp(`^${t}\\s*$`) }) });
-  for (const t of ['Anfragen', 'Catering-Kalkulator', 'Buchhaltung', 'Finanzen']) {
-    assert.equal(await kachel(t).locator('.prog-lock').count(), 1, t);
-    assert.equal(await kachel(t).locator('.prog-lock').getAttribute('aria-label'), 'passwortgeschützt');
-  }
-  assert.equal(await kachel('Kartengenerator').locator('.prog-lock').count(), 0);
+  assert.ok(await page.locator('#programList .prog-card').count() >= 5);
+  assert.equal(await page.locator('#programList [aria-label="passwortgeschützt"]').count(), 0);
   await context.close();
 });
 
-test('Mitarbeiter-Kacheln: Schloss beim Catering-Kalkulator, nicht beim Kartengenerator', async () => {
+test('Mitarbeiter-Kacheln ohne Schloss, auch beim Catering-Kalkulator', async () => {
   const id = portal.addUser('mia', 'geheim-passwort-2', 'employee', 'Mia');
   portal.db.prepare('INSERT INTO user_programs (user_id, program) VALUES (?, ?), (?, ?)').run(id, 'karten', id, 'catering');
   const c = portal.client();
@@ -98,8 +94,7 @@ test('Mitarbeiter-Kacheln: Schloss beim Catering-Kalkulator, nicht beim Kartenge
   await page.goto(`${portal.base}/employee.html`);
   await page.waitForSelector('#programTiles .program-tile');
   const tile = href => page.locator(`#programTiles a[href="${href}"]`);
-  assert.equal(await tile('/catering/').locator('.prog-lock').count(), 1);
-  assert.equal(await tile('/catering/').locator('.prog-lock').getAttribute('aria-label'), 'passwortgeschützt');
-  assert.equal(await tile('/karten/').locator('.prog-lock').count(), 0);
+  assert.equal(await tile('/catering/').count(), 1);
+  assert.equal(await page.locator('#programTiles [aria-label="passwortgeschützt"]').count(), 0);
   await context.close();
 });

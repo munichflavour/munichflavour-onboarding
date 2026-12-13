@@ -21,7 +21,7 @@ function applyIcons(root) {
 // Programme, die der Admin einzelnen Mitarbeitern freigeben kann (Schlüssel wie im Server).
 const PROGRAM_TILES = {
   karten: { icon: 'menu', title: 'Kartengenerator', sub: 'Speisen- und Getränkekarten', href: '/karten/' },
-  catering: { icon: 'calc', title: 'Catering-Kalkulator', sub: 'Mengen und Einkaufslisten', href: '/catering/', locked: true },
+  catering: { icon: 'calc', title: 'Catering-Kalkulator', sub: 'Mengen und Einkaufslisten', href: '/catering/' },
 };
 
 async function init() {
@@ -123,7 +123,7 @@ function renderProgramTiles(programs) {
     const p = PROGRAM_TILES[k];
     return `<a class="tile program-tile" href="${p.href}">
       <span class="icon-badge">${icon(p.icon)}</span>
-      <span><span class="tile-title">${escHtml(p.title)}${p.locked ? `<span class="prog-lock" role="img" aria-label="passwortgeschützt" title="passwortgeschützt">${icon('lock', 14)}</span>` : ''}</span><span class="tile-sub" style="display:block;">${escHtml(p.sub)}</span></span>
+      <span><span class="tile-title">${escHtml(p.title)}</span><span class="tile-sub" style="display:block;">${escHtml(p.sub)}</span></span>
     </a>`;
   }).join('');
   document.getElementById('programsSection').classList.toggle('hidden', !list.length);

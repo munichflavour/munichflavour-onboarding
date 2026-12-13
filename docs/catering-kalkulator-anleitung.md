@@ -1,6 +1,6 @@
 # Catering-Kalkulator: Kurzanleitung
 
-Für Admins und für Mitarbeiter, denen ein Admin den Kalkulator freigegeben hat (Mitarbeiter bearbeiten, Abschnitt **Programme freigeben**). Zusätzlich ist er **passwortgeschützt**, solange er in Entwicklung ist. Admins öffnen ihn auf der **Startseite** unter **Programme** mit der Karte **Catering-Kalkulator** (mit Schloss), Mitarbeiter auf ihrer Startseite unter **Für dich freigeschaltete Programme**. Dann das Passwort eingeben. Es gilt für die aktuelle Anmeldung. Mit dem Schloss-Knopf oben im Kalkulator sperrst du ihn sofort wieder. Über **Zum Portal** ganz rechts oben kommst du zurück.
+Für Admins und für Mitarbeiter, denen ein Admin den Kalkulator freigegeben hat (Mitarbeiter bearbeiten, Abschnitt **Programme freigeben**). Admins öffnen ihn auf der **Startseite** unter **Programme** mit der Karte **Catering-Kalkulator**, Mitarbeiter auf ihrer Startseite unter **Für dich freigeschaltete Programme**. Über **Zum Portal** ganz rechts oben kommst du zurück.
 
 ## Einmalig: Speisen einrichten
 1. Reiter **Speisen**. Beim ersten Mal auf **Salate (Kugler) anlegen** tippen. Das legt die Salate der Menükarte mit Kugler-Gebinden und Artikelnummern an.

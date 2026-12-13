@@ -357,7 +357,7 @@ app.use(checkSessionUser);
 // ===== LOGIN RATE LIMITING =====
 // Einfacher In-Memory-Limiter: pro IP max. 5 Fehlversuche, danach 15 Minuten Sperre.
 // Reicht für den Einsatzzweck (kleines internes Team); kein zusätzlicher Dienst nötig.
-const loginLimiter = require('./modules/catering/lock').createLimiter(req => req.ip);
+const loginLimiter = require('./lib/limiter').createLimiter(req => req.ip);
 function loginRateLimit(req, res, next) {
   const waitMin = loginLimiter.blockedMinutes(req);
   if (waitMin) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${waitMin} Minute(n) erneut versuchen.` });
@@ -531,9 +531,6 @@ app.use('/karten', (req, res) => {
   }
 });
 
-// ===== BUCHHALTUNG: Passwortschutz (modules/buchhaltung/lock.js, Variable BUCHHALTUNG_PASSWORT) =====
-require('./modules/buchhaltung/lock').mountLock(app, { requireAdmin });
-
 // ===== CATERING-KALKULATOR (modules/catering, Admins und freigegebene Mitarbeiter) =====
 require('./modules/catering').mount(app, db, {
   requireAdmin,
@@ -541,7 +538,7 @@ require('./modules/catering').mount(app, db, {
   denyPage: (req, res) => denyProgramPage(req, res, 'catering'),
 });
 
-// ===== ANFRAGEN (modules/anfragen, nur Admins mit Freigabe, zusätzlich mit dem Buchhaltungs-Passwort) =====
+// ===== ANFRAGEN (modules/anfragen, nur Admins mit Freigabe) =====
 // Nur angemeldete Admins ohne Freigabe werden hier abgewiesen; alles andere (auch der Eingang von der Website)
 // entscheidet das Modul selbst.
 app.use(['/anfragen', '/api/anfragen'], (req, res, next) => {
@@ -1130,8 +1127,6 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Munich Flavour läuft auf http://localhost:${PORT}`));
-  const cateringWarnung = require('./modules/catering/lock').startupWarning();
-  if (cateringWarnung) console.warn(cateringWarnung);
   // Mitarbeiter-Anleitung aus dem Repository unter Dokumente, „Anleitungen“ ablegen bzw. ersetzen (modules/anleitung.js).
   const { syncAnleitung } = require('./modules/anleitung');
   syncAnleitung({

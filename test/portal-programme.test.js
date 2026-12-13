@@ -20,7 +20,7 @@ const setPrograms = (programs, id = lisaId, who = admin) =>
 test('ohne Freigabe: kein Kartengenerator, kein Catering-Kalkulator', async () => {
   assert.deepEqual((await lisa.call('GET', '/api/me')).json.programs, []);
   assert.equal((await lisa.call('GET', '/karten/api/einstellungen')).status, 403);
-  assert.equal((await lisa.call('GET', '/api/catering/lock-status')).status, 403);
+  assert.equal((await lisa.call('GET', '/api/catering/status')).status, 403);
   const page = await lisa.call('GET', '/karten/');
   assert.equal(page.status, 403, 'angemeldet ohne Freigabe: Hinweis statt Login-Schleife');
   assert.match(page.text, /keine Freigabe/);
@@ -32,24 +32,21 @@ test('Admin gibt den Kartengenerator frei: Mitarbeiter kommt durch, sofort ohne 
   assert.deepEqual((await lisa.call('GET', '/api/me')).json.programs, ['karten']);
   // 503 = an der Berechtigung vorbei, nur der Dienst ist im Test nicht eingerichtet
   assert.equal((await lisa.call('GET', '/karten/api/einstellungen')).status, 503);
-  assert.equal((await lisa.call('GET', '/api/catering/lock-status')).status, 403, 'Catering bleibt gesperrt');
+  assert.equal((await lisa.call('GET', '/api/catering/status')).status, 403, 'Catering bleibt zu');
   const emp = (await admin.call('GET', '/api/admin/employees')).json.find(e => e.id === lisaId);
   assert.deepEqual(emp.programs, ['karten']);
 });
 
-test('Catering-Freigabe: Zugang, aber das Catering-Passwort gilt weiterhin', async () => {
+test('Catering-Freigabe: Zugang direkt, ohne eigenes Passwort', async () => {
   assert.equal((await setPrograms(['karten', 'catering'])).status, 200);
   assert.deepEqual((await lisa.call('GET', '/api/me')).json.programs.sort(), ['catering', 'karten']);
-  const st = await lisa.call('GET', '/api/catering/lock-status');
-  assert.equal(st.status, 200);
-  assert.equal(st.json.unlocked, false);
-  assert.equal((await lisa.call('GET', '/api/catering/status')).status, 423);
+  assert.equal((await lisa.call('GET', '/api/catering/status')).status, 200);
 });
 
 test('Freigabe entziehen wirkt beim nächsten Aufruf', async () => {
   assert.equal((await setPrograms([])).status, 200);
   assert.equal((await lisa.call('GET', '/karten/api/einstellungen')).status, 403);
-  assert.equal((await lisa.call('GET', '/api/catering/lock-status')).status, 403);
+  assert.equal((await lisa.call('GET', '/api/catering/status')).status, 403);
 });
 
 test('ungültige Eingaben und fehlende Rechte', async () => {
@@ -75,9 +72,8 @@ test('Zurück aus einem Programm: Admin zu "Programme", Mitarbeiter zur Startsei
   assert.equal((await P.client().call('GET', '/zurueck')).headers.get('location'), '/login.html');
 });
 
-test('Rentman-Diagnose nur für Admins, auch bei Catering-Freigabe und entsperrtem Kalkulator (S2)', async () => {
+test('Rentman-Diagnose nur für Admins, auch bei Catering-Freigabe (S2)', async () => {
   assert.equal((await setPrograms(['catering'])).status, 200);
-  process.env.CATERING_OHNE_PASSWORT = '1';   // Kalkulator gilt als entsperrt
   try {
     const st = await lisa.call('GET', '/api/catering/status');
     assert.equal(st.status, 200);
@@ -87,7 +83,6 @@ test('Rentman-Diagnose nur für Admins, auch bei Catering-Freigabe und entsperrt
     // Admin kommt an der Berechtigung vorbei (503: Rentman ist im Test nicht eingerichtet)
     assert.equal((await admin.call('GET', '/api/catering/rentman/diagnose/1')).status, 503);
   } finally {
-    delete process.env.CATERING_OHNE_PASSWORT;
     await setPrograms([]);
   }
 });

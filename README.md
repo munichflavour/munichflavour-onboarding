@@ -65,7 +65,6 @@ Konto noch nicht angelegt), darf das jeder Admin, sonst ließe sich der Inhaber 
 | `COOKIE_SECURE=true` (oder `1`) | Nur setzen, wenn die App wirklich ausschließlich über **HTTPS** erreichbar ist (z.B. hinter einem Reverse Proxy mit TLS). Läuft die App per HTTP im lokalen Netz (Standardfall laut Installationsanleitung oben), **nicht** setzen, sonst funktioniert der Login nicht, weil der Browser das Session-Cookie verwirft. |
 | `TRUST_PROXY=1` | Setzen, wenn die App hinter einem Reverse Proxy (nginx, Heroku, Render, …) mit HTTPS-Terminierung läuft, sonst erkennt Express HTTPS-Anfragen nicht korrekt und alle teilen sich die Anmeldesperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein. |
 | `ANFRAGEN_WEBHOOK_SECRET` | Geheimnis (JWS, HS256), mit dem Netlify die Website-Anfragen an `/api/anfragen/eingang` signiert. Pflicht für die Anfragen; ohne Wert antwortet der Eingang mit 503. Muss in Netlify identisch eingetragen sein. Einrichtung: [`docs/anfragen-einrichtung.md`](docs/anfragen-einrichtung.md). |
-| `BUCHHALTUNG_PASSWORT` | Passwort für Buchhaltung, Finanzen, Anfragen und Catering-Kalkulator, siehe unten. |
 | `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, dessen Anfragen angenommen werden (Standard `anfrage`). Andere Formulare werden ignoriert. |
 | `PORTAL_ENTWICKLER` | Benutzername des Entwickler-Admins (mehrere mit Komma). Kein Geheimnis. Nur dieses Admin-Konto sieht „Projekte (Test)“, also die neuen Bereiche der Rentman-Ablösung im Schattenbetrieb. Ohne Wert sieht sie niemand. Siehe Abschnitt „Rentman-Ablösung“ unten. |
 
@@ -151,13 +150,10 @@ selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`)
 
 Ohne `BUCHHALTUNG_URL` oder `BUCHHALTUNG_TOKEN` zeigt `/buchhaltung/` nur den Hinweis "nicht eingerichtet"; das Portal laeuft normal weiter.
 
-**Passwortschutz der Buchhaltung (wie beim Catering-Kalkulator):** Ist im Portal-Dienst die Variable `BUCHHALTUNG_PASSWORT`
-gesetzt, sehen Admins beim Oeffnen der Buchhaltung (auch Finanzen) zuerst eine Passwortabfrage. Das Entsperren gilt fuer die
-Sitzung (nach dem Abmelden wieder gesperrt), nach 5 Fehlversuchen gibt es 15 Minuten Pause. Ohne Passwort erreichbar bleiben
-die Scan-Seite (Admins und Mitarbeiter) und der Auslagen-Zaehler der Admin-Startseite. Die Finanzen (`/buchhaltung/finanzen`)
-und die Anfragen (`/anfragen/`, Pruefung in `modules/anfragen/index.js`; offen bleibt nur der Zaehler der Admin-Startseite
-und der Eingang vom Website-Formular) brauchen dasselbe Passwort; einmal entsperrt gilt es fuer alle drei. Ohne die Variable gibt es keine Abfrage;
-ein eingebautes Passwort gibt es nicht. Code: `modules/buchhaltung/lock.js`, Pruefung im Proxy.
+**Kein eigenes Passwort mehr:** Buchhaltung, Finanzen, Anfragen und Catering-Kalkulator hatten früher ein zusätzliches
+Passwort (`BUCHHALTUNG_PASSWORT`). Seit jede Person ein eigenes Konto hat und der Inhaber die Programme je Admin freigibt,
+entscheidet allein die Anmeldung mit Freigabe. Die Variablen `BUCHHALTUNG_PASSWORT` und `CATERING_OHNE_PASSWORT` werden nicht
+mehr gelesen und können im Portal-Dienst gelöscht werden.
 
 ## Catering-Kalkulator im Portal (Admins und freigegebene Mitarbeiter)
 
@@ -167,13 +163,7 @@ Seite `/catering/`. Wie beim Kartengenerator prueft das Portal Anmeldung und Fre
 ohne Freigabe und nicht Angemeldete werden abgewiesen. Bedienung: [`docs/catering-kalkulator-anleitung.md`](docs/catering-kalkulator-anleitung.md),
 Architektur und Entscheidungen: [`docs/catering-kalkulator-bestandsaufnahme.md`](docs/catering-kalkulator-bestandsaufnahme.md).
 
-**Passwortschutz (solange der Kalkulator in Entwicklung ist):** Wer angemeldet ist und Zugang hat, sieht beim Oeffnen des Kalkulators
-zuerst eine Passwortabfrage. Ohne Passwort sind Seite, Dateien und API gesperrt (HTTP 423). Das Entsperren gilt fuer die Sitzung
-(nach Abmelden wieder gesperrt; im Kalkulator sperrt der Schloss-Knopf sofort). Nach 5 Fehlversuchen gibt es eine Pause von 15 Minuten.
-- **Es gilt dasselbe Passwort wie für Buchhaltung, Finanzen und Anfragen** (Variable `BUCHHALTUNG_PASSWORT`). Entsperrt wird trotzdem getrennt: Wer die Buchhaltung entsperrt hat, muss es im Kalkulator noch einmal eingeben und umgekehrt.
-- Ohne `BUCHHALTUNG_PASSWORT` bleibt der Kalkulator gesperrt (es gibt kein eingebautes Passwort mehr), und das Portal schreibt beim Start eine Warnung ins Log. Eine alte Variable `CATERING_PASSWORT` wird nicht mehr beachtet.
-- **Abfrage abschalten** (wenn der Kalkulator fertig ist): Im Portal-Dienst die Variable `CATERING_OHNE_PASSWORT` auf `1` setzen. Die Pruefung von Anmeldung und Freigabe bleibt bestehen.
-- Das ist ein zusaetzlicher Riegel, kein Ersatz fuer die Anmeldung. Der Schutz der Daten bleibt die Anmeldung mit Freigabe.
+Ein eigenes Passwort hat der Kalkulator nicht mehr (Test `test/programme-ohne-passwort.test.js`).
 - Die Rentman-Diagnose (Rohdaten eines Projekts, versteckte Seite `#/rentman`) gibt es nur fuer Admins.
 
 **Unterschied zum Kartengenerator:** Der Kalkulator ist Node.js und laeuft **im Portal-Dienst selbst** (`modules/catering`). Es ist
@@ -267,7 +257,7 @@ PORT=8080 node server.js
 ├── modules/
 │   ├── anleitung.js       # legt die Mitarbeiter-Anleitung unter Dokumente ab
 │   ├── anfragen/          # Anfragen vom Website-Formular, Rentman-Projekte anlegen
-│   ├── buchhaltung/       # Proxy, Passwortabfrage und Auslagen-Mitteilung für die Buchhaltung
+│   ├── buchhaltung/       # Proxy und Auslagen-Mitteilung für die Buchhaltung
 │   └── catering/          # Catering-Kalkulator (Server und Oberfläche in web/)
 ├── tools/cocktailkarte/   # Kartengenerator (Python, eigener Dienst)
 ├── test/                  # npm test (node:test, Playwright)

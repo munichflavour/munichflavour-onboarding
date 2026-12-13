@@ -6,8 +6,6 @@ const path = require('path');
 // Jeder Link aus einem Programm ins Portal (/zurueck) heißt eindeutig "Zum Portal", nicht nur "Zurück".
 const SEITEN = [
   'modules/catering/web/index.html',
-  'modules/catering/lock.html',
-  'modules/buchhaltung/lock.html',
   'modules/anfragen/web/index.html',
   'tools/cocktailkarte/ui/index.html',
 ];

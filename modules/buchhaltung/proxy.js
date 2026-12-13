@@ -7,14 +7,12 @@
 // Mitarbeiter (Rolle employee) erreichen nur die Scan-Seite und die Scanner-API, Admins alles.
 // Der Proxy muss vor jedem Body-Parser eingebunden sein, damit Uploads (bis 20 Dateien je 25 MB) durchstreamen.
 const http = require('http');
-const lock = require('./lock');
 
 const USERNAME_RE = /^[A-Za-z0-9._-]{1,64}$/;          // nach Kleinschreibung wie in der App: ^[a-z0-9._-]{1,64}$
 const MAX_NAME = 80;
 const EMPLOYEE_PAGES = new Set(['/scan', '/scan.js', '/style.css', '/amount.js', '/theme.js', '/auth/me']);   // nur GET/HEAD
 const EMPLOYEE_PREFIX = '/api/scanner/';
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const OHNE_SPERRE = new Set(['/api/auslagen/count', '/api/zu-bezahlen/count']);   // GET, Zähler für die Admin-Startseite
 const SYSTEM_USER = 'portal-system';                    // Benutzer, mit dem auslagenPush.js die Buchhaltung abfragt
 
 const text = (res, status, msg) => res.status(status).type('text/plain; charset=utf-8').send(msg);
@@ -120,16 +118,6 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
         return res.redirect(302, darfBuch ? '/buchhaltung/' : darfFin ? '/buchhaltung/finanzen' : '/buchhaltung/scan');
       }
       return text(res, 403, 'Kein Zugriff.');
-    }
-    // Passwortschutz (modules/buchhaltung/lock.js): Admins entsperren pro Sitzung, Scan und Zähler bleiben offen.
-    if (user.role === 'admin' && !lock.unlocked(req) && !employeeAllowed(req.method, pfad.path)
-      && !(req.method === 'GET' && OHNE_SPERRE.has(pfad.path))) {
-      res.set('Cache-Control', 'no-store');
-      // Passwortseite nur bei Seitenaufrufen; Skripte, Bilder und API bekommen 423 (sonst legt der Service Worker
-      // der App die Sperrseite als app.js ab).
-      const seite = req.get('sec-fetch-dest') === 'document' || /text\/html/.test(req.get('accept') || '');
-      if ((req.method === 'GET' || req.method === 'HEAD') && seite && !/^\/(api|auth)\//.test(pfad.path)) return res.sendFile(lock.LOCK_PAGE);
-      return res.status(423).json({ error: 'Die Buchhaltung ist gesperrt. Bitte das Passwort eingeben.', locked: true });
     }
     if (UNSAFE.has(req.method) && !sameOrigin(req)) return res.status(403).json({ error: 'Anfrage abgelehnt' });
 

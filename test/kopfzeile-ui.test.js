@@ -5,9 +5,6 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
-process.env.BUCHHALTUNG_PASSWORT = 'kopf-test-buchhaltung';
-process.env.BUCHHALTUNG_URL = 'http://127.0.0.1:9';   // nie erreicht: ohne Entsperren kommt die Passwortseite
-process.env.BUCHHALTUNG_TOKEN = 'x'.repeat(40);
 const { startPortal } = require('./portal-helpers');
 
 let portal, browser, cookie;
@@ -36,7 +33,8 @@ async function open(width, url) {
 }
 
 test('Darstellung direkt links neben "Zum Portal", das ganz rechts in der Kopfzeile steht', async () => {
-  for (const url of ['/anfragen/', '/catering/', '/buchhaltung/']) {
+  // Kopfzeile der Buchhaltung: Tests im Buchhaltungs-Repository
+  for (const url of ['/anfragen/', '/catering/']) {
     const rights = [];
     for (const width of [390, 1440]) {
       const { context, page, errors } = await open(width, url);

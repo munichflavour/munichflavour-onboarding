@@ -92,7 +92,7 @@ function client(base) {
 
 // ------------------------------------------------------------------------------------------------ Demodaten
 
-async function seedPortal({ base, db, browser, bcrypt, password }) {
+async function seedPortal({ base, db, browser, bcrypt }) {
   const hash = (pw) => bcrypt.hashSync(pw, 4);
   db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set, theme) VALUES ('admin', ?, 'Toni Demo', 'admin', 1, 'dark')`).run(hash(ADMIN_PW));
   const admin = client(base);
@@ -170,8 +170,7 @@ async function seedPortal({ base, db, browser, bcrypt, password }) {
     await admin.call('POST', '/api/admin/access-codes', { label, code, note });
   }
 
-  // Catering (Passwort eingeben, dann Lieferanten, Speisen, Bestellungen über die API)
-  await admin.call('POST', '/api/catering/unlock', { password });
+  // Catering (Lieferanten, Speisen, Bestellungen über die API)
   const sup = {};
   for (const [name, contact, note] of [['Feinkost Alpenblick', 'bestellung@alpenblick.example, 089 000 111', 'Bestellung bis Mittwoch 12 Uhr'],
     ['Isarfrisch Großmarkt', 'Filiale Ost, Kundennummer 00042', ''], ['Backstube Demo', 'backstube@demo.example', 'Brot am Vortag bestellen'],
@@ -325,8 +324,8 @@ function portalPages(base, ids) {
       { name: 'login', url: `${base}/login.html`, ready: (p) => waitText(p, 'form, input[type=password]') },
       { name: 'einladung', url: `${base}/passwort.html#${ids.invite}`, ready: (p) => p.waitForFunction(() => /Sam/i.test(document.body.innerText)) },
     ],
-    // Als Admin, Programme noch gesperrt
-    adminGesperrt: [
+    // Als Admin: Startseite, Verwalten, Dokumente
+    admin: [
       { name: 'admin-start', ...adminTab('home', '#attentionList .att-item, #attentionList a, #attentionList button') },
       { name: 'admin-darstellung-menue', ...adminTab('home'), act2: async (p) => { await p.locator('#themeMenuBtn').click(); await waitText(p, '#themePanel:not(.hidden)'); } },
       { name: 'admin-dokumente', ...adminTab('documents', '#docTree .folder-node'),
@@ -338,12 +337,9 @@ function portalPages(base, ids) {
       { name: 'admin-codes', ...adminTab('codes', '#accessCodeAdminList > *') },
       { name: 'dokument-pdf', url: `${base}/view.html?id=${ids.docs.hygiene}&name=${encodeURIComponent('Hygieneplan Bar.pdf')}`, ready: (p) => waitText(p, 'canvas.pdf-page-canvas') },
       { name: 'dokument-bild', url: `${base}/view.html?id=${ids.docs.lager}&name=${encodeURIComponent('Lageplan Lager.png')}`, ready: (p) => p.waitForFunction(() => { const i = document.querySelector('.view-media img'); return i && i.complete && i.naturalWidth > 0; }) },
-      { name: 'catering-gesperrt', url: `${base}/catering/`, ready: (p) => waitText(p, 'input[type=password]') },
-      { name: 'anfragen-gesperrt', url: `${base}/anfragen/`, ready: (p) => waitText(p, 'input[type=password]') },
-      { name: 'buchhaltung-gesperrt', url: `${base}/buchhaltung/`, ready: (p) => waitText(p, 'input[type=password]') },
     ],
-    // Als Admin, Catering und Buchhaltung/Anfragen entsperrt
-    adminOffen: [
+    // Als Admin: Programme
+    adminProgramme: [
       { name: 'catering-bestellungen', url: `${base}/catering/#/start`, ready: (p) => waitText(p, '#list .row') },
       { name: 'catering-bestellung', url: `${base}/catering/#/bestellung/${ids.orders[0]}`, ready: (p) => waitText(p, '#backlink') },
       { name: 'catering-bestellung-abgeschlossen', url: `${base}/catering/#/bestellung/${ids.orders[1]}`, ready: (p) => waitText(p, '#backlink') },
@@ -427,7 +423,6 @@ async function main() {
   const bhOut = process.env.BUCHHALTUNG_ZIEL || path.join(BUCHHALTUNG_DIR, 'design-review', path.basename(outDir));
   const started = Date.now();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mf-design-review-'));
-  const password = crypto.randomBytes(12).toString('hex');
   const bhToken = crypto.randomBytes(24).toString('hex');
   const files = [];
   const skipped = [];
@@ -463,9 +458,8 @@ async function main() {
     } else {
       log(`Python für den Kartengenerator fehlt (${KARTEN_PYTHON}): Kartengenerator wird übersprungen.`);
     }
-    delete process.env.CATERING_OHNE_PASSWORT;
     delete process.env.RENTMAN_API;
-    Object.assign(process.env, { PORTAL_DATA_DIR: tmp, BUCHHALTUNG_PASSWORT: password, SESSION_SECRET: crypto.randomBytes(32).toString('hex') });
+    Object.assign(process.env, { PORTAL_DATA_DIR: tmp, SESSION_SECRET: crypto.randomBytes(32).toString('hex') });
 
     const portal = require(path.join(REPO, 'server'));
     db = portal.db;
@@ -479,7 +473,7 @@ async function main() {
       if (!ok) { karten = false; log('Kartengenerator antwortet nicht: wird übersprungen.'); }
     }
 
-    const ids = await seedPortal({ base, db, browser, bcrypt, password });
+    const ids = await seedPortal({ base, db, browser, bcrypt });
     seedEvents(portal.app, db);
     ids.folderRezepte = db.prepare("SELECT id FROM document_folders WHERE name = 'Rezepte'").get().id;
     log('Demodaten angelegt.');
@@ -532,12 +526,8 @@ async function main() {
 
         const admin = await ctx();
         await loginIn(admin, 'admin', ADMIN_PW);
-        await run(admin, pages.adminGesperrt, size, theme);
-        for (const p of ['/api/catering/unlock', '/api/buchhaltung/unlock']) {
-          const r = await admin.request.post(base + p, { data: { password }, headers: { origin: base } });
-          if (!r.ok()) throw new Error(`Entsperren ${p} fehlgeschlagen (${r.status()})`);
-        }
-        await run(admin, pages.adminOffen, size, theme);
+        await run(admin, pages.admin, size, theme);
+        await run(admin, pages.adminProgramme, size, theme);
         if (bh) {
           const { buchhaltungPages } = require(path.join(BUCHHALTUNG_DIR, 'design-review', 'demo.js'));
           await run(admin, buchhaltungPages(`${base}/buchhaltung`), size, theme, bhOut, 'buchhaltung');
