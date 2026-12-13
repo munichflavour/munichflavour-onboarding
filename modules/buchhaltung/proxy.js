@@ -1,7 +1,8 @@
 // ===== BUCHHALTUNG (eigener Railway-Dienst, erreichbar nur über /buchhaltung) =====
 // Die Buchhaltungs-App hat keine öffentliche Adresse. Das Portal prüft die Anmeldung und reicht die Anfrage weiter
-// (Reverse Proxy nach dem Muster von /karten). Die App vertraut den Kopfzeilen x-buchhaltung-user/-name nur mit dem
-// gemeinsamen Token und bestimmt die Rolle selbst aus dem Benutzernamen.
+// (Reverse Proxy nach dem Muster von /karten). Die App vertraut den Kopfzeilen x-buchhaltung-user/-name/-role nur mit
+// dem gemeinsamen Token. Die Rolle (admin oder scanner) bestimmt das Portal aus seinen Freigaben; PORTAL_ADMIN_USERS der
+// App gilt nur noch ohne diese Kopfzeile.
 //   BUCHHALTUNG_URL    Adresse des Dienstes, z. B. http://buchhaltung.railway.internal:8080 (privates Netz)
 //   BUCHHALTUNG_TOKEN  gemeinsames Geheimnis (in der App: PORTAL_TOKEN)
 // Mitarbeiter (Rolle employee) erreichen nur die Scan-Seite und die Scanner-API, Admins alles.
@@ -138,6 +139,8 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
       'x-buchhaltung-token': token,
       'x-buchhaltung-user': lower,
       'x-buchhaltung-name': nameHeader(name, lower),
+      // Rolle in der App: admin nur mit Freigabe für Buchhaltung oder Finanzen (welche Seiten, prüft der Proxy oben).
+      'x-buchhaltung-role': darfBuch || darfFin ? 'admin' : 'scanner',
     });
 
     const pr = http.request({ host: ziel.host, port: ziel.port, path: pfad.path + pfad.query, method: req.method, headers: header }, r => {

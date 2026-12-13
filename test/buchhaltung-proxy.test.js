@@ -134,9 +134,11 @@ test('Kopfzeilen vom Browser: x-buchhaltung-* überschrieben/entfernt, Cookie/Or
     assert.equal(emp.headers['x-buchhaltung-name'], 'Max%20M%C3%BCster%20%26%20S%C3%B6hne');
     assert.equal(adm.headers['x-buchhaltung-user'], 'admin');
     assert.equal(adm.headers['x-buchhaltung-name'], 'Chef%20Admin');
+    assert.equal(emp.headers['x-buchhaltung-role'], 'scanner', 'Rolle vom Portal, nicht vom Browser');
+    assert.equal(adm.headers['x-buchhaltung-role'], 'admin');
     for (const s of [emp, adm]) {
       assert.equal(s.headers['x-buchhaltung-token'], TOKEN);
-      for (const h of ['x-buchhaltung-role', 'x-buchhaltung-sonstwas', 'cookie', 'origin', 'referer', 'authorization']) {
+      for (const h of ['x-buchhaltung-sonstwas', 'cookie', 'origin', 'referer', 'authorization']) {
         assert.equal(s.headers[h], undefined, h);
       }
     }
@@ -438,5 +440,38 @@ test('Admin ohne Buchhaltung und Finanzen: nur noch Belege scannen wie ein Mitar
     const fin = await get(t, '/finanzen');
     assert.equal(fin.status, 302);
     assert.equal(fin.headers.location, '/buchhaltung/scan');
+  } finally { t.close(); }
+});
+
+// Die Rolle für die Buchhaltung bestimmt das Portal (x-buchhaltung-role), damit dort keine eigene Admin-Liste
+// gepflegt werden muss: admin nur für Admins mit Buchhaltung oder Finanzen, sonst scanner.
+const rolle = (t) => t.target.seen[t.target.seen.length - 1].headers['x-buchhaltung-role'];
+
+test('Rolle: Admin mit Buchhaltung oder Finanzen kommt als admin an', async () => {
+  for (const programme of [['buchhaltung'], ['finanzen'], ['buchhaltung', 'finanzen']]) {
+    const t = await setup(nur(...programme));
+    try {
+      assert.equal((await get(t, '/auth/me')).status, 200);
+      assert.equal(rolle(t), 'admin', programme.join('+'));
+    } finally { t.close(); }
+  }
+});
+
+test('Rolle: Admin ohne Buchhaltung und Finanzen und Mitarbeiter kommen als scanner an', async () => {
+  const t = await setup(nur('karten'));
+  try {
+    assert.equal((await get(t, '/scan')).status, 200);
+    assert.equal(rolle(t), 'scanner');
+    assert.equal((await t.request({ path: '/buchhaltung/scan', user: 2 })).status, 200);
+    assert.equal(rolle(t), 'scanner');
+  } finally { t.close(); }
+});
+
+test('Rolle: eine mitgeschickte Rollen-Kopfzeile des Besuchers zählt nie', async () => {
+  const t = await setup();
+  try {
+    const r = await t.request({ path: '/buchhaltung/scan', user: 2, headers: { 'x-buchhaltung-role': 'admin' } });
+    assert.equal(r.status, 200);
+    assert.equal(rolle(t), 'scanner');
   } finally { t.close(); }
 });

@@ -59,7 +59,10 @@ in Rentman denselben Namen, wird er dort als Person mit App-Konto erkannt.
 
 1. Mit `admin` anmelden, unter Mitarbeiter zwei Admin-Konten anlegen (Büro-Admin und Inhaber).
 2. Beide vergeben ihr Passwort über ihren Link.
-3. In Railway `PORTAL_ENTWICKLER` auf den Benutzernamen des Inhabers setzen.
+3. In Railway `PORTAL_ENTWICKLER` auf den Benutzernamen des Inhabers setzen, genau wie im Portal geschrieben.
+   Nachtrag: Die Buchhaltung kannte Admins anfangs nur über ihre Liste `PORTAL_ADMIN_USERS`; nach dem Löschen von `admin`
+   war sie für die neuen Konten gesperrt. Seitdem schickt das Portal die Rolle mit (`x-buchhaltung-role`), die Liste ist
+   nur noch Rückfall.
 4. Als Inhaber anmelden, beim Büro-Admin die Programme festlegen und `admin` löschen.
 
 ## Aufgaben
