@@ -6,9 +6,12 @@ const path = require('path');
 const express = require('express');
 const { migrate } = require('./schema');
 const { getModus, isDeveloper, hasAccess } = require('./access');
+const { createSender } = require('./send');
 
-function mount(app, db) {
+function mount(app, db, { sendPushToUser }) {
   migrate(db);
+  // In Tests über app.locals.betriebSendPush austauschbar (wie eventabschlussNotify).
+  const sender = createSender({ db, sendPushToUser: (...args) => (app.locals.betriebSendPush || sendPushToUser)(...args) });
   const devOnly = (req, res, next) => (isDeveloper(db, req.session && req.session.userId) ? next() : next('router'));
 
   const page = express.Router();
@@ -48,8 +51,17 @@ function mount(app, db) {
     res.json({ ok: true });
   });
 
+  // Probe: prüft am echten Handy, dass Konten mit Zugang Nachrichten bekommen (und nur sie).
+  api.post('/probe', async (req, res, next) => {
+    try {
+      const ids = db.prepare('SELECT id FROM users').all().map(u => u.id).filter(id => hasAccess(db, id));
+      const r = await sender.send(ids, 'Probe-Nachricht', 'Der Schattenbetrieb kann dir Nachrichten schicken.', '/');
+      res.json({ empfaenger: ids.length, gesendet: r.gesendet, fehler: r.fehler });
+    } catch (err) { next(err); }
+  });
+
   app.use('/api/betrieb', api);
-  return {};
+  return { sender };
 }
 
 module.exports = { mount };

@@ -115,3 +115,19 @@ test('Entwickler mit fälligem neuen Passwort kommt erst nach dem Wechsel auf di
     P.db.prepare('UPDATE users SET must_change_password = 0 WHERE id = ?').run(ids.dev);
   }
 });
+
+test('Probe-Nachricht geht nur an Konten mit Zugang, nie an echte Mitarbeiter', async (t) => {
+  const calls = [];
+  P.app.locals.betriebSendPush = async (userId, title, body, url) => { calls.push({ userId, title, body, url }); return { gesendet: 1, fehler: 0 }; };
+  t.after(() => { delete P.app.locals.betriebSendPush; });
+  await assertInvisible(buero, 'POST', '/api/betrieb/probe', {});
+  await assertInvisible(testMa, 'POST', '/api/betrieb/probe', {});
+  assert.equal(calls.length, 0);
+  const r = await dev.call('POST', '/api/betrieb/probe', {});
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json, { empfaenger: 2, gesendet: 2, fehler: 0 });
+  assert.deepEqual(calls.map(c => c.userId).sort(), [ids.dev, ids.testMa].sort());
+  assert.ok(!calls.some(c => c.userId === ids.max || c.userId === ids.buero));
+  assert.deepEqual({ title: calls[0].title, body: calls[0].body, url: calls[0].url },
+    { title: 'Probe-Nachricht', body: 'Der Schattenbetrieb kann dir Nachrichten schicken.', url: '/' });
+});
