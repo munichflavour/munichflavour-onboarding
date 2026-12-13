@@ -41,7 +41,8 @@ Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Bei
 
 1. Mit `admin` anmelden und unter **Mitarbeiter** für jede Person einen Zugang mit Art **Admin** anlegen.
 2. Jede Person vergibt ihr Passwort über ihren Einladungslink.
-3. Für den Inhaber (Entwickler-Admin) `PORTAL_ENTWICKLER` in Railway auf dessen Benutzernamen setzen (siehe unten).
+3. Für den Inhaber (Entwickler-Admin) `PORTAL_ENTWICKLER` in Railway auf dessen Benutzernamen setzen (siehe unten),
+   genau so geschrieben wie im Portal (zum Beispiel `vorname.nachname`, nicht nur den Vornamen).
 4. Als Inhaber anmelden, bei den anderen Admins unter **Bearbeiten** die Programme festlegen und `admin` löschen. Das
    eigene Konto lässt sich nie löschen, so bleibt immer ein Admin übrig.
 
@@ -124,8 +125,10 @@ Die Buchhaltungs-App (eigenes Repository `munichflavour/munichflavour-buchhaltun
 Adresse** und ist nur ueber das Portal unter `/buchhaltung/` erreichbar. Das Portal prueft die Anmeldung und reicht die Anfrage
 weiter (Reverse Proxy, `modules/buchhaltung/proxy.js`, eingebunden in `server.js` vor den Body-Parsern, damit Uploads durchstreamen).
 Dabei setzt es das gemeinsame Token sowie den Portal-Benutzernamen (kleingeschrieben) und den Anzeigenamen; vom Browser
-mitgesendete `x-buchhaltung-*`-Kopfzeilen, Cookie, Origin, Referer und Authorization werden entfernt. Die Rolle bestimmt die App
-selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`).
+mitgesendete `x-buchhaltung-*`-Kopfzeilen, Cookie, Origin, Referer und Authorization werden entfernt. Die Rolle schickt das Portal
+in `x-buchhaltung-role` mit: `admin` für Admins mit Freigabe für Buchhaltung oder Finanzen, sonst `scanner`. Neue Admins
+brauchen deshalb in der Buchhaltung keinen Eintrag mehr; `PORTAL_ADMIN_USERS` der App gilt nur noch, wenn die Kopfzeile fehlt
+(älteres Portal), und kann nach dem Veröffentlichen beider Teile gelöscht werden.
 - **Admins:** Karte **Buchhaltung** (Startseite, **Programme**) oeffnet `/buchhaltung/` (Monatsarbeit), Karte **Finanzen**
   oeffnet `/buchhaltung/finanzen` (Auswertung). Beides ist dieselbe App mit zwei Eingaengen; alle Pfade sind erlaubt.
   Die Schnellaktion **Belege scannen** oeffnet `/buchhaltung/scan`.

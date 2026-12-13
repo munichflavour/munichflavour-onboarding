@@ -36,7 +36,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (Tests `test/admin-konten*.test.js`). **Admin-Programme:** Der Inhaber (Entwickler-Admin) gibt anderen Admins einzeln
   `ADMIN_PROGRAMS` frei (anfragen, catering, karten, buchhaltung, finanzen; Spalte `users.admin_programs`, JSON, NULL = alle;
   `adminProgramsOf`, `adminMayUse`). Geprüft in `mayUseProgram` (Karten, Catering), in der Sperre vor `/anfragen` und im
-  Buchhaltungs-Proxy (`adminMayUse`, Finanzen getrennt über `finanzenOnly`/`finanzenShared`); `sendPushToAdmins(…, program)`
+  Buchhaltungs-Proxy (`adminMayUse`, Finanzen getrennt über `finanzenOnly`/`finanzenShared`; der Proxy schickt der App die
+  Rolle in `x-buchhaltung-role`, `admin` nur mit Buchhaltung oder Finanzen, sonst `scanner`); `sendPushToAdmins(…, program)`
   schickt nur an Admins mit Freigabe. Admin-Konten verwaltet nur der Inhaber (`canManageAdmins`; ohne Inhaber-Konto jeder
   Admin). `/api/me` liefert `programs` und `manageAdmins`, die Liste `owner` nur an den, der Admins verwaltet
   (Tests `test/admin-programme*.test.js`). Mitarbeiter können einzelne Programme freigegeben bekommen
