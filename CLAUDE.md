@@ -35,7 +35,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite führt im Block
   „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
-  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
+  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 2 Tagen nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
   `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; beide Zähler sind in `OHNE_SPERRE` des Proxys und brauchen kein Buchhaltungs-Passwort; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.

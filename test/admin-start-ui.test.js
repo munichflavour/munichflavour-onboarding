@@ -20,13 +20,14 @@ after(async () => {
   if (portal) await portal.close();
 });
 
-async function attention({ auslagen, employees, payables } = {}) {
+async function attention({ auslagen, employees, payables, ea } = {}) {
   const [name, ...rest] = cookie.split('=');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
   const page = await context.newPage();
   if (auslagen) await page.route('**/buchhaltung/api/auslagen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(auslagen) }));
   if (employees) await page.route('**/api/admin/employees', r => r.fulfill(employees));
+  if (ea) await page.route('**/api/admin/eventabschluss', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ea) }));
   if (payables) await page.route('**/buchhaltung/api/zu-bezahlen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payables) }));
   await page.goto(portal.base + '/admin.html');
   await page.waitForSelector('#attentionList .att-item, #attentionList .att-done');
@@ -109,4 +110,16 @@ test('Klick auf den Rechnungs-Hinweis öffnet Zu bezahlen in der Buchhaltung', a
     await page.getByRole('button', { name: /1 Rechnung überfällig/ }).click();
     await page.waitForURL(/\/buchhaltung\/#zu-bezahlen$/);
   } finally { await context.close(); }
+});
+
+test('Abschlusslisten: offen (gold) und überfällig (rot) getrennt auf der Startseite', async () => {
+  const ev = (name, overdue) => ({ projectId: name, name, overdue, crew: [], start: '2026-12-10T16:00:00Z' });
+  const ea = { open: [ev('Sommerfest Test', false), ev('Altes Fest Test', true)], done: [], unmatched: [], ignored: [], toInvoice: [],
+    counts: { overdue: 1, unmatched: 0, invoice: 0 }, sync: null };
+  const text = await attention({ auslagen: { offen: 0, totalCents: 0 }, ea });
+  assert.match(text, /1 Abschlussliste offen\s+Event vorbei, noch nicht ausgefüllt: Sommerfest Test\./);
+  assert.match(text, /1 Abschlussliste überfällig\s+Event seit über 2 Tagen vorbei: Altes Fest Test\./);
+  const only = await attention({ auslagen: { offen: 0, totalCents: 0 }, ea: { ...ea, open: [ev('Sommerfest Test', false)], counts: { overdue: 0, unmatched: 0, invoice: 0 } } });
+  assert.match(only, /1 Abschlussliste offen/);
+  assert.doesNotMatch(only, /überfällig|Alles erledigt/);
 });

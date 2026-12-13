@@ -58,13 +58,13 @@ async function adminPage(width = 1280) {
 test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zusammenfassung und Kopieren', async () => {
   const { context, page } = await adminPage();
   await page.goto(portal.base + '/admin.html');
-  await page.getByText('1 Abschlussliste offen').waitFor();
+  await page.getByText('1 Abschlussliste überfällig').waitFor();
   await page.getByText('1 Person aus Rentman ohne App-Konto').waitFor();
   await page.getByText('1 Rechnung stellen').waitFor();
   // Statusfarben: überfällig rot, zu tun gold
-  await page.locator('.att-item.att-urgent', { hasText: '1 Abschlussliste offen' }).locator('.st-chip.st-open', { hasText: 'Überfällig' }).waitFor();
+  await page.locator('.att-item.att-urgent', { hasText: '1 Abschlussliste überfällig' }).locator('.st-chip.st-open', { hasText: 'Überfällig' }).waitFor();
   await page.locator('.att-item.att-todo', { hasText: '1 Rechnung stellen' }).locator('.st-chip.st-todo', { hasText: 'Offen' }).waitFor();
-  await page.getByText('1 Abschlussliste offen').click();
+  await page.getByText('1 Abschlussliste überfällig').click();
   const view = page.locator('#view-eventabschluss');
   await view.waitFor();
   await view.getByRole('button', { name: /Altes Fest Test/ }).waitFor();
