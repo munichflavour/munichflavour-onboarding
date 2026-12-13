@@ -11,7 +11,6 @@ const { ApiError } = require('./validate');
 const { createMasterdataRouter } = require('./routes/masterdata');
 const { createDishesRouter } = require('./routes/dishes');
 const { createOrdersRouter } = require('./routes/orders');
-const lock = require('./lock');
 
 // Kalkulationsarten der früheren Rezeptur-Rechnung (gestrichen, V8). Bleibt nur, damit /status gleich antwortet.
 const MODES = ['fest', 'pro_person', 'anteil', 'buffet', 'gramm_pro_person', 'manuell'];
@@ -21,10 +20,9 @@ const SAMPLE_PROJECTS = [
   { id: 'sample-1', number: 'TEST-001', name: 'Beispielprojekt (Testdaten)', start: null, status: 'Beispiel', statusId: null, sample: true },
 ];
 
-// options.passwordHash (Hex, scrypt) überschreibt das Passwort, nur für Tests.
 // options.mayUse(req) entscheidet über den Zugang (Standard: nur Admins), options.denyPage(req, res)
 // antwortet auf Seitenaufrufe ohne Zugang (Standard: Weiterleitung zum Login).
-function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
+function mount(app, db, { requireAdmin, mayUse, denyPage }) {
   mayUse = mayUse || (req => !!req.session.userId && req.session.role === 'admin');
   denyPage = denyPage || ((req, res) => res.redirect('/login.html'));
   const schemaVersion = migrate(db);
@@ -32,42 +30,13 @@ function mount(app, db, { requireAdmin, passwordHash, mayUse, denyPage }) {
   const foodCache = rentman.createFoodCache(db);
   const audit = createAudit(db);
 
-  const limiter = lock.createLimiter();
-  const unlocked = req => !lock.enabled() || req.session.cateringUnlocked === true;
-
-  // Seite: ohne Admin-Login Weiterleitung zum Login, ohne Passwort die Sperrseite (und sonst nichts)
-  const gate = (req, res, next) => {
-    if (!mayUse(req)) return denyPage(req, res);
-    if (!unlocked(req)) {
-      res.set('Cache-Control', 'no-store');
-      if (req.path === '/' || req.path === '/index.html') return res.sendFile(path.join(__dirname, 'lock.html'));
-      return res.status(423).type('text/plain; charset=utf-8').send('Gesperrt');
-    }
-    next();
-  };
+  // Seite: ohne Zugang Weiterleitung zum Login bzw. Hinweis
+  const gate = (req, res, next) => mayUse(req) ? next() : denyPage(req, res);
   app.use('/catering', gate, express.static(path.join(__dirname, 'web')));
 
   const api = express.Router();
   api.use((req, res, next) => mayUse(req) ? next() : res.status(403).json({ error: 'Kein Zugriff' }));
 
-  // Passwortschutz: Entsperren gilt für die Sitzung; alles andere ist bis dahin gesperrt (423)
-  api.get('/lock-status', (req, res) => res.json({ protected: lock.enabled(), unlocked: unlocked(req) }));
-  api.post('/unlock', (req, res) => {
-    const wait = limiter.blockedMinutes(req);
-    if (wait) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${wait} Minute(n) erneut versuchen.` });
-    if (!lock.check(req.body && req.body.password, passwordHash)) {
-      limiter.fail(req);
-      return res.status(401).json({ error: 'Falsches Passwort.' });
-    }
-    limiter.clear(req);
-    req.session.cateringUnlocked = true;
-    res.json({ ok: true });
-  });
-  api.post('/lock', (req, res) => { req.session.cateringUnlocked = false; res.json({ ok: true }); });
-  api.use((req, res, next) => {
-    if (unlocked(req)) return next();
-    res.status(423).json({ error: 'Der Catering-Kalkulator ist gesperrt. Bitte das Passwort eingeben.', locked: true });
-  });
 
   api.get('/status', (req, res) => {
     res.json({

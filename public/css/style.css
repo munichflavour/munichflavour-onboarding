@@ -241,7 +241,7 @@ main {
   margin-bottom: 16px;
 }
 
-label {
+label, legend {
   display: block;
   font-family: var(--f-mono);
   font-size: var(--fs-xs);
@@ -360,6 +360,14 @@ textarea { resize: vertical; min-height: 80px; }
 }
 
 /* Kontrollkästchen mit Text in einer Zeile (kein Feld-Label-Stil) */
+/* Auswahl aus wenigen Möglichkeiten mit Erklärung, z. B. Art des Zugangs */
+fieldset.choice { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+fieldset.choice legend { padding: 0; }
+label.choice-row { display: flex; align-items: center; gap: 12px; min-height: var(--min-touch); margin-bottom: 4px; cursor: pointer;
+  font-family: var(--f-sans); text-transform: none; letter-spacing: normal; }
+label.choice-row input { width: 20px; height: 20px; flex: none; accent-color: var(--text); }
+.choice-title { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.choice-text { display: block; font-size: var(--fs-xs); color: var(--text-secondary); }
 label.check-row { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: var(--sp-4);
   font-family: var(--f-sans); font-size: var(--fs-sm); font-weight: 400; text-transform: none; letter-spacing: normal;
   color: var(--text); cursor: pointer; }
@@ -699,8 +707,6 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 @media (max-width: 480px) {
   header { padding: 8px 12px; gap: 8px; }
   header img { width: 40px; height: 40px; }
-  /* Kopfzeile mit vier Knöpfen (z. B. Catering): Logo weglassen, damit der Programmname lesbar bleibt */
-  header:has(.hdr-icon) > img { display: none; }
   header .header-title { min-width: 0; }
   header h1 { font-size: 11px; letter-spacing: 0.08em; overflow-wrap: break-word; }
   .modal { padding: 20px 16px 28px; }
@@ -724,8 +730,6 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 /* "Zum Portal" in den Programmen: immer ganz rechts, gleicher Knopf wie Abmelden */
 header a.portal-back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 header a.portal-back .logout-ico { display: block; width: 18px; height: 18px; }
-/* Kleiner Symbolknopf in der Kopfzeile (z. B. Kalkulator sperren) */
-header .hdr-icon { width: var(--min-touch); padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* Kopfzeile am Handy: Abmelden nur als Symbol, damit Name und Schalter Platz haben */
 header .logout-btn .logout-ico { display: none; }
@@ -773,4 +777,3 @@ a.att:hover { border-color: var(--border-strong); }
 }
 
 /* Schloss hinter passwortgeschützten Programmen */
-.prog-lock { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--text-secondary); }

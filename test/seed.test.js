@@ -55,3 +55,24 @@ test('seed.js legt in einer bestehenden Datenbank ohne Merker nichts nach', () =
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('seed.js legt admin nicht wieder an, wenn es schon ein anderes Admin-Konto gibt', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mf-seed-'));
+  try {
+    runSeed(dir);
+    const file = path.join(dir, 'onboarding.db');
+    let db = new Database(file);
+    assert.strictEqual(db.prepare("SELECT role FROM users WHERE username = 'admin'").get().role, 'admin', 'leere Datenbank bekommt admin');
+    // Umstellung: eigenes Admin-Konto angelegt, das gemeinsame admin gelöscht
+    db.prepare("INSERT INTO users (username, password_hash, full_name, role) VALUES ('anna.buero', 'x', 'Anna Büro', 'admin')").run();
+    db.prepare("DELETE FROM users WHERE username = 'admin'").run();
+    db.close();
+
+    runSeed(dir);
+    db = new Database(file);
+    assert.strictEqual(db.prepare("SELECT COUNT(*) c FROM users WHERE username = 'admin'").get().c, 0, 'admin mit bekanntem Passwort kommt nicht zurück');
+    db.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

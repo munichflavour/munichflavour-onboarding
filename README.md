@@ -34,6 +34,28 @@ Der Server läuft danach auf **http://localhost:3000**
 ## Zugangsdaten (nach Seed)
 
 Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Beim ersten Anmelden muss es geändert werden.
+`seed.js` legt `admin` nur an, solange es noch gar kein Admin-Konto gibt.
+
+**Eigene Admin-Konten:** Jede Person, die verwaltet, bekommt ein eigenes Konto (Mitarbeiter, **Neu**, Art des Zugangs
+**Admin**). Umstellung vom gemeinsamen Konto `admin`:
+
+1. Mit `admin` anmelden und unter **Mitarbeiter** für jede Person einen Zugang mit Art **Admin** anlegen.
+2. Jede Person vergibt ihr Passwort über ihren Einladungslink.
+3. Für den Inhaber (Entwickler-Admin) `PORTAL_ENTWICKLER` in Railway auf dessen Benutzernamen setzen (siehe unten).
+4. Als Inhaber anmelden, bei den anderen Admins unter **Bearbeiten** die Programme festlegen und `admin` löschen. Das
+   eigene Konto lässt sich nie löschen, so bleibt immer ein Admin übrig.
+
+**Programme für Admins:** Der Inhaber legt je Admin fest, welche der fünf Programme er sieht (Anfragen,
+Catering-Kalkulator, Kartengenerator, Buchhaltung, Finanzen). Bestehende Admins sehen alle, bis der Inhaber etwas
+ändert; der Inhaber selbst sieht immer alles. Gesperrte Programme fehlen auf der Startseite, ihre Adressen antworten
+„Kein Zugriff“, Hinweise und Mitteilungen daraus (Auslagen, Rechnungen, Anfragen) bekommt der Admin nicht mehr. Ohne
+Buchhaltung kann er weiter Belege scannen wie ein Mitarbeiter. Buchhaltung und Finanzen sind dieselbe App und werden
+im Portal getrennt (`modules/buchhaltung/proxy.js`, `finanzenOnly`). Dokumente, Mitarbeiter, Ankündigungen,
+Eventabschlüsse und Codes verwalten alle Admins.
+
+**Nur der Inhaber verwaltet Admin-Konten** (anlegen, Programme, Passwort zurücksetzen, löschen). Andere Admins sehen
+Admin-Konten nur in der Liste und ändern nur den eigenen Namen. Gibt es noch kein Inhaber-Konto (Variable leer oder
+Konto noch nicht angelegt), darf das jeder Admin, sonst ließe sich der Inhaber nie anlegen.
 
 ## Umgebungsvariablen (optional)
 
@@ -43,8 +65,31 @@ Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Bei
 | `COOKIE_SECURE=true` (oder `1`) | Nur setzen, wenn die App wirklich ausschließlich über **HTTPS** erreichbar ist (z.B. hinter einem Reverse Proxy mit TLS). Läuft die App per HTTP im lokalen Netz (Standardfall laut Installationsanleitung oben), **nicht** setzen, sonst funktioniert der Login nicht, weil der Browser das Session-Cookie verwirft. |
 | `TRUST_PROXY=1` | Setzen, wenn die App hinter einem Reverse Proxy (nginx, Heroku, Render, …) mit HTTPS-Terminierung läuft, sonst erkennt Express HTTPS-Anfragen nicht korrekt und alle teilen sich die Anmeldesperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein. |
 | `ANFRAGEN_WEBHOOK_SECRET` | Geheimnis (JWS, HS256), mit dem Netlify die Website-Anfragen an `/api/anfragen/eingang` signiert. Pflicht für die Anfragen; ohne Wert antwortet der Eingang mit 503. Muss in Netlify identisch eingetragen sein. Einrichtung: [`docs/anfragen-einrichtung.md`](docs/anfragen-einrichtung.md). |
-| `BUCHHALTUNG_PASSWORT` | Passwort für Buchhaltung, Finanzen, Anfragen und Catering-Kalkulator, siehe unten. |
 | `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, dessen Anfragen angenommen werden (Standard `anfrage`). Andere Formulare werden ignoriert. |
+| `PORTAL_ENTWICKLER` | Benutzername des Entwickler-Admins (mehrere mit Komma). Kein Geheimnis. Nur dieses Admin-Konto sieht „Projekte (Test)“, also die neuen Bereiche der Rentman-Ablösung im Schattenbetrieb. Ohne Wert sieht sie niemand. Siehe Abschnitt „Rentman-Ablösung“ unten. |
+
+## Rentman-Ablösung im Schattenbetrieb (nur Entwickler-Admin)
+
+Rentman wird Schritt für Schritt nachgebaut und an einem Stichtag abgelöst (Konzept:
+[`docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md`](docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md)).
+Bis dahin ist alles Neue unsichtbar: Mitarbeiter und der Büro-Admin sehen und bekommen nichts davon.
+
+1. Im **Portal-Dienst** unter **Variables**: `PORTAL_ENTWICKLER` = Benutzername des Admin-Kontos, das entwickelt.
+2. Dieses Konto sieht auf der Admin-Startseite die Kachel **Projekte (Test)** (`/betrieb/`). Alle anderen bekommen dort
+   „nicht gefunden“, als gäbe es die Seite nicht.
+3. Auf der Seite:
+   - **Zugang:** je Konto „Neue Bereiche sehen“ (bekommt im Schattenbetrieb Nachrichten aus den neuen Bereichen) und
+     „Testkonto“ (Mitarbeiterkonto zum Ausprobieren, zählt später nirgends mit). Für ein Konto, das kein Testkonto ist,
+     fragt die Seite vor dem Freischalten nach.
+   - **Probe-Nachricht senden:** prüft am Handy, dass nur Konten mit Zugang etwas bekommen. Unter dem Knopf steht, an
+     wen sie geht.
+   - **Bestandsaufnahme Rentman:** liest (nur lesend, braucht `RENTMAN_API`), welche Listen und Felder gefüllt sind. Der
+     Bericht ist ohne Namen und Beträge gedacht: Werte nur bei wenigen freigegebenen Feldern, freie Texte erst ab drei
+     gleichen Einträgen, längere Ziffernfolgen ersetzt, Nummern nur als Muster. Trotzdem vor dem Weitergeben kurz
+     durchlesen. „Als Text kopieren“ für die Besprechung. Antwortet Rentman nicht, bricht der Lauf mit einer Meldung
+     ab und der letzte Bericht bleibt stehen.
+4. Nichts davon liegt offen: In `public/` (für jeden ladbar) steht weder Name noch Adresse des Bereichs, die Kachel
+   kommt nur für den Entwickler vom Server, und die Seite wird im Browser nicht gespeichert (`Cache-Control: no-store`).
 
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)
 
@@ -105,13 +150,10 @@ selbst aus dem Benutzernamen (`PORTAL_ADMIN_USERS` in der App, Standard `admin`)
 
 Ohne `BUCHHALTUNG_URL` oder `BUCHHALTUNG_TOKEN` zeigt `/buchhaltung/` nur den Hinweis "nicht eingerichtet"; das Portal laeuft normal weiter.
 
-**Passwortschutz der Buchhaltung (wie beim Catering-Kalkulator):** Ist im Portal-Dienst die Variable `BUCHHALTUNG_PASSWORT`
-gesetzt, sehen Admins beim Oeffnen der Buchhaltung (auch Finanzen) zuerst eine Passwortabfrage. Das Entsperren gilt fuer die
-Sitzung (nach dem Abmelden wieder gesperrt), nach 5 Fehlversuchen gibt es 15 Minuten Pause. Ohne Passwort erreichbar bleiben
-die Scan-Seite (Admins und Mitarbeiter) und der Auslagen-Zaehler der Admin-Startseite. Die Finanzen (`/buchhaltung/finanzen`)
-und die Anfragen (`/anfragen/`, Pruefung in `modules/anfragen/index.js`; offen bleibt nur der Zaehler der Admin-Startseite
-und der Eingang vom Website-Formular) brauchen dasselbe Passwort; einmal entsperrt gilt es fuer alle drei. Ohne die Variable gibt es keine Abfrage;
-ein eingebautes Passwort gibt es nicht. Code: `modules/buchhaltung/lock.js`, Pruefung im Proxy.
+**Kein eigenes Passwort mehr:** Buchhaltung, Finanzen, Anfragen und Catering-Kalkulator hatten früher ein zusätzliches
+Passwort (`BUCHHALTUNG_PASSWORT`). Seit jede Person ein eigenes Konto hat und der Inhaber die Programme je Admin freigibt,
+entscheidet allein die Anmeldung mit Freigabe. Die Variablen `BUCHHALTUNG_PASSWORT` und `CATERING_OHNE_PASSWORT` werden nicht
+mehr gelesen und können im Portal-Dienst gelöscht werden.
 
 ## Catering-Kalkulator im Portal (Admins und freigegebene Mitarbeiter)
 
@@ -121,13 +163,7 @@ Seite `/catering/`. Wie beim Kartengenerator prueft das Portal Anmeldung und Fre
 ohne Freigabe und nicht Angemeldete werden abgewiesen. Bedienung: [`docs/catering-kalkulator-anleitung.md`](docs/catering-kalkulator-anleitung.md),
 Architektur und Entscheidungen: [`docs/catering-kalkulator-bestandsaufnahme.md`](docs/catering-kalkulator-bestandsaufnahme.md).
 
-**Passwortschutz (solange der Kalkulator in Entwicklung ist):** Wer angemeldet ist und Zugang hat, sieht beim Oeffnen des Kalkulators
-zuerst eine Passwortabfrage. Ohne Passwort sind Seite, Dateien und API gesperrt (HTTP 423). Das Entsperren gilt fuer die Sitzung
-(nach Abmelden wieder gesperrt; im Kalkulator sperrt der Schloss-Knopf sofort). Nach 5 Fehlversuchen gibt es eine Pause von 15 Minuten.
-- **Es gilt dasselbe Passwort wie für Buchhaltung, Finanzen und Anfragen** (Variable `BUCHHALTUNG_PASSWORT`). Entsperrt wird trotzdem getrennt: Wer die Buchhaltung entsperrt hat, muss es im Kalkulator noch einmal eingeben und umgekehrt.
-- Ohne `BUCHHALTUNG_PASSWORT` bleibt der Kalkulator gesperrt (es gibt kein eingebautes Passwort mehr), und das Portal schreibt beim Start eine Warnung ins Log. Eine alte Variable `CATERING_PASSWORT` wird nicht mehr beachtet.
-- **Abfrage abschalten** (wenn der Kalkulator fertig ist): Im Portal-Dienst die Variable `CATERING_OHNE_PASSWORT` auf `1` setzen. Die Pruefung von Anmeldung und Freigabe bleibt bestehen.
-- Das ist ein zusaetzlicher Riegel, kein Ersatz fuer die Anmeldung. Der Schutz der Daten bleibt die Anmeldung mit Freigabe.
+Ein eigenes Passwort hat der Kalkulator nicht mehr (Test `test/programme-ohne-passwort.test.js`).
 - Die Rentman-Diagnose (Rohdaten eines Projekts, versteckte Seite `#/rentman`) gibt es nur fuer Admins.
 
 **Unterschied zum Kartengenerator:** Der Kalkulator ist Node.js und laeuft **im Portal-Dienst selbst** (`modules/catering`). Es ist
@@ -176,8 +212,8 @@ Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF).
 - Dokumente hochladen (Klick oder Drag & Drop) mit Beschreibung, umbenennen, verschieben, löschen
 - Eigenes Passwort ändern (Reiter **Mitarbeiter**, **Mein Passwort**). Solange noch das Startpasswort aus `seed.js` gilt, muss es beim Anmelden zuerst geändert werden (`/neues-passwort.html`)
 - Bei Ankündigungen mit Bestätigung sehen, wer noch nicht bestätigt hat; in der Mitarbeiterliste, wann sich jemand zuletzt angemeldet hat
-- Mitarbeiter anlegen, bearbeiten (Name, Programme), löschen. Beim Anlegen entsteht ein **Einladungslink** (`/passwort.html#<token>`, 7 Tage gültig, nur einmal nutzbar), mit dem der Mitarbeiter sein Passwort selbst vergibt und gleich angemeldet ist. Der Admin kennt Passwörter nie.
-- **Passwort zurücksetzen** (Mitarbeiter bearbeiten): Das bisherige Passwort gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link. Ein neuer Link macht den vorherigen ungültig. Gespeichert wird nur der SHA-256 des Tokens (Tabelle `invites`, Spalte `users.password_set`).
+- Mitarbeiter und Admins anlegen (Art des Zugangs), bearbeiten (Name, bei Mitarbeitern Programme), löschen. Admins stehen oben in der Liste mit „Admin, alle Programme“, ohne Überstundenkonto; das eigene Konto ist mit „(du)“ markiert und hat weder Löschen noch Zurücksetzen (dafür **Mein Passwort**). Beim Anlegen entsteht ein **Einladungslink** (`/passwort.html#<token>`, 7 Tage gültig, nur einmal nutzbar), mit dem der Mitarbeiter sein Passwort selbst vergibt und gleich angemeldet ist. Der Admin kennt Passwörter nie.
+- **Passwort zurücksetzen** (Bearbeiten, auch bei anderen Admins): Das bisherige Passwort gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link. Ein neuer Link macht den vorherigen ungültig. Gespeichert wird nur der SHA-256 des Tokens (Tabelle `invites`, Spalte `users.password_set`).
 - Mitarbeiter ändern ihr Passwort selbst über das Menü oben rechts (Darstellung, "Passwort ändern").
 - **Einmaliger Pflichtwechsel:** Alle Mitarbeiter, die es beim Einführen der Einladungslinks schon gab (`users.must_change_password`), müssen beim nächsten Login ein eigenes Passwort vergeben (`/neues-passwort.html`). Bis dahin sind nur `/api/me`, `/api/me/password`, `/api/me/theme` und Abmelden erreichbar; Programme leiten auf die Seite um. Neue Konten sind nicht betroffen.
 - Überstunden-Stand je Mitarbeiter pflegen (Saldo mit Bemerkung; Mitarbeiter sehen die letzten 10 Änderungen, neueste oben)
@@ -216,12 +252,12 @@ PORT=8080 node server.js
 
 ```
 ├── server.js              # Express-Server, Portal-Routen, Proxy zum Kartengenerator
-├── seed.js                # Datenbank-Seed (Admin-Account + Standardordner)
+├── seed.js                # Datenbank-Seed (erstes Admin-Konto, falls keins da ist, + Standardordner)
 ├── lib/                   # kleine Hilfen (z. B. dateiname.js)
 ├── modules/
 │   ├── anleitung.js       # legt die Mitarbeiter-Anleitung unter Dokumente ab
 │   ├── anfragen/          # Anfragen vom Website-Formular, Rentman-Projekte anlegen
-│   ├── buchhaltung/       # Proxy, Passwortabfrage und Auslagen-Mitteilung für die Buchhaltung
+│   ├── buchhaltung/       # Proxy und Auslagen-Mitteilung für die Buchhaltung
 │   └── catering/          # Catering-Kalkulator (Server und Oberfläche in web/)
 ├── tools/cocktailkarte/   # Kartengenerator (Python, eigener Dienst)
 ├── test/                  # npm test (node:test, Playwright)

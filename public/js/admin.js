@@ -11,21 +11,30 @@ function icon(name, size) { return svgIcon(name, size, 'style="vertical-align:mi
 
 // Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr.
 const PROGRAMS = [
-  { icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/', locked: true },
-  { icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen', href: '/catering/', locked: true },
-  { icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
-  { icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/', locked: true },
-  { icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen', locked: true },
+  { key: 'anfragen', icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/' },
+  { key: 'catering', icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen', href: '/catering/' },
+  { key: 'karten', icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
+  { key: 'buchhaltung', icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
+  { key: 'finanzen', icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen' },
 ];
 
-// Schloss hinter passwortgeschützten Programmen (Anfragen, Buchhaltung, Finanzen, Catering).
-const LOCK_BADGE = `<span class="prog-lock" role="img" aria-label="passwortgeschützt" title="passwortgeschützt">${icon('lock', 14)}</span>`;
+
+// Programme mit key gibt der Inhaber einzeln frei (myPrograms aus /api/me); die Kacheln ohne key nennt der Server selbst.
+let myPrograms = [];
+let manageAdmins = false;   // nur der Inhaber verwaltet Admin-Konten (solange es ihn noch nicht gibt: jeder Admin)
+const ADMIN_PROGRAMS = PROGRAMS.filter(p => p.key);
+const mayUse = key => myPrograms.includes(key);
 
 function renderPrograms() {
-  document.getElementById('programList').innerHTML = PROGRAMS.map(p => `
+  const visible = PROGRAMS.filter(p => !p.key || mayUse(p.key));
+  if (!visible.length) {
+    document.getElementById('programList').innerHTML = '<div style="padding:16px 0;color:var(--text-tertiary);font-size:14px;">Für dich sind keine Programme freigegeben.</div>';
+    return;
+  }
+  document.getElementById('programList').innerHTML = visible.map(p => `
     <a class="prog-card" href="${escHtml(p.href)}">
       <span class="prog-icon">${icon(p.icon, 20)}</span>
-      <span class="prog-info"><span class="prog-title">${escHtml(p.title)}${p.locked ? LOCK_BADGE : ''}</span><span class="prog-text">${escHtml(p.text)}</span></span>
+      <span class="prog-info"><span class="prog-title">${escHtml(p.title)}</span><span class="prog-text">${escHtml(p.text)}</span></span>
       <span class="prog-arrow">›</span>
     </a>`).join('');
 }
@@ -72,7 +81,9 @@ const INACTIVE_DAYS = 60;
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps, auslagen, anfragen, payables, ea] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'), loadAuslagenCount(), loadAnfragenCount(), loadPayablesCount(), apiFetch('/api/admin/eventabschluss'), loadDocuments()]);
+  const [ann, emps, auslagen, anfragen, payables, ea] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
+    mayUse('buchhaltung') ? loadAuslagenCount() : undefined, mayUse('anfragen') ? loadAnfragenCount() : undefined,
+    mayUse('buchhaltung') ? loadPayablesCount() : undefined, apiFetch('/api/admin/eventabschluss'), loadDocuments()]);
   homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, eventabschluss: ea?.ok ? ea.data : null };
   renderAttention();
 }
@@ -123,8 +134,8 @@ function renderAttention() {
   (homeData.announcements || []).filter(a => a.requires_confirmation && a.missing && a.missing.length).forEach(a => items.push({
     icon: 'megaphone', title: `„${a.title}“: ${a.missing.length} ${a.missing.length === 1 ? 'hat' : 'haben'} noch nicht bestätigt`,
     sub: namesText(a.missing), action: "showTab('announcements')" }));
-  const ausl = homeData.auslagen;
-  if (!ausl) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: 'Buchhaltung gerade nicht erreichbar, offene Auslagen unbekannt',
+  const ausl = homeData.auslagen;   // undefined: Buchhaltung nicht freigegeben, null: nicht erreichbar
+  if (ausl === null) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: 'Buchhaltung gerade nicht erreichbar, offene Auslagen unbekannt',
     sub: 'Später noch einmal laden.', action: 'loadHome()' });
   if (ausl && ausl.offen > 0) items.push({ icon: 'receipt', title: `${ausl.offen} ${ausl.offen === 1 ? 'Auslage' : 'Auslagen'} offen`,
     sub: `${euro(ausl.totalCents)} an Mitarbeiter zurücküberweisen.`, action: "location.href='/buchhaltung/#auslagen'" });
@@ -161,7 +172,7 @@ function renderAttention() {
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
   if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
     sub: namesText(inactive), action: "showTab('employees')" });
-  if (homeData.employees && !emps.length) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
+  if (homeData.employees && !emps.some(e => e.role === 'employee')) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
   // Überschrift: wie viel ansteht. Ladefehler zählen nicht mit; ohne alles geladen keine Entwarnung.
@@ -324,16 +335,22 @@ async function loadEmployees() {
   }
   employeesById = Object.fromEntries(r.data.map(e => [e.id, e]));
   if (!r.data.length) {
-    list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Noch keine Mitarbeiter angelegt.</div>';
+    list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Noch keine Zugänge angelegt.</div>';
     return;
   }
   // Am PC eine Tabelle (Spaltenköpfe in .emp-head), am Handy je Wert eine kleine Beschriftung (.emp-label).
   const head = `<div class="emp-head" aria-hidden="true"><span>Name</span><span>Überstunden</span><span>Programme</span><span>Anmeldung</span><span></span></div>`;
+  // Admins stehen oben (Reihenfolge vom Server): kein Überstundenkonto, alle Programme, das eigene Konto ohne Löschen.
   list.innerHTML = head + r.data.map(emp => {
+    const isAdmin = emp.role === 'admin';
     const initials = emp.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
     const hasOvertime = emp.overtime_hours !== null && emp.overtime_hours !== undefined;
-    const overtimeText = hasOvertime ? formatOvertimeHours(emp.overtime_hours) + ' Std.' : 'Nicht erfasst';
-    const programs = (emp.programs || []).map(k => (EMPLOYEE_PROGRAMS.find(p => p.key === k) || { title: k }).title).sort((a, b) => a.localeCompare(b, 'de'));
+    const overtimeText = isAdmin ? 'Kein Konto' : hasOvertime ? formatOvertimeHours(emp.overtime_hours) + ' Std.' : 'Nicht erfasst';
+    const titles = (list, keys) => keys.map(k => (list.find(p => p.key === k) || { title: k }).title);
+    const programs = !isAdmin ? titles(EMPLOYEE_PROGRAMS, emp.programs || []).sort((a, b) => a.localeCompare(b, 'de'))
+      : ['Admin', ...((emp.programs || []).length === ADMIN_PROGRAMS.length ? ['Alle Programme'] : titles(ADMIN_PROGRAMS, emp.programs || []))];
+    // Andere Admin-Konten bearbeitet nur, wer Admins verwaltet; das eigene Konto immer (Name).
+    const mayEdit = !isAdmin || emp.self || manageAdmins;
     const login = employeeLoginStatus(emp);
     const name = escHtml(JSON.stringify(emp.full_name));
     const who = escHtml(emp.full_name);
@@ -342,16 +359,16 @@ async function loadEmployees() {
         <div class="employee-avatar" aria-hidden="true">${escHtml(initials)}</div>
         <div class="employee-info">
           <div class="employee-name">${escHtml(emp.full_name)}</div>
-          <div class="employee-username">@${escHtml(emp.username)}</div>
+          <div class="employee-username">@${escHtml(emp.username)}${emp.self ? ' (du)' : ''}</div>
         </div>
       </div>
-      <div class="emp-cell" data-col="overtime"><span class="emp-label">Überstunden</span><span class="emp-value${hasOvertime ? '' : ' emp-muted'}">${overtimeText}</span></div>
+      <div class="emp-cell" data-col="overtime"><span class="emp-label">Überstunden</span><span class="emp-value${hasOvertime && !isAdmin ? '' : ' emp-muted'}">${overtimeText}</span></div>
       <div class="emp-cell" data-col="programs"><span class="emp-label">Programme</span><span class="emp-value">${programs.length ? programs.map(t => `<span class="emp-chip">${escHtml(t)}</span>`).join('') : '<span class="emp-muted">Keine</span>'}</span></div>
       <div class="emp-cell" data-col="login"><span class="emp-label">Anmeldung</span><span class="emp-value emp-${login.tone}">${login.text}</span></div>
       <div class="emp-actions">
-        <button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" aria-label="Überstunden: ${who}" onclick="openOvertimeModal(${emp.id},${name},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>
-        <button class="btn btn-secondary btn-sm" title="Bearbeiten und Programme freigeben" aria-label="Bearbeiten: ${who}" onclick="openEditEmpModal(${emp.id},${name})">${icon('edit',16)}</button>
-        <button class="btn btn-danger btn-sm" title="Mitarbeiter löschen" aria-label="Löschen: ${who}" onclick="deleteEmployee(${emp.id},${name})">${icon('trash',16)}</button>
+        ${isAdmin ? '' : `<button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" aria-label="Überstunden: ${who}" onclick="openOvertimeModal(${emp.id},${name},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>`}
+        ${mayEdit ? `<button class="btn btn-secondary btn-sm" title="Bearbeiten" aria-label="Bearbeiten: ${who}" onclick="openEditEmpModal(${emp.id},${name})">${icon('edit',16)}</button>` : ''}
+        ${emp.self || !mayEdit ? '' : `<button class="btn btn-danger btn-sm" title="Zugang löschen" aria-label="Löschen: ${who}" onclick="deleteEmployee(${emp.id},${name})">${icon('trash',16)}</button>`}
       </div>
     </div>`;
   }).join('');
@@ -394,8 +411,27 @@ async function saveOvertime() {
   closeOvertimeModal(); loadEmployees();
 }
 
+// Schalter je Programm (Mitarbeiter-Freigaben und Admin-Freigaben sehen gleich aus).
+function programSwitches(list, granted) {
+  return list.map(p => `
+    <label style="display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer;text-transform:none;letter-spacing:normal;">
+      <span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--text);">${escHtml(p.title)}</span>
+      <span style="display:block;font-size:12px;color:var(--text-secondary);font-weight:400;">${escHtml(p.text)}</span></span>
+      <span class="switch"><input type="checkbox" data-program="${p.key}" ${granted.includes(p.key) ? 'checked' : ''}><span class="switch-slider"></span></span>
+    </label>`).join('');
+}
+const checkedPrograms = sel => [...document.querySelectorAll(`${sel} input[data-program]:checked`)].map(i => i.dataset.program);
+function toggleNewAdminPrograms() {
+  const admin = document.querySelector('input[name="newRole"]:checked').value === 'admin';
+  document.getElementById('newAdminPrograms').classList.toggle('hidden', !admin);
+}
+
 function openNewEmpModal() {
   ['newName','newUsername'].forEach(id => document.getElementById(id).value = '');
+  document.querySelector('input[name="newRole"][value="employee"]').checked = true;
+  document.getElementById('newRoleGroup').classList.toggle('hidden', !manageAdmins);
+  document.getElementById('newAdminProgramList').innerHTML = programSwitches(ADMIN_PROGRAMS, ADMIN_PROGRAMS.map(p => p.key));
+  toggleNewAdminPrograms();
   document.getElementById('newEmpError').classList.add('hidden');
   document.getElementById('newEmpModal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
@@ -406,8 +442,10 @@ async function createEmployee() {
   const errEl = document.getElementById('newEmpError'); errEl.classList.add('hidden');
   const body = {
     full_name: document.getElementById('newName').value.trim(),
-    username: document.getElementById('newUsername').value.trim()
+    username: document.getElementById('newUsername').value.trim(),
+    role: document.querySelector('input[name="newRole"]:checked').value
   };
+  if (body.role === 'admin') body.programs = checkedPrograms('#newAdminProgramList');
   if (!body.full_name || !body.username) { errEl.textContent='Name und Benutzername ausfüllen.'; errEl.classList.remove('hidden'); return; }
   const r = await apiFetch('/api/admin/employees', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
   if (!r) return;
@@ -457,15 +495,19 @@ async function resetEmployeePassword() {
 
 function openEditEmpModal(id, name) {
   editingEmpId = id;
+  const emp = employeesById[id] || {};
+  const isAdmin = emp.role === 'admin';
+  document.getElementById('editEmpTitle').textContent = isAdmin ? 'Admin bearbeiten' : 'Mitarbeiter bearbeiten';
+  document.getElementById('editProgramsGroup').classList.toggle('hidden', isAdmin);
+  // Admin-Freigaben schaltet nur, wer Admins verwaltet; der Inhaber selbst (owner) sieht immer alles.
+  const adminSwitches = isAdmin && manageAdmins && !emp.owner;
+  document.getElementById('editAdminProgramsGroup').classList.toggle('hidden', !adminSwitches);
+  document.getElementById('editAdminPrograms').innerHTML = adminSwitches ? programSwitches(ADMIN_PROGRAMS, emp.programs || []) : '';
+  document.getElementById('resetPwGroup').classList.toggle('hidden', !!emp.self);     // eigenes Passwort: "Mein Passwort"
   document.getElementById('editName').value = name;
   document.getElementById('editEmpError').classList.add('hidden');
-  const granted = (employeesById[id] && employeesById[id].programs) || [];
-  document.getElementById('editPrograms').innerHTML = EMPLOYEE_PROGRAMS.map(p => `
-    <label style="display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer;text-transform:none;letter-spacing:normal;">
-      <span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--text);">${escHtml(p.title)}</span>
-      <span style="display:block;font-size:12px;color:var(--text-secondary);font-weight:400;">${escHtml(p.text)}</span></span>
-      <span class="switch"><input type="checkbox" data-program="${p.key}" ${granted.includes(p.key) ? 'checked' : ''}><span class="switch-slider"></span></span>
-    </label>`).join('');
+  const granted = emp.programs || [];
+  document.getElementById('editPrograms').innerHTML = isAdmin ? '' : programSwitches(EMPLOYEE_PROGRAMS, granted);
   document.getElementById('editEmpModal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -477,48 +519,20 @@ async function saveEmployee() {
   if (!body.full_name) { errEl.textContent='Name erforderlich.'; errEl.classList.remove('hidden'); return; }
   const r = await apiFetch(`/api/admin/employees/${editingEmpId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if (!r?.ok) { errEl.textContent=r?.data?.error||'Fehler'; errEl.classList.remove('hidden'); return; }
-  const programs = [...document.querySelectorAll('#editPrograms input[data-program]:checked')].map(i => i.dataset.program);
-  const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
-  if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
-  closeEditEmpModal(); loadEmployees();
-  openInviteModal(emp.full_name, emp.username, r.data.invite, true);
-}
-
-function openEditEmpModal(id, name) {
-  editingEmpId = id;
-  document.getElementById('editName').value = name;
-  document.getElementById('editEmpError').classList.add('hidden');
-  const granted = (employeesById[id] && employeesById[id].programs) || [];
-  document.getElementById('editPrograms').innerHTML = EMPLOYEE_PROGRAMS.map(p => `
-    <label style="display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer;text-transform:none;letter-spacing:normal;">
-      <span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--text);">${escHtml(p.title)}</span>
-      <span style="display:block;font-size:12px;color:var(--text-secondary);font-weight:400;">${escHtml(p.text)}</span></span>
-      <span class="switch"><input type="checkbox" data-program="${p.key}" ${granted.includes(p.key) ? 'checked' : ''}><span class="switch-slider"></span></span>
-    </label>`).join('');
-  document.getElementById('editEmpModal').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
-}
-function closeEditEmpModal() { document.getElementById('editEmpModal').classList.add('hidden'); document.body.style.overflow = ''; editingEmpId = null; }
-
-async function saveEmployee() {
-  const errEl = document.getElementById('editEmpError'); errEl.classList.add('hidden');
-  const body = { full_name: document.getElementById('editName').value.trim() };
-  if (!body.full_name) { errEl.textContent='Name erforderlich.'; errEl.classList.remove('hidden'); return; }
-  const r = await apiFetch(`/api/admin/employees/${editingEmpId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if (!r?.ok) { errEl.textContent=r?.data?.error||'Fehler'; errEl.classList.remove('hidden'); return; }
-  const programs = [...document.querySelectorAll('#editPrograms input[data-program]:checked')].map(i => i.dataset.program);
-  const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
-  if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
-  const sel = document.getElementById('editRentman');
-  if (sel.dataset.initial !== undefined && sel.value !== sel.dataset.initial) {
-    const rr = await apiFetch(`/api/admin/employees/${editingEmpId}/rentman`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ crewId: sel.value || null })});
-    if (!rr?.ok) { errEl.textContent=rr?.data?.error||'Rentman-Person konnte nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
+  // Mitarbeiter: Programme aus editPrograms. Admins: nur wenn die Admin-Schalter offen sind.
+  const isAdmin = employeesById[editingEmpId]?.role === 'admin';
+  const adminSwitches = !document.getElementById('editAdminProgramsGroup').classList.contains('hidden');
+  if (!isAdmin || adminSwitches) {
+    const programs = checkedPrograms(isAdmin ? '#editAdminPrograms' : '#editPrograms');
+    const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
+    if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
   }
   closeEditEmpModal(); loadEmployees();
 }
 
 async function deleteEmployee(id, name) {
-  if (!confirm(`Mitarbeiter „${name}" wirklich löschen?`)) return;
+  const what = employeesById[id]?.role === 'admin' ? 'Admin-Zugang' : 'Mitarbeiter';
+  if (!confirm(`${what} „${name}" wirklich löschen? Die Person kann sich danach nicht mehr anmelden.`)) return;
   const r = await apiFetch(`/api/admin/employees/${id}`, { method:'DELETE' });
   if (r?.ok) loadEmployees(); else alert(r?.data?.error || 'Fehler beim Löschen');
 }
@@ -1025,6 +1039,13 @@ function setGreeting(fullName) {
   if (!r || r.data.role !== 'admin') { window.location.href = '/login.html'; return; }
   if (r.data.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (window.MFThemeMenu) MFThemeMenu.sync(r.data.theme);
+  myPrograms = Array.isArray(r.data.programs) ? r.data.programs : [];
+  manageAdmins = !!r.data.manageAdmins;
+  // Zusätzliche Programme nennt der Server je Konto (Titel und Adresse stehen bewusst nicht in dieser Datei).
+  if (Array.isArray(r.data.extraPrograms) && r.data.extraPrograms.length) {
+    PROGRAMS.push(...r.data.extraPrograms);
+    renderPrograms();
+  }
   setGreeting(r.data.full_name);
   document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();

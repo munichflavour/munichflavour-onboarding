@@ -21,22 +21,34 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 |---|---|---|---|
 | Portal (Login, Mitarbeiter, Admin, Dokumentansicht) | `server.js`, `public/`, `lib/` | Railway-Dienst „Portal“ | `/` |
 | Catering-Kalkulator | `modules/catering/` | im Portal-Dienst | `/catering/`, `/api/catering/*` |
-| Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst, gesperrt mit dem Buchhaltungs-Passwort | `/anfragen/`, `/api/anfragen/*` |
+| Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst, nur Admins mit Freigabe | `/anfragen/`, `/api/anfragen/*` |
 | Eventabschluss (Abschlusslisten aus Rentman-Crew) | `modules/eventabschluss/` | im Portal-Dienst | `/eventabschluss.html?id=…`, `/api/eventabschluss/*`, `/api/admin/eventabschluss*` |
+| Rentman-Ablösung im Schattenbetrieb („Projekte (Test)“) | `modules/betrieb/` | im Portal-Dienst, nur für den Entwickler-Admin, für alle anderen 404 | `/betrieb/`, `/api/betrieb/*` |
 | Kartengenerator (Python) | `tools/cocktailkarte/` | eigener Railway-Dienst, nur intern erreichbar | `/karten/` (Proxy in `server.js`) |
-| Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`, Passwortabfrage `lock.js` mit `BUCHHALTUNG_PASSWORT`) |
+| Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`) |
 
 - Datenbank: SQLite `db/onboarding.db` (better-sqlite3), Sitzungen in connect-sqlite3. In Tests setzt
   `PORTAL_DATA_DIR` einen eigenen Ordner.
-- Rollen: `admin` und `employee`. Mitarbeiter können einzelne Programme freigegeben bekommen
+- Rollen: `admin` und `employee`. Jede Person, die verwaltet, hat ein eigenes Admin-Konto; Admins legen weitere Admins an
+  (`POST /api/admin/employees` mit `role`, Liste liefert `role` und `self`, Admins zuerst). Zurücksetzen und Löschen gelten
+  für beide Rollen, aber nie für das eigene Konto (so bleibt immer ein Admin übrig); Programme und Überstunden nur für
+  Mitarbeiter (`employeeOr404`, sonst `accountOr404`). `seed.js` legt `admin` nur an, wenn es kein Admin-Konto gibt
+  (Tests `test/admin-konten*.test.js`). **Admin-Programme:** Der Inhaber (Entwickler-Admin) gibt anderen Admins einzeln
+  `ADMIN_PROGRAMS` frei (anfragen, catering, karten, buchhaltung, finanzen; Spalte `users.admin_programs`, JSON, NULL = alle;
+  `adminProgramsOf`, `adminMayUse`). Geprüft in `mayUseProgram` (Karten, Catering), in der Sperre vor `/anfragen` und im
+  Buchhaltungs-Proxy (`adminMayUse`, Finanzen getrennt über `finanzenOnly`/`finanzenShared`); `sendPushToAdmins(…, program)`
+  schickt nur an Admins mit Freigabe. Admin-Konten verwaltet nur der Inhaber (`canManageAdmins`; ohne Inhaber-Konto jeder
+  Admin). `/api/me` liefert `programs` und `manageAdmins`, die Liste `owner` nur an den, der Admins verwaltet
+  (Tests `test/admin-programme*.test.js`). Mitarbeiter können einzelne Programme freigegeben bekommen
   (Tabelle `user_programs`, Schlüssel `karten` und `catering`, Funktion `mayUseProgram` in `server.js`).
-  Die Freigabe wird bei jedem Aufruf geprüft. Der Catering-Kalkulator ist zusätzlich mit dem Buchhaltungs-Passwort (`BUCHHALTUNG_PASSWORT`) gesperrt, wird aber getrennt entsperrt.
+  Die Freigabe wird bei jedem Aufruf geprüft. Kein Programm hat ein eigenes Passwort mehr; allein Anmeldung und Freigabe
+  entscheiden (Test `test/programme-ohne-passwort.test.js`, Fehlversuchs-Begrenzung des Logins in `lib/limiter.js`).
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite führt im Block
   „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
   und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die große Überschrift der Startseite (`#homeTitle`) zeigt, wie viel ansteht: „1 Sache wartet auf dich“, „N Dinge warten auf dich“, „Alles erledigt“ oder bei Ladefehlern ohne andere Punkte „Nicht alles geladen“ (Fehlerpunkte zählen nicht mit). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 2 Tagen nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
-  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; beide Zähler sind in `OHNE_SPERRE` des Proxys und brauchen kein Buchhaltungs-Passwort; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
+  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen, Ankündigung
   schreiben, Mitarbeiter anlegen), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Überschrift ist der Gruß „Servus, <Vorname>.“
@@ -70,6 +82,25 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit. „Rentman-Daten
   prüfen“ zeigt die erkannten Gruppen (`GET /api/admin/eventabschluss/material`).
+- **Rentman-Ablösung** (`modules/betrieb/`, Konzept `docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md`, Plan Phase 0
+  `docs/superpowers/plans/2026-12-13-betrieb-phase-0.md`): Rentman wird im Hintergrund nachgebaut und Anfang Januar 2028 an einem
+  Stichtag abgelöst. Bis dahin **Schattenbetrieb**: Mitarbeiter und der Büro-Admin dürfen nichts davon sehen oder bekommen, in Rentman
+  wird nur gelesen. **Entwickler-Admin** = Admin, dessen Benutzername in `PORTAL_ENTWICKLER` steht (`isDeveloper` in `access.js`; die
+  Rolle bleibt `admin`; `/api/me` liefert nur ihm `extraPrograms`, also die Kachel, alle anderen bekommen kein zusätzliches Feld).
+  **In `public/` darf weder Name noch Adresse des Bereichs stehen** (jeder lädt diese Dateien ohne Anmeldung; Test „keine
+  öffentliche Datei verrät den Bereich“). Alle Seiten und Routen des Moduls hängen an einem Router, der für alle anderen
+  mit `next('router')` aussteigt: dieselbe 404 wie für eine Adresse, die es nicht gibt (Test `test/betrieb-api.test.js`); neue Routen
+  immer in diesen Router. Alles daraus trägt `Cache-Control: no-store`; `public/sw.js` speichert solche Antworten nie
+  (`storable`), der Pfad selbst steht dort nicht. Die Sperre „neues Passwort fällig“ (`checkSessionUser`) gilt für `/betrieb` nur
+  beim Entwickler, sonst verriete sie den Bereich. Tabellen `bt_meta` (Schlüssel `modus`: `schatten` oder `live`, `bestand`: letzter Bericht) und `bt_access`
+  (Zugang im Schattenbetrieb, der Entwickler hat ihn immer), Spalte `users.is_test` (Testkonto, nur Mitarbeiter, nie über den Namen
+  erkannt; zählt in den neuen Bereichen nirgends mit). **Nachrichten aus den neuen Bereichen gehen nur über `createSender` in
+  `send.js`**: im Schattenbetrieb bekommen nur Konten mit Zugang etwas. Seite `/betrieb/` (`modules/betrieb/web/`, Kachel
+  „Projekte (Test)“ nur für den Entwickler): Zugang und Testkonto schalten, Probe-Nachricht, Bestandsaufnahme der Rentman-Daten
+  (`bestand.js`: Füllgrad je Feld; Werte nur für freigegebene Felder in `ENDPOINTS` und erst ab 3 gleichen Einträgen (`minCount`),
+  längere Ziffernfolgen ersetzt, Nummern nur als Muster, Zeiträume bei Personenlisten nur für Anlage und Änderung, Zusatzfelder
+  `custom.*` einzeln ohne Werte. Die Freigaben stehen zur Kontrolle noch einmal im Test. Antwortet Rentman nicht, bricht der
+  Lauf ab und der letzte Bericht bleibt). Vor dem Freischalten eines Kontos, das kein Testkonto ist, fragt die Seite nach.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.
@@ -80,7 +111,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Automatisch (wie am Gerät). Gespeichert im Konto (`users.theme`, `PUT /api/me/theme`) und im Cookie
   `mf_theme`. `public/js/theme.js` steht in jeder Seite im `<head>` vor dem Stylesheet und setzt
   `data-theme="light|dark"` am `<html>`, damit nichts aufblitzt. Den Schalter baut `public/js/theme-menu.js`
-  (bringt sein Aussehen selbst mit) in **jede** Kopfzeile: Portal, Anfragen, Catering, beide Passwortseiten,
+  (bringt sein Aussehen selbst mit) in **jede** Kopfzeile: Portal, Anfragen, Catering,
   Dokumentansicht, Kartengenerator und Buchhaltung (dort vom Buchhaltungs-Server im Portal-Betrieb eingefügt).
   Catering, Kartengenerator (`html.portal-light`) und Buchhaltung lesen dasselbe Cookie. PDFs bleiben unverändert.
 - **Kopfzeile der Programme:** Logo, Titel, eigene Knöpfe, dann „Darstellung“ und ganz rechts immer
@@ -107,8 +138,6 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `.list-row`), kleine Löschknöpfe nur mit rotem Umriss.
 - Icons als schlichte SVG-Linien (`ICON_PATHS` in `public/js/icons.js`, gemeinsam für Admin und Mitarbeiter), keine Emojis.
   Gemeinsame Hilfsfunktionen (`escHtml`, `attachmentLinks`, `logout` usw.) stehen in `public/js/shared.js`.
-- Passwortgeschützte Programme tragen in den Programmlisten `locked: true` und zeigen dadurch ein Schloss
-  hinter dem Titel (`.prog-lock`, Test in `test/anfragen-start.test.js`).
 - Überschriften im HTML in normaler Schreibweise (Versalien macht das CSS), Texte aus Sicht der Nutzer, kurz und konkret.
 - Nach Änderungen an Dateien in `public/` die Cache-Version `STATIC_CACHE` in `public/sw.js` erhöhen,
   sonst sehen Handys die alte Ansicht.

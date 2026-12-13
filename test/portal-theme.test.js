@@ -33,7 +33,7 @@ test('Darstellung: jede Portalseite lädt theme.js im Kopf, vor dem Stylesheet',
     assert.ok(i > 0 && i < html.indexOf('</head>'), f);
     assert.ok(i < html.indexOf('stylesheet'), `${f}: vor dem CSS`);
   }
-  for (const f of ['../modules/catering/web/index.html', '../modules/catering/lock.html']) {
+  for (const f of ['../modules/catering/web/index.html']) {
     assert.match(fs.readFileSync(path.join(__dirname, f), 'utf8'), /<script src="\/js\/theme\.js"><\/script>/, f);
   }
 });

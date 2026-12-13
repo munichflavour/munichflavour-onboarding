@@ -8,7 +8,6 @@ const { startPortal } = require('./portal-helpers');
 let portal, browser;
 const cookies = {};
 before(async () => {
-  process.env.CATERING_OHNE_PASSWORT = '1';
   portal = await startPortal();
   portal.addUser('chef', 'geheim-passwort-1', 'admin', 'Chef');
   const id = portal.addUser('test.eins', 'pw-eins-12345', 'employee', 'Testperson Eins');
@@ -21,7 +20,6 @@ before(async () => {
   browser = await chromium.launch();
 });
 after(async () => {
-  delete process.env.CATERING_OHNE_PASSWORT;
   if (browser) await browser.close();
   if (portal) await portal.close();
 });

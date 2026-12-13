@@ -5,7 +5,7 @@ Stand: 2026-10-19. Es wurde noch kein Code geändert. Alle Aussagen unten stamme
 **Hinweis:** Abschnitte 1 bis 6 sind die ursprüngliche Planung und nur noch historisch. Gültig ist der Stand ab
 Abschnitt 7 (Kurswechsel). Dateien wie `calc.js`, `permissions.js`, `shopping.js`, `export.js`, `public/catering/` und die
 Tabellen `rentman_project_cache` und `rentman_item_cache` gibt es nicht. Zugang haben heute Admins und Mitarbeiter mit
-Freigabe für den Catering-Kalkulator (`mayUseProgram` in `server.js`), zusätzlich mit dem Kalkulator-Passwort.
+Freigabe für den Catering-Kalkulator (`mayUseProgram` in `server.js`).
 
 ## 1. Bestehende Architektur
 
