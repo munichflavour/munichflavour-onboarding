@@ -291,3 +291,37 @@ Vom Bauenden entschieden (Vorschlag, der Inhaber kann widersprechen):
    - Jede Phase mit Mitarbeitersicht (vor allem 2, 3 und 6) hat im Testprotokoll einen Durchgang mit diesem Konto.
    - Screenshots für die Anleitung `Anleitung Mitarbeiter/` werden mit diesem Konto und Testdaten gemacht, damit
      keine echten Namen darin stehen.
+
+## 11. Ergebnis der Bestandsaufnahme (Phase 0, 13.12.2026)
+
+Der Bericht (nur Füllgrade und Arten, keine Namen und Beträge) wurde mit dem Inhaber besprochen. Damit ist Phase 0
+abgeschlossen. Was er zeigt und was daraus folgt:
+
+| Bereich | Befund | Folge |
+|---|---|---|
+| Kontakte | 2732 (1992 Firmen, 740 privat). Telefon und E-Mail stehen fast nie am Kontakt (2 %). | Erreichbarkeit kommt aus den Ansprechpartnern. |
+| Ansprechpartner | 2018; E-Mail 38 %, Telefon 85 %, Handy 7 %. | Werden mit ihrem Kontakt übernommen. |
+| Orte | Projekte verweisen beim Ort fast immer (98 %) auf einen Kontakt. Orte und Kunden liegen in Rentman in derselben Liste. | In der App zwei Listen: **Kunden** und **Orte** (Entscheidung 1). |
+| Artikel | 724 (457 Artikel, 267 Sets), 491 Verkauf, 233 Miete; 1368 Set-Inhalte. Lagerort 0 %, Bild 7 %, Einheit 8 %, Ordner 76 %, externe Bemerkung 54 %. Shop ungenutzt. | Lagerort und Bilder werden nicht übernommen, sondern bei Bedarf neu gepflegt. |
+| Bestand | 203 Lagerbewegungen, keine Seriennummern. | Kein Zählen von Verbrauchsmaterial, nur Gesamtmenge für Mietmaterial (Entscheidung 3). |
+| Steuerklassen | 19 %, 7 %, „Kein Steuersatz“. | Werden übernommen. |
+| Projekte | 2500 Projekte und 2500 Unterprojekte; einzelne Daten aus 1979. | Vor dem Umzug in Rentman bereinigen (Phase 2). |
+| Projektarten | 15 Arten, überwiegend Bar-Arten. | Die Bar-Art wird später eher Merkmal oder Material als Projektart (Phase 2). |
+| Status | 11. | Abbildung in Phase 2. |
+| Funktionen | 3347 Einträge mit uneinheitlichen Namen. | In Phase 3 auf wenige feste Funktionen zurückführen. |
+| Projektmaterial | Lesen stoppte bei 30000 Zeilen (nur die ältesten). | Phase 2 liest vollständig (nach Projekt oder Zeitraum). |
+| Crew, Angebote, Rechnungen | 38 Personen, 3321 Angebote, 1289 Rechnungen (Versanddatum nur bei 16 %). Fahrzeuge 9, Einsätze 35. | Angebote und Rechnungen in Phase 4 und 5. |
+
+**Entscheidungen des Inhabers (13.12.2026):**
+
+1. Kunden und Orte sind in der App getrennte Listen.
+2. Privatkunden werden nur übernommen, wenn sie in den letzten 3 Jahren ein Projekt hatten. Alle anderen bleiben im
+   Rentman-Archiv (Datensparsamkeit).
+3. Verbrauchsmaterial bekommt keinen Bestand. Mietmaterial bekommt eine Gesamtmenge für die Verfügbarkeit.
+
+Vom Bauenden vorgeschlagen (Einzelheiten im Entwurf zu Phase 1): Firmen werden vollständig übernommen, weil sie
+kaum Personendaten tragen und alte Firmenkunden oft wieder buchen; ihre Ansprechpartner nur, wenn die Firma in den
+letzten 3 Jahren ein Projekt hatte.
+
+**Noch offen:** Wo die E-Mail-Adressen der Kunden heute gepflegt werden, wenn nicht in Rentman (wichtig für den
+Versand von Angeboten und Rechnungen, also Phase 4 und 5; für Phase 1 ohne Einfluss).
