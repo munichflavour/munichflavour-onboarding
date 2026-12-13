@@ -29,7 +29,11 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 
 - Datenbank: SQLite `db/onboarding.db` (better-sqlite3), Sitzungen in connect-sqlite3. In Tests setzt
   `PORTAL_DATA_DIR` einen eigenen Ordner.
-- Rollen: `admin` und `employee`. Mitarbeiter können einzelne Programme freigegeben bekommen
+- Rollen: `admin` und `employee`. Jede Person, die verwaltet, hat ein eigenes Admin-Konto; Admins legen weitere Admins an
+  (`POST /api/admin/employees` mit `role`, Liste liefert `role` und `self`, Admins zuerst). Zurücksetzen und Löschen gelten
+  für beide Rollen, aber nie für das eigene Konto (so bleibt immer ein Admin übrig); Programme und Überstunden nur für
+  Mitarbeiter (`employeeOr404`, sonst `accountOr404`). `seed.js` legt `admin` nur an, wenn es kein Admin-Konto gibt
+  (Tests `test/admin-konten*.test.js`). Mitarbeiter können einzelne Programme freigegeben bekommen
   (Tabelle `user_programs`, Schlüssel `karten` und `catering`, Funktion `mayUseProgram` in `server.js`).
   Die Freigabe wird bei jedem Aufruf geprüft. Der Catering-Kalkulator ist zusätzlich mit dem Buchhaltungs-Passwort (`BUCHHALTUNG_PASSWORT`) gesperrt, wird aber getrennt entsperrt.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der

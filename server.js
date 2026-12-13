@@ -648,16 +648,23 @@ app.put('/api/me/password', requireAuth, (req, res) => {
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
   const rows = db.prepare(`
     SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, u.password_set, u.must_change_password,
-      u.rentman_crew_id, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
+      u.role, u.rentman_crew_id, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
       (SELECT MAX(i.expires_at) FROM invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > datetime('now')) AS invite_expires_at
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
-    WHERE u.role = 'employee' ORDER BY u.full_name ASC
+    WHERE u.role IN ('admin', 'employee') ORDER BY u.role = 'employee', u.full_name ASC
   `).all();
-  res.json(rows.map(u => ({ ...u, password_set: !!u.password_set, must_change_password: !!u.must_change_password, programs: programsOf(u.id) })));
+  res.json(rows.map(u => ({ ...u, self: u.id === req.session.userId, password_set: !!u.password_set,
+    must_change_password: !!u.must_change_password, programs: u.role === 'employee' ? programsOf(u.id) : [] })));
 });
 // Mitarbeiter aus :id (id, full_name). Gibt es ihn nicht, antwortet die Funktion mit 404 und liefert null.
 function employeeOr404(req, res) {
   const user = db.prepare(`SELECT id, full_name FROM users WHERE id = ? AND role = 'employee'`).get(req.params.id);
+  if (!user) res.status(404).json({ error: 'Nicht gefunden' });
+  return user || null;
+}
+// Mitarbeiter- oder Admin-Konto aus :id (id, full_name, role), sonst 404 und null.
+function accountOr404(req, res) {
+  const user = db.prepare(`SELECT id, full_name, role FROM users WHERE id = ? AND role IN ('admin', 'employee')`).get(req.params.id);
   if (!user) res.status(404).json({ error: 'Nicht gefunden' });
   return user || null;
 }
@@ -676,17 +683,19 @@ app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
   })();
   res.json({ ok: true, programs: programsOf(user.id) });
 });
-// Neue Mitarbeiter vergeben ihr Passwort selbst über einen Einladungslink; der Admin kennt es nie.
+// Neue Konten (Mitarbeiter oder Admin) vergeben ihr Passwort selbst über einen Einladungslink; der Admin kennt es nie.
 app.post('/api/admin/employees', requireAdmin, (req, res) => {
   const username = String(req.body.username || '').trim();
   const full_name = String(req.body.full_name || '').trim();
+  const role = req.body.role === undefined ? 'employee' : req.body.role;
   if (!username || !full_name) return res.status(400).json({ error: 'Name und Benutzername ausfüllen.' });
+  if (role !== 'employee' && role !== 'admin') return res.status(400).json({ error: 'Unbekannte Kontoart' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Benutzername vergeben' });
   // Unter diesem Namen fragt das Portal die Buchhaltung ab (modules/buchhaltung/auslagenPush.js), er bleibt reserviert.
   if (username.toLowerCase() === BUCHHALTUNG_SYSTEM_USER) return res.status(409).json({ error: 'Benutzername vergeben' });
   const id = db.transaction(() => {
-    const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set) VALUES (?, ?, ?, 'employee', 0)`)
-      .run(username, unusablePasswordHash(), full_name);
+    const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set) VALUES (?, ?, ?, ?, 0)`)
+      .run(username, unusablePasswordHash(), full_name, role);
     return Number(result.lastInsertRowid);
   })();
   res.json({ id, invite: createInvite(id) });
@@ -699,9 +708,11 @@ app.put('/api/admin/employees/:id', requireAdmin, (req, res) => {
 });
 // Passwort zurücksetzen: das bisherige gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link.
 // Push-Abos enden auch: ein verlorenes oder weitergegebenes Gerät soll keine Mitteilungen mehr zeigen.
+// Das eigene Passwort ändert man unter "Mein Passwort"; hier würde man sich nur selbst aussperren.
 app.post('/api/admin/employees/:id/reset', requireAdmin, (req, res) => {
-  const user = employeeOr404(req, res);
+  const user = accountOr404(req, res);
   if (!user) return;
+  if (user.id === req.session.userId) return res.status(400).json({ error: 'Dein eigenes Passwort änderst du unter „Mein Passwort“.' });
   db.prepare('UPDATE users SET password_hash = ?, password_set = 0, auth_version = auth_version + 1 WHERE id = ?')
     .run(unusablePasswordHash(), user.id);
   db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(user.id);
@@ -764,9 +775,11 @@ app.post('/api/invite/accept', (req, res) => {
     res.json({ role: user.role, fullName: user.full_name });
   });
 });
+// Mitarbeiter und Admins. Niemand löscht sich selbst: so bleibt immer mindestens ein Admin-Konto übrig.
 app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
-  const user = employeeOr404(req, res);
+  const user = accountOr404(req, res);
   if (!user) return;
+  if (user.id === req.session.userId) return res.status(400).json({ error: 'Dein eigenes Konto kannst du nicht löschen.' });
   db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_balances WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);

@@ -34,6 +34,16 @@ Der Server läuft danach auf **http://localhost:3000**
 ## Zugangsdaten (nach Seed)
 
 Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Beim ersten Anmelden muss es geändert werden.
+`seed.js` legt `admin` nur an, solange es noch gar kein Admin-Konto gibt.
+
+**Eigene Admin-Konten:** Jede Person, die verwaltet, bekommt ein eigenes Konto (Mitarbeiter, **Neu**, Art des Zugangs
+**Admin**). Umstellung vom gemeinsamen Konto `admin`:
+
+1. Mit `admin` anmelden und unter **Mitarbeiter** für jede Person einen Zugang mit Art **Admin** anlegen.
+2. Jede Person vergibt ihr Passwort über ihren Einladungslink.
+3. Für den Entwickler-Admin `PORTAL_ENTWICKLER` in Railway auf dessen Benutzernamen setzen (siehe unten).
+4. Mit dem eigenen Konto anmelden und `admin` löschen. Das eigene Konto lässt sich nie löschen, so bleibt immer ein
+   Admin übrig.
 
 ## Umgebungsvariablen (optional)
 
@@ -200,8 +210,8 @@ Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF).
 - Dokumente hochladen (Klick oder Drag & Drop) mit Beschreibung, umbenennen, verschieben, löschen
 - Eigenes Passwort ändern (Reiter **Mitarbeiter**, **Mein Passwort**). Solange noch das Startpasswort aus `seed.js` gilt, muss es beim Anmelden zuerst geändert werden (`/neues-passwort.html`)
 - Bei Ankündigungen mit Bestätigung sehen, wer noch nicht bestätigt hat; in der Mitarbeiterliste, wann sich jemand zuletzt angemeldet hat
-- Mitarbeiter anlegen, bearbeiten (Name, Programme), löschen. Beim Anlegen entsteht ein **Einladungslink** (`/passwort.html#<token>`, 7 Tage gültig, nur einmal nutzbar), mit dem der Mitarbeiter sein Passwort selbst vergibt und gleich angemeldet ist. Der Admin kennt Passwörter nie.
-- **Passwort zurücksetzen** (Mitarbeiter bearbeiten): Das bisherige Passwort gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link. Ein neuer Link macht den vorherigen ungültig. Gespeichert wird nur der SHA-256 des Tokens (Tabelle `invites`, Spalte `users.password_set`).
+- Mitarbeiter und Admins anlegen (Art des Zugangs), bearbeiten (Name, bei Mitarbeitern Programme), löschen. Admins stehen oben in der Liste mit „Admin, alle Programme“, ohne Überstundenkonto; das eigene Konto ist mit „(du)“ markiert und hat weder Löschen noch Zurücksetzen (dafür **Mein Passwort**). Beim Anlegen entsteht ein **Einladungslink** (`/passwort.html#<token>`, 7 Tage gültig, nur einmal nutzbar), mit dem der Mitarbeiter sein Passwort selbst vergibt und gleich angemeldet ist. Der Admin kennt Passwörter nie.
+- **Passwort zurücksetzen** (Bearbeiten, auch bei anderen Admins): Das bisherige Passwort gilt sofort nicht mehr, alle Sitzungen enden, es gibt einen neuen Link. Ein neuer Link macht den vorherigen ungültig. Gespeichert wird nur der SHA-256 des Tokens (Tabelle `invites`, Spalte `users.password_set`).
 - Mitarbeiter ändern ihr Passwort selbst über das Menü oben rechts (Darstellung, "Passwort ändern").
 - **Einmaliger Pflichtwechsel:** Alle Mitarbeiter, die es beim Einführen der Einladungslinks schon gab (`users.must_change_password`), müssen beim nächsten Login ein eigenes Passwort vergeben (`/neues-passwort.html`). Bis dahin sind nur `/api/me`, `/api/me/password`, `/api/me/theme` und Abmelden erreichbar; Programme leiten auf die Seite um. Neue Konten sind nicht betroffen.
 - Überstunden-Stand je Mitarbeiter pflegen (Saldo mit Bemerkung; Mitarbeiter sehen die letzten 10 Änderungen, neueste oben)
@@ -240,7 +250,7 @@ PORT=8080 node server.js
 
 ```
 ├── server.js              # Express-Server, Portal-Routen, Proxy zum Kartengenerator
-├── seed.js                # Datenbank-Seed (Admin-Account + Standardordner)
+├── seed.js                # Datenbank-Seed (erstes Admin-Konto, falls keins da ist, + Standardordner)
 ├── lib/                   # kleine Hilfen (z. B. dateiname.js)
 ├── modules/
 │   ├── anleitung.js       # legt die Mitarbeiter-Anleitung unter Dokumente ab

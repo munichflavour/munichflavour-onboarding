@@ -86,9 +86,9 @@ test('Admin setzt ein Passwort zurück: altes gilt nicht mehr, Sitzungen enden, 
   assert.equal((await P.client().login('tom', 'TomNeu123456')).status, 200);
 });
 
-test('Zurücksetzen nur für Mitarbeiter und nur durch Admins; Admin kann kein Passwort mehr direkt setzen', async () => {
+test('Zurücksetzen nur durch Admins und nicht fürs eigene Konto; Admin kann kein Passwort mehr direkt setzen', async () => {
   const chefId = P.db.prepare("SELECT id FROM users WHERE username = 'chef'").get().id;
-  assert.equal((await admin.call('POST', `/api/admin/employees/${chefId}/reset`)).status, 404);
+  assert.equal((await admin.call('POST', `/api/admin/employees/${chefId}/reset`)).status, 400, 'eigenes Konto: Mein Passwort');
   P.addUser('ina', 'inapasswort1', 'employee', 'Ina');
   const ina = P.client();
   await ina.login('ina', 'inapasswort1');

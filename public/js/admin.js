@@ -161,7 +161,7 @@ function renderAttention() {
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
   if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
     sub: namesText(inactive), action: "showTab('employees')" });
-  if (homeData.employees && !emps.length) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
+  if (homeData.employees && !emps.some(e => e.role === 'employee')) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
   // Überschrift: wie viel ansteht. Ladefehler zählen nicht mit; ohne alles geladen keine Entwarnung.
@@ -324,16 +324,18 @@ async function loadEmployees() {
   }
   employeesById = Object.fromEntries(r.data.map(e => [e.id, e]));
   if (!r.data.length) {
-    list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Noch keine Mitarbeiter angelegt.</div>';
+    list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Noch keine Zugänge angelegt.</div>';
     return;
   }
   // Am PC eine Tabelle (Spaltenköpfe in .emp-head), am Handy je Wert eine kleine Beschriftung (.emp-label).
   const head = `<div class="emp-head" aria-hidden="true"><span>Name</span><span>Überstunden</span><span>Programme</span><span>Anmeldung</span><span></span></div>`;
+  // Admins stehen oben (Reihenfolge vom Server): kein Überstundenkonto, alle Programme, das eigene Konto ohne Löschen.
   list.innerHTML = head + r.data.map(emp => {
+    const isAdmin = emp.role === 'admin';
     const initials = emp.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
     const hasOvertime = emp.overtime_hours !== null && emp.overtime_hours !== undefined;
-    const overtimeText = hasOvertime ? formatOvertimeHours(emp.overtime_hours) + ' Std.' : 'Nicht erfasst';
-    const programs = (emp.programs || []).map(k => (EMPLOYEE_PROGRAMS.find(p => p.key === k) || { title: k }).title).sort((a, b) => a.localeCompare(b, 'de'));
+    const overtimeText = isAdmin ? 'Kein Konto' : hasOvertime ? formatOvertimeHours(emp.overtime_hours) + ' Std.' : 'Nicht erfasst';
+    const programs = isAdmin ? ['Admin, alle Programme'] : (emp.programs || []).map(k => (EMPLOYEE_PROGRAMS.find(p => p.key === k) || { title: k }).title).sort((a, b) => a.localeCompare(b, 'de'));
     const login = employeeLoginStatus(emp);
     const name = escHtml(JSON.stringify(emp.full_name));
     const who = escHtml(emp.full_name);
@@ -342,16 +344,16 @@ async function loadEmployees() {
         <div class="employee-avatar" aria-hidden="true">${escHtml(initials)}</div>
         <div class="employee-info">
           <div class="employee-name">${escHtml(emp.full_name)}</div>
-          <div class="employee-username">@${escHtml(emp.username)}</div>
+          <div class="employee-username">@${escHtml(emp.username)}${emp.self ? ' (du)' : ''}</div>
         </div>
       </div>
-      <div class="emp-cell" data-col="overtime"><span class="emp-label">Überstunden</span><span class="emp-value${hasOvertime ? '' : ' emp-muted'}">${overtimeText}</span></div>
+      <div class="emp-cell" data-col="overtime"><span class="emp-label">Überstunden</span><span class="emp-value${hasOvertime && !isAdmin ? '' : ' emp-muted'}">${overtimeText}</span></div>
       <div class="emp-cell" data-col="programs"><span class="emp-label">Programme</span><span class="emp-value">${programs.length ? programs.map(t => `<span class="emp-chip">${escHtml(t)}</span>`).join('') : '<span class="emp-muted">Keine</span>'}</span></div>
       <div class="emp-cell" data-col="login"><span class="emp-label">Anmeldung</span><span class="emp-value emp-${login.tone}">${login.text}</span></div>
       <div class="emp-actions">
-        <button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" aria-label="Überstunden: ${who}" onclick="openOvertimeModal(${emp.id},${name},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>
-        <button class="btn btn-secondary btn-sm" title="Bearbeiten und Programme freigeben" aria-label="Bearbeiten: ${who}" onclick="openEditEmpModal(${emp.id},${name})">${icon('edit',16)}</button>
-        <button class="btn btn-danger btn-sm" title="Mitarbeiter löschen" aria-label="Löschen: ${who}" onclick="deleteEmployee(${emp.id},${name})">${icon('trash',16)}</button>
+        ${isAdmin ? '' : `<button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" aria-label="Überstunden: ${who}" onclick="openOvertimeModal(${emp.id},${name},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>`}
+        <button class="btn btn-secondary btn-sm" title="${isAdmin ? 'Bearbeiten' : 'Bearbeiten und Programme freigeben'}" aria-label="Bearbeiten: ${who}" onclick="openEditEmpModal(${emp.id},${name})">${icon('edit',16)}</button>
+        ${emp.self ? '' : `<button class="btn btn-danger btn-sm" title="Zugang löschen" aria-label="Löschen: ${who}" onclick="deleteEmployee(${emp.id},${name})">${icon('trash',16)}</button>`}
       </div>
     </div>`;
   }).join('');
@@ -396,6 +398,7 @@ async function saveOvertime() {
 
 function openNewEmpModal() {
   ['newName','newUsername'].forEach(id => document.getElementById(id).value = '');
+  document.querySelector('input[name="newRole"][value="employee"]').checked = true;
   document.getElementById('newEmpError').classList.add('hidden');
   document.getElementById('newEmpModal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
@@ -406,7 +409,8 @@ async function createEmployee() {
   const errEl = document.getElementById('newEmpError'); errEl.classList.add('hidden');
   const body = {
     full_name: document.getElementById('newName').value.trim(),
-    username: document.getElementById('newUsername').value.trim()
+    username: document.getElementById('newUsername').value.trim(),
+    role: document.querySelector('input[name="newRole"]:checked').value
   };
   if (!body.full_name || !body.username) { errEl.textContent='Name und Benutzername ausfüllen.'; errEl.classList.remove('hidden'); return; }
   const r = await apiFetch('/api/admin/employees', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
@@ -457,9 +461,14 @@ async function resetEmployeePassword() {
 
 function openEditEmpModal(id, name) {
   editingEmpId = id;
+  const emp = employeesById[id] || {};
+  const isAdmin = emp.role === 'admin';
+  document.getElementById('editEmpTitle').textContent = isAdmin ? 'Admin bearbeiten' : 'Mitarbeiter bearbeiten';
+  document.getElementById('editProgramsGroup').classList.toggle('hidden', isAdmin);   // Admins dürfen ohnehin alles
+  document.getElementById('resetPwGroup').classList.toggle('hidden', !!emp.self);     // eigenes Passwort: "Mein Passwort"
   document.getElementById('editName').value = name;
   document.getElementById('editEmpError').classList.add('hidden');
-  const granted = (employeesById[id] && employeesById[id].programs) || [];
+  const granted = emp.programs || [];
   document.getElementById('editPrograms').innerHTML = EMPLOYEE_PROGRAMS.map(p => `
     <label style="display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer;text-transform:none;letter-spacing:normal;">
       <span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--text);">${escHtml(p.title)}</span>
@@ -477,48 +486,17 @@ async function saveEmployee() {
   if (!body.full_name) { errEl.textContent='Name erforderlich.'; errEl.classList.remove('hidden'); return; }
   const r = await apiFetch(`/api/admin/employees/${editingEmpId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if (!r?.ok) { errEl.textContent=r?.data?.error||'Fehler'; errEl.classList.remove('hidden'); return; }
-  const programs = [...document.querySelectorAll('#editPrograms input[data-program]:checked')].map(i => i.dataset.program);
-  const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
-  if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
-  closeEditEmpModal(); loadEmployees();
-  openInviteModal(emp.full_name, emp.username, r.data.invite, true);
-}
-
-function openEditEmpModal(id, name) {
-  editingEmpId = id;
-  document.getElementById('editName').value = name;
-  document.getElementById('editEmpError').classList.add('hidden');
-  const granted = (employeesById[id] && employeesById[id].programs) || [];
-  document.getElementById('editPrograms').innerHTML = EMPLOYEE_PROGRAMS.map(p => `
-    <label style="display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer;text-transform:none;letter-spacing:normal;">
-      <span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--text);">${escHtml(p.title)}</span>
-      <span style="display:block;font-size:12px;color:var(--text-secondary);font-weight:400;">${escHtml(p.text)}</span></span>
-      <span class="switch"><input type="checkbox" data-program="${p.key}" ${granted.includes(p.key) ? 'checked' : ''}><span class="switch-slider"></span></span>
-    </label>`).join('');
-  document.getElementById('editEmpModal').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
-}
-function closeEditEmpModal() { document.getElementById('editEmpModal').classList.add('hidden'); document.body.style.overflow = ''; editingEmpId = null; }
-
-async function saveEmployee() {
-  const errEl = document.getElementById('editEmpError'); errEl.classList.add('hidden');
-  const body = { full_name: document.getElementById('editName').value.trim() };
-  if (!body.full_name) { errEl.textContent='Name erforderlich.'; errEl.classList.remove('hidden'); return; }
-  const r = await apiFetch(`/api/admin/employees/${editingEmpId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if (!r?.ok) { errEl.textContent=r?.data?.error||'Fehler'; errEl.classList.remove('hidden'); return; }
-  const programs = [...document.querySelectorAll('#editPrograms input[data-program]:checked')].map(i => i.dataset.program);
-  const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
-  if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
-  const sel = document.getElementById('editRentman');
-  if (sel.dataset.initial !== undefined && sel.value !== sel.dataset.initial) {
-    const rr = await apiFetch(`/api/admin/employees/${editingEmpId}/rentman`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ crewId: sel.value || null })});
-    if (!rr?.ok) { errEl.textContent=rr?.data?.error||'Rentman-Person konnte nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
+  if (employeesById[editingEmpId]?.role !== 'admin') {
+    const programs = [...document.querySelectorAll('#editPrograms input[data-program]:checked')].map(i => i.dataset.program);
+    const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
+    if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }
   }
   closeEditEmpModal(); loadEmployees();
 }
 
 async function deleteEmployee(id, name) {
-  if (!confirm(`Mitarbeiter „${name}" wirklich löschen?`)) return;
+  const what = employeesById[id]?.role === 'admin' ? 'Admin-Zugang' : 'Mitarbeiter';
+  if (!confirm(`${what} „${name}" wirklich löschen? Die Person kann sich danach nicht mehr anmelden.`)) return;
   const r = await apiFetch(`/api/admin/employees/${id}`, { method:'DELETE' });
   if (r?.ok) loadEmployees(); else alert(r?.data?.error || 'Fehler beim Löschen');
 }

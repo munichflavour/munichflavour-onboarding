@@ -58,9 +58,13 @@ db.exec(`
 // Leere Datenbank = allererstes Einrichten. Nur dann kommen Beispielinhalte dazu.
 const freshDatabase = db.prepare('SELECT COUNT(*) as cnt FROM users').get().cnt === 0;
 
-// Admin account
-const adminHash = bcrypt.hashSync('admin123', 10);
-db.prepare(`INSERT OR IGNORE INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, 'admin')`).run('admin', adminHash, 'Administrator');
+// Erstes Admin-Konto nur, solange es gar keins gibt. Sonst käme das gelöschte Konto mit bekanntem Passwort
+// bei jedem erneuten Aufruf zurück. Das Passwort muss beim ersten Anmelden geändert werden.
+if (db.prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin'").get().cnt === 0) {
+  const adminHash = bcrypt.hashSync('admin123', 10);
+  db.prepare(`INSERT OR IGNORE INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, 'admin')`).run('admin', adminHash, 'Administrator');
+  console.log('✓ Admin-Account: admin / admin123');
+}
 
 // Standardordner und Willkommens-Ankündigung gibt es nur beim allerersten Einrichten.
 // Ein Merker in settings verhindert, dass etwas, das der Admin gelöscht hat, bei einem
@@ -85,5 +89,4 @@ if (!alreadySeeded && freshDatabase) {
 }
 if (!alreadySeeded) db.prepare("INSERT INTO settings (key, value) VALUES ('initial_content_seeded', datetime('now'))").run();
 
-console.log('✓ Admin-Account: admin / admin123');
 console.log('Seed abgeschlossen.');
