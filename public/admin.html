@@ -112,7 +112,6 @@
     /* Eventabschlüsse */
     .ea-muted { color: var(--text-secondary); font-size: var(--fs-sm); padding: var(--sp-3) 0; }
     .ea-row { width: 100%; font: inherit; text-align: left; }
-    .ea-row.ea-overdue { border-left: 4px solid var(--accent); padding-left: var(--sp-4); }
     .ea-row.ea-selected { background: var(--surface-2); }
     .ea-btns { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0; }
     .ea-summary { white-space: pre-wrap; font-family: var(--f-sans); font-size: var(--fs-base); line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
@@ -138,10 +137,13 @@
     #view-home > .page-head { grid-column: 1 / -1; }
     .prog-grid { display:block; border-top: 2px solid var(--text); }
     #attentionList, #recentDocs { border-top: 2px solid var(--text); }
-    /* Offene Punkte: goldener Balken links, leichter Goldschimmer */
-    .att-item { border-left: 4px solid var(--accent); padding-left: var(--sp-4);
-      background: linear-gradient(90deg, var(--accent-soft), transparent 70%); }
-    .att-item .prog-icon { color:var(--accent-text);border-color:var(--accent); }
+    /* Offene Punkte: Balken links gold (zu tun) oder rot (überfällig, fehlt), mit Statusschild */
+    .att-item { border-left: 4px solid var(--st-todo); padding-left: var(--sp-4);
+      background: linear-gradient(90deg, var(--st-todo-soft), transparent 70%); }
+    .att-item .prog-icon { color:var(--st-todo-text);border-color:var(--st-todo); }
+    .att-item.att-urgent { border-left-color: var(--st-open); background: linear-gradient(90deg, var(--st-open-soft), transparent 70%); }
+    .att-item.att-urgent .prog-icon { color: var(--st-open); border-color: var(--st-open); }
+    .att-chip { display: block; margin-top: var(--sp-2); }
     .att-title { font-size:var(--fs-base);font-weight:700; }
     .att-sub { font-size:var(--fs-sm);color:var(--text-secondary);margin-top:2px; }
     .att-done { color:var(--text-secondary); cursor: default; }

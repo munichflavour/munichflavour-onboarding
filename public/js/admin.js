@@ -124,14 +124,14 @@ function renderAttention() {
     icon: 'megaphone', title: `„${a.title}“: ${a.missing.length} ${a.missing.length === 1 ? 'hat' : 'haben'} noch nicht bestätigt`,
     sub: namesText(a.missing), action: "showTab('announcements')" }));
   const ausl = homeData.auslagen;
-  if (!ausl) items.push({ icon: 'alert', title: 'Buchhaltung gerade nicht erreichbar, offene Auslagen unbekannt',
+  if (!ausl) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: 'Buchhaltung gerade nicht erreichbar, offene Auslagen unbekannt',
     sub: 'Später noch einmal laden.', action: 'loadHome()' });
   if (ausl && ausl.offen > 0) items.push({ icon: 'receipt', title: `${ausl.offen} ${ausl.offen === 1 ? 'Auslage' : 'Auslagen'} offen`,
     sub: `${euro(ausl.totalCents)} an Mitarbeiter zurücküberweisen.`, action: "location.href='/buchhaltung/#auslagen'" });
   const pay = homeData.payables;
   if (pay && pay.baldFaellig > 0) {
     const n = pay.ueberfaellig || pay.baldFaellig;
-    items.push({ icon: pay.ueberfaellig ? 'alert' : 'clock',
+    items.push({ icon: pay.ueberfaellig ? 'alert' : 'clock', urgent: pay.ueberfaellig > 0,
       title: `${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} ${pay.ueberfaellig ? 'überfällig' : 'bald fällig'}`,
       sub: `${pay.offen} ${pay.offen === 1 ? 'Rechnung' : 'Rechnungen'} offen, zusammen ${euro(pay.totalCents)}.`,
       action: "location.href='/buchhaltung/#zu-bezahlen'" });
@@ -140,7 +140,7 @@ function renderAttention() {
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
   const ea = homeData.eventabschluss;
-  if (ea && ea.counts.overdue > 0) items.push({ icon: 'alert',
+  if (ea && ea.counts.overdue > 0) items.push({ icon: 'alert', urgent: true,
     title: `${ea.counts.overdue} ${ea.counts.overdue === 1 ? 'Abschlussliste' : 'Abschlusslisten'} offen`,
     sub: `Event seit über 2 Tagen vorbei: ${namesText(ea.open.filter(e => e.overdue).map(e => e.name))}.`, action: "showTab('eventabschluss')" });
   if (ea && ea.counts.invoice > 0) items.push({ icon: 'fileText',
@@ -151,7 +151,7 @@ function renderAttention() {
     sub: `${namesText(ea.unmatched.map(u => u.name))}. Den Namen in Rentman und in der App gleich schreiben oder die Person ausblenden.`, action: "showTab('employees')" });
   const missing = [homeData.announcements ? '' : 'Ankündigungen', homeData.employees ? '' : 'Mitarbeiter',
     homeData.anfragen === null ? 'Anfragen' : '', homeData.eventabschluss ? '' : 'Eventabschlüsse'].filter(Boolean);
-  if (missing.length) items.push({ icon: 'alert', title: `${missing.join(', ')} konnten nicht geladen werden`,
+  if (missing.length) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: `${missing.join(', ')} konnten nicht geladen werden`,
     sub: 'Offene Punkte können fehlen. Tippen zum neu Laden.', action: 'loadHome()' });
   const emps = homeData.employees || [];
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
@@ -161,9 +161,9 @@ function renderAttention() {
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
   el.innerHTML = items.length
-    ? items.map(it => `<button type="button" class="att-item" onclick="${it.action}">
+    ? items.map(it => `<button type="button" class="att-item ${it.urgent ? 'att-urgent' : 'att-todo'}" onclick="${it.action}">
         <span class="prog-icon">${icon(it.icon, 20)}</span>
-        <span style="flex:1;min-width:0;"><span class="att-title" style="display:block;">${escHtml(it.title)}</span><span class="att-sub" style="display:block;">${escHtml(it.sub)}</span></span>
+        <span style="flex:1;min-width:0;"><span class="att-title" style="display:block;">${escHtml(it.title)}</span><span class="att-sub" style="display:block;">${escHtml(it.sub)}</span><span class="att-chip">${it.urgent ? statusChip('open', it.chip || 'Überfällig') : statusChip('todo', 'Offen')}</span></span>
         <span class="prog-arrow">›</span></button>`).join('')
     : `<div class="att-done"><span class="prog-icon">${icon('check', 20)}</span>Alles erledigt. Gerade ist nichts offen.</div>`;
 }

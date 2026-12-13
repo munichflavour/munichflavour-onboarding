@@ -61,6 +61,9 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await page.getByText('1 Abschlussliste offen').waitFor();
   await page.getByText('1 Person aus Rentman ohne App-Konto').waitFor();
   await page.getByText('1 Rechnung stellen').waitFor();
+  // Statusfarben: überfällig rot, zu tun gold
+  await page.locator('.att-item.att-urgent', { hasText: '1 Abschlussliste offen' }).locator('.st-chip.st-open', { hasText: 'Überfällig' }).waitFor();
+  await page.locator('.att-item.att-todo', { hasText: '1 Rechnung stellen' }).locator('.st-chip.st-todo', { hasText: 'Offen' }).waitFor();
   await page.getByText('1 Abschlussliste offen').click();
   const view = page.locator('#view-eventabschluss');
   await view.waitFor();
@@ -88,11 +91,13 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein Überlauf');
 
   // Hinweis Rechnung: in der Liste, auf der Startseite, und als erledigt markieren
-  await view.locator('[data-ea="12"]').getByText(/Rechnung offen/).waitFor();
+  await view.locator('[data-ea="12"].st-row-todo .st-chip.st-todo', { hasText: 'Rechnung offen' }).waitFor();
+  await view.locator('#eaOpenHead .st-count', { hasText: '1' }).waitFor();
   await page.getByText('Liste vollständig. Du kannst die Rechnung in Rentman stellen.').waitFor();
   await page.locator('#eaInvoice').click();
   await page.locator('.ea-invoice').getByText(/^Rechnung gestellt von Chef Test am /).waitFor();
   await view.locator('[data-ea="12"]').getByText(/Rechnung gestellt/).waitFor();
+  await view.locator('[data-ea="12"].st-row-done .st-chip.st-done', { hasText: 'Erledigt' }).waitFor();
   assert.ok(portal.db.prepare("SELECT invoiced_at FROM ea_reports WHERE project_id = '12'").get().invoiced_at);
   await page.getByRole('button', { name: 'Zurücknehmen' }).click();
   await page.locator('#eaInvoice[data-done="1"]').waitFor();
@@ -117,6 +122,7 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await page.getByText(/Ohne Liste geschlossen von Chef Test: Kunde hat abgesagt/).waitFor();
   await page.getByLabel('Eingegangene Listen nach Eventname suchen').fill('');
   await view.getByText(/ohne Liste geschlossen: Kunde hat abgesagt/).waitFor();
+  await view.locator('.st-row-none .st-chip.st-none', { hasText: 'Ohne Liste' }).waitFor();
   await context.close();
 });
 

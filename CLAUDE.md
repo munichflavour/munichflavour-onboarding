@@ -97,8 +97,11 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `--bg #f2f1ee`, `--surface #fff`, `--surface-2 #e6e4df`. `--white` und `--black` bedeuten Vordergrund und
   Hintergrund und tauschen im hellen Modus (Hauptknöpfe sind also im Dunkeln weiß, im Hellen schwarz). Für Text auf
   farbigem Grund `--on-color`, auf Gold `--on-accent`. Gold ist im Hellen nie Schrift: dort `--accent-text`
-  (dunkles Gold) und Flächen `--accent-soft`. Offene Punkte (Admin-Startseite, Punkt an der Glocke) tragen einen
-  goldenen Balken links (`--accent`, `--attention-border`). Das weiße Logo wird im hellen Modus per Filter schwarz.
+  (dunkles Gold) und Flächen `--accent-soft`. **Statusfarben** nur wo Handlungsbedarf besteht oder etwas erledigt ist
+  (`--st-open` rot: fehlt oder überfällig, `--st-todo` gold: zu tun, `--st-done` grün: erledigt, `--st-none` grau: ohne Vorgang,
+  je mit `-soft`, eigene Stufen für Hell): Leiste links (`.st-row-*`), Schild mit Symbol und Text (`statusChip(kind, text)` in
+  `shared.js`, `.st-chip`), roter Zähler `.st-count`. Nie Farbe allein, nie als Schmuck (Symbole unter „Verwalten“ bleiben
+  schwarz-weiß). Offene Punkte der Admin-Startseite: gold, überfällig oder Fehler rot (`urgent`, `.att-urgent`). Das weiße Logo wird im hellen Modus per Filter schwarz.
 - Maße: `--radius 4px` (Pillen `--radius-pill`), `--min-touch 48px`, Abstände `--sp-1` bis `--sp-9`
   (4 bis 96 px), Schriftgrößen `--fs-xs` bis `--fs-display`. Listen mit Linien statt Kästen (`.row-list`,
   `.list-row`), kleine Löschknöpfe nur mit rotem Umriss.
