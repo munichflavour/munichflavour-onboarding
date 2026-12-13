@@ -148,7 +148,8 @@ const statusOf = (err) => {
   return Number.isInteger(s) && s >= 100 && s <= 599 ? s : null;
 };
 
-// Liest alle Endpunkte nacheinander. 404: die Liste gibt es in diesem Rentman-Konto nicht. 401/403: Abbruch.
+// Liest alle Endpunkte nacheinander. 404: die Liste gibt es in diesem Rentman-Konto nicht. 401 (und 403, bevor etwas
+// gelesen wurde): Abbruch.
 // Andere Fehler stehen beim Endpunkt, der Rest läuft weiter. Antwortet Rentman aber gar nicht (keine Antwort, 429,
 // 5xx) schon bei der ersten Liste oder dreimal in Folge, endet der Lauf mit einer Meldung: Ein Ausfall soll weder
 // über eine Stunde dauern noch einen brauchbaren Bericht ersetzen. max begrenzt die Zeilen je Endpunkt.
@@ -177,7 +178,9 @@ async function runBestand({ get, max = 30000, endpoints = ENDPOINTS, now = () =>
       }
     } catch (err) {
       const status = statusOf(err);
-      if (status === 401 || status === 403) throw new BestandError(ABGELEHNT);
+      // 401: der Schlüssel gilt nicht. 403 ganz am Anfang ebenso; nach einer gelesenen Liste heißt 403 nur, dass
+      // diese eine Liste für das Konto gesperrt ist (sie steht dann als Fehler im Bericht).
+      if (status === 401 || (status === 403 && !out.some(e => e.status === 'ok'))) throw new BestandError(ABGELEHNT);
       failure = status === 404 ? { status: 'nicht verfügbar' } : { status: 'fehler', fehler: status ? `Fehler ${status}` : 'nicht erreichbar' };
       const ausfall = status === null || status === 429 || status >= 500;
       reihe = ausfall ? reihe + 1 : 0;

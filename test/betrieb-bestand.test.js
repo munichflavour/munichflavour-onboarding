@@ -185,6 +185,21 @@ test('runBestand: 401 und 403 brechen ab', async () => {
   }
 });
 
+test('runBestand: 403 bei einer späteren Liste betrifft nur diese Liste', async () => {
+  const eps = ['/a', '/b', '/c', '/d'].map(path => ({ path }));
+  const r = await runBestand({ endpoints: eps, get: async (path) => {
+    if (path === '/b' || path === '/c' || path === '/d') throw httpError(403);
+    return { data: [{ id: 1 }] };
+  } });
+  assert.deepEqual(r.endpoints.map(e => [e.path, e.status, e.fehler]), [['/a', 'ok', undefined], ['/b', 'fehler', 'Fehler 403'], ['/c', 'fehler', 'Fehler 403'], ['/d', 'fehler', 'Fehler 403']]);
+  // 401 heißt immer: der Schlüssel gilt nicht (mehr)
+  await assert.rejects(runBestand({ endpoints: eps, get: async (path) => { if (path === '/c') throw httpError(401); return { data: [{ id: 1 }] }; } }),
+    { message: 'Rentman hat den Zugang abgelehnt.' });
+  // 403 schon bei der ersten Liste (oder bevor irgendetwas gelesen wurde): Abbruch
+  await assert.rejects(runBestand({ endpoints: eps, get: async (path) => { if (path === '/a') throw httpError(403); return { data: [{ id: 1 }] }; } }),
+    { message: 'Rentman hat den Zugang abgelehnt.' });
+});
+
 test('runBestand: Seiten und Obergrenze', async () => {
   const sizes = [300, 300, 10];
   const calls = [];
