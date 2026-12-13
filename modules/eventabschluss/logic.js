@@ -27,6 +27,12 @@ const STANDARD_COUNTS = [
   ...MIXED.map(m => ({ key: `g:${m.key}`, label: m.label, unit: 'Stück', section: 'gesamt' })),
   ...DRINKS.map(d => ({ key: `f:${d.key}`, label: d.label, unit: 'Flaschen', section: 'flaschen' })),
 ];
+// Flaschen werden gezählt, nicht Gläser: Ausschank-Angaben wie „0,2 im Glas“ fallen aus dem Namen, Gläser (Leihmaterial
+// in der Gruppe „Getränke“) bekommen kein Zählfeld. Gilt auch für schon gespeichertes Material.
+const GLAESER = /gl(ä|ae)ser\b/i;
+const bottleLabel = item => String(item)
+  .replace(/\(?\s*\d+(?:[,.]\d+)?\s*l?\s+im\s+glas\s*\)?/gi, ' ')
+  .replace(/\s+/g, ' ').trim();
 function fieldsFor(ev, report) {
   let groups = [];
   try { groups = ((ev && ev.material ? JSON.parse(ev.material) : null) || {}).groups || []; } catch { groups = []; }
@@ -40,7 +46,10 @@ function fieldsFor(ev, report) {
       if (!counts.some(c => c.key === key)) counts.push({ key, label, unit, section });
     };
     for (const g of known.filter(x => x.kind === 'gesamt')) add('g', g.name, 'Stück', 'gesamt');
-    for (const g of known.filter(x => x.kind === 'flaschen')) for (const item of g.items || []) add('f', item, 'Flaschen', 'flaschen');
+    for (const g of known.filter(x => x.kind === 'flaschen')) for (const item of g.items || []) {
+      const label = bottleLabel(item);
+      if (label && !GLAESER.test(label)) add('f', label, 'Flaschen', 'flaschen');
+    }
     pauschal = known.filter(x => x.kind === 'pauschal').map(g => g.name);
   }
   for (const c of (report && report.counts) || []) {
