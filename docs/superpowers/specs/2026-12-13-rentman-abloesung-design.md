@@ -323,5 +323,7 @@ Vom Bauenden vorgeschlagen (Einzelheiten im Entwurf zu Phase 1): Firmen werden v
 kaum Personendaten tragen und alte Firmenkunden oft wieder buchen; ihre Ansprechpartner nur, wenn die Firma in den
 letzten 3 Jahren ein Projekt hatte.
 
-**Noch offen:** Wo die E-Mail-Adressen der Kunden heute gepflegt werden, wenn nicht in Rentman (wichtig für den
-Versand von Angeboten und Rechnungen, also Phase 4 und 5; für Phase 1 ohne Einfluss).
+**E-Mail-Adressen der Kunden** (Antwort des Inhabers): Sie kommen meistens aus dem Anfrageformular oder per E-Mail.
+Das Anfrageformular schreibt sie über die Anfragen schon in Rentman an den Kontakt; Adressen aus E-Mails stehen oft nur
+im Postfach. Folge für Phase 4 und 5: Angebote und Rechnungen haben je Projekt eine Empfängeradresse, vorbelegt aus
+Anfrage, Kunde oder Ansprechpartner, und ohne Adresse wird nichts verschickt, sondern nach ihr gefragt.

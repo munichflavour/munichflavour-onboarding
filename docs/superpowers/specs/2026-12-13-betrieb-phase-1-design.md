@@ -67,7 +67,8 @@ Rentman führt beide in einer Liste. Die App entscheidet über die Projekte:
 - Ein Kontakt, der nur als **Ort** eingetragen ist, wird **Ort**.
 - Ist er beides (zum Beispiel ein Hotel, das selbst bucht und auch Veranstaltungsort ist), steht er in beiden
   Listen; es bleibt ein Datensatz.
-- Eine **Firma ohne Projekt** wird Kunde (oft angelegte, aber noch nicht gebuchte Interessenten).
+- Eine **Firma ohne Projekt** wird Ort, wenn sie in Rentman im Ordner „Orte“ liegt (dort legen die Anfragen neue
+  Orte an), sonst Kunde (oft angelegte, aber noch nicht gebuchte Interessenten).
 - Ein **Privatkontakt** wird nur übernommen, wenn er bei einem Projekt der letzten 3 Jahre als Kunde oder Ort
   eingetragen ist (Entscheidung 2). Maßgeblich ist das Ende des Projekts; Projekte in der Zukunft zählen mit.
   Jeder Status zählt, auch Anfrage, Option und abgesagt: Auch daraus kann es noch Rückfragen oder Ansprüche geben,
@@ -98,7 +99,8 @@ Ansprechpartner: Name, Funktion, E-Mail, Telefon, Handy, zugehöriger Kontakt.
   solange sie keine eigene haben. Ohne Zuordnung gilt Verbrauch. Einzelne Artikel lassen sich abweichend
   einstellen, auch Artikel ohne Gruppe (in Rentman 24 %). Die Liste „Art prüfen“ zeigt Verkaufsartikel, deren Art
   nur aus dieser Grundregel kommt, damit nichts unbemerkt falsch einsortiert ist.
-- **Gesamtmenge** nur für Mietmaterial: der Bestand, den Rentman für den Artikel führt. Verbrauch und Leistung
+- **Gesamtmenge** nur für Mietmaterial: die Summe der Lagerbewegungen des Artikels in Rentman (ein eigenes
+  Bestandsfeld liefert die Schnittstelle nicht). Verbrauch und Leistung
   haben keinen Bestand (Entscheidung 3).
 - **Sets:** Kopf wie ein Artikel, dazu der Inhalt (Artikel und feste Menge) in Rentman-Reihenfolge.
 - **Steuerklassen:** 19 %, 7 %, „Kein Steuersatz“, mit Rentman-Verweis.
@@ -159,7 +161,7 @@ Testdaten), `herkunft` (`rentman` oder `app`), `test`, `verschwunden_am`, `pruef
 
 - `bt_kontakte` (Kunden und Orte, mit `ist_kunde`, `ist_ort`)
 - `bt_ansprechpartner`
-- `bt_gruppen`, `bt_art_regeln` (Art je Gruppe oder je Artikel, nur in der App gepflegt, vom Import unberührt)
+- `bt_ordner` (alle Ordner aus Rentman; die der Artikel sind die Gruppen), `bt_art_regeln` (Art je Gruppe oder je Artikel, nur in der App gepflegt, vom Import unberührt)
 - `bt_artikel` (Artikel und Sets), `bt_set_inhalt`
 - `bt_steuerklassen`
 - `bt_import_laeufe` (Protokoll)
