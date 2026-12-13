@@ -98,13 +98,13 @@ test('Testkonto nur für Mitarbeiter, unbekannte Konten und falsche Werte', asyn
   assert.equal((await dev.call('GET', '/api/betrieb/users')).json.find(u => u.id === ids.dev).access, true);
 });
 
-test('/api/me liefert die Kachel nur dem Entwickler, alle anderen bekommen kein Feld mehr als vorher', async () => {
+test('/api/me liefert die Kachel nur dem Entwickler, alle anderen bekommen kein Feld darüber hinaus', async () => {
   const me = (await dev.call('GET', '/api/me')).json;
   assert.deepEqual(me.extraPrograms, [{ icon: 'clipboard', title: 'Projekte (Test)',
     text: 'Neue Bereiche im Schattenbetrieb, nur für die Entwicklung', href: '/betrieb/' }]);
   for (const c of [buero, max, testMa]) {
     const other = (await c.call('GET', '/api/me')).json;
-    assert.deepEqual(Object.keys(other).sort(), ['full_name', 'id', 'mustChangePassword', 'programs', 'role', 'theme', 'username', 'weakPassword']);
+    assert.deepEqual(Object.keys(other).sort(), ['full_name', 'id', 'manageAdmins', 'mustChangePassword', 'programs', 'role', 'theme', 'username', 'weakPassword']);
   }
 });
 

@@ -140,6 +140,8 @@ ensureColumn('users', 'auth_version', 'auth_version INTEGER NOT NULL DEFAULT 0')
 ensureColumn('users', 'theme', "theme TEXT NOT NULL DEFAULT 'dark'");
 // 0 = noch kein eigenes Passwort (neu angelegt oder vom Admin zurückgesetzt, Anmeldung nur über den Einladungslink).
 ensureColumn('users', 'password_set', 'password_set INTEGER NOT NULL DEFAULT 1');
+// Programme, die ein Admin sehen darf (JSON-Liste aus ADMIN_PROGRAMS). NULL = alle; so behalten bestehende Admins alles.
+ensureColumn('users', 'admin_programs', 'admin_programs TEXT');
 // Einmaliger Pflichtwechsel: Mitarbeiter, die es beim Einführen dieser Spalte schon gab, hatten Passwörter nach
 // einem bekannten Schema und müssen beim nächsten Login ein eigenes vergeben. Spätere Konten sind nicht betroffen.
 {
@@ -231,8 +233,11 @@ const subscriptionsOfRole = role => db.prepare(`SELECT ps.endpoint, ps.p256dh, p
 const sendPush = (subs, title, body, url) => sendToSubscriptions(subs, pushPayload(title, body, url));
 
 // Ohne Pause-Prüfung: die Pause in der Glocke gilt nur für Mitarbeiter, Admins bekommen neue Anfragen und Auslagen immer.
-async function sendPushToAdmins(title, body, url = '/admin.html') {
-  return sendPush(subscriptionsOfRole('admin'), title, body, url);
+// Mit program nur an Admins, die dieses Programm sehen dürfen.
+async function sendPushToAdmins(title, body, url = '/admin.html', program = null) {
+  const subs = db.prepare(`SELECT ps.user_id, ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'admin'`).all()
+    .filter(s => !program || adminMayUse(s.user_id, program));
+  return sendPush(subs, title, body, url);
 }
 
 async function sendPushToAllEmployees(title, body, url = '/employee.html') {
@@ -312,7 +317,7 @@ function checkSessionUser(req, res, next) {
 }
 
 // Anfragen von der Website (Netlify-Webhook): signiert, ohne Cookie und Origin, daher vor Body-Parsern und CSRF.
-const pushNeueAnfrage = (a) => sendPushToAdmins(a.title, a.body, a.url);
+const pushNeueAnfrage = (a) => sendPushToAdmins(a.title, a.body, a.url, 'anfragen');
 require('./modules/anfragen/incoming').mountIncoming(app, db, {
   secret: () => process.env.ANFRAGEN_WEBHOOK_SECRET,
   notify: a => (app.locals.anfragenNotify || pushNeueAnfrage)(a),
@@ -322,7 +327,7 @@ require('./modules/anfragen/incoming').mountIncoming(app, db, {
 // Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen
 const createBuchhaltungProxy = require('./modules/buchhaltung/proxy');
 const BUCHHALTUNG_SYSTEM_USER = createBuchhaltungProxy.SYSTEM_USER;
-app.use('/buchhaltung', sessionMiddleware, checkSessionUser, createBuchhaltungProxy({ db }));
+app.use('/buchhaltung', sessionMiddleware, checkSessionUser, createBuchhaltungProxy({ db, adminMayUse: (id, program) => adminMayUse(id, program) }));
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -404,11 +409,34 @@ function requireAdmin(req, res, next) {
 // Programme, die Admins einzelnen Mitarbeitern freigeben können (Schlüssel = Wert in user_programs).
 const PROGRAMS = { karten: 'Kartengenerator', catering: 'Catering-Kalkulator' };
 const programsOf = userId => db.prepare('SELECT program FROM user_programs WHERE user_id = ? ORDER BY program').all(userId).map(r => r.program);
+// Programme, die der Inhaber (Entwickler-Admin aus PORTAL_ENTWICKLER) anderen Admins einzeln freigibt. Der Inhaber
+// selbst sieht immer alles. Geprüft wird bei jedem Aufruf, damit ein Entzug sofort gilt.
+const ADMIN_PROGRAMS = { anfragen: 'Anfragen', catering: 'Catering-Kalkulator', karten: 'Kartengenerator', buchhaltung: 'Buchhaltung', finanzen: 'Finanzen' };
+function adminProgramsOf(userId) {
+  const all = Object.keys(ADMIN_PROGRAMS);
+  if (betriebAccess.isDeveloper(db, userId)) return all;
+  const row = db.prepare("SELECT admin_programs FROM users WHERE id = ? AND role = 'admin'").get(userId);
+  if (!row) return [];
+  if (row.admin_programs === null) return all;
+  let list = [];
+  try { list = JSON.parse(row.admin_programs); } catch { /* kaputter Eintrag: nichts freigeben */ }
+  return all.filter(k => Array.isArray(list) && list.includes(k));
+}
+const adminMayUse = (userId, program) => adminProgramsOf(userId).includes(program);
+// Admin-Konten verwaltet nur der Inhaber. Gibt es noch kein Inhaber-Konto (Variable leer oder Konto noch nicht angelegt),
+// darf es jeder Admin, sonst ließe sich der Inhaber selbst nie anlegen.
+function canManageAdmins(userId) {
+  if (betriebAccess.isDeveloper(db, userId)) return true;
+  const names = betriebAccess.developerNames();
+  const present = names.length && db.prepare(`SELECT 1 FROM users WHERE role = 'admin' AND username IN (${names.map(() => '?').join(',')})`).get(...names);
+  return !present;
+}
+const validAdminPrograms = list => Array.isArray(list) && list.every(p => Object.hasOwn(ADMIN_PROGRAMS, p));
 // Admins dürfen alles; Mitarbeiter nur mit Freigabe. Wird bei jedem Aufruf aus der Datenbank gelesen,
 // damit ein Entzug sofort gilt.
 function mayUseProgram(req, program) {
   if (!req.session.userId) return false;
-  if (req.session.role === 'admin') return true;
+  if (req.session.role === 'admin') return adminMayUse(req.session.userId, program);
   return !!db.prepare('SELECT 1 FROM user_programs WHERE user_id = ? AND program = ?').get(req.session.userId, program);
 }
 // Seitenaufruf ohne Berechtigung: nicht angemeldet → Login, angemeldet ohne Freigabe → kurzer Hinweis.
@@ -417,7 +445,7 @@ function denyProgramPage(req, res, program) {
   res.status(403).type('text/html; charset=utf-8').send(`<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Kein Zugriff</title><link rel="stylesheet" href="/css/style.css"></head>
 <body><main style="padding:40px 20px;text-align:center;"><h1 style="font-size:20px;margin-bottom:8px;">Kein Zugriff</h1>
-<p style="color:var(--text-secondary);margin-bottom:20px;">Für den ${PROGRAMS[program]} hast du keine Freigabe. Bitte wende dich an die Geschäftsleitung.</p>
+<p style="color:var(--text-secondary);margin-bottom:20px;">Für „${ADMIN_PROGRAMS[program]}“ hast du keine Freigabe. Bitte wende dich an die Geschäftsleitung.</p>
 <a class="btn btn-primary" href="/">Zur Startseite</a></main></body></html>`);
 }
 
@@ -513,7 +541,14 @@ require('./modules/catering').mount(app, db, {
   denyPage: (req, res) => denyProgramPage(req, res, 'catering'),
 });
 
-// ===== ANFRAGEN (modules/anfragen, nur Admins, zusätzlich mit dem Buchhaltungs-Passwort) =====
+// ===== ANFRAGEN (modules/anfragen, nur Admins mit Freigabe, zusätzlich mit dem Buchhaltungs-Passwort) =====
+// Nur angemeldete Admins ohne Freigabe werden hier abgewiesen; alles andere (auch der Eingang von der Website)
+// entscheidet das Modul selbst.
+app.use(['/anfragen', '/api/anfragen'], (req, res, next) => {
+  if (req.session.role !== 'admin' || adminMayUse(req.session.userId, 'anfragen')) return next();
+  if (req.method === 'GET' && !req.originalUrl.toLowerCase().startsWith('/api/')) return denyProgramPage(req, res, 'anfragen');
+  res.status(403).json({ error: 'Kein Zugriff' });
+});
 require('./modules/anfragen').mount(app, db, { requireAdmin });
 
 // ===== EVENTABSCHLUSS (modules/eventabschluss: Abschlussliste nach dem Event, Einteilung aus Rentman) =====
@@ -610,7 +645,8 @@ app.get('/api/me', requireAuth, (req, res) => {
   const { must_change_password: mustChange, ...rest } = me || {};
   const extraPrograms = betrieb.programsFor(db, req.session.userId);
   res.json({ ...rest, mustChangePassword: !!mustChange || !!req.session.weakPassword, weakPassword: !!req.session.weakPassword,
-    programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId),
+    programs: me && me.role === 'admin' ? adminProgramsOf(me.id) : programsOf(req.session.userId),
+    manageAdmins: !!me && me.role === 'admin' && canManageAdmins(me.id),
     // Zusätzliche Kacheln nur für Konten, die sie sehen dürfen (modules/betrieb); alle anderen bekommen das Feld nicht.
     ...(extraPrograms.length ? { extraPrograms } : {}) });
 });
@@ -653,8 +689,11 @@ app.get('/api/admin/employees', requireAdmin, (req, res) => {
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role IN ('admin', 'employee') ORDER BY u.role = 'employee', u.full_name ASC
   `).all();
+  // owner (Inhaber-Konto, lässt sich nicht einschränken) sieht nur, wer Admin-Konten verwaltet.
+  const manage = canManageAdmins(req.session.userId);
   res.json(rows.map(u => ({ ...u, self: u.id === req.session.userId, password_set: !!u.password_set,
-    must_change_password: !!u.must_change_password, programs: u.role === 'employee' ? programsOf(u.id) : [] })));
+    must_change_password: !!u.must_change_password, programs: u.role === 'employee' ? programsOf(u.id) : adminProgramsOf(u.id),
+    ...(manage && u.role === 'admin' ? { owner: betriebAccess.isDeveloper(db, u.id) } : {}) })));
 });
 // Mitarbeiter aus :id (id, full_name). Gibt es ihn nicht, antwortet die Funktion mit 404 und liefert null.
 function employeeOr404(req, res) {
@@ -662,6 +701,7 @@ function employeeOr404(req, res) {
   if (!user) res.status(404).json({ error: 'Nicht gefunden' });
   return user || null;
 }
+const ADMINS_NUR_INHABER = 'Admin-Zugänge verwaltet nur der Inhaber.';
 // Mitarbeiter- oder Admin-Konto aus :id (id, full_name, role), sonst 404 und null.
 function accountOr404(req, res) {
   const user = db.prepare(`SELECT id, full_name, role FROM users WHERE id = ? AND role IN ('admin', 'employee')`).get(req.params.id);
@@ -670,9 +710,16 @@ function accountOr404(req, res) {
 }
 // Programm-Freigaben eines Mitarbeiters setzen (ersetzt die bisherigen vollständig).
 app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
-  const user = employeeOr404(req, res);
+  const user = accountOr404(req, res);
   if (!user) return;
   const { programs } = req.body || {};
+  if (user.role === 'admin') {
+    if (!canManageAdmins(req.session.userId)) return res.status(403).json({ error: ADMINS_NUR_INHABER });
+    if (betriebAccess.isDeveloper(db, user.id)) return res.status(400).json({ error: 'Der Inhaber sieht immer alle Programme.' });
+    if (!validAdminPrograms(programs)) return res.status(400).json({ error: 'Unbekanntes Programm' });
+    db.prepare('UPDATE users SET admin_programs = ? WHERE id = ?').run(JSON.stringify(programs), user.id);
+    return res.json({ ok: true, programs: adminProgramsOf(user.id) });
+  }
   if (!Array.isArray(programs) || programs.some(p => !Object.hasOwn(PROGRAMS, p))) {
     return res.status(400).json({ error: 'Unbekanntes Programm' });
   }
@@ -690,18 +737,25 @@ app.post('/api/admin/employees', requireAdmin, (req, res) => {
   const role = req.body.role === undefined ? 'employee' : req.body.role;
   if (!username || !full_name) return res.status(400).json({ error: 'Name und Benutzername ausfüllen.' });
   if (role !== 'employee' && role !== 'admin') return res.status(400).json({ error: 'Unbekannte Kontoart' });
+  if (role === 'admin' && !canManageAdmins(req.session.userId)) return res.status(403).json({ error: ADMINS_NUR_INHABER });
+  const adminPrograms = role === 'admin' && req.body.programs !== undefined ? req.body.programs : null;
+  if (adminPrograms !== null && !validAdminPrograms(adminPrograms)) return res.status(400).json({ error: 'Unbekanntes Programm' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Benutzername vergeben' });
   // Unter diesem Namen fragt das Portal die Buchhaltung ab (modules/buchhaltung/auslagenPush.js), er bleibt reserviert.
   if (username.toLowerCase() === BUCHHALTUNG_SYSTEM_USER) return res.status(409).json({ error: 'Benutzername vergeben' });
   const id = db.transaction(() => {
-    const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set) VALUES (?, ?, ?, ?, 0)`)
-      .run(username, unusablePasswordHash(), full_name, role);
+    const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set, admin_programs) VALUES (?, ?, ?, ?, 0, ?)`)
+      .run(username, unusablePasswordHash(), full_name, role, adminPrograms === null ? null : JSON.stringify(adminPrograms));
     return Number(result.lastInsertRowid);
   })();
   res.json({ id, invite: createInvite(id) });
 });
 // Name ändern. Passwörter setzt der Admin nicht mehr direkt, nur noch über "Passwort zurücksetzen".
 app.put('/api/admin/employees/:id', requireAdmin, (req, res) => {
+  const target = db.prepare('SELECT id, role FROM users WHERE id = ?').get(req.params.id);
+  if (target && target.role === 'admin' && target.id !== req.session.userId && !canManageAdmins(req.session.userId)) {
+    return res.status(403).json({ error: ADMINS_NUR_INHABER });
+  }
   const { full_name } = req.body;
   if (full_name) db.prepare('UPDATE users SET full_name = ? WHERE id = ?').run(full_name, req.params.id);
   res.json({ ok: true });
@@ -713,6 +767,7 @@ app.post('/api/admin/employees/:id/reset', requireAdmin, (req, res) => {
   const user = accountOr404(req, res);
   if (!user) return;
   if (user.id === req.session.userId) return res.status(400).json({ error: 'Dein eigenes Passwort änderst du unter „Mein Passwort“.' });
+  if (user.role === 'admin' && !canManageAdmins(req.session.userId)) return res.status(403).json({ error: ADMINS_NUR_INHABER });
   db.prepare('UPDATE users SET password_hash = ?, password_set = 0, auth_version = auth_version + 1 WHERE id = ?')
     .run(unusablePasswordHash(), user.id);
   db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(user.id);
@@ -780,6 +835,7 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
   const user = accountOr404(req, res);
   if (!user) return;
   if (user.id === req.session.userId) return res.status(400).json({ error: 'Dein eigenes Konto kannst du nicht löschen.' });
+  if (user.role === 'admin' && !canManageAdmins(req.session.userId)) return res.status(403).json({ error: ADMINS_NUR_INHABER });
   db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_balances WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);
@@ -1087,7 +1143,7 @@ if (require.main === module) {
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
   if (process.env.BUCHHALTUNG_URL && process.env.BUCHHALTUNG_TOKEN) {
     const { createAuslagenPoller } = require('./modules/buchhaltung/auslagenPush');
-    const auslagen = createAuslagenPoller({ db, url: process.env.BUCHHALTUNG_URL, token: process.env.BUCHHALTUNG_TOKEN, send: sendPushToAdmins });
+    const auslagen = createAuslagenPoller({ db, url: process.env.BUCHHALTUNG_URL, token: process.env.BUCHHALTUNG_TOKEN, send: (title, body, url) => sendPushToAdmins(title, body, url, 'buchhaltung') });
     setTimeout(() => auslagen.poll(), 30 * 1000).unref();
     setInterval(() => auslagen.poll(), 3 * 60 * 1000).unref();
   }

@@ -41,9 +41,21 @@ Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Bei
 
 1. Mit `admin` anmelden und unter **Mitarbeiter** für jede Person einen Zugang mit Art **Admin** anlegen.
 2. Jede Person vergibt ihr Passwort über ihren Einladungslink.
-3. Für den Entwickler-Admin `PORTAL_ENTWICKLER` in Railway auf dessen Benutzernamen setzen (siehe unten).
-4. Mit dem eigenen Konto anmelden und `admin` löschen. Das eigene Konto lässt sich nie löschen, so bleibt immer ein
-   Admin übrig.
+3. Für den Inhaber (Entwickler-Admin) `PORTAL_ENTWICKLER` in Railway auf dessen Benutzernamen setzen (siehe unten).
+4. Als Inhaber anmelden, bei den anderen Admins unter **Bearbeiten** die Programme festlegen und `admin` löschen. Das
+   eigene Konto lässt sich nie löschen, so bleibt immer ein Admin übrig.
+
+**Programme für Admins:** Der Inhaber legt je Admin fest, welche der fünf Programme er sieht (Anfragen,
+Catering-Kalkulator, Kartengenerator, Buchhaltung, Finanzen). Bestehende Admins sehen alle, bis der Inhaber etwas
+ändert; der Inhaber selbst sieht immer alles. Gesperrte Programme fehlen auf der Startseite, ihre Adressen antworten
+„Kein Zugriff“, Hinweise und Mitteilungen daraus (Auslagen, Rechnungen, Anfragen) bekommt der Admin nicht mehr. Ohne
+Buchhaltung kann er weiter Belege scannen wie ein Mitarbeiter. Buchhaltung und Finanzen sind dieselbe App und werden
+im Portal getrennt (`modules/buchhaltung/proxy.js`, `finanzenOnly`). Dokumente, Mitarbeiter, Ankündigungen,
+Eventabschlüsse und Codes verwalten alle Admins.
+
+**Nur der Inhaber verwaltet Admin-Konten** (anlegen, Programme, Passwort zurücksetzen, löschen). Andere Admins sehen
+Admin-Konten nur in der Liste und ändern nur den eigenen Namen. Gibt es noch kein Inhaber-Konto (Variable leer oder
+Konto noch nicht angelegt), darf das jeder Admin, sonst ließe sich der Inhaber nie anlegen.
 
 ## Umgebungsvariablen (optional)
 

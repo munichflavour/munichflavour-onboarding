@@ -93,8 +93,8 @@ test('es bleibt immer ein Admin-Konto: wer als letzter Admin übrig ist, kann si
   assert.equal(P.db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin'").get().c, 1);
 });
 
-test('Programme und Überstunden bleiben nur für Mitarbeiter', async () => {
+test('Überstunden bleiben nur für Mitarbeiter, Admins bekommen Admin-Programme', async () => {
   const fritzId = P.addUser('fritz.admin', 'fritz-passwort-1', 'admin', 'Fritz Admin');
-  assert.equal((await chef.call('PUT', `/api/admin/employees/${fritzId}/programs`, { programs: ['karten'] })).status, 404);
+  assert.equal((await chef.call('PUT', `/api/admin/employees/${fritzId}/programs`, { programs: ['quatsch'] })).status, 400);
   assert.equal((await chef.call('PUT', `/api/admin/employees/${fritzId}/overtime`, { hours: 3 })).status, 404);
 });

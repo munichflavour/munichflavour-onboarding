@@ -58,7 +58,8 @@ test('ungültige Eingaben und fehlende Rechte', async () => {
   assert.equal((await setPrograms(['karten'], 9999)).status, 404);
   assert.equal((await setPrograms(['karten'], lisaId, lisa)).status, 403, 'Mitarbeiter darf sich nichts selbst freigeben');
   const chefId = P.db.prepare("SELECT id FROM users WHERE username = 'chef'").get().id;
-  assert.equal((await setPrograms(['karten'], chefId)).status, 404, 'nur für Mitarbeiter, Admins haben ohnehin alles');
+  // Für Admins gilt hier die Liste der Admin-Programme (test/admin-programme.test.js), Mitarbeiter-Schlüssel allein reichen nicht.
+  assert.equal((await setPrograms(['quatsch'], chefId)).status, 400);
 });
 
 test('Mitarbeiter löschen entfernt auch die Freigaben', async () => {

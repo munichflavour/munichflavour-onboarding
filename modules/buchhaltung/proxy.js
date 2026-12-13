@@ -42,6 +42,21 @@ function employeeAllowed(method, p) {
   return p.startsWith(EMPLOYEE_PREFIX) && p.length > EMPLOYEE_PREFIX.length;
 }
 
+// Buchhaltung und Finanzen sind dieselbe App, werden Admins aber einzeln freigegeben (adminMayUse). Geprüft wird
+// der kleingeschriebene Pfad, denn die App unterscheidet Groß/Klein nicht.
+// Nur Finanzen: die Seite /finanzen und ihre Schnittstellen. "Nachtragen" steht in den Einstellungen der Buchhaltung.
+function finanzenOnly(p) {
+  if (p === '/finanzen' || p === '/finanzen/') return true;
+  if (p === '/api/finanzen' || (p.startsWith('/api/finanzen/') && !p.startsWith('/api/finanzen/nachtragen'))) return true;
+  return /^\/api\/documents\/\d+\/finance-exclude$/.test(p);
+}
+// Was die Finanzen-Seite aus dem gemeinsamen Teil braucht: Dateien der App, Anmeldestatus, einzelne Belege, Aufträge.
+function finanzenShared(method, p) {
+  if (p === '/auth/me' || p.startsWith('/api/jobs/')) return true;
+  if (/^\/api\/documents\/\d+\/(file|fill|category|vat)$/.test(p)) return true;
+  return (method === 'GET' || method === 'HEAD') && !/^\/(api|auth|internal)(\/|$)/.test(p) && p !== '/' && p !== '/index.html';
+}
+
 const first = v => String(v || '').split(',')[0].trim();
 
 // encodeURIComponent wirft bei einem einzelnen Surrogat (URIError); dann geht der Benutzername mit (URL-sicher).
@@ -63,7 +78,8 @@ function sameOrigin(req) {
   return Boolean(fwdHost && fwdProto) && o.origin === `${fwdProto}://${fwdHost}`;
 }
 
-function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token = process.env.BUCHHALTUNG_TOKEN, timeoutMs = 15 * 60 * 1000 } = {}) {
+function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token = process.env.BUCHHALTUNG_TOKEN, timeoutMs = 15 * 60 * 1000,
+  adminMayUse = () => true } = {}) {
   let ziel = null;
   try {
     if (url) {
@@ -92,9 +108,17 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
     if (lowerPath === '/internal' || lowerPath.startsWith('/internal/')) return text(res, 404, 'Nicht gefunden.');
     // Unter diesem Namen fragt das Portal selbst die Buchhaltung ab; ein Konto mit diesem Namen kommt nie durch.
     if (String(user.username).toLowerCase() === SYSTEM_USER) return text(res, 403, 'Kein Zugriff.');
-    if (user.role !== 'admin' && !employeeAllowed(req.method, pfad.path)) {
-      // Mitarbeiter, die die Buchhaltung über die Programmkarte öffnen, landen auf ihrer Scan-Seite.
-      if ((req.method === 'GET' || req.method === 'HEAD') && pfad.path === '/') return res.redirect(302, '/buchhaltung/scan');
+    // Mitarbeiter dürfen nur scannen; Admins je nach Freigabe Buchhaltung, Finanzen oder beides (sonst wie Mitarbeiter).
+    const darfBuch = user.role === 'admin' && adminMayUse(req.session.userId, 'buchhaltung');
+    const darfFin = user.role === 'admin' && adminMayUse(req.session.userId, 'finanzen');
+    const erlaubt = finanzenOnly(lowerPath) ? darfFin
+      : darfBuch || employeeAllowed(req.method, pfad.path) || (darfFin && finanzenShared(req.method, lowerPath));
+    if (!erlaubt) {
+      // Wer über die Programmkarte kommt, landet dort, wo er hindarf: Buchhaltung, Finanzen oder Scan-Seite.
+      const seiten = user.role === 'admin' ? ['/', '/index.html', '/finanzen', '/finanzen/'].includes(lowerPath) : pfad.path === '/';
+      if ((req.method === 'GET' || req.method === 'HEAD') && seiten) {
+        return res.redirect(302, darfBuch ? '/buchhaltung/' : darfFin ? '/buchhaltung/finanzen' : '/buchhaltung/scan');
+      }
       return text(res, 403, 'Kein Zugriff.');
     }
     // Passwortschutz (modules/buchhaltung/lock.js): Admins entsperren pro Sitzung, Scan und Zähler bleiben offen.

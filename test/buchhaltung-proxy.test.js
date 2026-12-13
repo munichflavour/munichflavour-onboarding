@@ -60,6 +60,7 @@ async function setup(options = {}) {
     url: 'url' in options ? options.url : target.url,
     token: 'token' in options ? options.token : TOKEN,
     timeoutMs: options.timeoutMs,
+    ...(options.adminMayUse ? { adminMayUse: options.adminMayUse } : {}),
   }));
   app.use(express.json());
   app.get('/api/ping', (req, res) => res.json({ ok: true }));       // Rest des Portals
@@ -382,5 +383,60 @@ test('/internal in jeder Schreibweise gesperrt, Benutzer portal-system kommt nie
       assert.equal((await t.request({ path: '/buchhaltung/auth/me', user: id })).status, 403);
     }
     assert.equal(t.target.seen.length, 0);
+  } finally { t.close(); }
+});
+
+// Programm-Freigaben für Admins: Buchhaltung und Finanzen sind dieselbe App, werden aber getrennt freigegeben.
+const nur = (...programs) => ({ adminMayUse: (id, p) => programs.includes(p) });
+const get = (t, p, extra = {}) => t.request({ path: '/buchhaltung' + p, user: 1, ...extra });
+
+test('Admin nur mit Buchhaltung: Finanzen-Seite und Finanzen-Schnittstellen sind zu, alles andere offen', async () => {
+  const t = await setup(nur('buchhaltung'));
+  try {
+    assert.equal((await get(t, '/api/documents')).status, 200);
+    assert.equal((await get(t, '/api/auslagen/count')).status, 200);
+    assert.equal((await get(t, '/api/finanzen/nachtragen')).status, 200, 'Nachtragen gehört zu den Einstellungen der Buchhaltung');
+    assert.equal((await get(t, '/api/finanzen')).status, 403);
+    assert.equal((await get(t, '/API/Finanzen/edit', { method: 'POST', headers: t.sameOrigin })).status, 403, 'Groß/Klein egal');
+    assert.equal((await get(t, '/api/documents/7/finance-exclude', { method: 'POST', headers: t.sameOrigin })).status, 403);
+    const seite = await get(t, '/finanzen');
+    assert.equal(seite.status, 302);
+    assert.equal(seite.headers.location, '/buchhaltung/');
+    assert.ok(!t.target.seen.some(s => /finanz|finance/i.test(s.url) && !s.url.includes('nachtragen')));
+  } finally { t.close(); }
+});
+
+test('Admin nur mit Finanzen: Finanzen-Seite, ihre Schnittstellen und die gemeinsamen Belege, sonst nichts', async () => {
+  const t = await setup(nur('finanzen'));
+  try {
+    assert.equal((await get(t, '/finanzen')).status, 200);
+    assert.equal((await get(t, '/app.js')).status, 200);
+    assert.equal((await get(t, '/auth/me')).status, 200);
+    assert.equal((await get(t, '/api/finanzen')).status, 200);
+    assert.equal((await get(t, '/api/documents/7/file')).status, 200);
+    assert.equal((await get(t, '/api/documents/7/vat', { method: 'POST', headers: t.sameOrigin })).status, 200);
+    assert.equal((await get(t, '/api/documents')).status, 403);
+    assert.equal((await get(t, '/api/months')).status, 403);
+    assert.equal((await get(t, '/api/auslagen/count')).status, 403);
+    assert.equal((await get(t, '/api/finanzen/nachtragen')).status, 403);
+    const start = await get(t, '/');
+    assert.equal(start.status, 302);
+    assert.equal(start.headers.location, '/buchhaltung/finanzen');
+  } finally { t.close(); }
+});
+
+test('Admin ohne Buchhaltung und Finanzen: nur noch Belege scannen wie ein Mitarbeiter', async () => {
+  const t = await setup(nur('karten'));
+  try {
+    assert.equal((await get(t, '/scan')).status, 200);
+    assert.equal((await get(t, '/api/documents')).status, 403);
+    assert.equal((await get(t, '/api/finanzen')).status, 403);
+    assert.equal((await get(t, '/api/auslagen/count')).status, 403);
+    const start = await get(t, '/');
+    assert.equal(start.status, 302);
+    assert.equal(start.headers.location, '/buchhaltung/scan');
+    const fin = await get(t, '/finanzen');
+    assert.equal(fin.status, 302);
+    assert.equal(fin.headers.location, '/buchhaltung/scan');
   } finally { t.close(); }
 });

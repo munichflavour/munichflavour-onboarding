@@ -33,7 +33,13 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (`POST /api/admin/employees` mit `role`, Liste liefert `role` und `self`, Admins zuerst). Zurücksetzen und Löschen gelten
   für beide Rollen, aber nie für das eigene Konto (so bleibt immer ein Admin übrig); Programme und Überstunden nur für
   Mitarbeiter (`employeeOr404`, sonst `accountOr404`). `seed.js` legt `admin` nur an, wenn es kein Admin-Konto gibt
-  (Tests `test/admin-konten*.test.js`). Mitarbeiter können einzelne Programme freigegeben bekommen
+  (Tests `test/admin-konten*.test.js`). **Admin-Programme:** Der Inhaber (Entwickler-Admin) gibt anderen Admins einzeln
+  `ADMIN_PROGRAMS` frei (anfragen, catering, karten, buchhaltung, finanzen; Spalte `users.admin_programs`, JSON, NULL = alle;
+  `adminProgramsOf`, `adminMayUse`). Geprüft in `mayUseProgram` (Karten, Catering), in der Sperre vor `/anfragen` und im
+  Buchhaltungs-Proxy (`adminMayUse`, Finanzen getrennt über `finanzenOnly`/`finanzenShared`); `sendPushToAdmins(…, program)`
+  schickt nur an Admins mit Freigabe. Admin-Konten verwaltet nur der Inhaber (`canManageAdmins`; ohne Inhaber-Konto jeder
+  Admin). `/api/me` liefert `programs` und `manageAdmins`, die Liste `owner` nur an den, der Admins verwaltet
+  (Tests `test/admin-programme*.test.js`). Mitarbeiter können einzelne Programme freigegeben bekommen
   (Tabelle `user_programs`, Schlüssel `karten` und `catering`, Funktion `mayUseProgram` in `server.js`).
   Die Freigabe wird bei jedem Aufruf geprüft. Der Catering-Kalkulator ist zusätzlich mit dem Buchhaltungs-Passwort (`BUCHHALTUNG_PASSWORT`) gesperrt, wird aber getrennt entsperrt.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der

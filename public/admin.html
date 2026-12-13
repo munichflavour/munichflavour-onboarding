@@ -390,13 +390,18 @@
       <div class="modal-title">Neuer Zugang</div>
       <div class="form-group"><label>Vollständiger Name</label><input type="text" id="newName" autocomplete="off"></div>
       <div class="form-group"><label>Benutzername</label><input type="text" id="newUsername" autocomplete="off" autocapitalize="none"></div>
-      <fieldset class="form-group choice">
+      <fieldset class="form-group choice" id="newRoleGroup">
         <legend>Art des Zugangs</legend>
-        <label class="choice-row"><input type="radio" name="newRole" value="employee" checked>
+        <label class="choice-row"><input type="radio" name="newRole" value="employee" checked onchange="toggleNewAdminPrograms()">
           <span><span class="choice-title">Mitarbeiter</span><span class="choice-text">Sieht die Mitarbeiter-Startseite und freigegebene Programme.</span></span></label>
-        <label class="choice-row"><input type="radio" name="newRole" value="admin">
+        <label class="choice-row"><input type="radio" name="newRole" value="admin" onchange="toggleNewAdminPrograms()">
           <span><span class="choice-title">Admin</span><span class="choice-text">Sieht und verwaltet alles, auch Buchhaltung, Mitarbeiter und andere Admins.</span></span></label>
       </fieldset>
+      <div class="form-group hidden" id="newAdminPrograms">
+        <label>Programme</label>
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Der Admin sieht nur die eingeschalteten Programme. Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes verwaltet er immer.</div>
+        <div id="newAdminProgramList"></div>
+      </div>
       <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">Danach bekommst du einen Einladungslink. Damit vergibt die Person ihr Passwort selbst.</div>
       <div id="newEmpError" class="alert alert-error hidden"></div>
       <div class="modal-actions">
@@ -415,6 +420,11 @@
         <label>Programme freigeben</label>
         <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Erscheinen auf der Startseite des Mitarbeiters. Der Mitarbeiter bleibt Mitarbeiter und sieht keine Verwaltung.</div>
         <div id="editPrograms"></div>
+      </div>
+      <div class="form-group hidden" id="editAdminProgramsGroup">
+        <label>Programme</label>
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Der Admin sieht nur die eingeschalteten Programme. Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes verwaltet er immer.</div>
+        <div id="editAdminPrograms"></div>
       </div>
       <div class="form-group" id="resetPwGroup">
         <label>Passwort</label>

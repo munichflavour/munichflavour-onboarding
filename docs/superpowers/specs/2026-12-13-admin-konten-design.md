@@ -44,12 +44,23 @@ Admin-Konto wie heute, der Inhaber ein Admin-Konto, das über `PORTAL_ENTWICKLER
 Rentman-Personen werden über den gleichen Namen auch Admin-Konten zugeordnet (bestehendes Verhalten). Hat der Büro-Admin
 in Rentman denselben Namen, wird er dort als Person mit App-Konto erkannt.
 
+## Erweiterung: Programme für Admins (vom Inhaber gewünscht)
+
+- Der Inhaber (Entwickler-Admin) legt je Admin fest, welche der fünf Programme er sieht: Anfragen, Catering-Kalkulator,
+  Kartengenerator, Buchhaltung, Finanzen. Die Bereiche unter „Verwalten“ bleiben für alle Admins offen.
+- Nur der Inhaber verwaltet Admin-Konten (sonst könnte ein eingeschränkter Admin sich ein neues Konto anlegen oder das
+  Passwort des Inhabers zurücksetzen). Ohne Inhaber-Konto darf es jeder Admin, damit die Umstellung möglich bleibt.
+- Bestehende Admins behalten alles, bis der Inhaber einschränkt; der Inhaber selbst sieht immer alles.
+- Geprüft auf dem Server bei jedem Aufruf, nicht nur über die Kacheln. Buchhaltung und Finanzen trennt der Proxy.
+- Mitteilungen aus Anfragen und Auslagen gehen nur an Admins mit Freigabe. Ohne Buchhaltung bleibt das Scannen von
+  Belegen wie bei Mitarbeitern.
+
 ## Umstellung nach dem Veröffentlichen (macht der Inhaber)
 
 1. Mit `admin` anmelden, unter Mitarbeiter zwei Admin-Konten anlegen (Büro-Admin und Inhaber).
 2. Beide vergeben ihr Passwort über ihren Link.
 3. In Railway `PORTAL_ENTWICKLER` auf den Benutzernamen des Inhabers setzen.
-4. Mit dem eigenen Konto anmelden und `admin` löschen.
+4. Als Inhaber anmelden, beim Büro-Admin die Programme festlegen und `admin` löschen.
 
 ## Aufgaben
 
