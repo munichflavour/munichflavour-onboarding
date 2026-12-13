@@ -23,6 +23,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 | Catering-Kalkulator | `modules/catering/` | im Portal-Dienst | `/catering/`, `/api/catering/*` |
 | Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst, gesperrt mit dem Buchhaltungs-Passwort | `/anfragen/`, `/api/anfragen/*` |
 | Eventabschluss (Abschlusslisten aus Rentman-Crew) | `modules/eventabschluss/` | im Portal-Dienst | `/eventabschluss.html?id=…`, `/api/eventabschluss/*`, `/api/admin/eventabschluss*` |
+| Rentman-Ablösung im Schattenbetrieb („Projekte (Test)“) | `modules/betrieb/` | im Portal-Dienst, nur für den Entwickler-Admin, für alle anderen 404 | `/betrieb/`, `/api/betrieb/*` |
 | Kartengenerator (Python) | `tools/cocktailkarte/` | eigener Railway-Dienst, nur intern erreichbar | `/karten/` (Proxy in `server.js`) |
 | Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`, Passwortabfrage `lock.js` mit `BUCHHALTUNG_PASSWORT`) |
 
@@ -70,6 +71,18 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit. „Rentman-Daten
   prüfen“ zeigt die erkannten Gruppen (`GET /api/admin/eventabschluss/material`).
+- **Rentman-Ablösung** (`modules/betrieb/`, Konzept `docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md`, Plan Phase 0
+  `docs/superpowers/plans/2026-12-13-betrieb-phase-0.md`): Rentman wird im Hintergrund nachgebaut und Anfang Januar 2028 an einem
+  Stichtag abgelöst. Bis dahin **Schattenbetrieb**: Mitarbeiter und der Büro-Admin dürfen nichts davon sehen oder bekommen, in Rentman
+  wird nur gelesen. **Entwickler-Admin** = Admin, dessen Benutzername in `PORTAL_ENTWICKLER` steht (`isDeveloper` in `access.js`; die
+  Rolle bleibt `admin`; `/api/me` liefert `developer`). Alle Seiten und Routen des Moduls hängen an einem Router, der für alle anderen
+  mit `next('router')` aussteigt: dieselbe 404 wie für eine Adresse, die es nicht gibt (Test `test/betrieb-api.test.js`); neue Routen
+  immer in diesen Router. Tabellen `bt_meta` (Schlüssel `modus`: `schatten` oder `live`, `bestand`: letzter Bericht) und `bt_access`
+  (Zugang im Schattenbetrieb, der Entwickler hat ihn immer), Spalte `users.is_test` (Testkonto, nur Mitarbeiter, nie über den Namen
+  erkannt; zählt in den neuen Bereichen nirgends mit). **Nachrichten aus den neuen Bereichen gehen nur über `createSender` in
+  `send.js`**: im Schattenbetrieb bekommen nur Konten mit Zugang etwas. Seite `/betrieb/` (`modules/betrieb/web/`, Kachel
+  „Projekte (Test)“ nur für den Entwickler): Zugang und Testkonto schalten, Probe-Nachricht, Bestandsaufnahme der Rentman-Daten
+  (`bestand.js`: Füllgrad je Feld, Werte nur für freigegebene Felder in `ENDPOINTS`, Nummern nur als Muster, keine Namen und Beträge).
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.

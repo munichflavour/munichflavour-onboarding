@@ -1,5 +1,56 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><meta charset="UTF-8"><title>Projekte (Test)</title></head>
-<body></body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Projekte (Test)</title>
+  <meta name="theme-color" content="#0d0d0d">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/betrieb/betrieb.css">
+</head>
+<body>
+  <header>
+    <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    <div class="header-title"><h1>Projekte (Test)</h1><div class="header-sub">Entwicklung</div></div>
+    <a href="/zurueck" class="logout-btn portal-back" aria-label="Zum Portal" title="Zum Portal"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="logout-text">Zum Portal</span></a>
+  </header>
+
+  <main class="bt-main">
+    <div class="page-head">
+      <h2 class="page-title" id="modusTitle">Schattenbetrieb</h2>
+      <div class="page-meta" id="modus">Wird geladen</div>
+    </div>
+    <p class="bt-lead">Diese Seite sehen nur Entwickler. Mitarbeiter und Büro merken nichts davon.</p>
+
+    <div class="bt-grid">
+      <section class="bt-sec" aria-labelledby="h-zugang">
+        <h3 class="section-title" id="h-zugang">Zugang</h3>
+        <p class="bt-help">Wer die neuen Bereiche schon vor dem Stichtag sieht und Nachrichten daraus bekommt. Ein Testkonto zählt in Planung, Stunden und Auswertungen nie mit.</p>
+        <div id="userList" class="bt-users" aria-live="polite"></div>
+        <p id="zugangMsg" class="bt-msg bt-msg-error" role="alert"></p>
+        <div class="bt-actions">
+          <button type="button" id="probeBtn" class="btn btn-secondary">Probe-Nachricht senden</button>
+        </div>
+        <p id="probeMsg" class="bt-msg" role="status"></p>
+      </section>
+
+      <section class="bt-sec" aria-labelledby="h-bestand">
+        <h3 class="section-title" id="h-bestand">Bestandsaufnahme Rentman</h3>
+        <p class="bt-help">Liest aus Rentman, welche Listen und Felder ihr wirklich nutzt. Der Bericht zeigt keine Namen und keine Beträge. In Rentman wird nichts geändert.</p>
+        <div class="bt-actions">
+          <button type="button" id="bestandStart" class="btn btn-primary">Bestandsaufnahme starten</button>
+          <button type="button" id="bestandCopy" class="btn btn-secondary hidden">Als Text kopieren</button>
+        </div>
+        <p id="bestandMeta" class="bt-meta" role="status"></p>
+        <p id="bestandMsg" class="bt-msg bt-msg-error" role="alert"></p>
+        <textarea id="bestandText" class="bt-text hidden" readonly aria-label="Bericht als Text" rows="8"></textarea>
+        <div id="bestandList" class="bt-eps"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/theme-menu.js"></script>
+  <script src="/betrieb/betrieb.js"></script>
+</body>
 </html>

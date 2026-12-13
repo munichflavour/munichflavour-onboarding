@@ -45,6 +45,23 @@ Benutzername des Admins: `admin`. Das Startpasswort gibt `npm run seed` aus. Bei
 | `ANFRAGEN_WEBHOOK_SECRET` | Geheimnis (JWS, HS256), mit dem Netlify die Website-Anfragen an `/api/anfragen/eingang` signiert. Pflicht für die Anfragen; ohne Wert antwortet der Eingang mit 503. Muss in Netlify identisch eingetragen sein. Einrichtung: [`docs/anfragen-einrichtung.md`](docs/anfragen-einrichtung.md). |
 | `BUCHHALTUNG_PASSWORT` | Passwort für Buchhaltung, Finanzen, Anfragen und Catering-Kalkulator, siehe unten. |
 | `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, dessen Anfragen angenommen werden (Standard `anfrage`). Andere Formulare werden ignoriert. |
+| `PORTAL_ENTWICKLER` | Benutzername des Entwickler-Admins (mehrere mit Komma). Kein Geheimnis. Nur dieses Admin-Konto sieht „Projekte (Test)“, also die neuen Bereiche der Rentman-Ablösung im Schattenbetrieb. Ohne Wert sieht sie niemand. Siehe Abschnitt „Rentman-Ablösung“ unten. |
+
+## Rentman-Ablösung im Schattenbetrieb (nur Entwickler-Admin)
+
+Rentman wird Schritt für Schritt nachgebaut und an einem Stichtag abgelöst (Konzept:
+[`docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md`](docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md)).
+Bis dahin ist alles Neue unsichtbar: Mitarbeiter und der Büro-Admin sehen und bekommen nichts davon.
+
+1. Im **Portal-Dienst** unter **Variables**: `PORTAL_ENTWICKLER` = Benutzername des Admin-Kontos, das entwickelt.
+2. Dieses Konto sieht auf der Admin-Startseite die Kachel **Projekte (Test)** (`/betrieb/`). Alle anderen bekommen dort
+   „nicht gefunden“, als gäbe es die Seite nicht.
+3. Auf der Seite:
+   - **Zugang:** je Konto „Neue Bereiche sehen“ (bekommt im Schattenbetrieb Nachrichten aus den neuen Bereichen) und
+     „Testkonto“ (Mitarbeiterkonto zum Ausprobieren, zählt später nirgends mit).
+   - **Probe-Nachricht senden:** prüft am Handy, dass nur Konten mit Zugang etwas bekommen.
+   - **Bestandsaufnahme Rentman:** liest (nur lesend, braucht `RENTMAN_API`), welche Listen und Felder gefüllt sind. Der
+     Bericht zeigt keine Namen und keine Beträge, Nummern nur als Muster. „Als Text kopieren“ für die Besprechung.
 
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)
 

@@ -148,5 +148,5 @@ test('reportText: lesbar, mit Werten, Mustern, Zeitraum, ohne Namen', async () =
   assert.match(text, /price: 50 % zahl/);
   assert.match(text, /\/vehicles: nicht verfügbar/);
   for (const secret of ['Erika', 'Muster,', 'Max', '1234', '0042']) assert.ok(!text.includes(secret), secret);
-  assert.doesNotMatch(text, /[–—]/);
+  assert.doesNotMatch(text, /[\u2013\u2014]/);
 });
