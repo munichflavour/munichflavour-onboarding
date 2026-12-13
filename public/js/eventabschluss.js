@@ -69,7 +69,7 @@ function fromCrew() {
   return detail.crew.filter(c => !c.ignored).map(c => ({ name: c.name, crewId: c.crewId, day: eaIsoDay(c.start), arrive: '', leave: '' }));
 }
 function initialState() {
-  const blank = { counts: {}, other: [{ label: '', qty: '' }, { label: '', qty: '' }, { label: '', qty: '' }],
+  const blank = { counts: {}, other: [{ label: '', qty: '' }],
     times: fromCrew(), issues: { any: null, list: [], text: '' } };
   const base = detail.report && detail.report.data ? toForm(detail.report.data) : blank;
   if (isAdmin) return base;
@@ -85,7 +85,7 @@ function toForm(data) {
   if (data.diverse && (data.diverse.n || data.diverse.text)) {
     other.unshift({ label: data.diverse.text || 'Diverse Getränke', qty: data.diverse.n ? `${data.diverse.n} Flaschen` : '' });
   }
-  while (other.length < 3) other.push({ label: '', qty: '' });
+  if (!other.length) other.push({ label: '', qty: '' });
   // Gespeichert sind nur Werte über 0: Felder einer schon abgeschickten Liste ohne Wert waren 0.
   const counts = Object.fromEntries(detail.fields.counts.map(f => [f.key, '0']));
   for (const c of data.counts || []) counts[c.key] = String(c.n);
@@ -154,7 +154,7 @@ function renderForm() {
         <div class="ea-sub">Sonstige Getränke</div>
         <p class="ea-note ea-other-hint">Was es sonst noch gab, mit Menge.</p>
         <div id="otherList"></div>
-        <button type="button" class="btn btn-secondary btn-sm ea-add" id="addOther">Zeile hinzufügen</button>
+        <button type="button" class="btn btn-secondary btn-sm ea-add" id="addOther">Weiteres Getränk hinzufügen</button>
       </section>
       <section class="ea-section" aria-labelledby="s2"><h2 id="s2">Auftragszeit</h2>
         <div id="timeList"></div>
@@ -204,7 +204,10 @@ function renderOther() {
     <button type="button" class="btn btn-secondary btn-sm ea-remove" data-remove-other="${i}" aria-label="Zeile ${i + 1} entfernen">×</button></div>`).join('');
   document.getElementById('addOther').classList.toggle('hidden', state.other.length >= MAX_OTHER);
   document.querySelectorAll('[data-remove-other]').forEach(b => b.addEventListener('click', () => {
-    state.other.splice(Number(b.dataset.removeOther), 1); saveDraft(); renderOther();
+    // Eine leere Zeile bleibt immer stehen.
+    state.other.splice(Number(b.dataset.removeOther), 1);
+    if (!state.other.length) state.other.push({ label: '', qty: '' });
+    saveDraft(); renderOther();
   }));
 }
 

@@ -235,3 +235,15 @@ test('fieldsFor: Wein ohne „0,2 im Glas“, Gläser kein Zählfeld, auch wenn 
   const labels = L.fieldsFor({ material: JSON.stringify(material) }).counts.map(c => c.label);
   assert.deepEqual(labels, ['Weißwein', 'Rotwein', 'Prosecco']);
 });
+
+test('fieldsFor: Pauschale bekommt kein Zählfeld, auch in schon gespeichertem Material', () => {
+  const f = L.fieldsFor({ material: JSON.stringify({ groups: [
+    { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Softdrinks Pauschale'], pauschal: ['Getränkepaket pauschal'] },
+    { name: 'Getränkepauschale', kind: 'flaschen', items: ['Spezi'] },
+  ] }) });
+  assert.deepEqual(f.counts.map(c => c.key), ['f:bier']);
+  assert.deepEqual(f.pauschal, ['Softdrinks Pauschale', 'Getränkepaket pauschal', 'Getränkepauschale']);
+  // Nur Pauschales gebucht: keine Standardfelder, sondern nur der Hinweis
+  const only = L.fieldsFor({ material: JSON.stringify({ groups: [{ name: 'Getränke', kind: 'flaschen', items: ['Getränke Pauschale'] }] }) });
+  assert.deepEqual([only.source, only.counts.length, only.pauschal], ['rentman', 0, ['Getränke Pauschale']]);
+});

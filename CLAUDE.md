@@ -63,9 +63,9 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Mitternacht, Zusammenfassung für die Rechnung). Uhr in Tests über `app.locals.eventabschlussNow`.
   Verbrauchsfelder kommen aus dem Rentman-Material des Events (`normalizeMaterial`/`fetchMaterial` in `rentmanCrew.js`,
   gespeichert in `ea_events.material`, `fieldsFor` in `logic.js`): Gruppe „Getränke…“ je Artikel in Flaschen (Ausschank-Angaben wie „0,2 im Glas“ fallen aus dem Namen, Gläser wie „Weingläser“ bekommen kein Feld, `bottleLabel`/`GLAESER`), andere
-  Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha usw.) eine Gesamtzahl je Gruppe, Kaffee/Hot Drinks/Tee pauschal ohne
-  Zählfeld; nichts erkannt ergibt die Standardfelder. Jedes Zählfeld, die Zeiten und Besonderheiten sind Pflicht (0 erlaubt),
-  sonst lässt sich die Liste nicht abschicken (Prüfung in `validateReport` und im Formular). „Sonstige Getränke“ (Getränk und Menge) gibt es immer; das frühere Feld
+  Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha usw.) eine Gesamtzahl je Gruppe, Kaffee/Hot Drinks/Tee und alles mit
+  „Pauschale“ im Namen (Gruppe, Block oder Artikel, `PAUSCHAL`) pauschal ohne Zählfeld; nichts erkannt ergibt die Standardfelder. Gespeichertes Material trägt die Version `MATERIAL_V`; ältere wird einmal neu gelesen, auch wenn die Liste schon ausfüllbar ist. Jedes Zählfeld, die Zeiten und Besonderheiten sind Pflicht (0 erlaubt),
+  sonst lässt sich die Liste nicht abschicken (Prüfung in `validateReport` und im Formular). „Sonstige Getränke“ (Getränk und Menge) gibt es immer, mit einer Zeile und „Weiteres Getränk hinzufügen“; das frühere Feld
   „Diverse Getränke“ steht nur noch in alten Listen. In der Auftragszeit stehen die Namen aus der Planung, die Zeiten sind
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit. „Rentman-Daten

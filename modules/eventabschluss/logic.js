@@ -33,6 +33,7 @@ const GLAESER = /gl(ä|ae)ser\b/i;
 const bottleLabel = item => String(item)
   .replace(/\(?\s*\d+(?:[,.]\d+)?\s*l?\s+im\s+glas\s*\)?/gi, ' ')
   .replace(/\s+/g, ' ').trim();
+const PAUSCHAL = /pauschal/i;
 function fieldsFor(ev, report) {
   let groups = [];
   try { groups = ((ev && ev.material ? JSON.parse(ev.material) : null) || {}).groups || []; } catch { groups = []; }
@@ -46,11 +47,19 @@ function fieldsFor(ev, report) {
       if (!counts.some(c => c.key === key)) counts.push({ key, label, unit, section });
     };
     for (const g of known.filter(x => x.kind === 'gesamt')) add('g', g.name, 'Stück', 'gesamt');
-    for (const g of known.filter(x => x.kind === 'flaschen')) for (const item of g.items || []) {
-      const label = bottleLabel(item);
-      if (label && !GLAESER.test(label)) add('f', label, 'Flaschen', 'flaschen');
+    const flaschen = known.filter(x => x.kind === 'flaschen');
+    for (const g of flaschen) {
+      // Auch älteres Material ohne Pauschal-Erkennung: Gruppe oder Artikel mit „Pauschale“ bekommt kein Zählfeld.
+      if (PAUSCHAL.test(g.name)) continue;
+      for (const item of g.items || []) {
+        if (PAUSCHAL.test(item)) { pauschal.push(item); continue; }
+        const label = bottleLabel(item);
+        if (label && !GLAESER.test(label)) add('f', label, 'Flaschen', 'flaschen');
+      }
+      pauschal.push(...(g.pauschal || []));
     }
-    pauschal = known.filter(x => x.kind === 'pauschal').map(g => g.name);
+    pauschal.push(...known.filter(x => x.kind === 'pauschal' || (x.kind === 'flaschen' && PAUSCHAL.test(x.name))).map(g => g.name));
+    pauschal = [...new Set(pauschal)];
   }
   for (const c of (report && report.counts) || []) {
     if (!counts.some(x => x.key === c.key)) counts.push({ key: c.key, label: c.label, unit: c.unit, section: c.section || (c.unit === 'Stück' ? 'gesamt' : 'flaschen') });
