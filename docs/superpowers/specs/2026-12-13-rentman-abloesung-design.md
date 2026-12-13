@@ -213,7 +213,7 @@ Freigabe; erst dann wird gebaut. Jede Phase wird in kleinen Pull Requests veröf
 | **5. Rechnungen (Test)** | Testrechnungen, Abschlag, Storno, Gutschrift, E-Rechnung, Übernahme des Verbrauchs aus dem Eventabschluss, Abgleichsbericht zu Rentman-Rechnungen | Summen und Steuer stimmen; E-Rechnung validiert; Steuerberater hat Musterrechnungen abgenommen |
 | **6. Anbindung der anderen Programme** | Anfragen, Eventabschluss, Catering, Kartengenerator und Buchhaltung bekommen die App als zweite Quelle, versteckt hinter `bt_meta.modus` | Für jedes Programm liefert die neue Quelle dasselbe wie Rentman |
 | **7. Generalprobe** | Ganzer Umzug auf einer Kopie der Datenbank in einer Testumgebung (zweite Railway-Umgebung ohne Mitarbeiterzugang), Ablauf des Stichtags einmal komplett durchspielen, Anleitung für Mitarbeiter und Admin schreiben, Einweisung | Probe zweimal ohne Fehler; Anleitung fertig; Rückweg getestet |
-| **8. Stichtag** | In der ruhigen Zeit (Januar oder Februar): Rentman nicht mehr ändern, letzter Import, `bt_meta.modus = live`, Schalter für alle, echter Nummernkreis | Erste echte Woche ohne Rückfall |
+| **8. Stichtag** | Anfang Januar 2028 (siehe Abschnitt 10): Rentman nicht mehr ändern, letzter Import, `bt_meta.modus = live`, Schalter für alle, echter Nummernkreis | Erste echte Woche ohne Rückfall |
 | **9. Nachlauf** | Rentman einige Wochen nur zum Nachschauen, vollständiger Export aus Rentman als Archiv, dann kündigen; Import-Code entfernen | Archiv geprüft, Kündigung bestätigt |
 
 **Rückweg:** Bis zur ersten echten Rechnung aus der App lässt sich zurückschalten (`modus = schatten`), weil Rentman
@@ -243,9 +243,8 @@ Vom Bauenden entschieden (Vorschlag, der Inhaber kann widersprechen):
   eine Rentman-Rechnung entstehen, und ein in Rentman geschriebenes Angebot nach dem Stichtag angenommen werden.
   Die rechtlich aufzubewahrenden Rentman-Rechnungen liegen weiter als PDF im Drive-Ordner der Buchhaltung, dazu der
   vollständige Rentman-Export als Archiv (Phase 9).
-- **Bezahlt und offen:** Die Buchhaltung gleicht Zahlungseingänge heute schon mit Ausgangsrechnungen ab. Sie bleibt
-  dafür zuständig; der Bereich Rechnungen zeigt den Status „offen, bezahlt, überfällig“ aus der Buchhaltung an.
-  Eine Zahlungserinnerung als PDF kommt in Phase 5 dazu, wenn ihr sie in Rentman nutzt.
+- **Bezahlt und offen:** Die Buchhaltung gleicht Zahlungseingänge heute schon mit Ausgangsrechnungen ab und
+  liefert den Status an den Bereich Rechnungen (Einzelheiten in Abschnitt 10, Punkt 4).
 - **Personal ohne App-Konto:** Eigene Personaltabelle `bt_personal` (auch für freie Kräfte ohne Konto), mit
   optionaler Verknüpfung zu `users`. Sie ersetzt am Stichtag `ea_crew` und `users.rentman_crew_id`.
 - **Personal im Angebot:** Funktionen in der Einsatzplanung können einen Preis tragen und als Position ins
@@ -254,14 +253,25 @@ Vom Bauenden entschieden (Vorschlag, der Inhaber kann widersprechen):
   Sie nimmt nur Rechnungen ohne Testkennzeichen an; im Schattenbetrieb gibt es zusätzlich eine Prüfadresse, die
   eine Testrechnung nur prüft und nichts speichert.
 
-## 10. Offene Fragen an den Inhaber
+## 10. Antworten des Inhabers (13.12.2026)
 
-1. **Umsatz über 800.000 €?** Lag der Umsatz 2026 über 800.000 €? Dann müssen Rechnungen an Firmen schon ab
-   1.1.2027 elektronisch sein, also noch aus Rentman. Sonst erst ab 1.1.2028. Das bestimmt, ob der Stichtag in
-   der ruhigen Zeit Anfang 2028 liegt (Vorschlag) und ob die E-Rechnung in Rentman übergangsweise eingeschaltet
-   werden muss.
-2. **Wer arbeitet außer dir damit?** Schreiben noch andere Personen Angebote oder Rechnungen, planen Personal oder
-   geben Stunden frei? Sollen manche Admins keine Preise sehen oder keine Rechnung abschließen dürfen?
-3. **Rentman-Vertrag:** Wann endet das Abo und welche Kündigungsfrist gilt? Davon hängen Stichtag und Archiv ab.
-4. **Zahlungen und Mahnungen in Rentman:** Markiert ihr in Rentman, welche Rechnungen bezahlt sind, oder schreibt
-   ihr dort Zahlungserinnerungen?
+1. **Umsatz 2026 unter 800.000 €:** Rechnungen an Firmen müssen erst ab 1.1.2028 elektronisch sein. Der Stichtag
+   liegt deshalb in den ersten Januartagen 2028, damit ab dem 1.1.2028 alle Rechnungen aus der App kommen. Klappt
+   das nicht, prüft Phase 0, ob Rentman für die Lücke E-Rechnungen erzeugen kann; sonst wird der Stichtag vor den
+   Jahreswechsel gelegt. Bis Ende 2027 ist für die Testphasen also genug Zeit.
+2. **Zwei Admin-Konten mit verschiedenen Rechten:**
+   - **Entwickler-Admin** (der Inhaber, der die App entwickelt): darf alles, auch alle neuen Bereiche, schon im
+     Schattenbetrieb. Nur dieses Konto steht in `bt_access` und sieht dazu die Werkzeuge der Entwicklung (Import,
+     Abgleichsberichte, Testprotokolle, `bt_meta.modus` umschalten).
+   - **Admin** (Büro): hat bis zum Stichtag genau die heutigen Funktionen und sieht nichts Neues. Ab dem Stichtag
+     arbeitet er mit den neuen Bereichen (Projekte, Lager, Kunden, Einsatzplanung, Stunden, Angebote, Rechnungen),
+     aber nicht mit den Werkzeugen der Entwicklung. Umgesetzt als neue Rolle bzw. Rechtestufe `developer` zusätzlich
+     zu `admin` (nicht über Namen fest im Code); Test: ein normaler Admin bekommt 404 auf Entwicklerseiten.
+   - Ob der Admin vor dem Stichtag als Tester mitmachen soll (Schalter für ihn), entscheidet der Inhaber in Phase 7.
+3. **Rentman ist mit 4 Wochen Frist kündbar:** In Phase 9 erst den vollständigen Export ziehen und prüfen, dann
+   kündigen. Bis zum Ende der Frist bleibt der Zugang zum Nachschauen.
+4. **Zahlungserinnerungen und offene Rechnungen werden in Rentman genutzt:** Beides gehört in Phase 5 fest dazu.
+   Der Bereich Rechnungen zeigt je Rechnung „offen, bezahlt, überfällig“; „bezahlt“ kommt automatisch aus dem
+   Abgleich der Buchhaltung, lässt sich aber auch von Hand setzen (zum Beispiel bei Barzahlung). Zahlungserinnerung
+   (und auf Wunsch weitere Mahnstufen) als PDF im eigenen Design, mit Datum im Verlauf der Rechnung. Im
+   Schattenbetrieb nur als Test.
