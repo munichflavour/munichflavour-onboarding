@@ -4,9 +4,13 @@
 // Router mit next('router') aus: Sie bekommen dieselbe 404 wie für eine Adresse, die es nicht gibt.
 const path = require('path');
 const express = require('express');
-const { migrate } = require('./schema');
+const { migrate, getMeta, setMeta } = require('./schema');
 const { getModus, isDeveloper, hasAccess } = require('./access');
 const { createSender } = require('./send');
+const { runBestand, reportText } = require('./bestand');
+const rentman = require('../catering/rentman');
+
+const parse = text => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
 
 function mount(app, db, { sendPushToUser }) {
   migrate(db);
@@ -58,6 +62,30 @@ function mount(app, db, { sendPushToUser }) {
       const r = await sender.send(ids, 'Probe-Nachricht', 'Der Schattenbetrieb kann dir Nachrichten schicken.', '/');
       res.json({ empfaenger: ids.length, gesendet: r.gesendet, fehler: r.fehler });
     } catch (err) { next(err); }
+  });
+
+  // ---- Bestandsaufnahme der Rentman-Daten (bestand.js): läuft im Hintergrund, der letzte Bericht steht in bt_meta ----
+  const bestand = { laeuft: false, stand: null, fehler: null };
+  api.get('/bestand', (req, res) => {
+    const bericht = parse(getMeta(db, 'bestand'));
+    res.json({ laeuft: bestand.laeuft, stand: bestand.stand, bericht, text: reportText(bericht), fehler: bestand.fehler });
+  });
+  api.post('/bestand', (req, res) => {
+    if (!rentman.isConfigured()) return res.status(503).json({ error: 'Rentman ist nicht eingerichtet.' });
+    if (bestand.laeuft) return res.status(409).json({ error: 'Die Bestandsaufnahme läuft schon.' });
+    Object.assign(bestand, { laeuft: true, stand: null, fehler: null });
+    // In Tests über app.locals.betriebRentmanGet austauschbar. Nur lesend.
+    const get = (...args) => (app.locals.betriebRentmanGet || rentman.get)(...args);
+    runBestand({ get, onProgress: path => { bestand.stand = path; } })
+      .then(report => setMeta(db, 'bestand', JSON.stringify(report)))
+      .catch((err) => {
+        // Nur unsere eigene Meldung oder der Statuscode, nie Adresse oder Inhalt der Anfrage.
+        const known = err && err.message === 'Rentman hat den Zugang abgelehnt.';
+        bestand.fehler = known ? err.message : 'Die Bestandsaufnahme ist fehlgeschlagen. Bitte später erneut versuchen.';
+        console.error('Bestandsaufnahme fehlgeschlagen:', known ? 'Zugang abgelehnt' : (err && err.status) || 'unbekannter Fehler');
+      })
+      .finally(() => { bestand.laeuft = false; bestand.stand = null; });
+    res.status(202).json({ laeuft: true });
   });
 
   app.use('/api/betrieb', api);

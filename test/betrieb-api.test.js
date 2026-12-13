@@ -131,3 +131,76 @@ test('Probe-Nachricht geht nur an Konten mit Zugang, nie an echte Mitarbeiter', 
   assert.deepEqual({ title: calls[0].title, body: calls[0].body, url: calls[0].url },
     { title: 'Probe-Nachricht', body: 'Der Schattenbetrieb kann dir Nachrichten schicken.', url: '/' });
 });
+
+// ---- Bestandsaufnahme der Rentman-Daten ----
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitForBestand() {
+  for (let i = 0; i < 100; i++) {
+    const r = await dev.call('GET', '/api/betrieb/bestand');
+    if (!r.json.laeuft) return r;
+    await sleep(20);
+  }
+  throw new Error('Bestandsaufnahme wird nicht fertig');
+}
+
+test('Bestandsaufnahme: nur für den Entwickler, ohne Rentman-Zugang 503', async (t) => {
+  const before = process.env.RENTMAN_API;
+  delete process.env.RENTMAN_API;
+  t.after(() => { if (before !== undefined) process.env.RENTMAN_API = before; });
+  await assertInvisible(buero, 'GET', '/api/betrieb/bestand');
+  await assertInvisible(buero, 'POST', '/api/betrieb/bestand', {});
+  const empty = await dev.call('GET', '/api/betrieb/bestand');
+  assert.deepEqual(empty.json, { laeuft: false, stand: null, bericht: null, text: '', fehler: null });
+  const r = await dev.call('POST', '/api/betrieb/bestand', {});
+  assert.equal(r.status, 503);
+  assert.equal(r.json.error, 'Rentman ist nicht eingerichtet.');
+});
+
+test('Bestandsaufnahme: läuft nur einmal gleichzeitig, Bericht ohne Namen und ohne Token', async (t) => {
+  const before = process.env.RENTMAN_API;
+  process.env.RENTMAN_API = 'geheimer-test-token-123';
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const { ENDPOINTS } = require('../modules/betrieb/bestand');
+  P.app.locals.betriebRentmanGet = async (path, params) => {
+    await gate;
+    return { data: path === '/contacts' && params.offset === 0 ? [{ id: 1, displayname: 'Erika Beispiel', type: 'company' }] : [] };
+  };
+  t.after(() => { delete P.app.locals.betriebRentmanGet; if (before === undefined) delete process.env.RENTMAN_API; else process.env.RENTMAN_API = before; });
+
+  const first = await dev.call('POST', '/api/betrieb/bestand', {});
+  assert.equal(first.status, 202);
+  assert.deepEqual(first.json, { laeuft: true });
+  const second = await dev.call('POST', '/api/betrieb/bestand', {});
+  assert.equal(second.status, 409);
+  const during = await dev.call('GET', '/api/betrieb/bestand');
+  assert.equal(during.json.laeuft, true);
+  assert.equal(during.json.stand, '/contacts');
+  release();
+  const done = await waitForBestand();
+  assert.equal(done.json.fehler, null);
+  assert.equal(done.json.bericht.endpoints.length, ENDPOINTS.length);
+  assert.equal(done.json.bericht.endpoints.find(e => e.path === '/contacts').count, 1);
+  assert.match(done.json.text, /\/contacts: 1 Datensätze/);
+  assert.ok(!done.text.includes('geheimer-test-token-123'));
+  assert.ok(!done.text.includes('Erika'));
+  // Der Bericht überlebt einen Neustart: er steht in der Datenbank
+  assert.ok(P.db.prepare("SELECT value FROM bt_meta WHERE key = 'bestand'").get());
+});
+
+test('Bestandsaufnahme: lehnt Rentman den Zugang ab, steht das als Fehler da und der alte Bericht bleibt', async (t) => {
+  const before = process.env.RENTMAN_API;
+  process.env.RENTMAN_API = 'geheimer-test-token-123';
+  P.app.locals.betriebRentmanGet = async () => { throw Object.assign(new Error('Rentman antwortet mit Fehler 401'), { status: 401 }); };
+  t.after(() => { delete P.app.locals.betriebRentmanGet; if (before === undefined) delete process.env.RENTMAN_API; else process.env.RENTMAN_API = before; });
+  assert.equal((await dev.call('POST', '/api/betrieb/bestand', {})).status, 202);
+  const done = await waitForBestand();
+  assert.equal(done.json.fehler, 'Rentman hat den Zugang abgelehnt.');
+  assert.equal(done.json.bericht.endpoints.find(e => e.path === '/contacts').count, 1);
+  // Danach lässt sie sich erneut starten
+  P.app.locals.betriebRentmanGet = async () => ({ data: [] });
+  assert.equal((await dev.call('POST', '/api/betrieb/bestand', {})).status, 202);
+  const again = await waitForBestand();
+  assert.equal(again.json.fehler, null);
+  assert.equal(again.json.bericht.endpoints.find(e => e.path === '/contacts').count, 0);
+});
