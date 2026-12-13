@@ -314,7 +314,7 @@ Expected: FAIL
 Run: `npm test > /tmp/claude-0/s/509297034888/scratchpad/portal-test.log 2>&1; grep -E "^# (tests|pass|fail|skipped)" /tmp/claude-0/s/509297034888/scratchpad/portal-test.log`
 Expected: `# fail 0`
 
-Dazu: `grep -rn "—\|–" modules/betrieb docs/superpowers README.md CLAUDE.md` liefert nichts Neues.
+Dazu: `grep -rnP "\x{2014}|\x{2013}" modules/betrieb docs/superpowers README.md CLAUDE.md` liefert nichts Neues.
 
 - [ ] **Step 5: Commit**
 
