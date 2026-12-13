@@ -42,7 +42,7 @@ test('profile zeigt Werte nur für freigegebene Felder', () => {
     { name: 'Max Muster', email: 'max@example.com', price: 99.9, type: 'company' },
     { name: 'Lisa Probe', email: null, price: 5, type: 'private' },
   ];
-  const p = profile(rows, { values: ['type'] });
+  const p = profile(rows, { values: ['type'], minCount: 1 });
   assert.deepEqual(field(p, 'type').values, [{ wert: 'company', anzahl: 2 }, { wert: 'private', anzahl: 1 }]);
   const text = JSON.stringify(p);
   for (const secret of ['Erika', 'Muster', 'Probe', 'example.com', '1234', '99.9']) assert.ok(!text.includes(secret), secret);
@@ -51,7 +51,7 @@ test('profile zeigt Werte nur für freigegebene Felder', () => {
 test('profile kürzt lange Werte, begrenzt die Liste und blendet E-Mail-Adressen aus', () => {
   const rows = Array.from({ length: 40 }, (_, i) => ({ name: `Gruppe ${String(i).padStart(2, '0')}` }));
   rows.push({ name: 'x'.repeat(60) }, { name: 'kontakt@example.com' }, { name: 'Gruppe 00' });
-  const f = field(profile(rows, { values: ['name'] }), 'name');
+  const f = field(profile(rows, { values: ['name'], minCount: 1 }), 'name');
   assert.equal(f.values.length, 30);
   assert.deepEqual(f.values[0], { wert: 'Gruppe 00', anzahl: 2 });
   assert.equal(f.verschiedene, 42);
@@ -66,13 +66,101 @@ test('profile zeigt Nummern nur als Muster', () => {
   assert.equal(field(p, 'number').values, undefined);
 });
 
-test('ENDPOINTS: gültige Pfade, keine doppelt, Nummern nie als Werte', () => {
-  assert.ok(ENDPOINTS.length >= 20);
-  assert.equal(new Set(ENDPOINTS.map(e => e.path)).size, ENDPOINTS.length);
-  for (const e of ENDPOINTS) {
-    assert.match(e.path, /^\/[a-z]+$/);
-    for (const v of e.values || []) assert.ok(!['number', 'email', 'displayname', 'firstname', 'lastname', 'price'].includes(v), `${e.path}.${v}`);
+// Die Freigaben sind das Einzige, was Namen und Beträge aus dem Bericht hält. Deshalb steht die Liste hier noch
+// einmal: Wer ein Feld freigibt, muss es an beiden Stellen bewusst tun.
+test('ENDPOINTS: genau diese Listen und Freigaben', () => {
+  assert.deepEqual(ENDPOINTS, [
+    { path: '/contacts', values: ['type', 'country'], personen: true },
+    { path: '/contactpersons', personen: true },
+    { path: '/equipment', values: ['type', 'rental_sales', 'unit'] },
+    { path: '/equipmentsetscontent' },
+    { path: '/projects', pattern: ['number'] },
+    { path: '/subprojects' },
+    { path: '/statuses', values: ['name'], minCount: 1 },
+    { path: '/projecttypes', values: ['name'], minCount: 1 },
+    { path: '/projectequipmentgroup' },
+    { path: '/projectequipment' },
+    { path: '/projectfunctions', values: ['name'] },
+    { path: '/projectcrew' },
+    { path: '/crew', personen: true },
+    { path: '/timeregistration' },
+    { path: '/crewavailability' },
+    { path: '/quotes', pattern: ['number'] },
+    { path: '/invoices', pattern: ['number'] },
+    { path: '/invoicelines' },
+    { path: '/taxclasses', values: ['name'], minCount: 1 },
+    { path: '/folders' },
+    { path: '/stockmovements' },
+    { path: '/serialnumbers' },
+    { path: '/vehicles' },
+    { path: '/projectvehicles' },
+  ]);
+  for (const e of ENDPOINTS) assert.match(e.path, /^\/[a-z]+$/);
+});
+
+test('profile zeigt freie Texte erst, wenn sie mindestens 3-mal vorkommen', () => {
+  const rows = [
+    ...Array.from({ length: 40 }, () => ({ name: 'Barkeeper' })),
+    ...Array.from({ length: 3 }, () => ({ name: 'Service' })),
+    { name: 'Fahrer Max Mustermann' }, { name: 'Fahrer Max Mustermann' },
+    { name: 'Barkeeper (Erika Beispiel, 0171 2345678)' },
+    { name: 'Aufbau, Rechnung an Lisa Probe 450,00' },
+  ];
+  const p = profile(rows, { values: ['name'] });
+  const f = field(p, 'name');
+  assert.deepEqual(f.values, [{ wert: 'Barkeeper', anzahl: 40 }, { wert: 'Service', anzahl: 3 }]);
+  assert.equal(f.verschiedene, 5);
+  const text = JSON.stringify(p) + reportText({ at: '2026-12-13T10:00:00.000Z', endpoints: [{ path: '/projectfunctions', status: 'ok', ...p }] });
+  for (const secret of ['Mustermann', 'Erika', 'Probe', '2345678', '450']) assert.ok(!text.includes(secret), secret);
+  assert.match(text, /Werte: Barkeeper \(40\), Service \(3\), und 3 weitere/);
+});
+
+test('profile ersetzt längere Ziffernfolgen in Werten (Telefonnummern, Beträge)', () => {
+  const rows = ['Tel 0171 2345678', 'Pauschale 450,00', 'Flasche 0,7 l', '19 %', 'Kiste 12 x 0,33']
+    .flatMap(name => [{ name }, { name }, { name }]);
+  const f = field(profile(rows, { values: ['name'] }), 'name');
+  assert.deepEqual(f.values.map(v => v.wert).sort(), ['19 %', 'Flasche 0,7 l', 'Kiste 12 x 0,33', 'Pauschale 999,99', 'Tel 9999 9999999']);
+});
+
+test('Zeiträume: bei Personenlisten nur für Anlage und Änderung', () => {
+  const rows = [
+    { birthdate: '1961-04-12', created: '2020-01-05T10:00:00+01:00', modified: '2026-03-01T08:00:00+01:00' },
+    { birthdate: '2004-11-30', created: '2026-02-01T10:00:00+01:00', modified: '2026-11-01T08:00:00+01:00' },
+  ];
+  const p = profile(rows, { personen: true });
+  assert.equal(field(p, 'birthdate').kind, 'datum');
+  assert.equal(field(p, 'birthdate').range, undefined);
+  assert.deepEqual(field(p, 'created').range, ['2020-01', '2026-02']);
+  assert.deepEqual(field(p, 'modified').range, ['2026-03', '2026-11']);
+  assert.ok(!JSON.stringify(p).includes('1961'));
+  // Andere Listen (Projekte, Rechnungen) behalten ihre Zeiträume
+  assert.deepEqual(field(profile(rows), 'birthdate').range, ['1961-04', '2004-11']);
+});
+
+test('nur echte Datumsangaben zählen als Datum', () => {
+  const p = profile([{ phone: '0891-23-45' }, { phone: '0171-99-88' }, { phone: '2026-13-01' }]);
+  assert.equal(field(p, 'phone').kind, 'text');
+  assert.equal(field(p, 'phone').range, undefined);
+});
+
+test('Zusatzfelder (custom) werden einzeln gezählt, immer ohne Werte und ohne Zeitraum', () => {
+  const p = profile([
+    { custom: { custom_1: null, custom_2: null } },
+    { custom: { custom_1: 'Max Muster', custom_2: null } },
+    { custom: {} },
+    { custom: { custom_1: 'Erika Beispiel', custom_3: '2026-05-01' } },
+  ], { values: ['custom', 'custom.custom_1'], pattern: ['custom.custom_1'] });
+  const short = name => { const f = field(p, name); return { filled: f.filled, pct: f.pct, kind: f.kind }; };
+  assert.deepEqual(short('custom'), { filled: 2, pct: 50, kind: 'objekt' });
+  assert.deepEqual(short('custom.custom_1'), { filled: 2, pct: 50, kind: 'text' });
+  assert.deepEqual(short('custom.custom_2'), { filled: 0, pct: 0, kind: 'leer' });
+  assert.deepEqual(short('custom.custom_3'), { filled: 1, pct: 25, kind: 'datum' });
+  for (const name of ['custom.custom_1', 'custom.custom_3']) {
+    assert.equal(field(p, name).values, undefined);
+    assert.equal(field(p, name).patterns, undefined);
+    assert.equal(field(p, name).range, undefined);
   }
+  for (const secret of ['Max', 'Erika', '2026-05']) assert.ok(!JSON.stringify(p).includes(secret), secret);
 });
 
 test('runBestand: 404 heißt nicht verfügbar, andere Fehler stehen im Bericht, der Rest läuft weiter', async () => {
@@ -129,6 +217,46 @@ test('runBestand meldet den Fortschritt und reicht nie Rohdaten durch', async ()
   assert.ok(!JSON.stringify(r).includes('Erika'));
 });
 
+test('runBestand bricht ab, wenn Rentman nicht antwortet', async () => {
+  const eps = ['/a', '/b', '/c', '/d', '/e', '/f'].map(path => ({ path }));
+  const ok = { data: [{ id: 1 }] };
+  // Schon die erste Liste kommt nicht: sofort Schluss (sonst wartet man bei einem Ausfall über eine Stunde)
+  for (const err of [httpError(502), httpError(429), new Error('keine Verbindung')]) {
+    let calls = 0;
+    await assert.rejects(runBestand({ get: async () => { calls += 1; throw err; }, endpoints: eps }),
+      { message: 'Rentman antwortet gerade nicht. Bitte später erneut versuchen.' });
+    assert.equal(calls, 1);
+  }
+  // Nach einem guten Anfang: drei Ausfälle in Folge beenden den Lauf
+  const seen = [];
+  await assert.rejects(runBestand({ get: async (path) => { seen.push(path); if (path === '/a') return ok; throw httpError(503); }, endpoints: eps }),
+    { message: 'Rentman antwortet gerade nicht. Bitte später erneut versuchen.' });
+  assert.deepEqual(seen, ['/a', '/b', '/c', '/d']);
+  // Einzelne Ausfälle zwischen gelesenen Listen und Fehler einer einzelnen Liste (400) brechen nicht ab
+  const r = await runBestand({ endpoints: eps, get: async (path) => {
+    if (path === '/b' || path === '/d') throw httpError(500);
+    if (path === '/e' || path === '/f') throw httpError(400);
+    return ok;
+  } });
+  assert.deepEqual(r.endpoints.map(e => e.status), ['ok', 'fehler', 'ok', 'fehler', 'fehler', 'fehler']);
+});
+
+test('runBestand: ohne eine einzige gelesene Liste gibt es keinen Bericht', async () => {
+  await assert.rejects(runBestand({ get: async () => { throw httpError(404); }, endpoints: [{ path: '/a' }, { path: '/b' }] }),
+    { message: 'Rentman hat keine Liste geliefert. Bitte später erneut versuchen.' });
+});
+
+test('runBestand: nur echte Statuscodes kommen in den Bericht', async () => {
+  const r = await runBestand({ endpoints: [{ path: '/a' }, { path: '/b' }, { path: '/c' }], get: async (path) => {
+    if (path === '/b') throw Object.assign(new Error('x'), { status: 'Bearer GEHEIM-TOKEN-987' });
+    if (path === '/c') throw Object.assign(new Error('x'), { status: 99999 });
+    return { data: [{ id: 1 }] };
+  } });
+  assert.deepEqual(r.endpoints[1], { path: '/b', status: 'fehler', fehler: 'nicht erreichbar' });
+  assert.deepEqual(r.endpoints[2], { path: '/c', status: 'fehler', fehler: 'nicht erreichbar' });
+  assert.ok(!JSON.stringify(r).includes('GEHEIM'));
+});
+
 test('reportText: lesbar, mit Werten, Mustern, Zeitraum, ohne Namen', async () => {
   const rows = [
     { displayname: 'Erika Beispiel', type: 'company', number: '2026-0042', created: '2025-03-01T10:00:00+01:00', price: 1234.5 },
@@ -138,7 +266,7 @@ test('reportText: lesbar, mit Werten, Mustern, Zeitraum, ohne Namen', async () =
     if (path === '/vehicles') throw httpError(404);
     return { data: params.offset === 0 ? rows : [] };
   };
-  const r = await runBestand({ get, endpoints: [{ path: '/contacts', values: ['type'], pattern: ['number'] }, { path: '/vehicles' }], now: () => '2026-12-13T10:00:00.000Z' });
+  const r = await runBestand({ get, endpoints: [{ path: '/contacts', values: ['type'], pattern: ['number'], minCount: 1 }, { path: '/vehicles' }], now: () => '2026-12-13T10:00:00.000Z' });
   const text = reportText(r);
   assert.match(text, /Bestandsaufnahme Rentman vom 13\.12\.2026/);
   assert.match(text, /\/contacts: 2 Datensätze/);

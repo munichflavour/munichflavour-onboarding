@@ -3,7 +3,7 @@
 // geöffnete Dokumente (view). Online kommt immer der aktuelle Stand vom Server; nur ohne Netz
 // bleiben zuvor gesehene Inhalte lesbar. Gelöschte oder nicht mehr erlaubte Dokumente fliegen aus dem Cache.
 
-const STATIC_CACHE = 'mf-portal-static-v74';
+const STATIC_CACHE = 'mf-portal-static-v75';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
@@ -59,10 +59,15 @@ function markCached(response) {
   return response.blob().then(body => new Response(body, { status: response.status, statusText: response.statusText, headers }));
 }
 
+// Gespeichert wird nur, was der Server nicht ausdrücklich davon ausnimmt („Cache-Control: no-store“).
+function storable(response) {
+  return !!response && response.ok && !/no-store/i.test(response.headers.get('Cache-Control') || '');
+}
+
 function networkFirst(request, cacheName) {
   return caches.open(cacheName).then(cache =>
     fetch(request).then(response => {
-      if (response && response.ok) cache.put(request, response.clone());
+      if (storable(response)) cache.put(request, response.clone());
       return response;
     }).catch(() => cache.match(request).then(cached => cached ? markCached(cached) : Promise.reject(new Error('offline, kein Cache vorhanden'))))
   );
@@ -73,7 +78,7 @@ function networkFirst(request, cacheName) {
 function networkFirstDocument(request, cacheName) {
   return caches.open(cacheName).then(cache =>
     fetch(request).then(response => {
-      if (response.ok) cache.put(request, response.clone());
+      if (storable(response)) cache.put(request, response.clone());
       else if ([401, 403, 404].includes(response.status)) return cache.delete(request).then(() => response);
       return response;
     }).catch(() => cache.match(request).then(cached => cached ? markCached(cached) : Promise.reject(new Error('offline, kein Cache vorhanden'))))
@@ -85,7 +90,7 @@ function cacheFirst(request, cacheName) {
     cache.match(request).then(cached => {
       if (cached) return cached;
       return fetch(request).then(response => {
-        if (response && response.ok) cache.put(request, response.clone());
+        if (storable(response)) cache.put(request, response.clone());
         return response;
       });
     })

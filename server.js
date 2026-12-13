@@ -296,8 +296,12 @@ function checkSessionUser(req, res, next) {
   req.session.role = user.role;
   // Auch eine Sitzung, die schon vor der Markierung mit dem Startpasswort lief (weakPassword), muss sofort wechseln.
   if (user.must_change_password || req.session.weakPassword) {
-    const p = req.originalUrl.split('?')[0];
-    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen|betrieb)(\/|$)/.test(p);
+    // Kleinschreibung: Express unterscheidet bei Adressen keine Groß- und Kleinschreibung, die Sperre also auch nicht.
+    const p = req.originalUrl.split('?')[0].toLowerCase();
+    // /betrieb (Rentman-Ablösung) zählt nur für den Entwickler-Admin dazu: Alle anderen bekommen dort weiter unten
+    // dieselbe 404 wie für eine Adresse, die es nicht gibt, auch solange ihr neues Passwort fällig ist.
+    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen)(\/|$)/.test(p)
+      || (/^\/betrieb(\/|$)/.test(p) && betriebAccess.isDeveloper(db, req.session.userId));
     if (guarded && !MUST_CHANGE_ALLOWED.has(p) && !p.startsWith('/api/invite/')) {
       // Seitenaufrufe (nicht die APIs der Programme) landen auf der Seite zum Passwort ändern.
       if (req.method === 'GET' && !p.includes('/api/')) return res.redirect(MUST_CHANGE_PAGE);
@@ -604,9 +608,11 @@ app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok:
 app.get('/api/me', requireAuth, (req, res) => {
   const me = db.prepare('SELECT id, username, full_name, role, theme, must_change_password FROM users WHERE id = ?').get(req.session.userId);
   const { must_change_password: mustChange, ...rest } = me || {};
+  const extraPrograms = betrieb.programsFor(db, req.session.userId);
   res.json({ ...rest, mustChangePassword: !!mustChange || !!req.session.weakPassword, weakPassword: !!req.session.weakPassword,
     programs: me && me.role === 'admin' ? Object.keys(PROGRAMS) : programsOf(req.session.userId),
-    developer: betriebAccess.isDeveloper(db, req.session.userId) });
+    // Zusätzliche Kacheln nur für Konten, die sie sehen dürfen (modules/betrieb); alle anderen bekommen das Feld nicht.
+    ...(extraPrograms.length ? { extraPrograms } : {}) });
 });
 // Eigene Darstellung. Der Browser legt sie zusätzlich ins Cookie mf_theme (public/js/theme.js), das alle
 // Programme unter dieser Adresse lesen.

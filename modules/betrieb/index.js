@@ -7,24 +7,32 @@ const express = require('express');
 const { migrate, getMeta, setMeta } = require('./schema');
 const { getModus, isDeveloper, hasAccess } = require('./access');
 const { createSender } = require('./send');
-const { runBestand, reportText } = require('./bestand');
+const { runBestand, reportText, BestandError } = require('./bestand');
 const rentman = require('../catering/rentman');
 
 const parse = text => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
+
+// Kachel auf der Admin-Startseite. Sie kommt nur über /api/me zum Entwickler: In public/ (für jeden ohne Anmeldung
+// ladbar) steht weder der Name noch die Adresse des Bereichs (Test „keine öffentliche Datei verrät den Bereich“).
+const KACHEL = { icon: 'clipboard', title: 'Projekte (Test)', text: 'Neue Bereiche im Schattenbetrieb, nur für die Entwicklung', href: '/betrieb/' };
+const programsFor = (db, userId) => (isDeveloper(db, userId) ? [{ ...KACHEL }] : []);
 
 function mount(app, db, { sendPushToUser }) {
   migrate(db);
   // In Tests über app.locals.betriebSendPush austauschbar (wie eventabschlussNotify).
   const sender = createSender({ db, sendPushToUser: (...args) => (app.locals.betriebSendPush || sendPushToUser)(...args) });
   const devOnly = (req, res, next) => (isDeveloper(db, req.session && req.session.userId) ? next() : next('router'));
+  // Nichts aus diesem Bereich darf im Browser oder im Service Worker liegen bleiben: Sonst sähe die nächste Person
+  // am selben Gerät ohne Netz die Seite. public/sw.js speichert Antworten mit „no-store“ grundsätzlich nicht.
+  const noStore = (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); };
 
   const page = express.Router();
-  page.use(devOnly);
-  page.use(express.static(path.join(__dirname, 'web')));
+  page.use(devOnly, noStore);
+  page.use(express.static(path.join(__dirname, 'web'), { cacheControl: false, etag: false, lastModified: false }));
   app.use('/betrieb', page);
 
   const api = express.Router();
-  api.use(devOnly);
+  api.use(devOnly, noStore);
 
   api.get('/status', (req, res) => res.json({ modus: getModus(db) }));
 
@@ -79,10 +87,11 @@ function mount(app, db, { sendPushToUser }) {
     runBestand({ get, onProgress: path => { bestand.stand = path; } })
       .then(report => setMeta(db, 'bestand', JSON.stringify(report)))
       .catch((err) => {
-        // Nur unsere eigene Meldung oder der Statuscode, nie Adresse oder Inhalt der Anfrage.
-        const known = err && err.message === 'Rentman hat den Zugang abgelehnt.';
-        bestand.fehler = known ? err.message : 'Die Bestandsaufnahme ist fehlgeschlagen. Bitte später erneut versuchen.';
-        console.error('Bestandsaufnahme fehlgeschlagen:', known ? 'Zugang abgelehnt' : (err && err.status) || 'unbekannter Fehler');
+        // Nur unsere eigenen Meldungen aus bestand.js, nie Adresse, Status oder Inhalt einer Anfrage.
+        const known = err instanceof BestandError;
+        const keeps = known && err.message !== 'Rentman hat den Zugang abgelehnt.' && getMeta(db, 'bestand') ? ' Der letzte Bericht bleibt stehen.' : '';
+        bestand.fehler = known ? err.message + keeps : 'Die Bestandsaufnahme ist fehlgeschlagen. Bitte später erneut versuchen.';
+        console.error('Bestandsaufnahme fehlgeschlagen:', known ? err.message : 'unbekannter Fehler');
       })
       .finally(() => { bestand.laeuft = false; bestand.stand = null; });
     res.status(202).json({ laeuft: true });
@@ -92,4 +101,4 @@ function mount(app, db, { sendPushToUser }) {
   return { sender };
 }
 
-module.exports = { mount };
+module.exports = { mount, programsFor };

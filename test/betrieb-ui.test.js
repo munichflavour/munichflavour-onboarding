@@ -85,8 +85,9 @@ test('Seite: Kopfzeile, Modus, Zugang schalten und Testkonto setzen', async () =
   assert.equal(await testFlag.isChecked(), false);
   // Schalter haben einen Namen für Vorleseprogramme und sind per Tastatur bedienbar
   assert.match(await access.getAttribute('aria-label'), /Neue Bereiche sehen.*Test Person/);
-  await Promise.all([page.waitForResponse(r => r.url().includes('/api/betrieb/users/') && r.request().method() === 'PUT'), access.focus().then(() => page.keyboard.press('Space'))]);
+  // Erst Testkonto, dann Zugang: Für ein Testkonto fragt die Seite nicht nach
   await Promise.all([page.waitForResponse(r => r.url().includes('/api/betrieb/users/') && r.request().method() === 'PUT'), row.locator('.switch').nth(1).click()]);
+  await Promise.all([page.waitForResponse(r => r.url().includes('/api/betrieb/users/') && r.request().method() === 'PUT'), access.focus().then(() => page.keyboard.press('Space'))]);
   assert.equal(portal.db.prepare('SELECT is_test FROM users WHERE id = ?').get(ids.testMa).is_test, 1);
   assert.ok(portal.db.prepare('SELECT 1 FROM bt_access WHERE user_id = ?').get(ids.testMa));
 
@@ -112,6 +113,7 @@ test('Schalter springt zurück und zeigt eine Meldung, wenn das Speichern scheit
   await page.waitForSelector(`[data-user-id="${ids.buero}"]`);
   const access = page.locator(`[data-user-id="${ids.buero}"] input[data-kind="access"]`);
   assert.equal(await access.isChecked(), false);
+  page.on('dialog', d => d.accept());
   await page.locator(`[data-user-id="${ids.buero}"] .switch`).first().click();
   await page.waitForFunction(() => /nicht gespeichert/i.test(document.getElementById('zugangMsg').textContent));
   assert.equal(await access.isChecked(), false);
@@ -133,6 +135,79 @@ test('Probe-Nachricht ohne erreichtes Gerät sagt, woran es liegen kann', async 
   await page.click('#probeBtn');
   await page.waitForFunction(() => document.getElementById('probeMsg').textContent.trim().length > 0);
   assert.match(await page.locator('#probeMsg').innerText(), /Kein Gerät erreicht/);
+  await context.close();
+});
+
+test('Probe-Nachricht: vorher steht da, an wen sie geht; Zugang für ein echtes Konto nur nach Rückfrage', async () => {
+  const { context, page, errors } = await open('dev', '/betrieb/');
+  await page.waitForSelector(`[data-user-id="${ids.buero}"]`);
+  const an = async () => (await page.locator('#probeAn').innerText()).trim();
+  assert.equal(await an(), 'Geht an: Entwickler Konto, Test Person');
+
+  const access = page.locator(`[data-user-id="${ids.buero}"] input[data-kind="access"]`);
+  const sw = page.locator(`[data-user-id="${ids.buero}"] .switch`).first();
+  const asked = [];
+  let answer = 'dismiss';
+  page.on('dialog', (d) => { asked.push(d.message()); return answer === 'accept' ? d.accept() : d.dismiss(); });
+
+  // Abgelehnt: nichts wird gespeichert, der Schalter bleibt aus
+  await sw.click();
+  await page.waitForFunction(() => true);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /Buero Konto ist kein Testkonto/);
+  assert.match(asked[0], /Nachrichten/);
+  assert.equal(await access.isChecked(), false);
+  assert.equal(portal.db.prepare('SELECT COUNT(*) AS n FROM bt_access WHERE user_id = ?').get(ids.buero).n, 0);
+  assert.equal(await an(), 'Geht an: Entwickler Konto, Test Person');
+
+  // Bestätigt: gespeichert, und die Zeile unter dem Knopf nennt die Person sofort
+  answer = 'accept';
+  await Promise.all([page.waitForResponse(r => r.url().includes(`/api/betrieb/users/${ids.buero}`) && r.request().method() === 'PUT'), sw.click()]);
+  await page.waitForFunction(() => /Buero Konto/.test(document.getElementById('probeAn').textContent));
+  assert.equal(await an(), 'Geht an: Buero Konto, Entwickler Konto, Test Person');
+  assert.equal(portal.db.prepare('SELECT COUNT(*) AS n FROM bt_access WHERE user_id = ?').get(ids.buero).n, 1);
+
+  // Ausschalten fragt nicht nach
+  await Promise.all([page.waitForResponse(r => r.url().includes(`/api/betrieb/users/${ids.buero}`) && r.request().method() === 'PUT'), sw.click()]);
+  await page.waitForFunction(() => !/Buero Konto/.test(document.getElementById('probeAn').textContent));
+  assert.equal(asked.length, 2);
+  assert.equal(portal.db.prepare('SELECT COUNT(*) AS n FROM bt_access WHERE user_id = ?').get(ids.buero).n, 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Service Worker: die Seite wird nirgends gespeichert und ist ohne Netz nicht aufrufbar', async () => {
+  const [name, ...rest] = cookies.dev.split('=');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });   // hier mit Service Worker
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  await page.goto(portal.base + '/admin.html');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.goto(portal.base + '/betrieb/');
+  await page.waitForSelector(`[data-user-id="${ids.testMa}"]`);
+  assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), true);
+  const stored = await page.evaluate(async () => {
+    const out = [];
+    for (const key of await caches.keys()) for (const req of await (await caches.open(key)).keys()) out.push(new URL(req.url).pathname);
+    return out;
+  });
+  // Gegenprobe: die Admin-Seite liegt im Speicher, die Seite des Bereichs nicht
+  assert.ok(stored.includes('/admin.html'));
+  assert.deepEqual(stored.filter(p => /betrieb/i.test(p)), []);
+  await context.setOffline(true);
+  await assert.rejects(page.goto(portal.base + '/betrieb/'));
+  await context.setOffline(false);
+  await context.close();
+});
+
+test('Bestandsaufnahme: Hinweis, den Bericht vor dem Weitergeben durchzulesen', async () => {
+  const { context, page } = await open('dev', '/betrieb/');
+  await page.waitForSelector('#bestandStart');
+  const help = await page.locator('#h-bestand + .bt-help').innerText();
+  assert.match(help, /ab drei gleichen Einträgen/);
+  assert.match(help, /Lies ihn trotzdem kurz durch, bevor du ihn weitergibst/);
+  assert.doesNotMatch(help, /zeigt keine Namen/);
   await context.close();
 });
 

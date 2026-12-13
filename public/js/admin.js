@@ -1025,9 +1025,9 @@ function setGreeting(fullName) {
   if (!r || r.data.role !== 'admin') { window.location.href = '/login.html'; return; }
   if (r.data.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (window.MFThemeMenu) MFThemeMenu.sync(r.data.theme);
-  // Nur der Entwickler-Admin sieht die neuen Bereiche im Schattenbetrieb (modules/betrieb). Der Server prüft das ebenfalls.
-  if (r.data.developer) {
-    PROGRAMS.push({ icon: 'clipboard', title: 'Projekte (Test)', text: 'Neue Bereiche im Schattenbetrieb, nur für die Entwicklung', href: '/betrieb/' });
+  // Zusätzliche Programme nennt der Server je Konto (Titel und Adresse stehen bewusst nicht in dieser Datei).
+  if (Array.isArray(r.data.extraPrograms) && r.data.extraPrograms.length) {
+    PROGRAMS.push(...r.data.extraPrograms);
     renderPrograms();
   }
   setGreeting(r.data.full_name);

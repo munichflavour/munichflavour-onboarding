@@ -1,95 +1,118 @@
 // Bestandsaufnahme der Rentman-Daten (Phase 0 der Rentman-Ablösung): Welche Listen gibt es, wie viele Einträge,
 // welche Felder sind wirklich gefüllt? Nur lesend (get aus modules/catering/rentman.js).
-// Der Bericht enthält keine Namen und keine Beträge: Zu jedem Feld stehen nur Füllgrad und Art. Werte gibt es
-// ausschließlich für die hier freigegebenen Felder (values: Status, Arten, Gruppen), Nummern nur als Muster
-// (pattern: Ziffern werden 9, Buchstaben A), Datumsfelder nur als Zeitraum in Monaten.
+// Der Bericht soll keine Namen und keine Beträge enthalten: Zu jedem Feld stehen nur Füllgrad und Art. Werte gibt es
+// ausschließlich für die hier freigegebenen Felder (values: Status, Arten, Gruppen), und auch dort nur, wenn derselbe
+// Text mindestens MIN_COUNT-mal vorkommt (ein einmal getippter Name bleibt so draußen) und mit ersetzten Ziffernfolgen.
+// Nummern nur als Muster (pattern: Ziffern werden 9, Buchstaben A), Datumsfelder nur als Zeitraum in Monaten, bei
+// Personenlisten (personen) nur für Anlage und Änderung (kein Geburtsmonat). Zusatzfelder (custom) werden einzeln
+// gezählt, immer ohne Werte. Die Freigaben stehen zur Kontrolle noch einmal in test/betrieb-bestand.test.js.
 const PAGE = 300;
 const MAX_VALUES = 30;
 const MAX_PATTERNS = 10;
 const MAX_VALUE_CHARS = 40;
+const MIN_COUNT = 3;
+const RANGE_PERSONEN = new Set(['created', 'modified']);
 
+// minCount: 1 nur für Listen, die das Büro selbst als Auswahl angelegt hat (jede Zeile gibt es dort nur einmal).
 const ENDPOINTS = [
-  { path: '/contacts', values: ['type', 'country'] },
-  { path: '/contactpersons' },
+  { path: '/contacts', values: ['type', 'country'], personen: true },
+  { path: '/contactpersons', personen: true },
   { path: '/equipment', values: ['type', 'rental_sales', 'unit'] },
   { path: '/equipmentsetscontent' },
   { path: '/projects', pattern: ['number'] },
   { path: '/subprojects' },
-  { path: '/statuses', values: ['name'] },
-  { path: '/projecttypes', values: ['name'] },
+  { path: '/statuses', values: ['name'], minCount: 1 },
+  { path: '/projecttypes', values: ['name'], minCount: 1 },
   { path: '/projectequipmentgroup' },
   { path: '/projectequipment' },
   { path: '/projectfunctions', values: ['name'] },
   { path: '/projectcrew' },
-  { path: '/crew' },
+  { path: '/crew', personen: true },
   { path: '/timeregistration' },
   { path: '/crewavailability' },
   { path: '/quotes', pattern: ['number'] },
   { path: '/invoices', pattern: ['number'] },
   { path: '/invoicelines' },
-  { path: '/taxclasses', values: ['name'] },
-  { path: '/folders', values: ['name'] },
+  { path: '/taxclasses', values: ['name'], minCount: 1 },
+  { path: '/folders' },
   { path: '/stockmovements' },
   { path: '/serialnumbers' },
   { path: '/vehicles' },
   { path: '/projectvehicles' },
 ];
 
+// Eigene Meldungen, die der Entwickler lesen darf (nie Adresse, Token oder Inhalt einer Anfrage).
+class BestandError extends Error {}
+const ABGELEHNT = 'Rentman hat den Zugang abgelehnt.';
+const AUSFALL = 'Rentman antwortet gerade nicht. Bitte später erneut versuchen.';
+const LEER = 'Rentman hat keine Liste geliefert. Bitte später erneut versuchen.';
+
 const isFilled = v => {
   if (v === null || v === undefined || v === '') return false;
   if (Array.isArray(v)) return v.length > 0;
-  if (typeof v === 'object') return Object.keys(v).length > 0;
+  if (typeof v === 'object') return Object.values(v).some(isFilled);
   return true;
 };
+const DATE = /^(19|20)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]\d{2}:\d{2}.*)?$/;
 const kindOf = v => {
   if (Array.isArray(v)) return 'liste';
   if (typeof v === 'object') return 'objekt';
   if (typeof v === 'boolean') return 'ja/nein';
   if (typeof v === 'number') return 'zahl';
   if (/^\/[a-z_]+\/\d+$/i.test(v)) return 'verweis';
-  if (/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}.*)?$/.test(v)) return 'datum';
+  if (DATE.test(v)) return 'datum';
   return 'text';
 };
-// Freigegebene Werte bleiben kurz; alles, was wie eine E-Mail-Adresse aussieht, wird nie gezeigt.
-const shownValue = v => {
-  const s = String(v).replace(/\s+/g, ' ').trim();
+const clean = v => String(v).replace(/\s+/g, ' ').trim();
+// Freigegebene Werte bleiben kurz. Was wie eine E-Mail-Adresse aussieht, wird nie gezeigt; ab vier Ziffern in Folge
+// (auch mit Leerzeichen, Punkt, Komma, Schrägstrich oder Bindestrich dazwischen) stehen nur noch Neunen da.
+const shownValue = (s) => {
   if (s.includes('@')) return '(ausgeblendet)';
-  return s.length > MAX_VALUE_CHARS ? s.slice(0, MAX_VALUE_CHARS - 1) + '…' : s;
+  const masked = s.replace(/\d(?:[ .,/-]?\d){3,}/g, m => m.replace(/\d/g, '9'));
+  return masked.length > MAX_VALUE_CHARS ? masked.slice(0, MAX_VALUE_CHARS - 1) + '…' : masked;
 };
 const patternOf = v => String(v).replace(/\p{N}/gu, '9').replace(/\p{L}/gu, 'A').slice(0, MAX_VALUE_CHARS);
-const top = (map, max, key) => [...map.entries()]
+const top = (entries, max, key) => entries
   .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'))
   .slice(0, max).map(([k, anzahl]) => ({ [key]: k, anzahl }));
 
 // Sammelt seitenweise, ohne die Zeilen zu behalten (Projektmaterial kann sehr viele Zeilen haben).
-function createProfiler({ values = [], pattern = [] } = {}) {
+function createProfiler({ values = [], pattern = [], minCount = MIN_COUNT, personen = false } = {}) {
   const fields = new Map();
   let count = 0;
-  const entry = name => {
+  // nested: Zusatzfeld unterhalb von custom. Dort gibt es nie Werte, Muster oder Zeiträume.
+  const entry = (name, nested) => {
     if (!fields.has(name)) {
-      fields.set(name, { filled: 0, kinds: new Set(), values: values.includes(name) ? new Map() : null,
-        patterns: pattern.includes(name) ? new Map() : null, min: null, max: null });
+      fields.set(name, { filled: 0, kinds: new Set(), values: !nested && values.includes(name) ? new Map() : null,
+        patterns: !nested && pattern.includes(name) ? new Map() : null,
+        ranged: !nested && (!personen || RANGE_PERSONEN.has(name)), min: null, max: null });
     }
     return fields.get(name);
   };
+  function note(name, v, nested) {
+    const f = entry(name, nested);
+    if (!isFilled(v)) return;
+    f.filled += 1;
+    const kind = kindOf(v);
+    f.kinds.add(kind);
+    if (kind === 'datum' && f.ranged) {
+      const month = v.slice(0, 7);
+      if (!f.min || month < f.min) f.min = month;
+      if (!f.max || month > f.max) f.max = month;
+    }
+    const scalar = kind !== 'liste' && kind !== 'objekt';
+    if (f.values && scalar) { const k = clean(v); f.values.set(k, (f.values.get(k) || 0) + 1); }
+    if (f.patterns && scalar) { const k = patternOf(v); f.patterns.set(k, (f.patterns.get(k) || 0) + 1); }
+  }
   function add(rows) {
     for (const row of rows || []) {
       if (!row || typeof row !== 'object') continue;
       count += 1;
       for (const [name, v] of Object.entries(row)) {
-        const f = entry(name);
-        if (!isFilled(v)) continue;
-        f.filled += 1;
-        const kind = kindOf(v);
-        f.kinds.add(kind);
-        if (kind === 'datum') {
-          const month = v.slice(0, 7);
-          if (!f.min || month < f.min) f.min = month;
-          if (!f.max || month > f.max) f.max = month;
+        note(name, v, false);
+        if (name === 'custom' && v && typeof v === 'object' && !Array.isArray(v)) {
+          for (const [key, inner] of Object.entries(v)) note(`custom.${key}`, inner, true);
         }
-        const scalar = kind !== 'liste' && kind !== 'objekt';
-        if (f.values && scalar) { const k = shownValue(v); f.values.set(k, (f.values.get(k) || 0) + 1); }
-        if (f.patterns && scalar) { const k = patternOf(v); f.patterns.set(k, (f.patterns.get(k) || 0) + 1); }
       }
     }
   }
@@ -99,8 +122,13 @@ function createProfiler({ values = [], pattern = [] } = {}) {
       fields: [...fields.entries()].map(([name, f]) => {
         const kind = f.kinds.size === 0 ? 'leer' : f.kinds.size === 1 ? [...f.kinds][0] : 'gemischt';
         const out = { name, filled: f.filled, pct: count ? Math.round((f.filled / count) * 100) : 0, kind };
-        if (f.values) { out.values = top(f.values, MAX_VALUES, 'wert'); out.verschiedene = f.values.size; }
-        if (f.patterns) out.patterns = top(f.patterns, MAX_PATTERNS, 'muster');
+        if (f.values) {
+          // Gezählt wird der ungekürzte Text; gezeigt nur, was oft genug vorkommt, gekürzt und ohne Ziffernfolgen.
+          const often = [...f.values.entries()].filter(([, n]) => n >= minCount);
+          out.values = top(often, MAX_VALUES, 'wert').map(v => ({ wert: shownValue(v.wert), anzahl: v.anzahl }));
+          out.verschiedene = f.values.size;
+        }
+        if (f.patterns) out.patterns = top([...f.patterns.entries()], MAX_PATTERNS, 'muster');
         if (kind === 'datum' && f.min) out.range = [f.min, f.max];
         return out;
       }),
@@ -115,10 +143,18 @@ function profile(rows, opts) {
   return p.result();
 }
 
+const statusOf = (err) => {
+  const s = err && err.status;
+  return Number.isInteger(s) && s >= 100 && s <= 599 ? s : null;
+};
+
 // Liest alle Endpunkte nacheinander. 404: die Liste gibt es in diesem Rentman-Konto nicht. 401/403: Abbruch.
-// Andere Fehler stehen beim Endpunkt, der Rest läuft weiter. max begrenzt die Zeilen je Endpunkt.
+// Andere Fehler stehen beim Endpunkt, der Rest läuft weiter. Antwortet Rentman aber gar nicht (keine Antwort, 429,
+// 5xx) schon bei der ersten Liste oder dreimal in Folge, endet der Lauf mit einer Meldung: Ein Ausfall soll weder
+// über eine Stunde dauern noch einen brauchbaren Bericht ersetzen. max begrenzt die Zeilen je Endpunkt.
 async function runBestand({ get, max = 30000, endpoints = ENDPOINTS, now = () => new Date().toISOString(), onProgress } = {}) {
   const out = [];
+  let reihe = 0;
   for (const ep of endpoints) {
     if (onProgress) onProgress(ep.path);
     const profiler = createProfiler(ep);
@@ -140,13 +176,20 @@ async function runBestand({ get, max = 30000, endpoints = ENDPOINTS, now = () =>
         }
       }
     } catch (err) {
-      const status = err && err.status;
-      if (status === 401 || status === 403) throw new Error('Rentman hat den Zugang abgelehnt.');
+      const status = statusOf(err);
+      if (status === 401 || status === 403) throw new BestandError(ABGELEHNT);
       failure = status === 404 ? { status: 'nicht verfügbar' } : { status: 'fehler', fehler: status ? `Fehler ${status}` : 'nicht erreichbar' };
+      const ausfall = status === null || status === 429 || status >= 500;
+      reihe = ausfall ? reihe + 1 : 0;
+      if (ausfall && (reihe >= 3 || !out.some(e => e.status === 'ok'))) throw new BestandError(AUSFALL);
     }
     if (failure) out.push({ path: ep.path, ...failure });
-    else out.push({ path: ep.path, status: 'ok', ...profiler.result(), ...(cut ? { abgeschnitten: true } : {}) });
+    else {
+      reihe = 0;
+      out.push({ path: ep.path, status: 'ok', ...profiler.result(), ...(cut ? { abgeschnitten: true } : {}) });
+    }
   }
+  if (!out.some(e => e.status === 'ok')) throw new BestandError(LEER);
   return { at: now(), endpoints: out };
 }
 
@@ -181,4 +224,4 @@ function reportText(report) {
   return lines.join('\n').trimEnd() + '\n';
 }
 
-module.exports = { ENDPOINTS, profile, createProfiler, runBestand, reportText };
+module.exports = { ENDPOINTS, BestandError, profile, createProfiler, runBestand, reportText };

@@ -36,7 +36,14 @@
     return `<label class="bt-toggle${disabled ? ' is-fixed' : ''}"><span>${esc(label)}</span>
       <span class="switch"><input type="checkbox" data-kind="${kind}" data-id="${u.id}" aria-label="${esc(label)}: ${esc(u.name)}"${checked ? ' checked' : ''}${disabled ? ' disabled' : ''}><span class="switch-slider"></span></span></label>`;
   }
-  function renderUsers(users) {
+  let users = [];
+  // Unter dem Knopf steht immer, wer die Probe-Nachricht bekommt (alle Konten mit Zugang).
+  function renderRecipients() {
+    const names = users.filter(u => u.access).map(u => u.name);
+    $('probeAn').textContent = names.length ? `Geht an: ${names.join(', ')}` : '';
+  }
+  function renderUsers() {
+    renderRecipients();
     if (!users.length) { $('userList').innerHTML = '<p class="bt-empty">Noch keine Konten.</p>'; return; }
     $('userList').innerHTML = users.map(u => `
       <div class="bt-user" data-user-id="${u.id}">
@@ -50,20 +57,32 @@
   async function loadUsers() {
     const r = await api('GET', '/api/betrieb/users');
     if (!r.ok) { $('userList').innerHTML = '<p class="bt-empty">Konten nicht geladen. Bitte die Seite neu laden.</p>'; return; }
-    renderUsers(r.data);
+    users = r.data;
+    renderUsers();
   }
   $('userList').addEventListener('change', async (e) => {
     const input = e.target.closest('input[data-kind]');
     if (!input) return;
     const want = input.checked;
+    const kind = input.dataset.kind;
+    const user = users.find(u => String(u.id) === input.dataset.id);
+    // Ein echtes Konto bekommt Zugang (und damit Nachrichten aus den neuen Bereichen) nur nach Rückfrage:
+    // Ein verrutschter Tipp auf dem Handy soll niemanden vor dem Stichtag einweihen.
+    if (kind === 'access' && want && user && !user.test
+      && !confirm(`${user.name} ist kein Testkonto. Wirklich freischalten? Die Person sieht dann die neuen Bereiche und bekommt Nachrichten daraus.`)) {
+      input.checked = false;
+      return;
+    }
     input.disabled = true;
     $('zugangMsg').textContent = '';
-    const r = await api('PUT', `/api/betrieb/users/${input.dataset.id}`, { [input.dataset.kind]: want });
+    const r = await api('PUT', `/api/betrieb/users/${input.dataset.id}`, { [kind]: want });
     input.disabled = false;
     if (!r.ok) {
       input.checked = !want;
       $('zugangMsg').textContent = r.status === 400 ? errorText(r, SAVE_FAILED) : SAVE_FAILED;
+      return;
     }
+    if (user) { user[kind] = want; renderRecipients(); }
   });
 
   // ---- Probe-Nachricht ----

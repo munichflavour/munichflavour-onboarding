@@ -98,19 +98,80 @@ test('Testkonto nur für Mitarbeiter, unbekannte Konten und falsche Werte', asyn
   assert.equal((await dev.call('GET', '/api/betrieb/users')).json.find(u => u.id === ids.dev).access, true);
 });
 
-test('/api/me meldet die Entwickler-Stufe', async () => {
-  assert.equal((await dev.call('GET', '/api/me')).json.developer, true);
-  assert.equal((await buero.call('GET', '/api/me')).json.developer, false);
-  assert.equal((await max.call('GET', '/api/me')).json.developer, false);
+test('/api/me liefert die Kachel nur dem Entwickler, alle anderen bekommen kein Feld mehr als vorher', async () => {
+  const me = (await dev.call('GET', '/api/me')).json;
+  assert.deepEqual(me.extraPrograms, [{ icon: 'clipboard', title: 'Projekte (Test)',
+    text: 'Neue Bereiche im Schattenbetrieb, nur für die Entwicklung', href: '/betrieb/' }]);
+  for (const c of [buero, max, testMa]) {
+    const other = (await c.call('GET', '/api/me')).json;
+    assert.deepEqual(Object.keys(other).sort(), ['full_name', 'id', 'mustChangePassword', 'programs', 'role', 'theme', 'username', 'weakPassword']);
+  }
 });
 
-test('Entwickler mit fälligem neuen Passwort kommt erst nach dem Wechsel auf die Seite', async () => {
+// Alles unter public/ lädt jeder ohne Anmeldung (und der Service Worker legt es auf jedes Handy). Dort darf
+// deshalb weder der Name noch die Adresse des Bereichs stehen.
+test('keine öffentliche Datei verrät den Bereich', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const root = path.join(__dirname, '..', 'public');
+  const hits = [];
+  (function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(file); continue; }
+      if (!/\.(js|mjs|html|css|json|webmanifest|txt|svg|map)$/.test(e.name)) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      for (const word of ['/betrieb', 'Schattenbetrieb', 'Projekte (Test)', 'PORTAL_ENTWICKLER']) {
+        if (text.includes(word)) hits.push(`${path.relative(root, file)}: ${word}`);
+      }
+    }
+  })(root);
+  assert.deepEqual(hits, []);
+});
+
+test('fälliges neues Passwort ohne Entwickler-Stufe: der Bereich bleibt unsichtbar', async () => {
+  P.db.prepare('UPDATE users SET must_change_password = 1 WHERE id IN (?, ?)').run(ids.max, ids.buero);
+  try {
+    for (const c of [max, buero]) {
+      await assertInvisible(c, 'GET', '/betrieb/');
+      await assertInvisible(c, 'GET', '/betrieb/betrieb.js');
+      await assertInvisible(c, 'GET', '/BETRIEB/');
+      await assertInvisible(c, 'POST', '/betrieb/', {});
+      await assertInvisible(c, 'PUT', '/betrieb/index.html', {});
+      // Die Schnittstelle antwortet in diesem Zustand überall gleich (auch für Adressen, die es nicht gibt)
+      for (const [method, body] of [['GET'], ['POST', {}]]) {
+        const ref = await c.call(method, '/api/gibt-es-nicht-xyz', body);
+        const r = await c.call(method, '/api/betrieb/status', body);
+        assert.equal(r.status, ref.status);
+        assert.equal(r.text, ref.text);
+      }
+    }
+  } finally {
+    P.db.prepare('UPDATE users SET must_change_password = 0 WHERE id IN (?, ?)').run(ids.max, ids.buero);
+  }
+});
+
+test('Antworten des Bereichs werden nirgends zwischengespeichert', async () => {
+  for (const p of ['/betrieb/', '/betrieb/index.html', '/betrieb/betrieb.js', '/betrieb/betrieb.css', '/api/betrieb/status', '/api/betrieb/users', '/api/betrieb/bestand']) {
+    const r = await dev.call('GET', p);
+    assert.equal(r.status, 200, p);
+    assert.equal(r.headers.get('cache-control'), 'no-store', p);
+  }
+});
+
+test('Entwickler mit fälligem neuen Passwort kommt erst nach dem Wechsel auf die Seite, in jeder Schreibweise', async () => {
   P.db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(ids.dev);
   try {
-    const r = await dev.call('GET', '/betrieb/');
-    assert.equal(r.status, 302);
-    assert.equal(r.headers.get('location'), '/neues-passwort.html');
-    assert.equal((await dev.call('GET', '/api/betrieb/status')).status, 403);
+    for (const p of ['/betrieb/', '/BETRIEB/', '/Betrieb/index.html']) {
+      const r = await dev.call('GET', p);
+      assert.equal(r.status, 302, p);
+      assert.equal(r.headers.get('location'), '/neues-passwort.html');
+    }
+    for (const p of ['/api/betrieb/status', '/API/betrieb/users', '/Api/Betrieb/bestand']) {
+      assert.equal((await dev.call('GET', p)).status, 403, p);
+    }
+    assert.equal((await dev.call('PUT', `/API/betrieb/users/${ids.max}`, { access: true })).status, 403);
+    assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM bt_access WHERE user_id = ?').get(ids.max).n, 0);
   } finally {
     P.db.prepare('UPDATE users SET must_change_password = 0 WHERE id = ?').run(ids.dev);
   }
@@ -203,4 +264,64 @@ test('Bestandsaufnahme: lehnt Rentman den Zugang ab, steht das als Fehler da und
   const again = await waitForBestand();
   assert.equal(again.json.fehler, null);
   assert.equal(again.json.bericht.endpoints.find(e => e.path === '/contacts').count, 0);
+});
+
+test('Bestandsaufnahme: antwortet Rentman nicht, bleibt der letzte Bericht stehen und es steht eine Meldung da', async (t) => {
+  const before = process.env.RENTMAN_API;
+  process.env.RENTMAN_API = 'geheimer-test-token-123';
+  t.after(() => { delete P.app.locals.betriebRentmanGet; if (before === undefined) delete process.env.RENTMAN_API; else process.env.RENTMAN_API = before; });
+  P.app.locals.betriebRentmanGet = async (path, params) => ({ data: params.offset === 0 ? [{ id: 1 }, { id: 2 }] : [] });
+  assert.equal((await dev.call('POST', '/api/betrieb/bestand', {})).status, 202);
+  const good = await waitForBestand();
+  assert.equal(good.json.fehler, null);
+  assert.equal(good.json.bericht.endpoints.find(e => e.path === '/contacts').count, 2);
+  const stored = P.db.prepare("SELECT value FROM bt_meta WHERE key = 'bestand'").get().value;
+
+  for (const failing of [
+    async () => { throw Object.assign(new Error('Rentman nicht erreichbar'), { status: 502 }); },
+    async () => { throw Object.assign(new Error('Rentman antwortet mit Fehler 429'), { status: 429 }); },
+    async () => { throw new Error('ohne Status'); },
+    async () => { throw Object.assign(new Error('Rentman antwortet mit Fehler 404'), { status: 404 }); },
+  ]) {
+    P.app.locals.betriebRentmanGet = failing;
+    assert.equal((await dev.call('POST', '/api/betrieb/bestand', {})).status, 202);
+    const done = await waitForBestand();
+    assert.match(done.json.fehler, /^Rentman (antwortet gerade nicht|hat keine Liste geliefert)\. Bitte später erneut versuchen\. Der letzte Bericht bleibt stehen\.$/);
+    assert.equal(done.json.bericht.at, good.json.bericht.at);
+    assert.equal(P.db.prepare("SELECT value FROM bt_meta WHERE key = 'bestand'").get().value, stored);
+  }
+});
+
+test('Bestandsaufnahme mit dem echten Rentman-Zugriff: der Token steht weder in der Antwort noch im Protokoll', async (t) => {
+  const before = process.env.RENTMAN_API;
+  process.env.RENTMAN_API = 'geheimer-test-token-123';
+  const realFetch = global.fetch;
+  const realError = console.error;
+  const logs = [];
+  let answer = null;
+  const asked = [];
+  console.error = (...args) => { logs.push(args.map(a => (a && a.stack) || String(a)).join(' ')); };
+  global.fetch = async (url, opts) => {
+    if (!String(url).startsWith('https://api.rentman.net/')) return realFetch(url, opts);
+    asked.push({ url: String(url), method: opts && opts.method });
+    return answer(url, opts);
+  };
+  t.after(() => { global.fetch = realFetch; console.error = realError; if (before === undefined) delete process.env.RENTMAN_API; else process.env.RENTMAN_API = before; });
+
+  for (const variant of [
+    (url, opts) => { throw new Error(`fetch failed ${url} Authorization: ${opts.headers.Authorization}`); },
+    (url, opts) => new Response(JSON.stringify({ error: `bad ${opts.headers.Authorization}` }), { status: 500 }),
+  ]) {
+    answer = variant;
+    assert.equal((await dev.call('POST', '/api/betrieb/bestand', {})).status, 202);
+    let done;
+    for (let i = 0; i < 400; i++) { done = await dev.call('GET', '/api/betrieb/bestand'); if (!done.json.laeuft) break; await sleep(25); }
+    assert.equal(done.json.laeuft, false);
+    assert.match(done.json.fehler, /^Rentman antwortet gerade nicht\./);
+    assert.ok(!done.text.includes('geheimer-test-token-123'));
+  }
+  assert.ok(asked.length >= 2);
+  assert.ok(asked.every(a => a.method === 'GET'));
+  assert.ok(!logs.join('\n').includes('geheimer-test-token-123'));
+  assert.ok(!logs.join('\n').includes('api.rentman.net'));
 });

@@ -75,14 +75,21 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `docs/superpowers/plans/2026-12-13-betrieb-phase-0.md`): Rentman wird im Hintergrund nachgebaut und Anfang Januar 2028 an einem
   Stichtag abgelöst. Bis dahin **Schattenbetrieb**: Mitarbeiter und der Büro-Admin dürfen nichts davon sehen oder bekommen, in Rentman
   wird nur gelesen. **Entwickler-Admin** = Admin, dessen Benutzername in `PORTAL_ENTWICKLER` steht (`isDeveloper` in `access.js`; die
-  Rolle bleibt `admin`; `/api/me` liefert `developer`). Alle Seiten und Routen des Moduls hängen an einem Router, der für alle anderen
+  Rolle bleibt `admin`; `/api/me` liefert nur ihm `extraPrograms`, also die Kachel, alle anderen bekommen kein zusätzliches Feld).
+  **In `public/` darf weder Name noch Adresse des Bereichs stehen** (jeder lädt diese Dateien ohne Anmeldung; Test „keine
+  öffentliche Datei verrät den Bereich“). Alle Seiten und Routen des Moduls hängen an einem Router, der für alle anderen
   mit `next('router')` aussteigt: dieselbe 404 wie für eine Adresse, die es nicht gibt (Test `test/betrieb-api.test.js`); neue Routen
-  immer in diesen Router. Tabellen `bt_meta` (Schlüssel `modus`: `schatten` oder `live`, `bestand`: letzter Bericht) und `bt_access`
+  immer in diesen Router. Alles daraus trägt `Cache-Control: no-store`; `public/sw.js` speichert solche Antworten nie
+  (`storable`), der Pfad selbst steht dort nicht. Die Sperre „neues Passwort fällig“ (`checkSessionUser`) gilt für `/betrieb` nur
+  beim Entwickler, sonst verriete sie den Bereich. Tabellen `bt_meta` (Schlüssel `modus`: `schatten` oder `live`, `bestand`: letzter Bericht) und `bt_access`
   (Zugang im Schattenbetrieb, der Entwickler hat ihn immer), Spalte `users.is_test` (Testkonto, nur Mitarbeiter, nie über den Namen
   erkannt; zählt in den neuen Bereichen nirgends mit). **Nachrichten aus den neuen Bereichen gehen nur über `createSender` in
   `send.js`**: im Schattenbetrieb bekommen nur Konten mit Zugang etwas. Seite `/betrieb/` (`modules/betrieb/web/`, Kachel
   „Projekte (Test)“ nur für den Entwickler): Zugang und Testkonto schalten, Probe-Nachricht, Bestandsaufnahme der Rentman-Daten
-  (`bestand.js`: Füllgrad je Feld, Werte nur für freigegebene Felder in `ENDPOINTS`, Nummern nur als Muster, keine Namen und Beträge).
+  (`bestand.js`: Füllgrad je Feld; Werte nur für freigegebene Felder in `ENDPOINTS` und erst ab 3 gleichen Einträgen (`minCount`),
+  längere Ziffernfolgen ersetzt, Nummern nur als Muster, Zeiträume bei Personenlisten nur für Anlage und Änderung, Zusatzfelder
+  `custom.*` einzeln ohne Werte. Die Freigaben stehen zur Kontrolle noch einmal im Test. Antwortet Rentman nicht, bricht der
+  Lauf ab und der letzte Bericht bleibt). Vor dem Freischalten eines Kontos, das kein Testkonto ist, fragt die Seite nach.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.

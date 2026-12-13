@@ -58,10 +58,17 @@ Bis dahin ist alles Neue unsichtbar: Mitarbeiter und der Büro-Admin sehen und b
    „nicht gefunden“, als gäbe es die Seite nicht.
 3. Auf der Seite:
    - **Zugang:** je Konto „Neue Bereiche sehen“ (bekommt im Schattenbetrieb Nachrichten aus den neuen Bereichen) und
-     „Testkonto“ (Mitarbeiterkonto zum Ausprobieren, zählt später nirgends mit).
-   - **Probe-Nachricht senden:** prüft am Handy, dass nur Konten mit Zugang etwas bekommen.
+     „Testkonto“ (Mitarbeiterkonto zum Ausprobieren, zählt später nirgends mit). Für ein Konto, das kein Testkonto ist,
+     fragt die Seite vor dem Freischalten nach.
+   - **Probe-Nachricht senden:** prüft am Handy, dass nur Konten mit Zugang etwas bekommen. Unter dem Knopf steht, an
+     wen sie geht.
    - **Bestandsaufnahme Rentman:** liest (nur lesend, braucht `RENTMAN_API`), welche Listen und Felder gefüllt sind. Der
-     Bericht zeigt keine Namen und keine Beträge, Nummern nur als Muster. „Als Text kopieren“ für die Besprechung.
+     Bericht ist ohne Namen und Beträge gedacht: Werte nur bei wenigen freigegebenen Feldern, freie Texte erst ab drei
+     gleichen Einträgen, längere Ziffernfolgen ersetzt, Nummern nur als Muster. Trotzdem vor dem Weitergeben kurz
+     durchlesen. „Als Text kopieren“ für die Besprechung. Antwortet Rentman nicht, bricht der Lauf mit einer Meldung
+     ab und der letzte Bericht bleibt stehen.
+4. Nichts davon liegt offen: In `public/` (für jeden ladbar) steht weder Name noch Adresse des Bereichs, die Kachel
+   kommt nur für den Entwickler vom Server, und die Seite wird im Browser nicht gespeichert (`Cache-Control: no-store`).
 
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)
 
