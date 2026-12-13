@@ -110,3 +110,27 @@ test('normalizeMaterial: weitere Gruppennamen werden richtig erkannt', () => {
   assert.deepEqual(kinds, { 'Getränke': 'flaschen', 'Bier & Wein': 'flaschen', 'Alkoholfreie Getränke': 'flaschen', 'Softdrinks': 'flaschen',
     'Kaffee-Cocktails': 'gesamt', 'Spritz': 'gesamt', 'Heißgetränke': 'pauschal', 'Hot Drinks': 'pauschal', 'Kaffee': 'pauschal', 'Technik': null });
 });
+
+test('normalizeMaterial: Pauschale in Gruppe oder Artikel wird nicht gezählt', () => {
+  const { normalizeMaterial } = require('../modules/eventabschluss/rentmanCrew');
+  const groups = [{ id: 1, name: 'Getränkepauschale' }, { id: 2, name: 'Cocktails' }, { id: 3, name: 'Getränke' }, { id: 4, name: 'Smoothies' }];
+  const g = id => `/projectequipmentgroup/${id}`;
+  const rows = [
+    { id: 10, parent: null, equipment_group: g(1), quantity: 1, name: 'Softdrinks und Bier' },
+    { id: 20, parent: null, equipment_group: g(2), quantity: 1, name: 'Cocktail Pauschale 100 Gäste' },
+    { id: 30, parent: null, equipment_group: g(3), quantity: 1, name: 'Wasser Pauschale' },
+    { id: 31, parent: null, equipment_group: g(3), quantity: 24, name: 'Bier' },
+    { id: 32, parent: null, equipment_group: g(3), quantity: 1, name: 'Getränkepaket pauschal' },
+    { id: 33, parent: '/projectequipment/32', equipment_group: g(3), quantity: 0, name: 'Spezi' },
+    { id: 40, parent: null, equipment_group: g(4), quantity: 1, name: 'Smoothie Pauschale' },
+    { id: 41, parent: null, equipment_group: g(4), quantity: 30, name: 'Smoothie-Paket' },
+  ];
+  const m = normalizeMaterial(rows, groups);
+  assert.equal(m.v, 2);
+  assert.deepEqual(m.groups, [
+    { name: 'Getränkepauschale', kind: 'pauschal', items: [] },
+    { name: 'Cocktails', kind: 'pauschal', items: [] },
+    { name: 'Getränke', kind: 'flaschen', items: ['Bier'], pauschal: ['Wasser Pauschale', 'Getränkepaket pauschal'] },
+    { name: 'Smoothies', kind: 'gesamt', items: [] },   // nur teilweise pauschal: weiter zählen
+  ]);
+});

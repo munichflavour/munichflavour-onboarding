@@ -91,6 +91,13 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   assert.deepEqual(await page.locator('#timeList input[type="time"]').evaluateAll(els => els.map(e => e.value)), ['', '', '', ''], 'Zeiten nicht vorausgefüllt');
   assert.equal(await page.locator('#n-diverse').count(), 0, 'kein Feld Diverse Getränke');
   await page.getByText('Sonstige Getränke', { exact: true }).waitFor();
+  // Sonstige Getränke: eine Zeile, weitere über den Knopf; die letzte Zeile bleibt beim Entfernen stehen.
+  assert.equal(await page.locator('#otherList .ea-other').count(), 1);
+  await page.getByRole('button', { name: 'Weiteres Getränk hinzufügen' }).click();
+  assert.equal(await page.locator('#otherList .ea-other').count(), 2);
+  await page.getByRole('button', { name: 'Zeile 2 entfernen' }).click();
+  await page.getByRole('button', { name: 'Zeile 1 entfernen' }).click();
+  assert.equal(await page.locator('#otherList .ea-other').count(), 1);
   await page.locator(C).fill('16a0');
   assert.equal(await page.locator(C).inputValue(), '160', 'nur Ziffern');
   await page.locator('#n-f-bier').fill('24');

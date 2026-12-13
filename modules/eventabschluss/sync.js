@@ -1,7 +1,7 @@
 // Abgleich der Crew-Planung: schreibt Personen, bestätigte Events und Einteilungen aus Rentman in die eigenen
 // Tabellen. Abgeschickte Listen (ea_reports) fasst der Abgleich nie an.
 const { getMeta, setMeta } = require('./schema');
-const { fetchCrewData, fetchMaterial: fetchMaterialDefault } = require('./rentmanCrew');
+const { fetchCrewData, fetchMaterial: fetchMaterialDefault, MATERIAL_V } = require('./rentmanCrew');
 
 const CONFIRMED = /best[aä]tigt|confirmed/i;
 const CANCELLED = /abgesagt|storniert|cancel/i;
@@ -87,15 +87,17 @@ function autoMatch(db) {
 // Material (gebuchte Getränkegruppen) anstehender Events ohne abgeschickte Liste lesen. Ab 24 Stunden vor Beginn
 // bei jedem Lauf, sonst höchstens alle 2 Stunden, ab Beginn am letzten Tag nicht mehr. Ein Fehler bei einem Event lässt dessen alten Stand stehen.
 const MATERIAL_MAX = 20, MATERIAL_AGE_MS = 2 * 3600 * 1000;
+const materialV = text => { try { return (JSON.parse(text) || {}).v || 0; } catch { return 0; } };
 async function refreshMaterial(db, fetchMaterial, nowMs, log) {
-  const list = db.prepare(`SELECT project_id, first_start, last_start, material_at FROM ea_events e
+  const list = db.prepare(`SELECT project_id, first_start, last_start, material_at, material FROM ea_events e
     WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0 AND last_end >= ? AND first_start <= ?
       AND NOT EXISTS (SELECT 1 FROM ea_reports r WHERE r.project_id = e.project_id AND r.status IN ('eingegangen', 'ohne'))
     ORDER BY first_start LIMIT ?`).all(new Date(nowMs - 2 * DAY_MS).toISOString(), new Date(nowMs + AHEAD_DAYS * DAY_MS).toISOString(), MATERIAL_MAX);
   const save = db.prepare('UPDATE ea_events SET material = ?, material_at = ? WHERE project_id = ?');
   for (const ev of list) {
     // Ist die Liste schon ausfüllbar (Beginn am letzten Tag), bleibt das gelesene Material stehen.
-    if (ev.material_at && ev.last_start && Date.parse(ev.last_start) <= nowMs) continue;
+    // Ausnahme: Material einer älteren Fassung (ohne Pauschal-Erkennung) wird einmal neu gelesen.
+    if (ev.material_at && ev.last_start && Date.parse(ev.last_start) <= nowMs && materialV(ev.material) >= MATERIAL_V) continue;
     const near = Date.parse(ev.first_start) <= nowMs + DAY_MS;
     if (!near && ev.material_at && nowMs - Date.parse(ev.material_at) < MATERIAL_AGE_MS) continue;
     try {

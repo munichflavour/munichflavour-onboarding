@@ -122,7 +122,7 @@ test('createSync: liest das Material anstehender Events ohne Liste, Fehler je Ev
   const fetchMaterial = async id => {
     calls.push(id);
     if (id === failFor) throw Object.assign(new Error('x'), { status: 500 });
-    return { groups: [{ name: 'Getränke', kind: 'flaschen', items: ['Bier'] }], all: [] };
+    return { v: 2, groups: [{ name: 'Getränke', kind: 'flaschen', items: ['Bier'] }], all: [] };
   };
   const s = createSync(db, { fetch: async () => data(), fetchMaterial, now: () => t, log: () => {} });
   await s.run();
@@ -139,6 +139,14 @@ test('createSync: liest das Material anstehender Events ohne Liste, Fehler je Ev
   assert.deepEqual(JSON.parse(ev(db, '12').material).groups[0].items, ['Bier']);
   // Ab Beginn am letzten Tag (Liste ausfüllbar) bleibt das Material stehen, damit sich die Felder nicht mehr ändern.
   t = Date.parse('2026-12-13T15:00:00Z'); calls.length = 0; failFor = null;
+  await s.run();
+  assert.deepEqual(calls, []);
+  // Altes Material (vor der Pauschal-Erkennung, ohne v: 2) wird einmal neu gelesen, solange die Liste offen ist.
+  db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '12'").run(JSON.stringify({ groups: [] }));
+  await s.run();
+  assert.deepEqual(calls, ['12']);
+  db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '12'").run(JSON.stringify({ v: 2, groups: [] }));
+  calls.length = 0;
   await s.run();
   assert.deepEqual(calls, []);
   // Wurde es nie gelesen, wird es auch dann noch einmal gelesen.

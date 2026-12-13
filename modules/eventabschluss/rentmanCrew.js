@@ -48,11 +48,16 @@ const GRUPPE_DRINKS = /cocktail|longdrink|aperitif|\bdrinks?\b|smoothie|matcha|s
 const GRUPPE_HEISS = /^(hot\s*drinks?|hei(ß|ss)getränke?|te[ea]\b|tee\b)/i;
 const GRUPPE_KAFFEE = /^(kaffee|coffee)/i;
 const GRUPPE_FLASCHEN = /getr[aä]nke|softdrink|\bbier|\bwein|weine\b|sekt|prosecco|wasser/i;
+// „Pauschale“ im Namen von Gruppe oder Artikel: wird pauschal abgerechnet, die Crew zählt nichts.
+const PAUSCHAL = /pauschal/i;
+// Fassung des gespeicherten Materials: 2 = mit Pauschal-Erkennung. Älteres Material liest sync.js einmal neu.
+const MATERIAL_V = 2;
 // „-optional-“ vorn oder hinten fällt weg (z. B. „Optional - Getränke“, „Smoothies -optional-“).
 const groupLabel = name => plain(name).replace(/\s*-?\s*optional\s*-?\s*$/i, '').replace(/^\s*-?\s*optional\s*-?\s*/i, '').trim();
 // Reihenfolge zählt: Essen nie; Hot Drinks/Tee pauschal; Cocktails & Co. vor Kaffee (Kaffee-Cocktails werden gezählt).
 function groupKind(name) {
   if (GRUPPE_ESSEN.test(name)) return null;
+  if (PAUSCHAL.test(name)) return 'pauschal';
   if (GRUPPE_HEISS.test(name)) return 'pauschal';
   if (GRUPPE_DRINKS.test(name)) return 'gesamt';
   if (GRUPPE_KAFFEE.test(name)) return 'pauschal';
@@ -65,24 +70,29 @@ function normalizeMaterial(rows = [], groups = []) {
   for (const g of groups) {
     const url = `/projectequipmentgroup/${g.id}`;
     const name = groupLabel(g.name);
-    const kind = groupKind(name);
+    let kind = groupKind(name);
     const blocks = rows.filter(r => !r.parent && r.equipment_group === url && (Number(r.quantity) || 0) > 0);
+    // Eine Drinkgruppe, in der nur Pauschalen gebucht sind (z. B. „Cocktail Pauschale“), wird nicht gezählt.
+    if (kind === 'gesamt' && blocks.length && blocks.every(b => PAUSCHAL.test(plain(b.name)))) kind = 'pauschal';
     all.push({ name, kind, booked: blocks.length > 0 });
     if (!kind || !blocks.length) continue;
-    const items = [];
+    const items = [], pauschal = [];
     if (kind === 'flaschen') {
       const seen = new Set();
+      const keep = (list, n) => { if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); list.push(n); } };
       for (const b of blocks) {
+        // Ein pauschaler Block zählt als Ganzes nicht, auch nicht die Artikel darunter.
+        if (PAUSCHAL.test(plain(b.name))) { keep(pauschal, plain(b.name)); continue; }
         const children = rows.filter(r => r.parent === `/projectequipment/${b.id}`);
         for (const r of children.length ? children : [b]) {
           const n = plain(r.name);
-          if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); items.push(n); }
+          keep(PAUSCHAL.test(n) ? pauschal : items, n);
         }
       }
     }
-    out.push({ name, kind, items });
+    out.push(pauschal.length ? { name, kind, items, pauschal } : { name, kind, items });
   }
-  return { groups: out, all };
+  return { v: MATERIAL_V, groups: out, all };
 }
 
 async function fetchMaterial(projectId) {
@@ -122,4 +132,4 @@ async function diagnoseCrew() {
   return out;
 }
 
-module.exports = { normalizeRentman, fetchCrewData, diagnoseCrew, normalizeMaterial, fetchMaterial };
+module.exports = { normalizeRentman, fetchCrewData, diagnoseCrew, normalizeMaterial, fetchMaterial, MATERIAL_V };
