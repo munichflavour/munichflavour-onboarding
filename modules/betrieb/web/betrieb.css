@@ -120,3 +120,10 @@
 .modal-actions { flex-wrap: wrap; }
 /* Schmal: die Liste (rechte Spalte) zuerst, Gruppen und Prüflisten danach */
 @media (max-width: 1099px) { .bt-split > .bt-sec:last-child { order: -1; } }
+
+/* Kunden und Orte (Phase 1) */
+.bt-fieldset { border: 0; padding: 0; margin: 0 0 var(--sp-4); display: flex; flex-wrap: wrap; gap: var(--sp-5); }
+.bt-fieldset legend { font-family: var(--f-mono); font-size: var(--fs-xs); margin-bottom: var(--sp-1); }
+.bt-person { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
+.bt-doppelt { padding: var(--sp-3) 0; border-bottom: 1px solid var(--border-strong); }
+.bt-doppelt .bt-row { padding-left: var(--sp-3); }

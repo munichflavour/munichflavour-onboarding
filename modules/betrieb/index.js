@@ -105,6 +105,7 @@ function mount(app, db, { sendPushToUser }) {
   const importer = createImporter({ db, app, teile: [lager, kontakte] });
   require('./routes/import').register(api, { db, importer });
   require('./routes/lager').register(api, { db });
+  require('./routes/kontakte').register(api, { db });
 
   app.use('/api/betrieb', api);
   return { sender, importer };
