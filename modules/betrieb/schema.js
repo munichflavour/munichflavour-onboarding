@@ -9,6 +9,117 @@ const MIGRATIONS = [
     since TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
+  // Phase 1: Kunden, Orte, Lager (Entwurf docs/superpowers/specs/2026-12-13-betrieb-phase-1-design.md).
+  // Stammspalten jeder Tabelle: rentman_id (leer bei Testdaten), herkunft, test, verschwunden_am, pruefwert (Hash der
+  // übernommenen Felder), importiert_am, geaendert_am. Beträge in Cent.
+  `
+  CREATE TABLE bt_steuerklassen (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    herkunft TEXT NOT NULL DEFAULT 'app' CHECK (herkunft IN ('rentman', 'app')),
+    test INTEGER NOT NULL DEFAULT 0,
+    verschwunden_am TEXT,
+    pruefwert TEXT,
+    importiert_am TEXT,
+    geaendert_am TEXT,
+    name TEXT NOT NULL,
+    prozent INTEGER
+  );
+  CREATE TABLE bt_ordner (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    herkunft TEXT NOT NULL DEFAULT 'app' CHECK (herkunft IN ('rentman', 'app')),
+    test INTEGER NOT NULL DEFAULT 0,
+    verschwunden_am TEXT,
+    pruefwert TEXT,
+    importiert_am TEXT,
+    geaendert_am TEXT,
+    name TEXT NOT NULL,
+    parent_id INTEGER REFERENCES bt_ordner(id) ON DELETE SET NULL,
+    rang INTEGER,
+    liste TEXT
+  );
+  CREATE TABLE bt_artikel (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    herkunft TEXT NOT NULL DEFAULT 'app' CHECK (herkunft IN ('rentman', 'app')),
+    test INTEGER NOT NULL DEFAULT 0,
+    verschwunden_am TEXT,
+    pruefwert TEXT,
+    importiert_am TEXT,
+    geaendert_am TEXT,
+    name TEXT NOT NULL,
+    code TEXT,
+    ist_set INTEGER NOT NULL DEFAULT 0,
+    rentman_art TEXT,
+    art TEXT CHECK (art IS NULL OR art IN ('miete', 'verbrauch', 'leistung')),
+    ordner_id INTEGER REFERENCES bt_ordner(id) ON DELETE SET NULL,
+    preis_cent INTEGER,
+    einheit TEXT,
+    steuerklasse_id INTEGER REFERENCES bt_steuerklassen(id) ON DELETE SET NULL,
+    bemerkung TEXT,
+    menge INTEGER,
+    archiviert INTEGER NOT NULL DEFAULT 0,
+    suchtext TEXT
+  );
+  CREATE TABLE bt_set_inhalt (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    set_id INTEGER NOT NULL REFERENCES bt_artikel(id) ON DELETE CASCADE,
+    artikel_id INTEGER NOT NULL REFERENCES bt_artikel(id) ON DELETE CASCADE,
+    menge REAL NOT NULL,
+    rang INTEGER
+  );
+  CREATE INDEX bt_set_inhalt_set ON bt_set_inhalt(set_id);
+  CREATE TABLE bt_kontakte (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    herkunft TEXT NOT NULL DEFAULT 'app' CHECK (herkunft IN ('rentman', 'app')),
+    test INTEGER NOT NULL DEFAULT 0,
+    verschwunden_am TEXT,
+    pruefwert TEXT,
+    importiert_am TEXT,
+    geaendert_am TEXT,
+    art TEXT NOT NULL CHECK (art IN ('firma', 'privat')),
+    name TEXT NOT NULL,
+    vorname TEXT, nachname TEXT,
+    strasse TEXT, hausnummer TEXT, plz TEXT, ort TEXT, land TEXT,
+    re_strasse TEXT, re_hausnummer TEXT, re_plz TEXT, re_ort TEXT, re_land TEXT,
+    email TEXT, telefon TEXT, ust_id TEXT, leitweg_id TEXT, zahlungsziel_tage INTEGER,
+    ordner_id INTEGER REFERENCES bt_ordner(id) ON DELETE SET NULL,
+    ist_kunde INTEGER NOT NULL DEFAULT 0,
+    ist_ort INTEGER NOT NULL DEFAULT 0,
+    code TEXT,
+    suchtext TEXT
+  );
+  CREATE TABLE bt_ansprechpartner (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    herkunft TEXT NOT NULL DEFAULT 'app' CHECK (herkunft IN ('rentman', 'app')),
+    test INTEGER NOT NULL DEFAULT 0,
+    verschwunden_am TEXT,
+    pruefwert TEXT,
+    importiert_am TEXT,
+    geaendert_am TEXT,
+    kontakt_id INTEGER NOT NULL REFERENCES bt_kontakte(id) ON DELETE CASCADE,
+    vorname TEXT, nachname TEXT, funktion TEXT, email TEXT, telefon TEXT, handy TEXT
+  );
+  CREATE INDEX bt_ansprechpartner_kontakt ON bt_ansprechpartner(kontakt_id);
+  CREATE TABLE bt_art_regeln (
+    ziel TEXT NOT NULL CHECK (ziel IN ('ordner', 'artikel')),
+    ziel_id INTEGER NOT NULL,
+    art TEXT NOT NULL CHECK (art IN ('verbrauch', 'leistung')),
+    PRIMARY KEY (ziel, ziel_id)
+  );
+  CREATE TABLE bt_import_laeufe (
+    id INTEGER PRIMARY KEY,
+    begonnen_am TEXT NOT NULL,
+    beendet_am TEXT,
+    ergebnis TEXT NOT NULL,
+    fehler TEXT,
+    zahlen TEXT
+  );
+  `,
 ];
 
 function migrate(db) {

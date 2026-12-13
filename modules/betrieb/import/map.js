@@ -1,0 +1,63 @@
+// Zuordnung der Rentman-Felder zu den Feldern der App (Phase 1 der Rentman-Ablösung). Reine Funktionen.
+// Grundlage: Feldnamen und Füllgrade aus der Bestandsaufnahme vom 13.12.2026. Ob alles stimmt, zeigt der Abgleich.
+const crypto = require('crypto');
+
+const idOf = ref => {
+  if (ref === null || ref === undefined || ref === '') return null;
+  const m = String(ref).match(/(\d+)$/);
+  return m ? Number(m[1]) : null;
+};
+const text = v => {
+  if (v === null || v === undefined) return null;
+  const s = String(v).replace(/\s+/g, ' ').trim();
+  return s || null;
+};
+
+// Für die Suche: klein, Umlaute ohne Punkte (ä wird a), ß wird ss, andere Akzente weg, Leerraum zusammengefasst.
+function normSuche(s) {
+  return String(s || '').toLocaleLowerCase('de').replace(/ß/g, 'ss')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+// Prüfwert über die übernommenen Felder (Schlüssel sortiert), damit ein gleicher Stand keine Änderung ergibt.
+function pruefwert(obj) {
+  const sorted = Object.keys(obj).sort().reduce((o, k) => { o[k] = obj[k]; return o; }, {});
+  return crypto.createHash('sha1').update(JSON.stringify(sorted)).digest('hex');
+}
+
+function mapSteuerklasse(row) {
+  const name = text(row.name) || '';
+  const m = name.match(/(\d+(?:[.,]\d+)?)\s*%/);
+  return { rentman_id: Number(row.id), name, prozent: m ? Math.round(Number(m[1].replace(',', '.'))) : 0 };
+}
+
+function mapOrdner(row) {
+  return { rentman_id: Number(row.id), name: text(row.name) || '', parent_rid: idOf(row.parent), rang: Number(row.order) || 0, liste: text(row.itemtype) };
+}
+
+// mengeJeArtikel: Map rentman_id -> Summe der Lagerbewegungen. Menge nur bei Mietmaterial.
+function mapArtikel(row, mengeJeArtikel = new Map()) {
+  const rental = row.rental_sales === 'Rental';
+  const price = Number(row.price);
+  return {
+    rentman_id: Number(row.id),
+    name: text(row.name) || '',
+    code: text(row.code),
+    ist_set: row.type === 'set' ? 1 : 0,
+    rentman_art: text(row.rental_sales),
+    ordner_rid: idOf(row.folder),
+    preis_cent: Number.isFinite(price) ? Math.round(price * 100) : null,
+    einheit: text(row.unit),
+    steuerklasse_rid: idOf(row.taxclass),
+    bemerkung: text(row.external_remark),
+    menge: rental ? Math.round(mengeJeArtikel.get(Number(row.id)) || 0) : null,
+    archiviert: row.in_archive ? 1 : 0,
+  };
+}
+
+function mapSetInhalt(row) {
+  return { rentman_id: Number(row.id), set_rid: idOf(row.parent_equipment), artikel_rid: idOf(row.equipment), menge: Number(row.quantity) || 0, rang: Number(row.order) || 0 };
+}
+
+module.exports = { idOf, text, normSuche, pruefwert, mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt };
