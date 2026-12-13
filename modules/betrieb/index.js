@@ -103,6 +103,7 @@ function mount(app, db, { sendPushToUser }) {
   // ---- Phase 1: Import aus Rentman (nur lesend) ----
   const importer = createImporter({ db, app, teile: [lager] });
   require('./routes/import').register(api, { db, importer });
+  require('./routes/lager').register(api, { db });
 
   app.use('/api/betrieb', api);
   return { sender, importer };

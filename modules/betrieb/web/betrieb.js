@@ -1,25 +1,9 @@
 'use strict';
 // Projekte (Test): Seite des Entwickler-Admins im Schattenbetrieb (Zugang, Testkonto, Probe-Nachricht, Bestandsaufnahme).
 (function () {
-  const $ = id => document.getElementById(id);
-  const esc = s => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const { $, esc, api, errorText } = window.BT;
   const SAVE_FAILED = 'Nicht gespeichert. Bitte erneut versuchen.';
   const POLL_MS = 5000;
-
-  // Antwort als { ok, status, data }. Ohne Sitzung oder ohne Entwickler-Stufe antwortet der Server mit 404:
-  // dann geht es zurück zum Portal (das zur Anmeldung führt).
-  async function api(method, url, body) {
-    let res;
-    try {
-      res = await fetch(url, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json', Accept: 'application/json' } : { Accept: 'application/json' },
-        body: body ? JSON.stringify(body) : undefined });
-    } catch { return { ok: false, status: 0, data: null }; }
-    let data = null;
-    try { data = await res.json(); } catch { /* keine JSON-Antwort */ }
-    if (res.status === 404 && method === 'GET') { location.href = '/'; return { ok: false, status: 404, data: null }; }
-    return { ok: res.ok, status: res.status, data };
-  }
-  const errorText = (r, fallback) => (r.data && r.data.error) || (r.status === 0 ? 'Keine Verbindung. Bitte erneut versuchen.' : fallback);
 
   // ---- Modus ----
   async function loadStatus() {
