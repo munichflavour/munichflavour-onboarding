@@ -212,4 +212,4 @@ function todoStored(row, fortschritt) {
 
 const isRunning = id => laufend.has(Number(id));
 
-module.exports = { runCreate, isRunning, todoStored };
+module.exports = { runCreate, isRunning, todoStored, KUNDEN_ORDNER, ORTE_ORDNER };

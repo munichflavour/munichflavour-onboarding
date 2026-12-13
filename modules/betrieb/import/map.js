@@ -60,4 +60,41 @@ function mapSetInhalt(row) {
   return { rentman_id: Number(row.id), set_rid: idOf(row.parent_equipment), artikel_rid: idOf(row.equipment), menge: Number(row.quantity) || 0, rang: Number(row.order) || 0 };
 }
 
-module.exports = { idOf, text, normSuche, pruefwert, mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt };
+// Anschrift aus dem Besuchs- oder Postfeld: Besuchsanschrift, wenn Straße oder Ort gefüllt sind, sonst Postanschrift.
+function anschrift(row) {
+  const visit = text(row.visit_street) || text(row.visit_city);
+  const p = visit ? 'visit' : 'mailing';
+  return {
+    strasse: text(row[`${p}_street`]), hausnummer: text(row[`${p}_number`]), plz: text(row[`${p}_postalcode`]),
+    ort: text(row[`${p}_city`]), land: text(row.mailing_country) || text(row.country),
+  };
+}
+
+// Leitweg-ID und Zahlungsziel liefert Rentman nicht (Phase 5), sie bleiben leer.
+function mapKontakt(row) {
+  const vorname = text(row.firstname);
+  const nachname = text(row.surname);
+  const name = text(row.displayname) || text(row.name) || [vorname, nachname].filter(Boolean).join(' ') || '';
+  return {
+    rentman_id: Number(row.id),
+    art: row.type === 'company' ? 'firma' : 'privat',
+    name, vorname, nachname,
+    ...anschrift(row),
+    re_strasse: text(row.invoice_street), re_hausnummer: text(row.invoice_number), re_plz: text(row.invoice_postalcode),
+    re_ort: text(row.invoice_city), re_land: text(row.invoice_country),
+    email: text(row.email_1), telefon: text(row.phone_1), ust_id: text(row.VAT_code),
+    leitweg_id: null, zahlungsziel_tage: null,
+    code: text(row.code),
+    ordner_rid: idOf(row.folder),
+  };
+}
+
+function mapAnsprechpartner(row) {
+  return {
+    rentman_id: Number(row.id), kontakt_rid: idOf(row.contact),
+    vorname: text(row.firstname), nachname: text(row.lastname), funktion: text(row.function),
+    email: text(row.email), telefon: text(row.phone), handy: text(row.mobilephone),
+  };
+}
+
+module.exports = { idOf, text, normSuche, pruefwert, mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt, mapKontakt, mapAnsprechpartner };

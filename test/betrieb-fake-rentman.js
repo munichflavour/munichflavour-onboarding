@@ -64,4 +64,49 @@ function lagerDaten() {
   };
 }
 
-module.exports = { createFakeRentman, lagerDaten, ref };
+
+// Kontakte, Ansprechpartner und Projekte (nur customer, location, Ende, Anlage), Stand 13.12.2026.
+// Grenze der 3-Jahres-Regel ist damit der 13.12.2023.
+function kontakteDaten() {
+  const adr = (prefix, street, nr, plz, city) => ({ [`${prefix}_street`]: street, [`${prefix}_number`]: nr, [`${prefix}_postalcode`]: plz, [`${prefix}_city`]: city, [`${prefix}_country`]: 'de' });
+  const firma = (id, name, folder, extra = {}) => ({ id, type: 'company', displayname: name, name, firstname: '', surname: '', code: `K${id}`, folder: ref('folders', folder), country: 'de', email_1: '', phone_1: '', VAT_code: '', ...extra });
+  const privat = (id, vor, nach, extra = {}) => ({ id, type: 'private', displayname: `${vor} ${nach}`, name: '', firstname: vor, surname: nach, code: `K${id}`, folder: ref('folders', 33), country: 'de', email_1: '', phone_1: '', VAT_code: '', ...extra });
+  const projekt = (id, customer, location, end, created = '2023-01-01T10:00:00+01:00') => ({ id, customer: ref('contacts', customer), location: ref('contacts', location), planperiod_end: end, created });
+  return {
+    '/contacts': [
+      firma(200, 'Beispiel GmbH', 33, { ...adr('visit', 'Hauptstraße', '1', '80331', 'München'), ...adr('invoice', 'Postfach', '12', '80332', 'München'), VAT_code: 'DE 123 456 789', email_1: 'buero@beispiel-gmbh.example' }),
+      firma(201, 'Hotel Seeblick', 33, adr('visit', 'Seeweg', '5', '82211', 'Herrsching')),
+      privat(202, 'Erika', 'Müller', { ...adr('mailing', 'Lindenweg', '3', '80469', 'München'), email_1: 'Erika.Mueller@example.org' }),
+      privat(203, 'Bernd', 'Alt', adr('visit', 'Altweg', '9', '80333', 'München')),
+      privat(204, 'Clara', 'Zukunft'),
+      firma(205, 'Gartenhalle', 35, adr('visit', 'Parkallee', '7', '80335', 'München')),
+      firma(206, 'Interessent AG', 33, { email_1: 'ERIKA.MUELLER@example.org' }),
+      privat(207, 'Dora', 'Storno'),
+      privat(208, 'Emil', 'Datum'),
+      firma(209, 'Alte Firma KG', 33, { VAT_code: 'DE123456789' }),
+      privat(210, 'Frieda', 'Ort', adr('visit', 'Gartenweg', '2', '85521', 'Ottobrunn')),
+    ],
+    '/contactpersons': [
+      { id: 300, contact: ref('contacts', 200), firstname: 'Anna', lastname: 'Probe', function: 'Assistenz', email: 'anna@beispiel-gmbh.example', phone: '089 1', mobilephone: '' },
+      { id: 301, contact: ref('contacts', 201), firstname: 'Ben', lastname: 'Seeblick', function: '', email: '', phone: '089 2', mobilephone: '' },
+      { id: 302, contact: ref('contacts', 202), firstname: 'Erika', lastname: 'Müller', function: '', email: '', phone: '089 3', mobilephone: '' },
+      { id: 303, contact: ref('contacts', 203), firstname: 'Bernd', lastname: 'Alt', function: '', email: '', phone: '089 4', mobilephone: '' },
+      { id: 304, contact: ref('contacts', 206), firstname: 'Ida', lastname: 'Interesse', function: '', email: '', phone: '', mobilephone: '' },
+      { id: 305, contact: ref('contacts', 209), firstname: 'Otto', lastname: 'Alt', function: '', email: '', phone: '', mobilephone: '' },
+    ],
+    '/projects': [
+      projekt(1, 200, 205, '2026-06-01T23:00:00+02:00'),
+      projekt(2, 201, 201, '2026-03-01T23:00:00+01:00'),
+      projekt(3, 200, 201, '2025-09-01T23:00:00+02:00'),
+      projekt(4, 202, 205, '2024-01-10T23:00:00+01:00'),
+      projekt(5, 203, 205, '2023-11-30T23:00:00+01:00'),
+      projekt(6, 204, 201, '2027-05-01T23:00:00+02:00'),
+      projekt(7, 207, 201, '2025-02-01T23:00:00+01:00'),
+      projekt(8, 208, 201, '1979-01-01T23:00:00+01:00', '2025-05-01T10:00:00+02:00'),
+      projekt(9, 209, 205, '2020-05-01T23:00:00+02:00', '2022-09-01T10:00:00+02:00'),
+      projekt(10, 200, 210, '2026-08-01T23:00:00+02:00'),
+    ],
+  };
+}
+
+module.exports = { createFakeRentman, lagerDaten, kontakteDaten, ref };

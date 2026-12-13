@@ -12,6 +12,7 @@ const { runBestand, reportText, BestandError } = require('./bestand');
 const rentman = require('../catering/rentman');
 const { createImporter } = require('./import/importer');
 const { lager } = require('./import/lager');
+const { kontakte } = require('./import/kontakte');
 
 const parse = text => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
 
@@ -101,7 +102,7 @@ function mount(app, db, { sendPushToUser }) {
   });
 
   // ---- Phase 1: Import aus Rentman (nur lesend) ----
-  const importer = createImporter({ db, app, teile: [lager] });
+  const importer = createImporter({ db, app, teile: [lager, kontakte] });
   require('./routes/import').register(api, { db, importer });
   require('./routes/lager').register(api, { db });
 
