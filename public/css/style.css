@@ -48,6 +48,12 @@
   --danger-text: #ff6b5e;
   --danger-soft: rgba(255,107,94,0.12);
   --success-text: #5fd38a;
+  /* Statusfarben, nur wo Handlungsbedarf besteht oder etwas erledigt ist: rot fehlt/überfällig, gold zu tun,
+     grün erledigt, grau ohne Vorgang. Immer mit Text (Schild), nie Farbe allein. */
+  --st-open: #ff6b5e;  --st-open-soft: rgba(255,107,94,0.14);
+  --st-todo: #f3bc66;  --st-todo-text: #f3bc66;  --st-todo-soft: rgba(243,188,102,0.14);
+  --st-done: #5fd38a;  --st-done-soft: rgba(95,211,138,0.13);
+  --st-none: #9c978e;  --st-none-soft: rgba(255,255,255,0.07);
   --on-color: #0d0d0d;                       /* Schrift auf farbigem Grund */
   --warn-bg: var(--accent-soft);
   --warn-text: var(--accent-text);
@@ -81,6 +87,10 @@
   --danger-text: #c4271d;
   --danger-soft: #fbe4e1;
   --success-text: #1b7a3a;
+  --st-open: #c4271d;  --st-open-soft: #fbe4e1;
+  --st-todo: #d99a2b;  --st-todo-text: #8a5a14;  --st-todo-soft: #fbeed6;
+  --st-done: #1b7a3a;  --st-done-soft: #e1f2e6;
+  --st-none: #605e5a;  --st-none-soft: #e6e4df;
   --on-color: #ffffff;
   --attention-border: rgba(138,90,20,0.45);
   --shadow-pop: 0 12px 32px rgba(13,13,13,0.18);
@@ -665,6 +675,25 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 .list-row-sub { font-size: var(--fs-xs); color: var(--text-tertiary); margin-top: 2px; }
 .list-row-chevron { font-size: 18px; color: var(--text-tertiary); flex-shrink: 0; }
 .list-row-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent-text); flex-shrink: 0; }
+
+/* ===== Status: Schild, Leiste links, Zähler ===== */
+.st-chip { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 4px 10px; border-radius: var(--radius-pill);
+  font-family: var(--f-mono); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.st-chip svg { width: 12px; height: 12px; flex-shrink: 0; }
+.st-open { background: var(--st-open-soft); color: var(--st-open); }
+.st-todo { background: var(--st-todo-soft); color: var(--st-todo-text); }
+.st-done { background: var(--st-done-soft); color: var(--st-done); }
+.st-none { background: var(--st-none-soft); color: var(--st-none); }
+.st-row-open, .st-row-todo, .st-row-done, .st-row-none { border-left: 4px solid; padding-left: var(--sp-4); }
+.st-row-open { border-left-color: var(--st-open); background: linear-gradient(90deg, var(--st-open-soft), transparent 75%); }
+.st-row-todo { border-left-color: var(--st-todo); background: linear-gradient(90deg, var(--st-todo-soft), transparent 75%); }
+.st-row-done { border-left-color: var(--st-done); }
+.st-row-none { border-left-color: var(--border-strong); }
+.st-row-done .list-row-title, .st-row-none .list-row-title { color: var(--text-secondary); }
+.st-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 1.6em; padding: 0 .45em;
+  margin-left: .4em; border-radius: var(--radius-pill); background: var(--st-open); color: var(--on-color);
+  font-size: .62em; letter-spacing: 0; vertical-align: .18em; }
+@media (max-width: 480px) { .st-chip { padding: 3px 8px; font-size: 10px; } }
 
 /* ===== Responsive ===== */
 @media (max-width: 480px) {

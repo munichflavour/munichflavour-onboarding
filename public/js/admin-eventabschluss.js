@@ -13,10 +13,17 @@ async function loadEventabschluss(openId) {
   if (openId) openEaDetail(openId);
 }
 
+// Status je Zeile: offen und überfällig rot, offen gold, eingegangen mit offener Rechnung gold, erledigt grün, ohne Liste grau.
+function eaStatus(e) {
+  if (e.status === 'ohne') return ['none', 'Ohne Liste'];
+  if (e.status === 'eingegangen') return e.invoiced ? ['done', 'Erledigt'] : ['todo', 'Rechnung offen'];
+  return e.overdue ? ['open', 'Liste fehlt'] : ['todo', 'Liste offen'];
+}
 function eaRow(e, sub) {
-  return `<button type="button" class="list-row ea-row${e.overdue || (e.status === 'eingegangen' && !e.invoiced) ? ' ea-overdue' : ''}${eaSelected === e.projectId ? ' ea-selected' : ''}" data-ea="${escHtml(e.projectId)}">
+  const [kind, label] = eaStatus(e);
+  return `<button type="button" class="list-row ea-row st-row-${kind}${eaSelected === e.projectId ? ' ea-selected' : ''}" data-ea="${escHtml(e.projectId)}">
     <span class="list-row-info"><span class="list-row-title">${escHtml(e.name)}</span><span class="list-row-sub">${escHtml(sub)}</span></span>
-    <span class="prog-arrow" aria-hidden="true">›</span></button>`;
+    ${statusChip(kind, label)}<span class="prog-arrow" aria-hidden="true">›</span></button>`;
 }
 
 function eaCrewRow(u, hide) {
@@ -43,7 +50,7 @@ function renderEaLists() {
     : 'Seit dem Start noch nicht mit Rentman abgeglichen.';
   document.getElementById('eaLists').innerHTML = `
     <section class="home-block" aria-labelledby="eaOpenHead">
-      <h3 class="section-title" id="eaOpenHead">Offen</h3>
+      <h3 class="section-title" id="eaOpenHead">Offen${d.open.length ? `<span class="st-count" aria-label="${d.open.length} offen">${d.open.length}</span>` : ''}</h3>
       <div class="row-list">${d.open.length ? d.open.map(e => eaRow(e, `${eaDay(e.start)}, ${e.crew.join(', ')}${e.overdue ? ', seit über 2 Tagen offen' : ''}`)).join('')
         : '<p class="ea-muted">Keine offene Abschlussliste.</p>'}</div>
     </section>
@@ -52,7 +59,7 @@ function renderEaLists() {
       <div class="search-bar"><input type="search" id="eaSearch" placeholder="Event suchen" aria-label="Eingegangene Listen nach Eventname suchen" value="${escHtml(eaQuery)}" autocomplete="off"></div>
       <div class="row-list">${done.length ? done.map(e => eaRow(e, e.status === 'ohne'
         ? `${e.start ? eaDay(e.start) + ', ' : ''}ohne Liste geschlossen: ${e.reason || ''}`
-        : `${e.start ? eaDay(e.start) + ', ' : ''}von ${e.byName} um ${eaTime(e.at)}, ${e.invoiced ? 'Rechnung gestellt' : 'Rechnung offen'}`)).join('')
+        : `${e.start ? eaDay(e.start) + ', ' : ''}von ${e.byName} um ${eaTime(e.at)}${e.invoiced ? ', Rechnung gestellt' : ''}`)).join('')
         : `<p class="ea-muted">${q ? 'Keine Liste passt zur Suche.' : 'Noch keine Liste eingegangen.'}</p>`}</div>
     </section>
     ${d.unmatched.length || (d.ignored || []).length ? `<section class="home-block" aria-labelledby="eaUnHead">

@@ -41,3 +41,14 @@ const EA_ISO_DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berl
 function eaDay(iso) { return EA_DAY_FMT.format(new Date(iso)).replace(/\.,/, '').replace(',', ''); }
 function eaTime(iso) { return EA_TIME_FMT.format(new Date(iso)); }
 function eaIsoDay(iso) { return EA_ISO_DAY_FMT.format(new Date(iso)); }
+
+// Statusschild: rot fehlt/überfällig (open), gold zu tun (todo), grün erledigt (done), grau ohne Vorgang (none).
+const ST_ICONS = {
+  open: '<path d="M12 5v9M12 19v.5"/>',
+  todo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  done: '<path d="M5 12l5 5 9-10"/>',
+  none: '<path d="M6 12h12"/>',
+};
+function statusChip(kind, text) {
+  return `<span class="st-chip st-${kind}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ST_ICONS[kind]}</svg>${escHtml(text)}</span>`;
+}
