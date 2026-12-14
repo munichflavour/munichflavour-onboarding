@@ -10,7 +10,8 @@ function register(api, { db, importer }) {
   });
   api.post('/import', (req, res) => {
     if (!importer.bereit()) return res.status(503).json({ error: 'Rentman ist nicht eingerichtet.' });
-    if (!importer.starten()) return res.status(409).json({ error: 'Der Import läuft schon.' });
+    // { voll: true }: „Alles neu lesen“, auch unverändertes Material vergangener Projekte.
+    if (!importer.starten({ voll: (req.body || {}).voll === true })) return res.status(409).json({ error: 'Der Import läuft schon.' });
     res.status(202).json({ laeuft: true });
   });
 }

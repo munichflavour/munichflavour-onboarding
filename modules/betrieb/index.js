@@ -1,6 +1,7 @@
 // Rentman-Ablösung im Schattenbetrieb (Konzept docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md).
 // Phase 0: Zugang, Testkonto, gesperrte Sendefunktion, Bestandsaufnahme der Rentman-Daten.
 // Phase 1: Import aus Rentman (import/), Kunden, Orte, Lager, Abgleich; Routen je Bereich in routes/.
+// Phase 2a: Projekte mit Material, Testprojekte, Anzahl im Lager, Belegung und Überbuchungen.
 // Alle Seiten (/betrieb) und Routen (/api/betrieb) sind nur für den Entwickler-Admin da. Für alle anderen steigt der
 // Router mit next('router') aus: Sie bekommen dieselbe 404 wie für eine Adresse, die es nicht gibt.
 const path = require('path');
@@ -13,6 +14,7 @@ const rentman = require('../catering/rentman');
 const { createImporter } = require('./import/importer');
 const { lager } = require('./import/lager');
 const { kontakte } = require('./import/kontakte');
+const { projekte } = require('./import/projekte');
 
 const parse = text => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
 
@@ -102,11 +104,15 @@ function mount(app, db, { sendPushToUser }) {
   });
 
   // ---- Phase 1: Import aus Rentman (nur lesend) ----
-  const importer = createImporter({ db, app, teile: [lager, kontakte] });
+  const importer = createImporter({ db, app, teile: [lager, kontakte, projekte] });
   require('./routes/import').register(api, { db, importer });
-  require('./routes/lager').register(api, { db });
+  // Uhr der App; in Tests über app.locals.betriebJetzt austauschbar.
+  const jetzt = () => app.locals.betriebJetzt || new Date();
+  require('./routes/lager').register(api, { db, jetzt });
   require('./routes/kontakte').register(api, { db });
-  require('./routes/abgleich').register(api, { db, importer, app });
+  require('./routes/abgleich').register(api, { db, importer, app, jetzt });
+  // ---- Phase 2a: Projekte und Material ----
+  require('./routes/projekte').register(api, { db, app, jetzt });
 
   app.use('/api/betrieb', api);
   return { sender, importer };

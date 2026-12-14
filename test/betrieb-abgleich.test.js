@@ -4,12 +4,13 @@ process.env.PORTAL_ENTWICKLER = 'entwickler';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startPortal } = require('./portal-helpers');
-const { createFakeRentman, lagerDaten, kontakteDaten, ref } = require('./betrieb-fake-rentman');
+const { createFakeRentman, lagerDaten, kontakteDaten, projekteDaten, STATUS, ref } = require('./betrieb-fake-rentman');
 const { runImport } = require('../modules/betrieb/import/run');
 const { lager } = require('../modules/betrieb/import/lager');
 const { kontakte } = require('../modules/betrieb/import/kontakte');
+const { projekte } = require('../modules/betrieb/import/projekte');
 const { istFaellig } = require('../modules/betrieb/import/nachts');
-const { abgleich, TESTPROTOKOLL_1 } = require('../modules/betrieb/abgleich');
+const { abgleich, TESTPROTOKOLL_1, TESTPROTOKOLL_2A } = require('../modules/betrieb/abgleich');
 
 let P, dev, buero, max, anon, fake;
 const JETZT = () => new Date('2026-12-13T12:00:00Z');
@@ -131,7 +132,8 @@ test('Stichprobe findet einen geänderten Preis und einen in Rentman gelöschten
   const per = r.json.find(l => l.liste === 'ansprechpartner');
   assert.deepEqual([per.geprueft, per.unterschiede.length], [3, 0]);
   assert.ok(geaendert.calls.length > 0);
-  assert.ok(geaendert.calls.every(c => /^\/(contacts|contactpersons|equipment)\/\d+$/.test(c.path)), JSON.stringify(geaendert.calls.map(c => c.path)));
+  // Nur einzelne Datensätze; Projekte (aus dem Lauf oben) mit ihrem Material
+  assert.ok(geaendert.calls.every(c => /^\/(contacts|contactpersons|equipment|projects)\/\d+$|^\/projects\/\d+\/projectequipment$/.test(c.path)), JSON.stringify(geaendert.calls.map(c => c.path)));
 });
 
 test('Stichprobe meldet Rentman-Ausfall mit eigenem Text', async (t) => {
@@ -194,4 +196,117 @@ test('Fehler beim nächtlichen Prüfen bringt den Server nicht zum Absturz', () 
   console.error = (...a) => logs.push(a.join(' '));
   try { assert.equal(importer.nachtsTick(new Date('2030-01-10T02:10:00Z')), false); } finally { console.error = orig; }
   assert.deepEqual(logs, ['Nächtlicher Import: Prüfen fehlgeschlagen.']);
+});
+
+// ---- Phase 2a: Projekte und Material. Diese Tests laufen zuletzt, sie lesen Projekte mit ein. ----
+const daten2a = () => ({ ...lagerDaten(), ...kontakteDaten(), ...projekteDaten() });
+const mitProjekten = d => runImport({ db: P.db, get: (fake = createFakeRentman(d)).get, teile: [lager, kontakte, projekte], pause: 0, jetzt: JETZT });
+// Projekt 1 liegt ab diesem Tag in der Zukunft
+const VOR_SOMMER = new Date('2026-05-01T00:00:00Z');
+
+test('Abgleich zählt Projekte und erklärt die älteren', async () => {
+  const lauf = await mitProjekten(daten2a());
+  assert.equal(lauf.ergebnis, 'ok', lauf.fehler);
+  const r = (await dev.call('GET', '/api/betrieb/abgleich')).json;
+  const p = r.listen.find(l => l.liste === 'projekte');
+  assert.deepEqual(p, { liste: 'projekte', rentman: 6, app: 5, nichtUebernommen: { 'älter als 3 Jahre': 1 }, differenz: 0, erklaert: true });
+  assert.deepEqual(r.listen.filter(l => ['status', 'projektarten'].includes(l.liste)).map(l => [l.liste, l.rentman, l.app, l.erklaert]),
+    [['status', 11, 11, true], ['projektarten', 2, 2, true]]);
+  assert.deepEqual(r.material, { positionen: 7, gelesen: 5, uebersprungen: 0 });
+  assert.ok(!JSON.stringify(r).includes('Pia Planer'));
+});
+
+test('Auffällig nennt Unterprojekte, fehlenden Kunden und Mietmaterial ohne Anzahl', async (t) => {
+  const nach = (r, nr) => (r.auffaellig.find(a => a.nummer === String(nr)) || { gruende: [] }).gruende;
+  let r = abgleich(P.db, VOR_SOMMER);
+  assert.deepEqual(nach(r, 1004), ['mehrere Unterprojekte']);
+  assert.deepEqual(nach(r, 1005), ['Kunde fehlt']);
+  assert.deepEqual(nach(r, 1001), [], 'Barmodul Eiche hat eine Anzahl aus Rentman');
+  // Glühwein als Mietmaterial ohne Anzahl: das kommende Projekt 1 bucht ihn
+  t.after(() => P.db.prepare('DELETE FROM bt_art_regeln').run());
+  assert.equal((await dev.call('PUT', '/api/betrieb/art-regeln', { ziel: 'artikel', id: P.db.prepare('SELECT id FROM bt_artikel WHERE rentman_id = 101').get().id, art: 'miete' })).status, 200);
+  r = abgleich(P.db, VOR_SOMMER);
+  assert.deepEqual(nach(r, 1001), ['Mietmaterial ohne Anzahl']);
+  const eins = r.auffaellig.find(a => a.nummer === '1001');
+  assert.equal(eins.projektId, P.db.prepare('SELECT id FROM bt_projekte WHERE rentman_id = 1').get().id);
+  assert.equal(eins.name, 'Sommerfest Beispiel GmbH');
+  // Projekt 1 ist am 13.12.2026 vorbei, dann zählt es nicht mehr
+  assert.deepEqual(nach(abgleich(P.db, JETZT()), 1001), []);
+});
+
+test('Auffällig: Datum vor 2022 und weit in der Zukunft', async () => {
+  const d = daten2a();
+  const kopf = { ...d['/projects'][5] };
+  d['/projects'].push(
+    { ...kopf, id: 7, number: 1007, name: 'Tippfehler im Jahr', planperiod_start: '1999-07-10T18:00:00+02:00', planperiod_end: '1999-07-10T23:00:00+02:00', created: '2026-01-10T10:00:00+01:00' },
+    { ...kopf, id: 8, number: 1008, name: 'Weit voraus', planperiod_start: '2030-07-10T18:00:00+02:00', planperiod_end: '2030-07-10T23:00:00+02:00' });
+  d['/subprojects'].push({ id: 70, project: ref('projects', 7), status: ref('statuses', STATUS['Bestätigt']), order: 1 },
+    { id: 80, project: ref('projects', 8), status: ref('statuses', STATUS['Bestätigt']), order: 1 });
+  const lauf = await mitProjekten(d);
+  assert.equal(lauf.ergebnis, 'ok', lauf.fehler);
+  const r = abgleich(P.db, JETZT());
+  assert.deepEqual(r.auffaellig.find(a => a.nummer === '1007').gruende, ['Datum vor 2022']);
+  assert.deepEqual(r.auffaellig.find(a => a.nummer === '1008').gruende, ['Datum mehr als 2 Jahre in der Zukunft']);
+  assert.ok(!r.auffaellig.some(a => a.nummer === '1006'), 'Juli 2027 ist nicht weit voraus');
+  // zurück auf den normalen Stand
+  assert.equal((await mitProjekten(daten2a())).ergebnis, 'ok');
+});
+
+test('Hinweise gefüllt: n von m', async () => {
+  assert.deepEqual(abgleich(P.db, JETZT()).hinweise, { gefuellt: 1, von: 5 });
+  // Ein Testprojekt mit Hinweisen zählt nicht mit
+  const t = await dev.call('POST', '/api/betrieb/projekte', { name: 'Test Hinweise', hinweise: 'nur Test',
+    aufbauVon: '2027-01-10T10:00:00.000Z', serviceVon: '2027-01-10T12:00:00.000Z', serviceBis: '2027-01-10T20:00:00.000Z', abbauBis: '2027-01-10T22:00:00.000Z' });
+  assert.equal(t.status, 200, t.text);
+  assert.deepEqual(abgleich(P.db, JETZT()).hinweise, { gefuellt: 1, von: 5 });
+  await dev.call('DELETE', `/api/betrieb/projekte/${t.json.id}`);
+});
+
+test('Stichprobe Projekte ohne Unterschied, dann mit geänderter Menge', async (t) => {
+  withRentman(t, fake.get);
+  const vorher = fake.calls.length;
+  let r = await dev.call('POST', '/api/betrieb/abgleich/stichprobe', {});
+  assert.equal(r.status, 200, r.text);
+  let pr = r.json.find(l => l.liste === 'projekte');
+  assert.equal(pr.geprueft, 5);
+  assert.deepEqual(pr.unterschiede, [], JSON.stringify(pr.unterschiede));
+  fake.data['/projects/1/projectequipment'][1].quantity_total = 9;
+  fake.data['/projects/1/projectequipment'] = fake.data['/projects/1/projectequipment'].filter(x => x.id !== 904);
+  fake.data['/projects'].find(x => x.id === 2).name = 'Projekt 2 neu';
+  r = await dev.call('POST', '/api/betrieb/abgleich/stichprobe', {});
+  pr = r.json.find(l => l.liste === 'projekte');
+  const u = pr.unterschiede.map(x => [x.feld, x.app, x.rentman]);
+  assert.deepEqual(u.filter(x => x[0] === 'menge_gesamt'), [['menge_gesamt', 2, 9]]);
+  assert.deepEqual(u.filter(x => x[0] === 'vorhanden'), [['vorhanden', 'ja', 'nein']]);
+  assert.deepEqual(u.filter(x => x[0] === 'name'), [['name', 'Projekt 2', 'Projekt 2 neu']]);
+  assert.match(pr.unterschiede.find(x => x.feld === 'menge_gesamt').name, /Sommerfest Beispiel GmbH.*Barmodul Eiche/);
+  const stich = fake.calls.slice(vorher).map(c => c.path).filter(x => x.startsWith('/projects'));
+  assert.ok(stich.length && stich.every(x => /^\/projects\/\d+(\/projectequipment)?$/.test(x)), JSON.stringify(stich));
+});
+
+test('Testprotokoll 2a getrennt von Phase 1', async () => {
+  const eins = (await dev.call('GET', '/api/betrieb/testprotokoll/1')).json;
+  let r = (await dev.call('GET', '/api/betrieb/testprotokoll/2a')).json;
+  assert.deepEqual(r.punkte.map(p => p.key), ['import_knopf', 'zweiter_lauf', 'anzahlen', 'stichprobe', 'hand_events', 'anzahl_ueberbuchung', 'testprojekte', 'unsichtbar']);
+  assert.deepEqual(r.punkte.map(p => p.key), TESTPROTOKOLL_2A.map(p => p.key));
+  assert.equal(r.punkte.find(p => p.key === 'stichprobe').text, 'Stichprobe ohne Unterschied.');
+  assert.ok(r.punkte.every(p => p.erledigtAm === null));
+  assert.equal((await dev.call('PUT', '/api/betrieb/testprotokoll/2a', { key: 'anzahl_ueberbuchung', erledigt: true })).status, 200);
+  assert.equal((await dev.call('PUT', '/api/betrieb/testprotokoll/2a', { key: 'hand_kunden', erledigt: true })).status, 400, 'Punkt aus Phase 1');
+  r = (await dev.call('GET', '/api/betrieb/testprotokoll/2a')).json;
+  assert.match(r.punkte.find(p => p.key === 'anzahl_ueberbuchung').erledigtAm, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual((await dev.call('GET', '/api/betrieb/testprotokoll/1')).json, eins);
+  for (const m of ['GET', 'PUT']) {
+    const x = await dev.call(m, '/api/betrieb/testprotokoll/3', m === 'PUT' ? { key: 'anzahlen', erledigt: true } : undefined);
+    assert.equal(x.status, 404);
+    assert.deepEqual(x.json, { error: 'Unbekanntes Testprotokoll.' });
+  }
+});
+
+test('neue Abgleich-Routen sind für alle anderen unsichtbar', async () => {
+  for (const c of [anon, max, buero]) {
+    await assertInvisible(c, 'GET', '/api/betrieb/testprotokoll/2a');
+    await assertInvisible(c, 'PUT', '/api/betrieb/testprotokoll/2a', { key: 'anzahlen', erledigt: true });
+    await assertInvisible(c, 'GET', '/api/betrieb/testprotokoll/3');
+  }
 });

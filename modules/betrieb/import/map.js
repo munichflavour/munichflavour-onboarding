@@ -97,4 +97,80 @@ function mapAnsprechpartner(row) {
   };
 }
 
-module.exports = { idOf, text, normSuche, pruefwert, mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt, mapKontakt, mapAnsprechpartner };
+// ---- Phase 2a: Projekte ----
+const mapStatus = row => ({ rentman_id: Number(row.id), name: text(row.name) || '' });
+const mapProjektart = row => ({ rentman_id: Number(row.id), name: text(row.name) || '' });
+const schlagworte = (v) => {
+  if (Array.isArray(v)) return text(v.map(t => (t && typeof t === 'object' ? t.name : t)).filter(Boolean).join(', '));
+  return text(v);
+};
+
+// Die Bemerkung des Projekts (Gästezahl, Anlass, Hinweise fürs Team) steht in Rentman vermutlich in remark; liefert
+// Rentman das Feld nicht, bleibt hinweise leer und der Abgleich zeigt das (Entwurf 4.1 und 11).
+function mapProjekt(row) {
+  return {
+    rentman_id: Number(row.id),
+    nummer: text(row.number),
+    name: text(row.name) || text(row.displayname) || '',
+    projektart_rid: idOf(row.project_type),
+    kunde_rid: idOf(row.customer),
+    kunde_ap_rid: idOf(row.cust_contact),
+    ort_rid: idOf(row.location),
+    ort_ap_rid: idOf(row.loc_contact),
+    leitung_rid: idOf(row.account_manager),
+    schlagworte: schlagworte(row.tags),
+    plan_von: text(row.planperiod_start),
+    plan_bis: text(row.planperiod_end),
+    nutzung_von: text(row.usageperiod_start),
+    nutzung_bis: text(row.usageperiod_end),
+    angelegt_am: text(row.created),
+    rentman_geaendert: text(row.modified),
+    hinweise: row.remark === null || row.remark === undefined ? null : (String(row.remark).trim() || null),
+  };
+}
+
+const zahl = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const gleicheZeit = (a, b) => {
+  const x = Date.parse(a);
+  const y = Date.parse(b);
+  return Number.isNaN(x) || Number.isNaN(y) ? a === b : x === y;
+};
+
+function mapGruppe(row) {
+  return { rentman_id: Number(row.id), name: text(row.name) || '', rang: Number(row.order) || 0, bemerkung: text(row.remark) };
+}
+
+// projekt: { plan_von, plan_bis } des Projekts. Ein eigener Zeitraum wird nur gespeichert, wenn er davon abweicht.
+// menge: in Rentman eingetragene Menge (quantity); menge_gesamt: Gesamtmenge (quantity_total, bei Set-Inhalten mal die
+// Menge des Sets). Preis, Rabatt und Faktor nur für den späteren Vergleich (Phase 4), nie angezeigt.
+function mapMaterial(row, projekt = {}) {
+  const von = text(row.planperiod_start);
+  const bis = text(row.planperiod_end);
+  const eigen = (von || bis) && !(gleicheZeit(von, projekt.plan_von) && gleicheZeit(bis, projekt.plan_bis));
+  const preis = zahl(row.unit_price);
+  return {
+    rentman_id: Number(row.id),
+    artikel_rid: idOf(row.equipment),
+    eltern_rid: idOf(row.parent),
+    gruppe_rid: idOf(row.equipment_group),
+    name: text(row.name) || text(row.displayname) || '',
+    menge: zahl(row.quantity) || 0,
+    menge_gesamt: zahl(row.quantity_total),
+    rang: Number(row.order) || 0,
+    optional: row.is_option ? 1 : 0,
+    bemerkung: text(row.external_remark),
+    interne_bemerkung: text(row.internal_remark),
+    zeit_von: eigen ? von : null,
+    zeit_bis: eigen ? bis : null,
+    preis_cent: preis === null ? null : Math.round(preis * 100),
+    rabatt: zahl(row.discount),
+    faktor: zahl(row.factor),
+  };
+}
+
+module.exports = { idOf, text, normSuche, pruefwert, mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt, mapKontakt, mapAnsprechpartner,
+  mapStatus, mapProjektart, mapProjekt, mapGruppe, mapMaterial };

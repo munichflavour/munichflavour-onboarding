@@ -109,4 +109,63 @@ function kontakteDaten() {
   };
 }
 
-module.exports = { createFakeRentman, lagerDaten, kontakteDaten, ref };
+// Projekte für Phase 2a, Stand 13.12.2026 (Grenze der 3-Jahres-Regel 13.12.2023). Kunden und Orte aus kontakteDaten();
+// diese Projektliste ersetzt dort die Liste der Projekte (sie hat für Kunden 200, 201 und Ort 205 aktuelle Projekte).
+const STATUS_NAMEN = ['Abgerundet', 'Am Veranstaltungsort', 'Anfrage', 'Annulliert', 'Ausführung abgeschlossen', 'Bestätigt',
+  'Gepackt', 'In Bearbeitung', 'Konzept', 'Option', 'Retour'];
+const STATUS = Object.fromEntries(STATUS_NAMEN.map((n, i) => [n, i + 1]));
+
+function projekteDaten() {
+  const projekt = (id, { customer, cust_contact = null, location, loc_contact = null, plan, usage, created = '2025-01-01T10:00:00+01:00', extra = {} }) => ({
+    id, number: 1000 + id, name: `Projekt ${id}`, displayname: `Projekt ${id}`, customer: ref('contacts', customer), cust_contact: ref('contactpersons', cust_contact),
+    location: ref('contacts', location), loc_contact: ref('contactpersons', loc_contact), project_type: ref('projecttypes', 1),
+    account_manager: ref('crew', 70), tags: '', planperiod_start: plan[0], planperiod_end: plan[1],
+    usageperiod_start: usage[0], usageperiod_end: usage[1], created, modified: '2026-12-01T10:00:00+01:00', updateHash: 'x', ...extra,
+  });
+  const plan = { 1: ['2026-06-01T14:00:00+02:00', '2026-06-02T02:00:00+02:00'], 2: ['2026-02-28T16:00:00+01:00', '2026-03-01T01:00:00+01:00'] };
+  const pos = (id, projekt, equipment, quantity, quantityTotal, group, order, extra = {}) => ({
+    id, equipment: ref('equipment', equipment), parent: null, quantity, quantity_total: quantityTotal,
+    equipment_group: ref('projectequipmentgroup', group), discount: 0, is_option: false, factor: 1, order, unit_price: 10,
+    name: '', external_remark: '', internal_remark: '', planperiod_start: plan[projekt][0], planperiod_end: plan[projekt][1], ...extra,
+  });
+  const sub = (id, project, status, order = 1) => ({ id, project: ref('projects', project), status: ref('statuses', STATUS[status]), order });
+  return {
+    '/statuses': STATUS_NAMEN.map((name, i) => ({ id: i + 1, name })),
+    '/projecttypes': [{ id: 1, name: 'Cocktailbar' }, { id: 2, name: 'Kaffeebar' }],
+    '/crew': [{ id: 70, displayname: 'Pia Planer' }],
+    '/projects': [
+      projekt(1, { customer: 200, cust_contact: 300, location: 205, plan: ['2026-06-01T14:00:00+02:00', '2026-06-02T02:00:00+02:00'],
+        usage: ['2026-06-01T18:00:00+02:00', '2026-06-01T23:00:00+02:00'], extra: { name: 'Sommerfest Beispiel GmbH', remark: 'ca. 120 Gäste, Firmenfeier', tags: 'Sommer' } }),
+      projekt(2, { customer: 201, location: 201, plan: ['2026-02-28T16:00:00+01:00', '2026-03-01T01:00:00+01:00'],
+        usage: ['2026-02-28T18:00:00+01:00', '2026-02-28T23:00:00+01:00'] }),
+      projekt(3, { customer: 200, location: 205, plan: ['2023-11-30T16:00:00+01:00', '2023-11-30T23:00:00+01:00'],
+        usage: ['2023-11-30T18:00:00+01:00', '2023-11-30T22:00:00+01:00'], created: '2023-01-01T10:00:00+01:00' }),
+      projekt(4, { customer: 200, location: 205, plan: ['2025-09-15T12:00:00+02:00', '2025-09-15T23:00:00+02:00'],
+        usage: ['2025-09-15T14:00:00+02:00', '2025-09-15T22:00:00+02:00'] }),
+      projekt(5, { customer: 999, location: 205, plan: ['2025-10-20T12:00:00+02:00', '2025-10-20T23:00:00+02:00'],
+        usage: ['2025-10-20T14:00:00+02:00', '2025-10-20T22:00:00+02:00'] }),
+      projekt(6, { customer: 201, location: 205, plan: ['2027-07-10T18:00:00+02:00', '2027-07-10T23:00:00+02:00'],
+        usage: ['2027-07-10T18:00:00+02:00', '2027-07-10T23:00:00+02:00'] }),
+    ],
+    '/subprojects': [
+      sub(10, 1, 'Bestätigt'), sub(20, 2, 'Option'), sub(30, 3, 'Anfrage'),
+      sub(41, 4, 'Bestätigt', 2), sub(40, 4, 'Anfrage', 1), sub(50, 5, 'Bestätigt'), sub(60, 6, 'Bestätigt'),
+    ],
+    '/projects/1/projectequipmentgroup': [
+      { id: 801, name: 'Bar', order: 1, remark: '' },
+      { id: 802, name: 'Drinks', order: 2, remark: 'Abnahme 400 bis 1600' },
+    ],
+    '/projects/1/projectequipment': [
+      pos(901, 1, 104, 2, 2, 801, 1, { name: 'Cocktailbar 4 Stunden' }),
+      pos(902, 1, 100, 1, 2, 801, 2, { parent: ref('projectequipment', 901), name: 'Barmodul Eiche' }),
+      pos(903, 1, 102, 4, 8, 801, 3, { parent: ref('projectequipment', 901), name: 'Barkeeper' }),
+      pos(904, 1, 101, 1600, 1600, 802, 1, { name: 'Maximal-Abnahmemenge' }),
+      pos(905, 1, 100, 1, 1, 801, 4, { name: 'Barmodul Eiche', planperiod_start: '2026-06-01T10:00:00+02:00', planperiod_end: '2026-06-02T02:00:00+02:00' }),
+      pos(906, 1, 103, 5, 5, 802, 2, { parent: ref('projectequipment', 999), name: 'Eiswürfel' }),
+    ],
+    '/projects/2/projectequipmentgroup': [{ id: 811, name: 'Bar', order: 1, remark: '' }],
+    '/projects/2/projectequipment': [pos(911, 2, 100, 1, 1, 811, 1, { name: 'Barmodul Eiche' })],
+  };
+}
+
+module.exports = { createFakeRentman, lagerDaten, kontakteDaten, projekteDaten, STATUS, ref };

@@ -16,13 +16,15 @@ function toImportError(err) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Alle Zeilen einer Liste. fields: Komma-Liste der benötigten Felder (Datensparsamkeit, kleinere Antworten).
+// Alle Zeilen einer Liste. fields: Komma-Liste der benötigten Felder (Datensparsamkeit, kleinere Antworten);
+// null liest alle Felder (für Listen, in denen ein Feld nicht sicher benannt ist).
 async function fetchAll(get, path, fields, { pause = 200 } = {}) {
   const rows = [];
   for (let offset = 0; ; offset += PAGE) {
     if (offset && pause) await sleep(pause);
     let body;
-    try { body = await get(path, { fields, limit: PAGE, offset }); } catch (err) { throw toImportError(err); }
+    const params = fields === null ? { limit: PAGE, offset } : { fields, limit: PAGE, offset };
+    try { body = await get(path, params); } catch (err) { throw toImportError(err); }
     const data = body && body.data;
     if (!Array.isArray(data)) throw new ImportError(LEER);
     rows.push(...data);

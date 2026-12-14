@@ -3,6 +3,7 @@
 (function () {
   const { $, esc, api, errorText, euro, parseEuro, ART_TEXT, tag, openDialog, closeDialog } = window.BT;
   const ART_WAHL = [['', 'geerbt'], ['verbrauch', 'Verbrauch'], ['leistung', 'Leistung']];
+  const ANZAHL_HERKUNFT = { app: 'in der App eingetragen', rentman: 'aus Rentman (Bestand)' };
   let ordner = [];
   let steuer = [];
   let gruppe = null;
@@ -56,7 +57,7 @@
 
   // ---- Artikel ----
   function zeile(a) {
-    const meta = [ART_TEXT[a.art], a.preisCent !== null ? euro(a.preisCent) + (a.einheit ? ` je ${a.einheit}` : '') : '', a.art === 'miete' && a.menge !== null ? `${a.menge} im Lager` : '']
+    const meta = [ART_TEXT[a.art], a.preisCent !== null ? euro(a.preisCent) + (a.einheit ? ` je ${a.einheit}` : '') : '', a.anzahl && a.anzahl.wert !== null ? `${a.anzahl.wert} im Lager` : '']
       .filter(Boolean).join(', ');
     const tags = [a.istSet ? tag('Set') : '', a.test ? tag('Test') : '', a.archiviert ? tag('Archiv') : '', a.verschwunden ? tag('Nicht mehr in Rentman') : ''].join('');
     return `<button type="button" class="list-row bt-row" data-artikel="${a.id}">
@@ -90,6 +91,15 @@
       : '<p class="bt-empty">Nichts zu prüfen.</p>';
   }
 
+  async function loadOhneAnzahl() {
+    const r = await api('GET', '/api/betrieb/ohne-anzahl');
+    if (!r.ok) { $('ohneAnzahlList').innerHTML = ''; return; }
+    const sub = n => (n ? `in ${n} kommenden ${n === 1 ? 'Projekt' : 'Projekten'} gebucht` : 'nicht in kommenden Projekten');
+    $('ohneAnzahlList').innerHTML = r.data.length
+      ? `<p class="bt-meta">${r.data.length} Artikel</p>` + r.data.slice(0, 50).map(a => `<button type="button" class="list-row bt-row" data-artikel="${a.id}"><span class="list-row-info"><span class="list-row-title">${esc(a.name)}</span><span class="list-row-sub">${esc(sub(a.gebuchtKommend))}</span></span></button>`).join('')
+      : '<p class="bt-empty">Alles Mietmaterial hat eine Anzahl.</p>';
+  }
+
   // ---- Details ----
   const feld = (label, value) => (value === null || value === undefined || value === '' ? '' : `<div class="bt-dl-row"><dt>${esc(label)}</dt><dd>${value}</dd></div>`);
   async function openArtikel(id) {
@@ -99,8 +109,17 @@
     $('detailTitle').textContent = a.name;
     $('detailMsg').textContent = '';
     const quelle = { miete: 'aus Rentman (Miete)', artikel: 'am Artikel eingestellt', ordner: 'von der Gruppe', grundregel: 'Grundregel', test: 'Testartikel' }[a.artQuelle];
-    const artWahl = a.herkunft === 'rentman' && a.art !== 'miete'
-      ? `<select id="artikelArt" aria-label="Art für diesen Artikel">${ART_WAHL.map(([v, t]) => `<option value="${v}"${a.artQuelle === 'artikel' && a.art === v ? ' selected' : ''}>${v ? t : 'wie die Gruppe'}</option>`).join('')}</select>` : '';
+    // Je Artikel: Mietmaterial aus Rentman lässt sich auf Verbrauch oder Leistung stellen, alles andere auch auf Mietmaterial.
+    const miete = a.rentmanArt === 'Rental';
+    const wahl = miete ? [['', 'wie in Rentman (Mietmaterial)'], ['verbrauch', 'Verbrauch'], ['leistung', 'Leistung']]
+      : [['', 'wie die Gruppe'], ['miete', 'Mietmaterial'], ['verbrauch', 'Verbrauch'], ['leistung', 'Leistung']];
+    const artWahl = a.herkunft === 'rentman'
+      ? `<select id="artikelArt" aria-label="Art für diesen Artikel">${wahl.map(([v, t]) => `<option value="${v}"${a.artQuelle === 'artikel' && a.art === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : '';
+    const anzahl = a.art === 'miete' ? `<div class="bt-anzahl">
+        <input type="text" id="anzahlFeld" inputmode="numeric" autocomplete="off" value="${a.anzahl.wert === null ? '' : esc(a.anzahl.wert)}" aria-label="Anzahl im Lager">
+        <button type="button" class="btn btn-secondary btn-sm" id="anzahlSpeichern">Speichern</button>
+        ${a.anzahl.appWert !== null ? '<button type="button" class="btn btn-secondary btn-sm" id="anzahlLeeren">Leeren</button>' : ''}
+      </div><span class="bt-hint" id="anzahlHerkunft">${esc(a.anzahl.quelle ? ANZAHL_HERKUNFT[a.anzahl.quelle] : 'keine Angabe, Überbuchungen werden nicht erkannt')}</span>` : '';
     $('detailBody').innerHTML = `<dl class="bt-dl">
       ${feld('Art', `${esc(ART_TEXT[a.art])} <span class="bt-hint">(${esc(quelle)})</span>${artWahl ? `<div class="bt-mt-s">${artWahl}</div>` : ''}`)}
       ${feld('Herkunft', a.herkunft === 'rentman' ? 'Rentman' : 'Test')}
@@ -108,7 +127,7 @@
       ${feld('Gruppe', esc(a.ordner))}
       ${feld('Preis netto', a.preisCent !== null ? esc(euro(a.preisCent) + (a.einheit ? ` je ${a.einheit}` : '')) : '')}
       ${feld('Steuer', esc(a.steuer))}
-      ${feld('Gesamtmenge', a.art === 'miete' && a.menge !== null ? esc(a.menge) : '')}
+      ${anzahl ? feld('Anzahl im Lager', anzahl) : ''}
       ${feld('Bemerkung für Kunden', esc(a.bemerkung))}
       ${a.verschwunden ? feld('Hinweis', 'Nicht mehr in Rentman') : ''}
     </dl>
@@ -121,8 +140,19 @@
     if ($('artikelArt')) $('artikelArt').addEventListener('change', async (e) => {
       const s = await api('PUT', '/api/betrieb/art-regeln', { ziel: 'artikel', id: a.id, art: e.target.value || null });
       if (!s.ok) { $('detailMsg').textContent = errorText(s, 'Nicht gespeichert. Bitte erneut versuchen.'); return; }
-      await Promise.all([openArtikel(a.id), loadArtikel(), loadPruefen()]);
+      await Promise.all([openArtikel(a.id), loadArtikel(), loadPruefen(), loadOhneAnzahl()]);
     });
+    const anzahlSpeichern = async (wert) => {
+      const s = await api('PUT', `/api/betrieb/artikel/${a.id}/anzahl`, { anzahl: wert });
+      if (!s.ok) { $('detailMsg').textContent = errorText(s, 'Nicht gespeichert. Bitte erneut versuchen.'); return; }
+      await Promise.all([openArtikel(a.id), loadOhneAnzahl()]);
+    };
+    if ($('anzahlSpeichern')) $('anzahlSpeichern').addEventListener('click', () => {
+      const t = $('anzahlFeld').value.trim();
+      if (t !== '' && !/^\d+$/.test(t)) { $('detailMsg').textContent = 'Bitte die Anzahl als ganze Zahl ab 0 angeben.'; return; }
+      anzahlSpeichern(t === '' ? null : Number(t));
+    });
+    if ($('anzahlLeeren')) $('anzahlLeeren').addEventListener('click', () => anzahlSpeichern(null));
     if ($('editBtn')) $('editBtn').addEventListener('click', () => { closeDialog($('detail')); openForm(a); });
     if ($('delBtn')) $('delBtn').addEventListener('click', async () => {
       if (!confirm(`Testartikel „${a.name}“ löschen?`)) return;
@@ -180,4 +210,5 @@
 
   loadOrdner().then(loadArtikel);
   loadPruefen();
+  loadOhneAnzahl();
 })();

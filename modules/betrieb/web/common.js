@@ -31,6 +31,14 @@ window.BT = (function () {
   const datum = iso => (iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '');
   const ART_TEXT = { miete: 'Mietmaterial', verbrauch: 'Verbrauch', leistung: 'Leistung' };
   const tag = text => `<span class="bt-tag">${esc(text)}</span>`;
+  // Statusschild wie statusChip in public/js/shared.js (Symbol und Text, nie Farbe allein).
+  const ST_ICONS = { open: '<path d="M12 5v9M12 19v.5"/>', todo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' };
+  const chip = (kind, text) => `<span class="st-chip st-${kind}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ST_ICONS[kind]}</svg>${esc(text)}</span>`;
+  // Zeitraum in Münchner Zeit, kurz („Mo., 01.06.2026, 14:00 bis 18:00“ oder über zwei Tage)
+  const TZ = 'Europe/Berlin';
+  const zeitpunkt = iso => new Date(iso).toLocaleString('de-DE', { timeZone: TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const tagVon = iso => new Date(iso).toLocaleDateString('de-DE', { timeZone: TZ });
+  const spanne = (von, bis) => `${zeitpunkt(von)} bis ${tagVon(von) === tagVon(bis) ? new Date(bis).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) : zeitpunkt(bis)}`;
 
   // Einfacher Dialog mit Fokus auf dem ersten Feld, Escape und Klick daneben schließen.
   function openDialog(el) {
@@ -49,5 +57,5 @@ window.BT = (function () {
     if (closer) closeDialog(closer.closest('.modal-overlay'));
   });
 
-  return { $, esc, api, errorText, euro, parseEuro, datum, ART_TEXT, tag, openDialog, closeDialog };
+  return { $, esc, api, errorText, euro, parseEuro, datum, ART_TEXT, tag, chip, spanne, openDialog, closeDialog };
 })();
