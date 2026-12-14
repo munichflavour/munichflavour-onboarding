@@ -81,10 +81,11 @@ const INACTIVE_DAYS = 60;
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps, auslagen, anfragen, payables, ea] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
+  const [ann, emps, auslagen, anfragen, payables, ea, pruefen] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
     mayUse('buchhaltung') ? loadAuslagenCount() : undefined, mayUse('anfragen') ? loadAnfragenCount() : undefined,
-    mayUse('buchhaltung') ? loadPayablesCount() : undefined, apiFetch('/api/admin/eventabschluss'), loadDocuments()]);
-  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, eventabschluss: ea?.ok ? ea.data : null };
+    mayUse('buchhaltung') ? loadPayablesCount() : undefined, apiFetch('/api/admin/eventabschluss'),
+    mayUse('buchhaltung') ? loadPruefenCount() : undefined, loadDocuments()]);
+  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, pruefen, eventabschluss: ea?.ok ? ea.data : null };
   renderAttention();
 }
 
@@ -106,6 +107,16 @@ async function loadPayablesCount() {
     if (!r.ok) return null;
     const d = await r.json();
     return ['offen', 'totalCents', 'ueberfaellig', 'baldFaellig'].every(k => Number.isInteger(d[k])) ? d : null;
+  } catch { return null; }
+}
+// Belege in der Prüfliste der Buchhaltung (neu hochgeladen oder aus dem Eingang, wartet auf die Prüfung).
+// Ist die Buchhaltung nicht erreichbar, kommt null zurück; den Hinweis darauf gibt schon die Zeile der Auslagen.
+async function loadPruefenCount() {
+  try {
+    const r = await fetch('/buchhaltung/api/pruefen/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return Number.isInteger(d.offen) ? d.offen : null;
   } catch { return null; }
 }
 // Neue Anfragen von der Website. Antwortet der Server nicht, kommt null zurück.
@@ -147,6 +158,9 @@ function renderAttention() {
       sub: `${pay.offen} ${pay.offen === 1 ? 'Rechnung' : 'Rechnungen'} offen, zusammen ${euro(pay.totalCents)}.`,
       action: "location.href='/buchhaltung/#zu-bezahlen'" });
   }
+  const pruefen = homeData.pruefen;
+  if (pruefen > 0) items.push({ icon: 'fileText', title: `${pruefen} ${pruefen === 1 ? 'Beleg' : 'Belege'} zu prüfen`,
+    sub: 'Neu hochgeladen oder aus dem Eingang, wartet auf deine Prüfung.', action: "location.href='/buchhaltung/#pruefen'" });
   const neu = homeData.anfragen;
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
