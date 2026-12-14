@@ -206,6 +206,7 @@ test('Admin-Startseite: bevorstehende Events der nächsten 7 Tage mit Team und M
   P.db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '13'").run(JSON.stringify({ groups: [
     { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] },
     { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
+  P.db.prepare("UPDATE ea_events SET customer_name = 'Kunde Test GmbH', location_name = 'Halle Test', location_address = 'Musterweg 3, 80331 München' WHERE project_id = '13'").run();
   const r = await admin.call('GET', '/api/admin/eventabschluss/woche');
   assert.equal(r.status, 200);
   // Vorbei (12), zu weit weg (30) und abgesagt (31) fehlen
@@ -215,6 +216,8 @@ test('Admin-Startseite: bevorstehende Events der nächsten 7 Tage mit Team und M
   assert.equal(e.number, '1235');
   assert.equal(e.status, 'Bestätigt');
   assert.ok(e.start && e.end);
+  assert.equal(e.customer, 'Kunde Test GmbH');
+  assert.deepEqual(e.location, { name: 'Halle Test', address: 'Musterweg 3, 80331 München' });
   assert.deepEqual(e.crew.map(c => [c.name, c.hasAccount]), [['Max Beispiel', true]]);
   assert.ok(e.crew[0].start && e.crew[0].end);
   assert.deepEqual(e.material, [{ name: 'Cocktails und Longdrinks', items: [] }, { name: 'Getränke', items: ['Bier', 'Spezi'] }, { name: 'Kaffee', items: [] }]);

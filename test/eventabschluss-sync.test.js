@@ -183,3 +183,46 @@ test('migrate: Zuordnungen von Hand werden einmalig aufgelöst, danach gilt nur 
   migrate(db);
   assert.equal(db.prepare('SELECT rentman_crew_id c FROM users WHERE id = 1').get().c, '8', 'nur einmal');
 });
+
+test('createSync: liest Kunde und Ort anstehender Events, einmal je Kontakt und Lauf, Wechsel in Rentman wird übernommen', async () => {
+  const db = setup();
+  let t = NOW;
+  const calls = [];
+  let failFor = null;
+  const contacts = { 5: { name: 'Kunde Test GmbH', address: null }, 6: { name: 'Halle Test', address: 'Musterweg 3, 80331 München' }, 7: { name: 'Saal Test', address: null } };
+  const fetchContact = async id => { calls.push(id); if (id === failFor) throw Object.assign(new Error('x'), { status: 500 }); return contacts[id]; };
+  let projects = [{ id: '12', number: '1234', name: 'Firmenfeier', statusName: 'Bestätigt', customerId: '5', locationId: '6' },
+    { id: '14', number: '1236', name: 'Zweites Fest', statusName: 'Bestätigt', customerId: '5', locationId: null }];
+  const assignments = [...data().assignments, { projectId: '14', crewId: '8', start: '2026-12-14T15:00:00.000Z', end: '2026-12-14T22:00:00.000Z' }];
+  const s = createSync(db, { fetch: async () => data({ projects, assignments }), fetchMaterial: async () => ({ v: 2, groups: [], all: [] }), fetchContact, now: () => t, log: () => {} });
+  await s.run();
+  assert.deepEqual(calls.sort(), ['5', '6'], 'Kunde nur einmal gelesen, obwohl zwei Events');
+  let e = ev(db, '12');
+  assert.equal(e.customer_name, 'Kunde Test GmbH');
+  assert.equal(e.location_name, 'Halle Test');
+  assert.equal(e.location_address, 'Musterweg 3, 80331 München');
+  assert.equal(ev(db, '14').customer_name, 'Kunde Test GmbH');
+  assert.equal(ev(db, '14').location_name, null);
+  // Nächster Lauf kurz danach: nichts neu lesen.
+  t = NOW + 30 * 60000; calls.length = 0;
+  await s.run();
+  assert.deepEqual(calls, []);
+  // Ort in Rentman gewechselt: sofort neu lesen; Fehler lässt den alten Stand stehen und versucht es beim nächsten Lauf.
+  projects = [{ ...projects[0], locationId: '7' }, projects[1]];
+  failFor = '7';
+  await s.run();
+  assert.deepEqual(calls, ['7']);
+  e = ev(db, '12');
+  assert.equal(e.location_name, 'Halle Test');
+  failFor = null; calls.length = 0;
+  await s.run();
+  assert.deepEqual(calls, ['7']);
+  assert.equal(ev(db, '12').location_name, 'Saal Test');
+  assert.equal(ev(db, '12').location_address, null);
+  // Ort in Rentman entfernt: Angaben fallen weg, ohne Abruf.
+  projects = [{ ...projects[0], locationId: null }, projects[1]];
+  calls.length = 0;
+  await s.run();
+  assert.deepEqual(calls, []);
+  assert.equal(ev(db, '12').location_name, null);
+});

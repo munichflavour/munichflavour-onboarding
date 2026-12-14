@@ -49,8 +49,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite zeigt oben (ab 1100 px links) „Braucht deine
   Aufmerksamkeit“, darunter die Schnellaktionen und „Nächste 7 Tage“ (bestätigte, nicht abgesagte Events, die bis Ende des 7. Tages
   beginnen und noch nicht vorbei sind, aus `GET /api/admin/eventabschluss/woche`, `weekForAdmin` in `logic.js`; je Event eine aufklappbare
-  Zeile mit Projektnummer, Status, Zeitraum, Team samt Zeiten und „ohne App-Konto“ sowie den gebuchten Getränkegruppen; Ort und Kunde
-  liefert der Rentman-Abgleich bisher nicht, Daten aus `bt_*` werden dafür nicht genutzt), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
+  Zeile mit Projektnummer, Status, Zeitraum, Kunde, Ort mit Anschrift (öffnet Google Maps), Team samt Zeiten und „ohne App-Konto“ sowie
+  den gebuchten Getränkegruppen; Daten aus `bt_*` werden dafür nicht genutzt), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
   Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`) und
   „Controlling“ (Buchhaltung, Finanzen und die Kacheln aus `extraPrograms`, `#controllingList`; ohne freigegebenes Programm
   ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.
@@ -93,7 +93,10 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Verbrauchsfelder kommen aus dem Rentman-Material des Events (`normalizeMaterial`/`fetchMaterial` in `rentmanCrew.js`,
   gespeichert in `ea_events.material`, `fieldsFor` in `logic.js`): Gruppe „Getränke…“ je Artikel in Flaschen (Ausschank-Angaben wie „0,2 im Glas“ fallen aus dem Namen, Gläser wie „Weingläser“ bekommen kein Feld, `bottleLabel`/`GLAESER`), andere
   Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha usw.) eine Gesamtzahl je Gruppe, Kaffee/Hot Drinks/Tee und alles mit
-  „Pauschale“ im Namen (Gruppe, Block oder Artikel, `PAUSCHAL`) pauschal ohne Zählfeld; nichts erkannt ergibt die Standardfelder. Gespeichertes Material trägt die Version `MATERIAL_V`; ältere wird einmal neu gelesen, auch wenn die Liste schon ausfüllbar ist. Jedes Zählfeld, die Zeiten und Besonderheiten sind Pflicht (0 erlaubt),
+  „Pauschale“ im Namen (Gruppe, Block oder Artikel, `PAUSCHAL`) pauschal ohne Zählfeld; nichts erkannt ergibt die Standardfelder. Kunde und Ort: `sync.js` übernimmt die Verweise `customer`/`location` aus `/projects` (`ea_events.customer_id`/`location_id`, Migration 6)
+  und liest für anstehende Events Name und Anschrift über `/contacts/:id` (`refreshContacts`, `normalizeContact`/`fetchContact` in
+  `rentmanCrew.js`): bei neuem Verweis sofort, sonst alle 6 Stunden, jeder Kontakt einmal je Lauf, Fehler lassen den alten Stand stehen.
+  Gespeichertes Material trägt die Version `MATERIAL_V`; ältere wird einmal neu gelesen, auch wenn die Liste schon ausfüllbar ist. Jedes Zählfeld, die Zeiten und Besonderheiten sind Pflicht (0 erlaubt),
   sonst lässt sich die Liste nicht abschicken (Prüfung in `validateReport` und im Formular). „Sonstige Getränke“ (Getränk und Menge) gibt es immer, mit einer Zeile und „Weiteres Getränk hinzufügen“; das frühere Feld
   „Diverse Getränke“ steht nur noch in alten Listen. In der Auftragszeit stehen die Namen aus der Planung, die Zeiten sind
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):

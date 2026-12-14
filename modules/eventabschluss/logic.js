@@ -358,6 +358,8 @@ function weekForAdmin(db, nowMs) {
   return rows.filter(ev => berlin(ev.first_start).day <= last).map(ev => ({
     projectId: ev.project_id, number: ev.number, name: ev.name, status: ev.status_name,
     start: ev.first_start, end: ev.last_end,
+    customer: ev.customer_name || null,
+    location: ev.location_name || ev.location_address ? { name: ev.location_name || null, address: ev.location_address || null } : null,
     crew: crew.all(ev.project_id).map(c => ({ name: c.name, start: c.start, end: c.end, hasAccount: c.hasAccount === 1 })),
     material: material(ev.material),
   }));

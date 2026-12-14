@@ -20,7 +20,8 @@ function normalizeRentman({ crew = [], crewRows = [], functions = [], projects =
   const fnById = new Map(functions.map(f => [String(f.id), f]));
   const outCrew = crew.map(c => ({ id: String(c.id), name: crewName(c) || `Person ${c.id}`, email: c.email ? String(c.email).trim().toLowerCase() : null }));
   const outProjects = projects.map(p => ({ id: String(p.id), number: p.number === null || p.number === undefined ? null : String(p.number),
-    name: String(p.name || '').trim() || `Projekt ${p.id}`, statusName: statusOf[String(p.id)] || null }));
+    name: String(p.name || '').trim() || `Projekt ${p.id}`, statusName: statusOf[String(p.id)] || null,
+    customerId: idOf(p.customer), locationId: idOf(p.location) }));
   const assignments = [];
   for (const r of crewRows) {
     const crewId = idOf(r.crewmember);
@@ -109,7 +110,7 @@ async function fetchRaw() {
     rentman.getAll('/crew'),
     rentman.getAll('/projectcrew'),
     rentman.getAll('/projectfunctions'),
-    rentman.getAll('/projects', { fields: 'id,number,name,planperiod_start,planperiod_end' }),
+    rentman.getAll('/projects', { fields: 'id,number,name,planperiod_start,planperiod_end,customer,location' }),
     rentman.getAll('/subprojects', { fields: 'id,project,status' }),
     rentman.getAll('/statuses'),
   ]);
@@ -132,4 +133,19 @@ async function diagnoseCrew() {
   return out;
 }
 
-module.exports = { normalizeRentman, fetchCrewData, diagnoseCrew, normalizeMaterial, fetchMaterial, MATERIAL_V };
+// ---- Kunde und Ort: ein Kontakt aus Rentman ----
+// Name wie in Rentman angezeigt; Anschrift aus der Besuchsanschrift, wenn Straße oder Ort gefüllt sind, sonst Postanschrift.
+const txt = v => String(v === null || v === undefined ? '' : v).trim();
+function normalizeContact(c) {
+  if (!c) return null;
+  const name = txt(c.displayname) || txt(c.name) || [txt(c.firstname), txt(c.surname || c.lastname)].filter(Boolean).join(' ');
+  const p = txt(c.visit_street) || txt(c.visit_city) ? 'visit' : 'mailing';
+  const street = [txt(c[`${p}_street`]), txt(c[`${p}_number`])].filter(Boolean).join(' ');
+  const city = [txt(c[`${p}_postalcode`]), txt(c[`${p}_city`])].filter(Boolean).join(' ');
+  return { name: name || null, address: [street, city].filter(Boolean).join(', ') || null };
+}
+async function fetchContact(id) {
+  return normalizeContact((await rentman.get(`/contacts/${encodeURIComponent(id)}`)).data);
+}
+
+module.exports = { normalizeContact, fetchContact, normalizeRentman, fetchCrewData, diagnoseCrew, normalizeMaterial, fetchMaterial, MATERIAL_V };
