@@ -191,7 +191,7 @@ test('Nächste 7 Tage: kommende Events als Zeilen, Tippen zeigt Zeitraum, Team u
     start: '2026-12-16T15:00:00Z', end: '2026-12-16T22:30:00Z',
     crew: [{ name: 'Testperson Eins', start: '2026-12-16T14:00:00Z', end: '2026-12-16T23:00:00Z', hasAccount: true },
       { name: 'Testperson Zwei', start: '2026-12-16T14:00:00Z', end: '2026-12-16T23:00:00Z', hasAccount: false }],
-    material: [{ name: 'Cocktails und Longdrinks', items: [] }, { name: 'Getränke', items: ['Bier', 'Spezi'] }] }] };
+    material: ['Getränke', 'Hot Drinks'] }] };
   await page.route('**/api/admin/eventabschluss/woche', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) }));
   try {
     await page.goto(portal.base + '/admin.html');
@@ -209,8 +209,8 @@ test('Nächste 7 Tage: kommende Events als Zeilen, Tippen zeigt Zeitraum, Team u
     assert.equal(await row.locator('a[href*="maps"]').count(), 1, 'Adresse öffnet die Karte');
     assert.match(detail, /Testperson Eins\s+15:00 bis 00:00/);
     assert.match(detail, /Testperson Zwei[\s\S]*ohne App-Konto/);
-    assert.match(detail, /Cocktails und Longdrinks/);
-    assert.match(detail, /Getränke: Bier, Spezi/);
+    assert.match(detail, /GETRÄNKE\s+Getränke\s+Hot Drinks/i);
+    assert.doesNotMatch(detail, /Bier|undefined/);
 
     await page.route('**/api/admin/eventabschluss/woche', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"events":[]}' }));
     await page.reload();

@@ -255,7 +255,7 @@ async function loadWeek() {
     const crew = ev.crew.length ? `<ul>${ev.crew.map(c => `<li>${escHtml(c.name)} <span class="week-time">${escHtml(timeSpan(c.start, c.end, false))}</span>${
       c.hasAccount ? '' : ' <span class="week-noacc">ohne App-Konto</span>'}</li>`).join('')}</ul>` : 'Noch niemand eingeplant';
     const mat = ev.material === null ? 'Noch nicht aus Rentman gelesen'
-      : ev.material.length ? `<ul>${ev.material.map(g => `<li>${escHtml(g.name)}${g.items.length ? ': ' + escHtml(g.items.join(', ')) : ''}</li>`).join('')}</ul>`
+      : ev.material.length ? `<ul>${ev.material.map(g => `<li>${escHtml(g)}</li>`).join('')}</ul>`
       : 'Keine Getränke gebucht';
     return `<details class="week-row">
       <summary><span class="week-when">${escHtml(s.day)}<br>${escHtml(s.hm)}</span><span class="week-name">${escHtml(ev.name)}</span></summary>
