@@ -2,9 +2,9 @@
 const A = require('../abgleich');
 const { ImportError } = require('../import/fetch');
 
-function register(api, { db, importer, app }) {
+function register(api, { db, importer, app, jetzt = () => new Date() }) {
   let stichprobeLaeuft = false;
-  api.get('/abgleich', (req, res) => res.json(A.abgleich(db)));
+  api.get('/abgleich', (req, res) => res.json(A.abgleich(db, jetzt())));
   api.post('/abgleich/stichprobe', async (req, res, next) => {
     if (!importer.bereit()) return res.status(503).json({ error: 'Rentman ist nicht eingerichtet.' });
     if (importer.zustand.laeuft) return res.status(409).json({ error: 'Der Import läuft gerade. Bitte danach prüfen.' });
@@ -18,13 +18,19 @@ function register(api, { db, importer, app }) {
       next(err);
     } finally { stichprobeLaeuft = false; }
   });
-  api.get('/testprotokoll/1', (req, res) => res.json(A.leseProtokoll(db)));
-  api.put('/testprotokoll/1', (req, res) => {
+  const unbekannt = res => res.status(404).json({ error: 'Unbekanntes Testprotokoll.' });
+  api.get('/testprotokoll/:nr', (req, res) => {
+    if (!A.istProtokoll(req.params.nr)) return unbekannt(res);
+    res.json(A.leseProtokoll(db, req.params.nr));
+  });
+  api.put('/testprotokoll/:nr', (req, res) => {
+    const nr = req.params.nr;
+    if (!A.istProtokoll(nr)) return unbekannt(res);
     const { key, erledigt } = req.body || {};
-    if (typeof erledigt !== 'boolean' || typeof key !== 'string' || !A.setzeProtokoll(db, key, erledigt)) {
+    if (typeof erledigt !== 'boolean' || typeof key !== 'string' || !A.setzeProtokoll(db, key, erledigt, jetzt(), nr)) {
       return res.status(400).json({ error: 'Unbekannter Punkt.' });
     }
-    res.json(A.leseProtokoll(db));
+    res.json(A.leseProtokoll(db, nr));
   });
 }
 

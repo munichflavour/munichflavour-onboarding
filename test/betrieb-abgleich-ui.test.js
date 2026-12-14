@@ -5,7 +5,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { startPortal } = require('./portal-helpers');
-const { createFakeRentman, lagerDaten, kontakteDaten } = require('./betrieb-fake-rentman');
+const { createFakeRentman, lagerDaten, kontakteDaten, projekteDaten } = require('./betrieb-fake-rentman');
 
 let portal, browser, rentmanBefore;
 const cookies = {};
@@ -20,7 +20,7 @@ before(async () => {
   }
   rentmanBefore = process.env.RENTMAN_API;
   process.env.RENTMAN_API = 'geheim-token-ui';
-  portal.app.locals.betriebRentmanGet = createFakeRentman({ ...lagerDaten(), ...kontakteDaten() }).get;
+  portal.app.locals.betriebRentmanGet = createFakeRentman({ ...lagerDaten(), ...kontakteDaten(), ...projekteDaten() }).get;
   portal.app.locals.betriebImportPause = 0;
   browser = await chromium.launch();
 });
@@ -50,7 +50,14 @@ for (const [i, width] of [390, 1280].entries()) {
       const kontakteZeile = page.locator('#abgleichList [data-liste="kontakte"]');
       await kontakteZeile.waitFor();
       assert.match(await kontakteZeile.textContent(), /erklärt/);
-      assert.equal(await page.locator('#abgleichList [data-liste]').count(), 6);
+      assert.equal(await page.locator('#abgleichList [data-liste]').count(), 9);
+      assert.match(await page.locator('#abgleichList [data-liste="projekte"]').textContent(), /älter als 3 Jahre/);
+      assert.match(await page.locator('#materialZeile').textContent(), /Materialpositionen: 7/);
+      assert.match(await page.locator('#hinweiseZeile').textContent(), /Hinweise gefüllt: 1 von 5/);
+      const vier = page.locator('#auffaelligList .bt-auffaellig', { hasText: 'Projekt 4' });
+      assert.match(await vier.textContent(), /mehrere Unterprojekte/);
+      assert.equal(await vier.locator('a[href*="projekt.html?id="]').count(), 1);
+      assert.match(await page.locator('#auffaelligList .bt-auffaellig', { hasText: 'Projekt 5' }).textContent(), /Kunde fehlt/);
       assert.equal(await page.locator('#abgleichList .st-open').count(), 0);
       assert.match(await page.locator('#laeufe').textContent(), /Erfolgreich/);
 
@@ -62,8 +69,17 @@ for (const [i, width] of [390, 1280].entries()) {
       await page.locator(`#protokollList input[data-key="${key}"]:checked`).waitFor();
       assert.match(await page.locator(`#protokollList [data-punkt="${key}"]`).innerText(), /\d{2}\.\d{2}\.\d{4}/);
 
+      // Testprotokoll 2a ist ein eigenes Protokoll
+      const box2 = page.locator('#protokoll2aList input[data-key="stichprobe"]');
+      await box2.check();
+      await page.locator('#protokoll2aList [data-punkt="stichprobe"] .bt-datum').filter({ hasText: /\d{2}\.\d{2}\.\d{4}/ }).waitFor();
+      await page.reload();
+      await page.locator('#protokoll2aList input[data-key="stichprobe"]:checked').waitFor();
+      assert.equal(await page.locator('#protokollList input[data-key="stichprobe"]').count(), 0);
+
       await page.click('#stichBtn');
       await page.locator('#stichList', { hasText: 'ohne Unterschied' }).first().waitFor();
+      assert.match(await page.locator('#stichList').textContent(), /Projekte/);
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       assert.equal(overflow, false, 'Seite ist breiter als der Bildschirm');

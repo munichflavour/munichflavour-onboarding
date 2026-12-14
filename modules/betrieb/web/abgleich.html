@@ -28,7 +28,10 @@
       <section class="bt-sec" aria-labelledby="h-protokoll">
         <h3 class="section-title" id="h-protokoll">Testprotokoll</h3>
         <p class="bt-help">Abhaken, was geprüft ist. Das Datum wird gespeichert.</p>
-        <div id="protokollList" class="bt-rows"></div>
+        <h4 class="bt-sub">Phase 1: Kunden, Orte, Lager</h4>
+        <div id="protokollList" class="bt-rows" data-nr="1"></div>
+        <h4 class="bt-sub bt-mt">Phase 2a: Projekte und Material</h4>
+        <div id="protokoll2aList" class="bt-rows" data-nr="2a"></div>
         <p id="protokollMsg" class="bt-msg bt-msg-error" role="alert"></p>
       </section>
 
@@ -43,9 +46,14 @@
         <h3 class="section-title bt-mt" id="h-abgleich">Abgleich</h3>
         <p class="bt-meta" id="abgleichMeta"></p>
         <div id="abgleichList" class="bt-rows"></div>
+        <div id="abgleichMehr" class="bt-rows"></div>
+
+        <h3 class="section-title bt-mt">Auffällig</h3>
+        <p class="bt-help">Projekte, die in Rentman bereinigt werden sollten: Datum vor 2022 oder mehr als 2 Jahre in der Zukunft, mehrere Unterprojekte, fehlender Kunde oder Ort, kommendes Mietmaterial ohne Anzahl.</p>
+        <div id="auffaelligList" class="bt-rows"></div>
 
         <h3 class="section-title bt-mt">Stichprobe</h3>
-        <p class="bt-help">Holt je 10 zufällige Kunden und Orte, Ansprechpartner und Artikel frisch aus Rentman und vergleicht Feld für Feld.</p>
+        <p class="bt-help">Holt je 10 zufällige Kunden und Orte, Ansprechpartner, Artikel und Projekte (mit allen Positionen) frisch aus Rentman und vergleicht Feld für Feld.</p>
         <div class="bt-actions"><button type="button" id="stichBtn" class="btn btn-secondary">Stichprobe prüfen</button></div>
         <div id="stichList" class="bt-rows" aria-live="polite"></div>
         <p id="stichMsg" class="bt-msg bt-msg-error" role="alert"></p>

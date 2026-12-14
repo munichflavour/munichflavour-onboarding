@@ -1,6 +1,6 @@
 'use strict';
-// Import und Abgleich (Projekte (Test), Phase 1): Import starten, Abgleich der Anzahlen, Stichprobe, letzte Läufe,
-// Testprotokoll. Statusschilder nur mit Symbol und Text, nie Farbe allein.
+// Import und Abgleich (Projekte (Test), Phasen 1 und 2a): Import starten, Abgleich der Anzahlen, Materialpositionen,
+// Hinweise, auffällige Projekte, Stichprobe, letzte Läufe, Testprotokolle. Statusschilder nur mit Symbol und Text, nie Farbe allein.
 (function () {
   const { $, esc, api, errorText, datum } = window.BT;
   const LISTE = { steuerklassen: 'Steuerklassen', ordner: 'Ordner', artikel: 'Artikel', set_inhalt: 'Set-Inhalte', kontakte: 'Kunden und Orte', ansprechpartner: 'Ansprechpartner', status: 'Status', projektarten: 'Projektarten', projekte: 'Projekte' };
@@ -58,7 +58,7 @@
   async function loadAbgleich() {
     const r = await api('GET', '/api/betrieb/abgleich');
     if (!r.ok) { $('abgleichList').innerHTML = `<p class="bt-msg bt-msg-error">${esc(errorText(r, 'Abgleich nicht geladen.'))}</p>`; return; }
-    const { lauf, listen } = r.data;
+    const { lauf, listen, material, hinweise, auffaellig } = r.data;
     $('abgleichMeta').textContent = lauf ? `Stand des Laufs vom ${datum(lauf.beendetAm)}` : '';
     $('abgleichList').innerHTML = listen.length ? listen.map((l) => {
       const teile = [`Rentman ${l.rentman}`, `App ${l.app}`];
@@ -67,6 +67,17 @@
       return `<div class="list-row bt-row" data-liste="${esc(l.liste)}"><span class="list-row-info"><span class="list-row-title">${esc(LISTE[l.liste] || l.liste)}</span><span class="list-row-sub">${esc(teile.join(', '))}</span></span>${
         chip(l.erklaert ? 'done' : 'open', l.erklaert ? 'erklärt' : 'ungeklärt')}</div>`;
     }).join('') : '<p class="bt-empty">Noch kein erfolgreicher Lauf. Erst importieren.</p>';
+    const zeile = (id, titel, sub, schild) => `<div class="list-row bt-row" id="${id}"><span class="list-row-info"><span class="list-row-title">${esc(titel)}</span>${
+      sub ? `<span class="list-row-sub">${esc(sub)}</span>` : ''}</span>${schild || ''}</div>`;
+    $('abgleichMehr').innerHTML = (material ? zeile('materialZeile', `Materialpositionen: ${material.positionen}`,
+      `im letzten Lauf ${material.gelesen} Projekte gelesen, ${material.uebersprungen} übersprungen`) : '')
+      + (hinweise ? zeile('hinweiseZeile', `Hinweise gefüllt: ${hinweise.gefuellt} von ${hinweise.von}`, 'Bemerkung im Rentman-Projekt',
+        hinweise.von > 0 && hinweise.gefuellt === 0 ? chip('open', 'Rentman liefert keine Bemerkung') : '') : '');
+    $('auffaelligList').innerHTML = !auffaellig ? '<p class="bt-empty">Erst Projekte importieren.</p>'
+      : auffaellig.length ? auffaellig.map(a => `<div class="list-row bt-row bt-auffaellig"><span class="list-row-info">
+          <span class="list-row-title"><a href="/betrieb/projekt.html?id=${a.projektId}">${esc(a.name)}</a>${a.nummer ? ` <span class="bt-hint">Nr. ${esc(a.nummer)}</span>` : ''}</span>
+          <span class="list-row-sub">${esc(a.gruende.join(', '))}</span></span></div>`).join('')
+        : '<p class="bt-empty">Nichts auffällig.</p>';
   }
 
   // ---- Stichprobe ----
@@ -85,25 +96,29 @@
     }).join('');
   });
 
-  // ---- Testprotokoll ----
-  async function loadProtokoll() {
-    const r = await api('GET', '/api/betrieb/testprotokoll/1');
+  // ---- Testprotokolle (Phase 1 und 2a, je eigene Liste mit data-nr) ----
+  async function loadProtokoll(liste) {
+    const nr = liste.dataset.nr;
+    const r = await api('GET', `/api/betrieb/testprotokoll/${nr}`);
     if (!r.ok) { $('protokollMsg').textContent = errorText(r, 'Testprotokoll nicht geladen.'); return; }
-    $('protokollList').innerHTML = r.data.punkte.map(p => `<label class="bt-check bt-punkt" data-punkt="${esc(p.key)}">
+    liste.innerHTML = r.data.punkte.map(p => `<label class="bt-check bt-punkt" data-punkt="${esc(p.key)}">
       <input type="checkbox" data-key="${esc(p.key)}"${p.erledigtAm ? ' checked' : ''}>
       <span class="bt-punkt-text">${esc(p.text)}</span><span class="bt-datum">${esc(tag(p.erledigtAm))}</span></label>`).join('')
       + (r.data.vollstaendig ? `<p class="bt-mt-s">${chip('done', 'Testprotokoll vollständig')}</p>` : '');
   }
-  $('protokollList').addEventListener('change', async (e) => {
-    const box = e.target.closest('input[data-key]');
-    if (!box) return;
-    $('protokollMsg').textContent = '';
-    const r = await api('PUT', '/api/betrieb/testprotokoll/1', { key: box.dataset.key, erledigt: box.checked });
-    if (!r.ok) { $('protokollMsg').textContent = errorText(r, 'Nicht gespeichert. Bitte erneut versuchen.'); box.checked = !box.checked; return; }
-    loadProtokoll();
-  });
+  const protokolle = [$('protokollList'), $('protokoll2aList')];
+  for (const liste of protokolle) {
+    liste.addEventListener('change', async (e) => {
+      const box = e.target.closest('input[data-key]');
+      if (!box) return;
+      $('protokollMsg').textContent = '';
+      const r = await api('PUT', `/api/betrieb/testprotokoll/${liste.dataset.nr}`, { key: box.dataset.key, erledigt: box.checked });
+      if (!r.ok) { $('protokollMsg').textContent = errorText(r, 'Nicht gespeichert. Bitte erneut versuchen.'); box.checked = !box.checked; return; }
+      loadProtokoll(liste);
+    });
+  }
 
   loadImport();
   loadAbgleich();
-  loadProtokoll();
+  protokolle.forEach(loadProtokoll);
 })();

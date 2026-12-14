@@ -200,4 +200,4 @@ function schreiben(db, daten, { jetzt }) {
 }
 
 const projekte = { name: 'projekte', holen, schreiben };
-module.exports = { projekte, FELDER, GRUND_ALT, UEBERSPRINGEN_TAGE, materialNoetig, loescheProjekt };
+module.exports = { projekte, FELDER, FELDER_MATERIAL, GRUND_ALT, UEBERSPRINGEN_TAGE, materialNoetig, loescheProjekt };

@@ -110,7 +110,7 @@ function mount(app, db, { sendPushToUser }) {
   const jetzt = () => app.locals.betriebJetzt || new Date();
   require('./routes/lager').register(api, { db, jetzt });
   require('./routes/kontakte').register(api, { db });
-  require('./routes/abgleich').register(api, { db, importer, app });
+  require('./routes/abgleich').register(api, { db, importer, app, jetzt });
   // ---- Phase 2a: Projekte und Material ----
   require('./routes/projekte').register(api, { db, app, jetzt });
 

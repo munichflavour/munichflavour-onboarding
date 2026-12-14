@@ -172,7 +172,7 @@
 .bt-pos-notiz { display: block; font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
 .bt-set-kinder { padding-left: var(--sp-5); border-top: 1px solid var(--border); }
 .bt-set-kinder .bt-pos:last-child { border-bottom: 0; }
-.bt-dl a, .bt-help a { color: var(--text); text-underline-offset: 3px; }
+.bt-dl a, .bt-help a, .bt-auffaellig a { color: var(--text); text-underline-offset: 3px; }
 input.bt-menge-input { flex-shrink: 0; width: 72px; min-height: 40px; padding: 6px 8px; text-align: right; font-family: var(--f-mono); font-size: 14px; }
 .bt-pos-weg { flex-shrink: 0; min-width: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .bt-gruppe-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }

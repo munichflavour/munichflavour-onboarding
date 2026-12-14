@@ -117,6 +117,22 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `abgleich.html` (Abgleich der Anzahlen, Stichprobe, Testprotokoll in `bt_meta.testprotokoll_1`). In Tests ersetzen
   `app.locals.betriebRentmanGet` und `app.locals.betriebImportPause` Rentman und die Pause; erfundene Daten in
   `test/betrieb-fake-rentman.js`. Optional `RENTMAN_WEB_URL` für „In Rentman öffnen“.
+  **Phase 2a (Projekte und Material**, Entwurf `docs/superpowers/specs/2026-12-14-betrieb-phase-2a-design.md`, Plan
+  `docs/superpowers/plans/2026-12-14-betrieb-phase-2a.md`): Tabellen `bt_status`, `bt_projektarten`, `bt_projekte`, `bt_projekt_gruppen`,
+  `bt_projekt_material` (Set-Inhalte über `eltern_id`), `bt_anzahl` (`MIGRATIONS[2]`; `bt_art_regeln` kennt zusätzlich `miete`, nur je
+  Artikel). Import-Teil `projekte` nach `lager` und `kontakte`: Projekte nach der 3-Jahres-Regel (`projektDatum`), Status aus dem ersten
+  Unterprojekt, Material je Projekt; vergangene unveränderte Projekte (Ende vor 14 Tagen) überspringt der Lauf, in der Nacht auf Sonntag
+  und mit „Alles neu lesen“ (`starten({ voll: true })`) wird alles gelesen. Fehler mitten im Material bricht den ganzen Lauf ab.
+  `projekte.js`: Liste, Detail mit Zeitplan (Aufbau, Service, Abbau aus Planungs- und Nutzungszeitraum, Anzeige immer Münchner Zeit),
+  Testprojekte (anlegen, als Testprojekt kopieren mit `kopie_von`, ändern, Gruppen und Material, Sets bringen ihren Inhalt mit).
+  `belegung.js`: belegt wird auf die genaue Uhrzeit vom Beginn des Aufbaus bis zum Ende des Abbaus (Ende exklusiv) von Projekten mit Status
+  Bestätigt, Gepackt, Am Veranstaltungsort oder Retour; Option und optionale Positionen sind vorgemerkt („knapp“). Anzahl im Lager: in der App
+  eingetragen (`PUT /api/betrieb/artikel/:id/anzahl`) vor der Rentman-Menge; Mietmaterial ohne Anzahl steht im Lager unter „Ohne Anzahl“.
+  Testprojekte zählen nie in den echten Überbuchungen, nur in ihrer eigenen Ansicht (eine Kopie ersetzt dort ihr Original). Seiten
+  `projekte.html`, `projekt.html?id=`, `ueberbuchungen.html` (nächste 12 Monate). Abgleich zusätzlich mit Status, Projektarten, Projekten,
+  Materialpositionen, „Hinweise gefüllt“, Liste „Auffällig“ (Datum vor 2022 oder mehr als 2 Jahre voraus, mehrere Unterprojekte, fehlender
+  Kunde oder Ort, kommendes Mietmaterial ohne Anzahl) und Stichprobe von Projekten samt Positionen; Testprotokoll 2a in
+  `bt_meta.testprotokoll_2a` (`/api/betrieb/testprotokoll/2a`). Uhr in Tests über `app.locals.betriebJetzt`.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.
