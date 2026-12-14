@@ -1,6 +1,7 @@
 // Rentman-Ablösung im Schattenbetrieb (Konzept docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md).
 // Phase 0: Zugang, Testkonto, gesperrte Sendefunktion, Bestandsaufnahme der Rentman-Daten.
 // Phase 1: Import aus Rentman (import/), Kunden, Orte, Lager, Abgleich; Routen je Bereich in routes/.
+// Phase 2a: Projekte mit Material, Testprojekte, Anzahl im Lager, Belegung und Überbuchungen.
 // Alle Seiten (/betrieb) und Routen (/api/betrieb) sind nur für den Entwickler-Admin da. Für alle anderen steigt der
 // Router mit next('router') aus: Sie bekommen dieselbe 404 wie für eine Adresse, die es nicht gibt.
 const path = require('path');
@@ -108,6 +109,9 @@ function mount(app, db, { sendPushToUser }) {
   require('./routes/lager').register(api, { db });
   require('./routes/kontakte').register(api, { db });
   require('./routes/abgleich').register(api, { db, importer, app });
+  // ---- Phase 2a: Projekte und Material ----
+  const jetzt = () => app.locals.betriebJetzt || new Date();
+  require('./routes/projekte').register(api, { db, app, jetzt });
 
   app.use('/api/betrieb', api);
   return { sender, importer };

@@ -1,0 +1,105 @@
+// Projekte in der App (Phase 2a der Rentman-Ablösung, Entwurf docs/superpowers/specs/2026-12-14-betrieb-phase-2a-design.md):
+// Liste, Detail mit Zeitplan und Material. Importierte Projekte sind schreibgeschützt; Testprojekte (herkunft 'app',
+// test 1) frei änderbar. Preise, Rabatte und Faktoren der Positionen werden gespeichert, aber nie ausgeliefert (Phase 4).
+const { normSuche } = require('./import/map');
+const { LagerError, rentmanWebUrl, MAX_LISTE } = require('./lager');
+
+const FILTER = ['kommend', 'vergangen', 'test', 'alle'];
+const zeit = v => { const t = Date.parse(v); return Number.isNaN(t) ? null : t; };
+
+// Aufbau = Beginn Planung bis Beginn Nutzung, Service = Nutzung, Abbau = Ende Nutzung bis Ende Planung.
+// Abschnitte ohne Dauer oder mit fehlender Zeit entfallen.
+function zeitplan(p) {
+  const teile = [
+    { abschnitt: 'Aufbau', von: p.plan_von, bis: p.nutzung_von },
+    { abschnitt: 'Service', von: p.nutzung_von, bis: p.nutzung_bis },
+    { abschnitt: 'Abbau', von: p.nutzung_bis, bis: p.plan_bis },
+  ];
+  return teile.filter(t => zeit(t.von) !== null && zeit(t.bis) !== null && zeit(t.bis) > zeit(t.von));
+}
+
+// Gesamtmenge (bei Set-Inhalten mal die Menge des Sets), sonst die eingetragene Menge.
+const mengeVon = pos => (pos.menge_gesamt === null || pos.menge_gesamt === undefined ? pos.menge : pos.menge_gesamt);
+
+const LISTE_SQL = `SELECT p.*, s.name AS status_name, o.name AS ort_name, k.name AS kunde_name FROM bt_projekte p
+  LEFT JOIN bt_status s ON s.id = p.status_id LEFT JOIN bt_kontakte o ON o.id = p.ort_id LEFT JOIN bt_kontakte k ON k.id = p.kunde_id`;
+
+function listProjekte(db, { q, filter = 'kommend', statusId, jetzt = new Date() } = {}) {
+  const f = FILTER.includes(filter) ? filter : 'kommend';
+  const where = ['p.verschwunden_am IS NULL'];
+  const params = [];
+  if (f === 'test') where.push("p.herkunft = 'app'");
+  if (statusId) { where.push('p.status_id = ?'); params.push(Number(statusId)); }
+  const s = normSuche(q);
+  if (s) { where.push("p.suchtext LIKE ? ESCAPE '\\'"); params.push(`%${s.replace(/[\\%_]/g, m => '\\' + m)}%`); }
+  let rows = db.prepare(`${LISTE_SQL} WHERE ${where.join(' AND ')}`).all(...params);
+  const t = jetzt.getTime();
+  const ende = r => zeit(r.plan_bis) ?? zeit(r.angelegt_am) ?? 0;
+  if (f === 'kommend') rows = rows.filter(r => ende(r) >= t).sort((a, b) => (zeit(a.plan_von) ?? 0) - (zeit(b.plan_von) ?? 0) || a.id - b.id);
+  else if (f === 'vergangen') rows = rows.filter(r => ende(r) < t).sort((a, b) => ende(b) - ende(a) || b.id - a.id);
+  else rows.sort((a, b) => ende(b) - ende(a) || b.id - a.id);
+  const projekte = rows.slice(0, MAX_LISTE).map(r => ({
+    id: r.id, nummer: r.nummer, name: r.name, datum: r.nutzung_von || r.plan_von, ende: r.plan_bis, ort: r.ort_name || null, kunde: r.kunde_name || null,
+    status: r.status_name || null, statusId: r.status_id, test: !!r.test, herkunft: r.herkunft,
+  }));
+  return { gesamt: rows.length, projekte };
+}
+
+const name2 = p => [p.vorname, p.nachname].filter(Boolean).join(' ');
+
+function positionenVon(db, projektId) {
+  const rows = db.prepare('SELECT * FROM bt_projekt_material WHERE projekt_id = ? ORDER BY rang, id').all(projektId);
+  const kinder = new Map();
+  for (const r of rows) {
+    if (!r.eltern_id) continue;
+    if (!kinder.has(r.eltern_id)) kinder.set(r.eltern_id, []);
+    kinder.get(r.eltern_id).push(r);
+  }
+  const ids = new Set(rows.map(r => r.id));
+  const pos = r => ({
+    id: r.id, artikelId: r.artikel_id, name: r.name, menge: mengeVon(r), optional: !!r.optional, bemerkung: r.bemerkung,
+    interneBemerkung: r.interne_bemerkung, von: r.zeit_von, bis: r.zeit_bis, gruppeId: r.gruppe_id,
+    kinder: (kinder.get(r.id) || []).map(pos),
+  });
+  // Oben steht jede Position ohne Eltern oder mit Eltern, die es nicht gibt.
+  return rows.filter(r => !r.eltern_id || !ids.has(r.eltern_id)).map(pos);
+}
+
+function getProjekt(db, id) {
+  const p = db.prepare('SELECT * FROM bt_projekte WHERE id = ?').get(id);
+  if (!p) return null;
+  const one = (sql, v) => (v ? db.prepare(sql).get(v) || null : null);
+  const status = one('SELECT id, name FROM bt_status WHERE id = ?', p.status_id);
+  const art = one('SELECT id, name FROM bt_projektarten WHERE id = ?', p.projektart_id);
+  const kontakt = (kid) => {
+    const k = one('SELECT id, name, strasse, hausnummer, plz, ort FROM bt_kontakte WHERE id = ?', kid);
+    return k ? { id: k.id, name: k.name, strasse: k.strasse, hausnummer: k.hausnummer, plz: k.plz, ort: k.ort } : null;
+  };
+  const person = (aid) => {
+    const a = one('SELECT id, vorname, nachname, telefon, handy, email FROM bt_ansprechpartner WHERE id = ?', aid);
+    return a ? { id: a.id, name: name2(a) || 'Ohne Namen', telefon: a.telefon, handy: a.handy, email: a.email } : null;
+  };
+  const alle = positionenVon(db, p.id);
+  const gruppen = db.prepare('SELECT id, name, bemerkung FROM bt_projekt_gruppen WHERE projekt_id = ? ORDER BY rang, id').all(p.id)
+    .map(g => ({ id: g.id, name: g.name, bemerkung: g.bemerkung, positionen: alle.filter(x => x.gruppeId === g.id) }));
+  const gruppenIds = new Set(gruppen.map(g => g.id));
+  return {
+    id: p.id, nummer: p.nummer, name: p.name, status, art, test: !!p.test, herkunft: p.herkunft, kopieVon: p.kopie_von,
+    verschwunden: !!p.verschwunden_am,
+    kunde: kontakt(p.kunde_id), kundeAp: person(p.kunde_ap_id), ort: kontakt(p.ort_id), ortAp: person(p.ort_ap_id),
+    projektleitung: p.projektleitung, schlagworte: p.schlagworte, zeitplan: zeitplan(p),
+    planVon: p.plan_von, planBis: p.plan_bis, nutzungVon: p.nutzung_von, nutzungBis: p.nutzung_bis,
+    gaeste: p.gaeste, anlass: p.anlass, hinweise: p.hinweise,
+    rentmanUrl: p.herkunft === 'rentman' ? rentmanWebUrl('projects', p.rentman_id) : null,
+    gruppen, ohneGruppe: alle.filter(x => !gruppenIds.has(x.gruppeId)),
+  };
+}
+
+function listen(db) {
+  return {
+    status: db.prepare('SELECT id, name FROM bt_status WHERE verschwunden_am IS NULL ORDER BY rentman_id, id').all(),
+    arten: db.prepare('SELECT id, name FROM bt_projektarten WHERE verschwunden_am IS NULL ORDER BY name COLLATE NOCASE').all(),
+  };
+}
+
+module.exports = { zeitplan, mengeVon, listProjekte, getProjekt, listen, LagerError, FILTER };
