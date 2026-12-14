@@ -78,6 +78,12 @@ window.addEventListener('popstate', (e) => showTab((e.state && e.state.adminTab)
 let homeData = null;   // bis zum ersten Laden bleibt der Ladekreis stehen
 const INACTIVE_DAYS = 60;
 
+// Rentman-Abgleich von der Startseite aus neu starten, danach die Startseite neu laden.
+async function eaRetrySync() {
+  await apiFetch('/api/admin/eventabschluss/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  loadHome();
+}
+
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
@@ -165,7 +171,10 @@ function renderAttention() {
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
   const ea = homeData.eventabschluss;
-  // Abschlusslisten: überfällig (über 2 Tage nach dem Event) rot, sonst offen gold.
+  // Rentman-Abgleich: nur eine Meldung, wenn der letzte Lauf fehlgeschlagen ist. Tippen versucht es noch einmal.
+  if (ea && ea.sync && ea.sync.ok === false) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: 'Rentman-Abgleich fehlgeschlagen',
+    sub: `${ea.sync.error || 'Unbekannter Fehler'} (${eaTime(ea.sync.at)}). Neue Events und Planungen fehlen. Tippen zum erneut Versuchen.`, action: 'eaRetrySync()' });
+  // Abschlusslisten: überfällig (über einen Tag nach dem Event) rot, sonst offen gold.
   const eaLate = ea ? ea.open.filter(e => e.overdue) : [], eaOpen = ea ? ea.open.filter(e => !e.overdue) : [];
   const lists = n => `${n} ${n === 1 ? 'Abschlussliste' : 'Abschlusslisten'}`;
   if (eaLate.length) items.push({ icon: 'alert', urgent: true, title: `${lists(eaLate.length)} überfällig`,

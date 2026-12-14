@@ -128,7 +128,9 @@ function eventsForUser(db, userId, nowMs) {
 }
 
 function crewList(db, projectId) {
-  return db.prepare(`SELECT a.crew_id crewId, COALESCE(c.name, 'Unbekannt') name, a.start, a.end, COALESCE(c.ignored, 0) ignored
+  // Ausgeblendet zählt nur, solange die Person kein App-Konto hat; mit Konto steht sie wieder in der Auftragszeit.
+  return db.prepare(`SELECT a.crew_id crewId, COALESCE(c.name, 'Unbekannt') name, a.start, a.end,
+      CASE WHEN COALESCE(c.ignored, 0) = 1 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) THEN 1 ELSE 0 END ignored
     FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ? ORDER BY a.start, c.name`).all(projectId)
     .map(c => ({ ...c, ignored: c.ignored === 1 }));
 }

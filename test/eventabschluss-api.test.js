@@ -168,6 +168,12 @@ test('Admin: Rentman-Person ausblenden und wieder zeigen', async () => {
   assert.deepEqual(list.ignored, [{ crewId: '9', name: 'Ohne Konto' }]);
   const det = await a.call('GET', '/api/eventabschluss/event/12');
   assert.deepEqual(det.json.crew.map(c => [c.name, c.ignored]), [['Max Beispiel', false], ['Ohne Konto', true]]);
+  // Bekommt die ausgeblendete Person später ein App-Konto, steht sie wieder in der Auftragszeit (kein Wieder-zeigen nötig).
+  const kId = P.addUser('ohnekonto', 'passwort-ohne-1', 'employee', 'Ohne Konto');
+  P.db.prepare("UPDATE users SET rentman_crew_id = '9' WHERE id = ?").run(kId);
+  const det2 = await a.call('GET', '/api/eventabschluss/event/12');
+  assert.deepEqual(det2.json.crew.map(c => [c.name, c.ignored]), [['Max Beispiel', false], ['Ohne Konto', false]]);
+  P.db.prepare('DELETE FROM users WHERE id = ?').run(kId);
   assert.equal((await admin.call('PUT', '/api/admin/rentman-crew/9/ignored', { ignored: false })).status, 200);
   list = (await admin.call('GET', '/api/admin/eventabschluss')).json;
   assert.deepEqual(list.ignored, []);
