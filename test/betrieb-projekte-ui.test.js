@@ -165,6 +165,25 @@ test('Überbuchungen am Handy und am Desktop', async () => {
   }
 });
 
+test('Projekt ohne belegenden Status sagt, dass es kein Material belegt', async () => {
+  const id = Number(portal.db.prepare(`INSERT INTO bt_projekte (herkunft, test, name, plan_von, plan_bis)
+    VALUES ('app', 1, 'Ohne Status Probe', '2027-02-01T10:00:00Z', '2027-02-01T22:00:00Z')`).run().lastInsertRowid);
+  const echt = portal.db.prepare('SELECT id FROM bt_projekte WHERE rentman_id = 1').get().id;
+  try {
+    for (const width of [390, 1280]) {
+      const { page, errors, context } = await open('dev', `/betrieb/projekt.html?id=${id}`, width);
+      try {
+        await page.waitForSelector('#zeitplan');
+        assert.match(await page.locator('#belegtHinweis').textContent(), /Ohne Status belegt das Projekt kein Material/);
+        await page.goto(`${portal.base}/betrieb/projekt.html?id=${echt}`);
+        await page.waitForSelector('#zeitplan');
+        assert.equal(await page.locator('#belegtHinweis').count(), 0, 'Bestätigt belegt');
+        assert.deepEqual(errors, []);
+      } finally { await context.close(); }
+    }
+  } finally { portal.db.prepare('DELETE FROM bt_projekte WHERE id = ?').run(id); }
+});
+
 test('Büro bekommt 404 auf den Seiten', async () => {
   for (const url of ['/betrieb/projekte.html', '/betrieb/projekt.html?id=1', '/betrieb/ueberbuchungen.html']) {
     const { context, res } = await open('buero', url, 1280);

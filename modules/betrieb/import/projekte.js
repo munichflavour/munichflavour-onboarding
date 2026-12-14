@@ -54,9 +54,14 @@ async function holen(get, { pause, onProgress = () => {}, db, jetzt = new Date()
     else uebersprungen += 1;
   }
   daten.material = {};
+  // Pause vor jeder Anfrage (fetchAll pausiert nur zwischen Seiten): Hunderte Projekte nacheinander würden sonst
+  // Eventabschluss und Anfragen bremsen, die denselben Rentman-Schlüssel nutzen.
+  const warte = () => (pause ? new Promise(r => setTimeout(r, pause)) : null);
   for (const [i, rid] of noetig.entries()) {
     onProgress(`projektmaterial:${i + 1}/${noetig.length}`);
+    await warte();
     const gruppen = await fetchAll(get, `/projects/${rid}/projectequipmentgroup`, FELDER_GRUPPEN, { pause });
+    await warte();
     const positionen = await fetchAll(get, `/projects/${rid}/projectequipment`, FELDER_MATERIAL, { pause });
     daten.material[rid] = { gruppen, positionen };
   }

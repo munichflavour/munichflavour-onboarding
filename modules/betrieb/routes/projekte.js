@@ -29,6 +29,8 @@ function register(api, { db, jetzt }) {
     const p = idParam(req.params.id) && P.getProjekt(db, idParam(req.params.id));
     if (!p) return res.status(404).json({ error: 'Projekt nicht gefunden.' });
     p.belegung = B.belegungFuerProjekt(db, p.id);
+    // Ohne belegenden oder vormerkenden Status zählt das Projekt in keiner Belegung (die Seite sagt es dazu).
+    p.belegtMaterial = !!p.status && [...B.BELEGT, ...B.VORGEMERKT].includes(p.status.name);
     res.json(p);
   }));
 

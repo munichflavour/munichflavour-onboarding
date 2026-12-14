@@ -222,3 +222,46 @@ test('Ohne Anzahl: gebuchtes kommendes Material zuerst', () => {
   const r = B.ohneAnzahl(db, new Date('2027-01-01T00:00:00Z'));
   assert.deepEqual(r.map(x => [x.name, x.gebuchtKommend]), [['Zelt', 1], ['Anhänger', 0], ['Barmodul Eiche', 0], ['Stehtisch', 0]]);
 });
+
+// Nach der abschließenden Prüfung: jeder Engpass zählt, nicht nur der größte je Artikel.
+test('Zwei getrennte Engpässe desselben Artikels erscheinen beide, mit ihren Projekten', () => {
+  const { db, a100, projekt, pos, anzahl, bel } = setup();
+  anzahl(a100, 1);
+  const p1 = projekt('März A', 'Bestätigt', '2027-01-05T14:00:00Z', '2027-01-05T23:00:00Z');
+  const p2 = projekt('März B', 'Bestätigt', '2027-01-05T16:00:00Z', '2027-01-05T22:00:00Z');
+  const p3 = projekt('Mai A', 'Bestätigt', '2027-01-20T14:00:00Z', '2027-01-20T23:00:00Z');
+  const p4 = projekt('Mai B', 'Bestätigt', '2027-01-20T18:00:00Z', '2027-01-21T01:00:00Z');
+  const p5 = projekt('Später', 'Option', '2027-01-25T10:00:00Z', '2027-01-25T20:00:00Z');
+  const p6 = projekt('Später fest', 'Bestätigt', '2027-01-25T12:00:00Z', '2027-01-25T18:00:00Z');
+  pos(p1, a100, 1); pos(p2, a100, 2); pos(p3, a100, 1); pos(p4, a100, 1); pos(p5, a100, 1); pos(p6, a100, 1);
+  const r = bel();
+  assert.deepEqual(r.map(e => [e.stufe, e.fest, e.mitOptionen, e.projekte.map(p => p.name)]), [
+    ['ueberbucht', 3, 3, ['März A', 'März B']],
+    ['ueberbucht', 2, 2, ['Mai A', 'Mai B']],
+    ['knapp', 1, 2, ['Später', 'Später fest']],
+  ]);
+  assert.deepEqual([Date.parse(r[1].von), Date.parse(r[1].bis)], [Date.parse('2027-01-20T18:00:00Z'), Date.parse('2027-01-20T23:00:00Z')]);
+  const w = B.warnungenJeProjekt(db, new Date(VON));
+  assert.deepEqual([p1, p2, p3, p4].map(id => w.get(id)), Array(4).fill({ ueberbucht: 1, knapp: 0 }));
+  assert.deepEqual(B.belegungFuerProjekt(db, p3).map(e => e.stufe), ['ueberbucht']);
+});
+
+test('Anzahl 0 aus der App: jede feste Buchung ist überbucht, Option ist knapp', () => {
+  const { a100, projekt, pos, anzahl, bel } = setup();
+  anzahl(a100, 0);
+  pos(projekt('Fest', 'Bestätigt', '2027-01-05T14:00:00Z', '2027-01-05T23:00:00Z'), a100, 1);
+  pos(projekt('Vielleicht', 'Option', '2027-01-10T14:00:00Z', '2027-01-10T23:00:00Z'), a100, 1);
+  assert.deepEqual(bel().map(e => [e.stufe, e.anzahl, e.projekte[0].name]), [['ueberbucht', 0, 'Fest'], ['knapp', 0, 'Vielleicht']]);
+});
+
+test('Warnungen zählen Artikel, nicht Engpässe: ein langes Projekt mit zwei Engpässen desselben Artikels', () => {
+  const { db, a100, projekt, pos, anzahl } = setup();
+  anzahl(a100, 1);
+  const lang = projekt('Messe', 'Bestätigt', '2027-01-05T08:00:00Z', '2027-01-09T20:00:00Z');
+  const k1 = projekt('Kurz 1', 'Bestätigt', '2027-01-05T10:00:00Z', '2027-01-05T12:00:00Z');
+  const k2 = projekt('Kurz 2', 'Option', '2027-01-08T10:00:00Z', '2027-01-08T12:00:00Z');
+  pos(lang, a100, 1); pos(k1, a100, 1); pos(k2, a100, 1);
+  assert.equal(B.belegungFuerProjekt(db, lang).length, 2);
+  assert.deepEqual(B.warnungenJeProjekt(db, new Date(VON)).get(lang), { ueberbucht: 1, knapp: 0 });
+  assert.deepEqual(B.warnungenJeProjekt(db, new Date(VON)).get(k2), { ueberbucht: 0, knapp: 1 });
+});

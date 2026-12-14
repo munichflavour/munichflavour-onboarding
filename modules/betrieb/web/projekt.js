@@ -73,7 +73,13 @@
     $('projektKopf').innerHTML = [p.nummer ? `Nr. ${esc(p.nummer)}` : '', esc(p.status ? p.status.name : ''), esc(p.art ? p.art.name : '')].filter(Boolean).join(', ') +
       ' ' + tag(p.test ? 'Test' : 'Rentman') + (p.verschwunden ? ' ' + tag('Nicht mehr in Rentman') : '');
     projekt = p;
-    warnung = new Map((p.belegung || []).map(e => [e.artikelId, { stufe: e.stufe, anzahl: e.anzahl, belegt: e.stufe === 'ueberbucht' ? e.fest : e.mitOptionen }]));
+    // Je Artikel die schlimmste Warnung (ein Artikel kann im Zeitraum des Projekts mehrere Engpässe haben).
+    warnung = new Map();
+    for (const e of p.belegung || []) {
+      const w = { stufe: e.stufe, anzahl: e.anzahl, belegt: e.stufe === 'ueberbucht' ? e.fest : e.mitOptionen };
+      const alt = warnung.get(e.artikelId);
+      if (!alt || (w.stufe === 'ueberbucht' && (alt.stufe !== 'ueberbucht' || w.belegt > alt.belegt)) || (alt.stufe === w.stufe && w.belegt > alt.belegt)) warnung.set(e.artikelId, w);
+    }
     $('projektAktionen').innerHTML = [
       p.test ? '<button type="button" class="btn btn-secondary" id="editBtn">Bearbeiten</button>' : '',
       '<button type="button" class="btn btn-secondary" id="copyBtn">Als Testprojekt kopieren</button>',
@@ -99,6 +105,9 @@
       </section>
       <section class="bt-sec" aria-labelledby="h-material">
         <h3 class="section-title" id="h-material">Material</h3>
+        ${p.belegtMaterial === false ? `<p class="bt-help" id="belegtHinweis">${p.status
+    ? `Status „${esc(p.status.name)}“ belegt kein Material: Das Projekt zählt bei Überbuchungen nicht mit.`
+    : 'Ohne Status belegt das Projekt kein Material: Es zählt bei Überbuchungen nicht mit.'}${p.test ? ' Für eine Prüfung den Status auf Bestätigt oder Option stellen.' : ''}</p>` : ''}
         ${material(p)}
       </section>`;
   }

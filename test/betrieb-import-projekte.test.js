@@ -252,3 +252,17 @@ test('istVollerLauf: Sonntag in Berlin', () => {
   assert.equal(istVollerLauf(new Date('2026-12-14T03:30:00Z')), false);
   assert.equal(istVollerLauf(new Date('2026-12-12T23:30:00Z')), true);
 });
+
+// Nach der abschließenden Prüfung: Das Material vieler Projekte kommt mit Pausen, damit Eventabschluss und Anfragen
+// (derselbe Rentman-Schlüssel) nicht ausgebremst werden.
+test('Pause vor jeder Material-Anfrage, auch zwischen den Projekten', async () => {
+  const db = new Database(':memory:');
+  migrate(db);
+  const fake = createFakeRentman({ ...lagerDaten(), ...kontakteDaten(), ...projekteDaten() });
+  const zeiten = [];
+  const get = async (path, params) => { if (/^\/projects\/\d+\//.test(path)) zeiten.push(Date.now()); return fake.get(path, params); };
+  const r = await runImport({ db, get, teile: [lager, kontakte, projekte], pause: 40, jetzt: () => JETZT });
+  assert.equal(r.ergebnis, 'ok', r.fehler);
+  assert.equal(zeiten.length, 10, 'je 5 Projekte Gruppen und Positionen');
+  for (let i = 1; i < zeiten.length; i++) assert.ok(zeiten[i] - zeiten[i - 1] >= 35, `Abstand ${i}: ${zeiten[i] - zeiten[i - 1]} ms`);
+});

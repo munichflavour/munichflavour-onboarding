@@ -259,6 +259,21 @@ test('Gruppe umbenennen und löschen entfernt ihre Positionen samt Kindern', asy
   await dev.call('DELETE', `/api/betrieb/projekte/${id}`);
 });
 
+test('Detail sagt, ob der Status Material belegt', async (t) => {
+  const listen = (await dev.call('GET', '/api/betrieb/projekte/listen')).json;
+  const sid = name => listen.status.find(s => s.name === name).id;
+  const id = await neuesProjekt();
+  t.after(() => dev.call('DELETE', `/api/betrieb/projekte/${id}`));
+  const belegt = async () => (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json.belegtMaterial;
+  assert.equal(await belegt(), false, 'ohne Status');
+  for (const [name, erwartet] of [['Anfrage', false], ['Option', true], ['Bestätigt', true], ['Annulliert', false]]) {
+    const p = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+    const r = await dev.call('PUT', `/api/betrieb/projekte/${id}`, { name: p.name, ...ZEITEN, statusId: sid(name) });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(await belegt(), erwartet, name);
+  }
+});
+
 test('Überbuchung im Testprojekt bauen und erkennen', async (t) => {
   P.app.locals.betriebJetzt = new Date('2026-05-01T00:00:00Z');
   const listen = (await dev.call('GET', '/api/betrieb/projekte/listen')).json;

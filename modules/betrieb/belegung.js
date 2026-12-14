@@ -62,7 +62,8 @@ function belegung(db, { von, bis, testProjektId = null, artikelIds = null } = {}
   const jeArtikel = new Map();
   for (const p of positionen(db, testProjektId)) {
     const a = anz.get(p.artikelId);
-    if (!a || !(a.wert > 0)) continue;
+    // Ohne Anzahl wird nicht geprüft; eine in der App eingetragene 0 heißt „keins da“ und zählt.
+    if (!a || a.wert === null || a.wert === undefined) continue;
     if (nurArtikel && !nurArtikel.has(p.artikelId)) continue;
     if (!(p.start < b && p.ende > v)) continue;
     // Nur der gefragte Zeitraum zählt (laufende Projekte ab „jetzt“).
@@ -83,29 +84,34 @@ function belegung(db, { von, bis, testProjektId = null, artikelIds = null } = {}
         if (!p.vorgemerkt) s.fest += f * p.menge;
       }
     }
+    // Jeder zusammenhängende Zeitraum, in dem mit Optionen mehr gebraucht wird als da ist, ist ein Engpass mit eigenem
+    // Höchststand und eigenen Projekten; überbucht, wenn darin schon die festen Buchungen über der Anzahl liegen.
     const zeiten = [...schritte.keys()].sort((x, y) => x - y);
+    const engpaesse = [];
+    let offen = null;
     let fest = 0; let alle = 0;
-    const max = { fest: { wert: -Infinity }, alle: { wert: -Infinity } };
     zeiten.forEach((t, i) => {
       fest += schritte.get(t).fest;
       alle += schritte.get(t).alle;
-      if (i === zeiten.length - 1) return;
-      if (fest > max.fest.wert) max.fest = { wert: fest, von: t, bis: zeiten[i + 1] };
-      if (alle > max.alle.wert) max.alle = { wert: alle, von: t, bis: zeiten[i + 1] };
+      const naechste = zeiten[i + 1];
+      if (naechste !== undefined && alle > a.wert) {
+        if (!offen) { offen = { von: t, bis: naechste, fest: fest, alle: alle }; engpaesse.push(offen); }
+        offen.bis = naechste;
+        offen.fest = Math.max(offen.fest, fest);
+        offen.alle = Math.max(offen.alle, alle);
+      } else offen = null;
     });
-    let stufe = null;
-    let fenster = null;
-    if (max.fest.wert > a.wert) { stufe = 'ueberbucht'; fenster = max.fest; } else if (max.alle.wert > a.wert) { stufe = 'knapp'; fenster = max.alle; }
-    if (!stufe) continue;
-    const projekte = new Map();
-    for (const p of liste.filter(x => x.start < fenster.bis && x.ende > fenster.von).sort((x, y) => x.start - y.start || x.projekt.name.localeCompare(y.projekt.name, 'de'))) {
-      if (!projekte.has(p.projekt.id)) projekte.set(p.projekt.id, { ...p.projekt, menge: 0, vorgemerkt: true });
-      const e = projekte.get(p.projekt.id);
-      e.menge += p.menge;
-      e.vorgemerkt = e.vorgemerkt && p.vorgemerkt;
+    for (const fenster of engpaesse) {
+      const projekte = new Map();
+      for (const p of liste.filter(x => x.start < fenster.bis && x.ende > fenster.von).sort((x, y) => x.start - y.start || x.projekt.name.localeCompare(y.projekt.name, 'de'))) {
+        if (!projekte.has(p.projekt.id)) projekte.set(p.projekt.id, { ...p.projekt, menge: 0, vorgemerkt: true });
+        const e = projekte.get(p.projekt.id);
+        e.menge += p.menge;
+        e.vorgemerkt = e.vorgemerkt && p.vorgemerkt;
+      }
+      ergebnis.push({ artikelId, name: a.name, anzahl: a.wert, quelle: a.quelle, fest: Math.max(fenster.fest, 0), mitOptionen: fenster.alle,
+        stufe: fenster.fest > a.wert ? 'ueberbucht' : 'knapp', von: iso(fenster.von), bis: iso(fenster.bis), projekte: [...projekte.values()] });
     }
-    ergebnis.push({ artikelId, name: a.name, anzahl: a.wert, quelle: a.quelle, fest: Math.max(max.fest.wert, 0), mitOptionen: max.alle.wert,
-      stufe, von: iso(fenster.von), bis: iso(fenster.bis), projekte: [...projekte.values()] });
   }
   return ergebnis.sort((x, y) => Date.parse(x.von) - Date.parse(y.von) || x.name.localeCompare(y.name, 'de'));
 }
@@ -113,13 +119,22 @@ function belegung(db, { von, bis, testProjektId = null, artikelIds = null } = {}
 const plusMonate = (d, n) => { const x = new Date(d.getTime()); x.setUTCMonth(x.getUTCMonth() + n); return x; };
 const ueberbuchungen = (db, jetzt) => belegung(db, { von: jetzt, bis: plusMonate(jetzt, 12) });
 
+// Je Projekt die Zahl der Artikel, die überbucht oder knapp sind (ein Artikel mit mehreren Engpässen zählt einmal,
+// mit der schlimmsten Stufe).
 function warnungenJeProjekt(db, jetzt) {
-  const w = new Map();
+  const stufen = new Map();
   for (const e of ueberbuchungen(db, jetzt)) {
     for (const p of e.projekte) {
-      if (!w.has(p.id)) w.set(p.id, { ueberbucht: 0, knapp: 0 });
-      w.get(p.id)[e.stufe] += 1;
+      if (!stufen.has(p.id)) stufen.set(p.id, new Map());
+      const je = stufen.get(p.id);
+      if (je.get(e.artikelId) !== 'ueberbucht') je.set(e.artikelId, e.stufe);
     }
+  }
+  const w = new Map();
+  for (const [id, je] of stufen) {
+    const z = { ueberbucht: 0, knapp: 0 };
+    for (const stufe of je.values()) z[stufe] += 1;
+    w.set(id, z);
   }
   return w;
 }
