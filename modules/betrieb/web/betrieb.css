@@ -191,11 +191,18 @@ input.bt-menge-input { flex-shrink: 0; width: 72px; min-height: 40px; padding: 6
   background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .bt-treffer-row:hover { background: var(--surface-2); }
 .bt-treffer-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
-/* Datum mit Uhrzeit wie die übrigen Felder der App */
-input[type="datetime-local"] { width: 100%; min-height: var(--min-touch); padding: 10px 14px; font-family: var(--f-sans); font-size: var(--fs-base);
+.bt-treffer-neu { justify-content: flex-start; font-weight: 600; border-top: 1px solid var(--border); }
+.bt-neu { border-left: 2px solid var(--border-strong); padding: var(--sp-2) 0 var(--sp-2) var(--sp-4); margin-bottom: var(--sp-3); }
+.bt-ap-zeile { display: flex; gap: var(--sp-2); align-items: center; }
+.bt-ap-zeile select { flex: 1; min-width: 0; }
+.bt-ap-zeile .btn { flex: none; min-height: var(--min-touch); }
+.bt-ap-zeile + .bt-neu { margin-top: var(--sp-3); }
+.bt-neu-titel { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); margin-bottom: var(--sp-2); }
+/* Datum mit Uhrzeit, E-Mail und Telefon wie die übrigen Felder der App */
+input[type="datetime-local"], input[type="email"], input[type="tel"] { width: 100%; min-height: var(--min-touch); padding: 10px 14px; font-family: var(--f-sans); font-size: var(--fs-base);
   border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); color-scheme: dark; }
 :root[data-theme="light"] input[type="datetime-local"] { color-scheme: light; }
-input[type="datetime-local"]:focus { border-color: var(--text); outline: none; }
+input[type="datetime-local"]:focus, input[type="email"]:focus, input[type="tel"]:focus { border-color: var(--text); outline: none; }
 
 /* Anzahl im Lager und Überbuchungen (Phase 2a) */
 .bt-anzahl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-1); }

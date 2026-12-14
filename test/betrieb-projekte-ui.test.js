@@ -184,6 +184,88 @@ test('Projekt ohne belegenden Status sagt, dass es kein Material belegt', async 
   } finally { portal.db.prepare('DELETE FROM bt_projekte WHERE id = ?').run(id); }
 });
 
+for (const width of [390, 1280]) {
+  test(`Neuen Kunden und Ort direkt im Testprojekt anlegen (${width} px)`, async () => {
+    const { page, errors, context } = await open('dev', '/betrieb/projekte.html?filter=test', width);
+    try {
+      page.on('dialog', d => d.accept());
+      const kunde = `Brauerei Neumann ${width}`;
+      const ort = `Gutshof Lindenau ${width}`;
+      await page.click('#newBtn');
+      await page.waitForSelector('#projektDialog:not(.hidden)');
+      await page.fill('#fName', `Kundenprobe ${width}`);
+      // ohne gewählten Kunden kein Ansprechpartner zum Anlegen
+      assert.equal(await page.isDisabled('#kundeApNeuBtn'), true);
+      await page.fill('#fAufbau', '2027-04-01T14:00');
+      await page.fill('#fServiceVon', '2027-04-01T18:00');
+      await page.fill('#fServiceBis', '2027-04-01T23:00');
+      await page.fill('#fAbbau', '2027-04-02T01:00');
+
+      // Kunde: Suche ohne Treffer bietet „als neuen Kunden anlegen“, Name ist vorbelegt
+      await page.fill('#fkundeSuche', kunde);
+      await page.locator('#kundeTreffer [data-neu]', { hasText: `„${kunde}“ als neuen Kunden anlegen` }).click();
+      await page.waitForSelector('#kundeNeu:not(.hidden)');
+      assert.equal(await page.inputValue('#fkundeNeuName'), kunde);
+      assert.equal(await page.isVisible('#fkundeSuche'), false);
+      // ohne Namen: Fehlermeldung, Dialog bleibt offen
+      await page.fill('#fkundeNeuName', '');
+      await page.click('#kundeNeu [data-neu-speichern]');
+      await page.waitForFunction(() => document.querySelector('#kundeNeuMsg').textContent.includes('Bitte einen Namen angeben.'));
+      // Enter im Formular legt den Kunden an und schickt nicht das Projekt ab
+      await page.fill('#fkundeNeuName', kunde);
+      await page.fill('#fkundeNeuPlz', '80331');
+      await page.fill('#fkundeNeuOrt', 'München');
+      await page.press('#fkundeNeuName', 'Enter');
+      await page.waitForSelector('[data-wahl-art="kunde"] .bt-wahl-aktuell:not(.hidden)');
+      assert.equal(await page.textContent('[data-wahl-art="kunde"] .bt-wahl-name'), kunde);
+      assert.equal(await page.isVisible('#kundeNeu'), false);
+      assert.equal(await page.isVisible('#projektDialog'), true);
+
+      // Ansprechpartner zum neuen Kunden: ohne Namen Fehler, Enter legt an und wählt ihn aus
+      await page.click('#kundeApNeuBtn');
+      await page.waitForSelector('#kundeApNeu:not(.hidden)');
+      await page.click('#kundeApNeu [data-ap-speichern]');
+      await page.waitForFunction(() => document.querySelector('#kundeApNeuMsg').textContent.includes('Bitte Vor- oder Nachnamen angeben.'));
+      await page.fill('#fkundeApNeuVorname', 'Lena');
+      await page.fill('#fkundeApNeuNachname', `Muster ${width}`);
+      await page.fill('#fkundeApNeuHandy', '0170 3');
+      await page.press('#fkundeApNeuNachname', 'Enter');
+      await page.waitForSelector('#kundeApNeu.hidden', { state: 'attached' });
+      assert.equal(await page.isVisible('#projektDialog'), true);
+      assert.equal((await page.locator('#fkundeAp option:checked').textContent()).trim(), `Lena Muster ${width}`);
+
+      // Ort: ebenso, mit Anschrift
+      await page.fill('#fortSuche', ort);
+      await page.locator('#ortTreffer [data-neu]', { hasText: `„${ort}“ als neuen Ort anlegen` }).click();
+      await page.waitForSelector('#ortNeu:not(.hidden)');
+      await page.fill('#fortNeuStrasse', 'Lindenweg');
+      await page.click('#ortNeu [data-neu-speichern]');
+      await page.waitForSelector('[data-wahl-art="ort"] .bt-wahl-aktuell:not(.hidden)');
+      assert.equal(await page.textContent('[data-wahl-art="ort"] .bt-wahl-name'), ort);
+
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert.equal(overflow, false, `Seite ist bei ${width} px breiter als der Bildschirm`);
+      await page.click('#projektForm button[type=submit]');
+      await page.waitForURL(/projekt\.html\?id=\d+/);
+      await page.waitForSelector('#zeitplan');
+      const text = await page.textContent('main');
+      assert.ok(text.includes(kunde) && text.includes(ort), 'Kunde und Ort stehen im Projekt');
+      assert.ok(text.includes(`Lena Muster ${width}`), 'Ansprechpartner steht im Projekt');
+
+      // beide sind Testeinträge in der richtigen Liste
+      const k = await page.evaluate(async q => (await (await fetch(`/api/betrieb/kontakte?liste=kunden&q=${encodeURIComponent(q)}`)).json()).kontakte, kunde);
+      assert.equal(k.length, 1);
+      assert.equal(k[0].test, true);
+      const o = await page.evaluate(async q => (await (await fetch(`/api/betrieb/kontakte?liste=orte&q=${encodeURIComponent(q)}`)).json()).kontakte, ort);
+      assert.equal(o.length, 1);
+      assert.equal(o[0].test, true);
+      await page.click('#deleteBtn');
+      await page.waitForURL(/projekte\.html/);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
 test('Büro bekommt 404 auf den Seiten', async () => {
   for (const url of ['/betrieb/projekte.html', '/betrieb/projekt.html?id=1', '/betrieb/ueberbuchungen.html']) {
     const { context, res } = await open('buero', url, 1280);

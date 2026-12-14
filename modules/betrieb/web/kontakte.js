@@ -57,10 +57,11 @@
   const feld = (label, value) => (value === null || value === undefined || value === '' ? '' : `<div class="bt-dl-row"><dt>${esc(label)}</dt><dd>${value}</dd></div>`);
   const adresse = a => (a ? [[a.strasse, a.hausnummer].filter(Boolean).join(' '), plzOrt(a), a.land && a.land.toLowerCase() !== 'de' ? a.land.toUpperCase() : '']
     .filter(Boolean).map(esc).join('<br>') : '');
-  const person = p => {
+  // Testpersonen an importierten Kontakten tragen das Schild Test (an Testkontakten ist ohnehin alles Test).
+  const person = (p, k) => {
     const name = [p.vorname, p.nachname].filter(Boolean).join(' ') || 'Ohne Namen';
     const sub = [p.funktion, p.email, p.telefon, p.handy].filter(Boolean).join(', ');
-    return `<div class="bt-person"><span class="list-row-title">${esc(name)}</span>${sub ? `<span class="list-row-sub">${esc(sub)}</span>` : ''}</div>`;
+    return `<div class="bt-person"><span class="list-row-title">${esc(name)}${p.test && !k.test ? ` ${tag('Test')}` : ''}</span>${sub ? `<span class="list-row-sub">${esc(sub)}</span>` : ''}</div>`;
   };
 
   async function openKontakt(id) {
@@ -84,7 +85,7 @@
       ${k.verschwunden ? feld('Hinweis', 'Nicht mehr in Rentman') : ''}
     </dl>
     <h4 class="bt-sub">Ansprechpartner</h4>
-    <div class="bt-rows">${k.ansprechpartner.length ? k.ansprechpartner.map(person).join('') : '<p class="bt-empty">Keine.</p>'}</div>`;
+    <div class="bt-rows">${k.ansprechpartner.length ? k.ansprechpartner.map(p => person(p, k)).join('') : '<p class="bt-empty">Keine.</p>'}</div>`;
     $('detailActions').innerHTML = [
       k.rentmanUrl ? `<a class="btn btn-secondary" href="${esc(k.rentmanUrl)}" target="_blank" rel="noopener">In Rentman öffnen</a>` : '',
       k.test ? '<button type="button" class="btn btn-secondary" id="editBtn">Ändern</button><button type="button" class="btn btn-danger btn-sm" id="delBtn">Löschen</button>' : '',

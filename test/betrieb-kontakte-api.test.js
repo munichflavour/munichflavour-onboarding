@@ -178,3 +178,47 @@ test('Mögliche Doppelte findet gleiche E-Mail mit anderer Großschreibung und g
     assert.deepEqual(d.filter(g => g.grund === 'Name').map(g => g.kontakte.map(k => k.id).sort((a, b) => a - b)), [[kid(200), kid(209)].sort((a, b) => a - b)]);
   } finally { P.db.prepare("UPDATE bt_kontakte SET name = 'Alte Firma KG' WHERE rentman_id = 209").run(); }
 });
+
+test('Test-Ansprechpartner an Testkunde und an importiertem Kunden anlegen', async () => {
+  const kunde = (await dev.call('POST', '/api/betrieb/kontakte', { name: 'Testkunde Ansprech', art: 'firma', istKunde: true })).json.id;
+  const pfad = id => `/api/betrieb/kontakte/${id}/ansprechpartner`;
+  const leer = await dev.call('POST', pfad(kunde), { vorname: ' ', nachname: '' });
+  assert.equal(leer.status, 400);
+  assert.equal(leer.json.error, 'Bitte Vor- oder Nachnamen angeben.');
+  assert.equal((await dev.call('POST', pfad(kunde), { vorname: 'Lena', email: 'keine-mail' })).status, 400);
+  assert.equal((await dev.call('POST', pfad(kunde), { vorname: 'Lena', funktion: 'a'.repeat(201) })).status, 400);
+  const fehlt = await dev.call('POST', pfad(999999), { vorname: 'Lena' });
+  assert.equal(fehlt.status, 404);
+  assert.equal(fehlt.json.error, 'Kontakt nicht gefunden.');
+  assert.equal((await dev.call('POST', '/api/betrieb/kontakte/abc/ansprechpartner', { vorname: 'Lena' })).status, 404);
+
+  const r = await dev.call('POST', pfad(kunde), { vorname: 'Lena', nachname: 'Muster', funktion: 'Einkauf', email: 'lena@example.org', telefon: '089 2', handy: '0170 3' });
+  assert.equal(r.status, 200);
+  let k = (await dev.call('GET', `/api/betrieb/kontakte/${kunde}`)).json;
+  assert.deepEqual(k.ansprechpartner.map(p => [p.id, p.vorname, p.nachname, p.funktion, p.email, p.telefon, p.handy, p.test]),
+    [[r.json.id, 'Lena', 'Muster', 'Einkauf', 'lena@example.org', '089 2', '0170 3', true]]);
+
+  // An einem importierten Kunden: als Testeintrag neben den Rentman-Personen, der nächste Import lässt ihn stehen.
+  const rentmanVorher = P.db.prepare("SELECT COUNT(*) n FROM bt_ansprechpartner WHERE herkunft = 'rentman'").get().n;
+  const tom = await dev.call('POST', pfad(kid(200)), { vorname: 'Tom', nachname: 'Probe' });
+  assert.equal(tom.status, 200);
+  k = (await dev.call('GET', `/api/betrieb/kontakte/${kid(200)}`)).json;
+  assert.deepEqual(k.ansprechpartner.map(p => [p.vorname, p.test]), [['Anna', false], ['Tom', true]]);
+  const fake = createFakeRentman({ ...lagerDaten(), ...kontakteDaten() });
+  const lauf = await runImport({ db: P.db, get: fake.get, teile: [lager, kontakte], pause: 0, jetzt: () => new Date('2026-12-13T12:00:00Z') });
+  assert.equal(lauf.ergebnis, 'ok', lauf.fehler);
+  k = (await dev.call('GET', `/api/betrieb/kontakte/${kid(200)}`)).json;
+  assert.deepEqual(k.ansprechpartner.map(p => [p.vorname, p.test]), [['Anna', false], ['Tom', true]]);
+  assert.equal(P.db.prepare("SELECT COUNT(*) n FROM bt_ansprechpartner WHERE herkunft = 'rentman'").get().n, rentmanVorher);
+
+  // Löschen des Testkunden nimmt seine Ansprechpartner mit
+  assert.equal((await dev.call('DELETE', `/api/betrieb/kontakte/${kunde}`)).status, 200);
+  assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_ansprechpartner WHERE id = ?').get(r.json.id).n, 0);
+  P.db.prepare('DELETE FROM bt_ansprechpartner WHERE id = ?').run(tom.json.id);
+});
+
+test('Ansprechpartner anlegen ist für alle anderen unsichtbar', async () => {
+  const pfad = `/api/betrieb/kontakte/${kid(200)}/ansprechpartner`;
+  for (const c of [buero, max, anon]) await assertInvisible(c, 'POST', pfad, { vorname: 'Eve' });
+  assert.equal(P.db.prepare("SELECT COUNT(*) n FROM bt_ansprechpartner WHERE vorname = 'Eve'").get().n, 0);
+});
