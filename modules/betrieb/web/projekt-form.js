@@ -1,6 +1,7 @@
 'use strict';
 // Dialog „Testprojekt“ (anlegen und ändern), gemeinsam für Liste und Detail. Zeiten gelten immer als Münchner Zeit,
 // genau wie die Anzeige auf der Detailseite. Kunde und Ort per Suche, Ansprechpartner aus dem gewählten Kontakt.
+// Findet die Suche nicht das Richtige, legt ein kleines Formular den Kontakt gleich als Testeintrag an.
 window.ProjektForm = (function () {
   const { $, esc, api, errorText, openDialog, closeDialog } = window.BT;
   const TZ = 'Europe/Berlin';
@@ -48,6 +49,28 @@ window.ProjektForm = (function () {
         <div class="bt-wahl-aktuell hidden"><span class="bt-wahl-name"></span><button type="button" class="btn btn-secondary btn-sm" data-wahl-weg>Ändern</button></div>
         <input type="search" id="f${w}Suche" placeholder="${w === 'kunde' ? 'Kunde suchen' : 'Ort suchen'}" autocomplete="off">
         <div class="bt-treffer" id="${w}Treffer"></div>
+        <div class="bt-neu hidden" id="${w}Neu" role="group" aria-labelledby="${w}NeuTitel">
+          <div class="bt-neu-titel" id="${w}NeuTitel">${w === 'kunde' ? 'Neuer Testkunde' : 'Neuer Testort'}</div>
+          <div class="form-group"><label for="f${w}NeuName">Name</label><input type="text" id="f${w}NeuName" maxlength="200" autocomplete="off"></div>
+          <div class="form-group"><label for="f${w}NeuArt">Art</label><select id="f${w}NeuArt"><option value="firma">Firma</option><option value="privat">Privat</option></select></div>
+          <div class="bt-form-row">
+            <div class="form-group"><label for="f${w}NeuStrasse">Straße</label><input type="text" id="f${w}NeuStrasse" maxlength="200" autocomplete="off"></div>
+            <div class="form-group"><label for="f${w}NeuNr">Hausnummer</label><input type="text" id="f${w}NeuNr" maxlength="200" autocomplete="off"></div>
+          </div>
+          <div class="bt-form-row">
+            <div class="form-group"><label for="f${w}NeuPlz">PLZ</label><input type="text" id="f${w}NeuPlz" maxlength="200" inputmode="numeric" autocomplete="off"></div>
+            <div class="form-group"><label for="f${w}NeuOrt">Ort</label><input type="text" id="f${w}NeuOrt" maxlength="200" autocomplete="off"></div>
+          </div>
+          <div class="bt-form-row">
+            <div class="form-group"><label for="f${w}NeuEmail">E-Mail</label><input type="email" id="f${w}NeuEmail" maxlength="200" autocomplete="off"></div>
+            <div class="form-group"><label for="f${w}NeuTelefon">Telefon</label><input type="tel" id="f${w}NeuTelefon" maxlength="200" autocomplete="off"></div>
+          </div>
+          <p id="${w}NeuMsg" class="bt-msg bt-msg-error" role="alert"></p>
+          <div class="bt-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-neu-weg>Abbrechen</button>
+            <button type="button" class="btn btn-primary btn-sm" data-neu-speichern>${w === 'kunde' ? 'Kunden anlegen' : 'Ort anlegen'}</button>
+          </div>
+        </div>
         <label for="f${w}Ap" class="bt-mt-s">Ansprechpartner</label><select id="f${w}Ap" disabled><option value="">Keiner</option></select>
       </div>`).join('')}
       <div class="bt-form-row">
@@ -81,6 +104,7 @@ window.ProjektForm = (function () {
   async function waehle(w, kontakt, apId) {
     gewaehlt[w] = kontakt;
     const b = box(w);
+    $(`${w}Neu`).classList.add('hidden');
     b.querySelector('.bt-wahl-aktuell').classList.toggle('hidden', !kontakt);
     $(`f${w}Suche`).classList.toggle('hidden', !!kontakt);
     $(`${w}Treffer`).innerHTML = '';
@@ -103,17 +127,54 @@ window.ProjektForm = (function () {
         if (!q) { $(`${w}Treffer`).innerHTML = ''; return; }
         const r = await api('GET', `/api/betrieb/kontakte?liste=${w === 'kunde' ? 'kunden' : 'orte'}&q=${encodeURIComponent(q)}`);
         const liste = r.ok ? r.data.kontakte.filter(k => !k.verschwunden).slice(0, 8) : [];
-        $(`${w}Treffer`).innerHTML = liste.length
+        if ($(`f${w}Suche`).value.trim() !== q) return; // inzwischen weitergetippt
+        $(`${w}Treffer`).innerHTML = (liste.length
           ? liste.map(k => `<button type="button" class="bt-treffer-row" data-kontakt="${k.id}">${esc(k.name)}<span class="bt-hint">${esc([k.plz, k.ort].filter(Boolean).join(' '))}</span></button>`).join('')
-          : '<p class="bt-hint">Nichts gefunden.</p>';
+          : '<p class="bt-hint">Nichts gefunden.</p>')
+          + `<button type="button" class="bt-treffer-row bt-treffer-neu" data-neu>„${esc(q)}“ als ${w === 'kunde' ? 'neuen Kunden' : 'neuen Ort'} anlegen</button>`;
       }, 200);
     });
     $(`${w}Treffer`).addEventListener('click', (e) => {
+      if (e.target.closest('[data-neu]')) { zeigeNeu(w); return; }
       const b = e.target.closest('[data-kontakt]');
       if (b) waehle(w, { id: Number(b.dataset.kontakt), name: b.firstChild.textContent }, null);
     });
     box(w).querySelector('[data-wahl-weg]').addEventListener('click', () => { waehle(w, null); $(`f${w}Suche`).focus(); });
+    $(`${w}Neu`).querySelector('[data-neu-speichern]').addEventListener('click', () => legeAn(w));
+    $(`${w}Neu`).querySelector('[data-neu-weg]').addEventListener('click', () => {
+      $(`${w}Neu`).classList.add('hidden');
+      $(`f${w}Suche`).classList.remove('hidden');
+      $(`f${w}Suche`).focus();
+    });
+    // Enter im kleinen Formular legt den Kontakt an, statt das ganze Projekt abzuschicken.
+    $(`${w}Neu`).addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); legeAn(w); }
+    });
   });
+
+  const NEU_FELDER = { Strasse: 'strasse', Nr: 'hausnummer', Plz: 'plz', Ort: 'ort', Email: 'email', Telefon: 'telefon' };
+  function zeigeNeu(w) {
+    $(`f${w}NeuName`).value = $(`f${w}Suche`).value.trim();
+    $(`f${w}NeuArt`).value = w === 'kunde' ? 'privat' : 'firma';
+    Object.keys(NEU_FELDER).forEach((f) => { $(`f${w}Neu${f}`).value = ''; });
+    $(`${w}NeuMsg`).textContent = '';
+    $(`f${w}Suche`).classList.add('hidden');
+    $(`${w}Treffer`).innerHTML = '';
+    $(`${w}Neu`).classList.remove('hidden');
+    $(`f${w}NeuName`).focus();
+  }
+  let legtAn = false;
+  async function legeAn(w) {
+    if (legtAn) return;
+    const body = { name: $(`f${w}NeuName`).value, art: $(`f${w}NeuArt`).value, istKunde: w === 'kunde', istOrt: w === 'ort' };
+    Object.entries(NEU_FELDER).forEach(([f, key]) => { body[key] = $(`f${w}Neu${f}`).value; });
+    legtAn = true;
+    try {
+      const r = await api('POST', '/api/betrieb/kontakte', body);
+      if (!r.ok) { $(`${w}NeuMsg`).textContent = errorText(r, 'Nicht angelegt. Bitte erneut versuchen.'); return; }
+      await waehle(w, { id: r.data.id, name: body.name.trim() }, null);
+    } finally { legtAn = false; }
+  }
 
   async function open(p, onSaved) {
     bearbeiten = p || null;
@@ -133,6 +194,8 @@ window.ProjektForm = (function () {
     $('fHinweise').value = p ? p.hinweise || '' : '';
     $('fkundeSuche').value = '';
     $('fortSuche').value = '';
+    $('kundeNeu').classList.add('hidden');
+    $('ortNeu').classList.add('hidden');
     $('projektFormMsg').textContent = '';
     await Promise.all([waehle('kunde', p && p.kunde, p && p.kundeAp && p.kundeAp.id), waehle('ort', p && p.ort, p && p.ortAp && p.ortAp.id)]);
     openDialog($('projektDialog'));
