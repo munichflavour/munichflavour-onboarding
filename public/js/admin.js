@@ -209,12 +209,12 @@ function openPushMenu() {
 }
 
 const QUICK_ACTIONS = [
-  { icon: 'scan', title: 'Belege scannen', action: "location.href='/buchhaltung/scan'", program: 'buchhaltung' },
+  { icon: 'scan', title: 'Belege scannen', action: "location.href='/buchhaltung/scan'" },
   { icon: 'megaphone', title: 'Ankündigung schreiben', action: 'startAnnouncement()' },
   { icon: 'userPlus', title: 'Mitarbeiter anlegen', action: 'openNewEmpModal()' },
 ];
 function renderQuickActions() {
-  document.getElementById('quickActions').innerHTML = QUICK_ACTIONS.filter(q => !q.program || mayUse(q.program)).map(q =>
+  document.getElementById('quickActions').innerHTML = QUICK_ACTIONS.map(q =>
     `<button type="button" class="quick-btn" onclick="${q.action}">${icon(q.icon, 22)}<span>${escHtml(q.title)}</span></button>`).join('');
 }
 function startAnnouncement() {

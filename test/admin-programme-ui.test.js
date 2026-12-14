@@ -99,7 +99,7 @@ test('eingeschränkter Admin: nur seine Programme, keine Hinweise aus gesperrten
   await context.close();
 });
 
-test('Admin ohne Buchhaltung: keine Hinweise aus der Buchhaltung, auch wenn sie antwortet, und kein „Belege scannen“', async () => {
+test('Admin ohne Buchhaltung: keine Hinweise aus der Buchhaltung, auch wenn sie antwortet; „Belege scannen“ bleibt für alle Admins', async () => {
   portal.db.prepare('UPDATE users SET admin_programs = ? WHERE id = ?').run(JSON.stringify(['karten', 'finanzen']), chefId);
   const [name, ...rest] = cookies.chef.split('=');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -116,7 +116,7 @@ test('Admin ohne Buchhaltung: keine Hinweise aus der Buchhaltung, auch wenn sie 
     const attention = await page.locator('#attentionList').textContent();
     assert.doesNotMatch(attention, /Beleg|Auslage|Rechnung|Buchhaltung/);
     const quick = await page.locator('#quickActions').textContent();
-    assert.doesNotMatch(quick, /Belege scannen/);
+    assert.match(quick, /Belege scannen/);
     assert.match(quick, /Ankündigung schreiben/);
   } finally {
     await context.close();
