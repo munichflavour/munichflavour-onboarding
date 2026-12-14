@@ -262,6 +262,9 @@ async function loadWeek() {
       <div class="week-detail"><dl>
         <dt>Projekt</dt><dd>${escHtml(ev.number || '')}${ev.status ? ' · ' + escHtml(ev.status) : ''}</dd>
         <dt>Zeitraum</dt><dd>${escHtml(timeSpan(ev.start, ev.end))}</dd>
+        ${ev.customer ? `<dt>Kunde</dt><dd>${escHtml(ev.customer)}</dd>` : ''}
+        ${ev.location ? `<dt>Ort</dt><dd>${ev.location.name ? `<span class="week-place">${escHtml(ev.location.name)}</span>` : ''}${ev.location.address
+          ? `<a class="week-addr" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location.address)}" target="_blank" rel="noopener">${escHtml(ev.location.address)}</a>` : ''}</dd>` : ''}
         <dt>Team</dt><dd>${crew}</dd>
         <dt>Getränke</dt><dd>${mat}</dd>
       </dl></div></details>`;

@@ -1,7 +1,7 @@
 // Abgleich der Crew-Planung: schreibt Personen, bestätigte Events und Einteilungen aus Rentman in die eigenen
 // Tabellen. Abgeschickte Listen (ea_reports) fasst der Abgleich nie an.
 const { getMeta, setMeta } = require('./schema');
-const { fetchCrewData, fetchMaterial: fetchMaterialDefault, MATERIAL_V } = require('./rentmanCrew');
+const { fetchCrewData, fetchMaterial: fetchMaterialDefault, fetchContact: fetchContactDefault, MATERIAL_V } = require('./rentmanCrew');
 
 const CONFIRMED = /best[aä]tigt|confirmed/i;
 const CANCELLED = /abgesagt|storniert|cancel/i;
@@ -32,9 +32,16 @@ function applySync(db, data, nowMs) {
     const getEvent = db.prepare('SELECT confirmed_seen, last_end FROM ea_events WHERE project_id = ?');
     const delAssign = db.prepare('DELETE FROM ea_assignments WHERE project_id = ?');
     const insAssign = db.prepare('INSERT OR IGNORE INTO ea_assignments (project_id, crew_id, start, end) VALUES (?, ?, ?, ?)');
-    const upEvent = db.prepare(`INSERT INTO ea_events (project_id, number, name, status_name, confirmed_seen, cancelled, gone, first_start, last_start, last_end, synced_at)
-      VALUES (@id, @number, @name, @status, 1, @cancelled, 0, @first, @lastStart, @lastEnd, @at)
+    // Kunde oder Ort in Rentman entfernt: Name und Anschrift fallen gleich weg. Ein neuer Verweis wird in refreshContacts gelesen.
+    const upEvent = db.prepare(`INSERT INTO ea_events (project_id, number, name, status_name, confirmed_seen, cancelled, gone, first_start, last_start, last_end, synced_at, customer_id, location_id)
+      VALUES (@id, @number, @name, @status, 1, @cancelled, 0, @first, @lastStart, @lastEnd, @at, @customer, @location)
       ON CONFLICT(project_id) DO UPDATE SET number = excluded.number, name = excluded.name, status_name = excluded.status_name,
+        customer_id = excluded.customer_id, location_id = excluded.location_id,
+        customer_name = CASE WHEN excluded.customer_id IS NULL THEN NULL ELSE ea_events.customer_name END,
+        customer_seen = CASE WHEN excluded.customer_id IS NULL THEN NULL ELSE ea_events.customer_seen END,
+        location_name = CASE WHEN excluded.location_id IS NULL THEN NULL ELSE ea_events.location_name END,
+        location_address = CASE WHEN excluded.location_id IS NULL THEN NULL ELSE ea_events.location_address END,
+        location_seen = CASE WHEN excluded.location_id IS NULL THEN NULL ELSE ea_events.location_seen END,
         confirmed_seen = 1, cancelled = excluded.cancelled, gone = 0,
         first_start = COALESCE(excluded.first_start, ea_events.first_start), last_start = COALESCE(excluded.last_start, ea_events.last_start),
         last_end = COALESCE(excluded.last_end, ea_events.last_end), synced_at = excluded.synced_at`);
@@ -50,7 +57,8 @@ function applySync(db, data, nowMs) {
       if (!rows.length && !known) continue;
       const latest = rows.reduce((m, a) => (!m || a.end > m.end ? a : m), null);
       upEvent.run({ id: p.id, number: p.number, name: p.name, status: p.statusName, cancelled: CANCELLED.test(p.statusName || '') ? 1 : 0,
-        first: rows.length ? rows.map(a => a.start).sort()[0] : null, lastStart: latest ? latest.start : null, lastEnd: latest ? latest.end : null, at });
+        first: rows.length ? rows.map(a => a.start).sort()[0] : null, lastStart: latest ? latest.start : null, lastEnd: latest ? latest.end : null, at,
+        customer: p.customerId || null, location: p.locationId || null });
     }
     // Events im Zeitraum, die Rentman nicht mehr kennt: als verschwunden markieren, Einteilungen weg.
     for (const { project_id: id } of db.prepare('SELECT project_id FROM ea_events WHERE gone = 0 AND (last_end IS NULL OR last_end >= ?)').all(from)) {
@@ -109,7 +117,42 @@ async function refreshMaterial(db, fetchMaterial, nowMs, log) {
   }
 }
 
-function createSync(db, { fetch = fetchCrewData, fetchMaterial = fetchMaterialDefault, now = Date.now, log = console.error } = {}) {
+// Kunde und Ort anstehender Events (für „Nächste 7 Tage“ der Admin-Startseite). Gelesen wird ein Kontakt, wenn der Verweis
+// neu ist oder das letzte vollständige Lesen über 6 Stunden her ist; jeder Kontakt höchstens einmal je Lauf. Ein Fehler lässt
+// den alten Stand stehen, der nächste Lauf versucht es wieder.
+const CONTACT_MAX = 30, CONTACT_AGE_MS = 6 * 3600 * 1000;
+async function refreshContacts(db, fetchContact, nowMs, log) {
+  const list = db.prepare(`SELECT project_id, customer_id, location_id, customer_seen, location_seen, contacts_at FROM ea_events
+    WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0 AND last_end >= ? AND first_start <= ?
+      AND (customer_id IS NOT NULL OR location_id IS NOT NULL)
+    ORDER BY first_start LIMIT ?`).all(new Date(nowMs).toISOString(), new Date(nowMs + AHEAD_DAYS * DAY_MS).toISOString(), CONTACT_MAX);
+  const cache = new Map();
+  const read = id => {
+    if (!cache.has(id)) cache.set(id, fetchContact(id).then(c => ({ ok: true, c }), err => {
+      log('Eventabschluss: Kontakt nicht lesbar, Status', err.status || 'unbekannt');
+      return { ok: false };
+    }));
+    return cache.get(id);
+  };
+  const saveCustomer = db.prepare('UPDATE ea_events SET customer_name = ?, customer_seen = ? WHERE project_id = ?');
+  const saveLocation = db.prepare('UPDATE ea_events SET location_name = ?, location_address = ?, location_seen = ? WHERE project_id = ?');
+  const done = db.prepare('UPDATE ea_events SET contacts_at = ? WHERE project_id = ?');
+  for (const ev of list) {
+    const stale = !ev.contacts_at || nowMs - Date.parse(ev.contacts_at) >= CONTACT_AGE_MS;
+    let ok = true;
+    if (ev.customer_id && (stale || ev.customer_seen !== ev.customer_id)) {
+      const r = await read(ev.customer_id);
+      if (r.ok) saveCustomer.run(r.c ? r.c.name : null, ev.customer_id, ev.project_id); else ok = false;
+    }
+    if (ev.location_id && (stale || ev.location_seen !== ev.location_id)) {
+      const r = await read(ev.location_id);
+      if (r.ok) saveLocation.run(r.c ? r.c.name : null, r.c ? r.c.address : null, ev.location_id, ev.project_id); else ok = false;
+    }
+    if (ok && stale) done.run(new Date(nowMs).toISOString(), ev.project_id);
+  }
+}
+
+function createSync(db, { fetch = fetchCrewData, fetchMaterial = fetchMaterialDefault, fetchContact = fetchContactDefault, now = Date.now, log = console.error } = {}) {
   let running = null;
   let last = { ok: null, at: null };
   async function run() {
@@ -119,6 +162,7 @@ function createSync(db, { fetch = fetchCrewData, fetchMaterial = fetchMaterialDe
         const data = await fetch();
         applySync(db, data, now());
         await refreshMaterial(db, fetchMaterial, now(), log);
+        await refreshContacts(db, fetchContact, now(), log);
         last = { ok: true, at: new Date(now()).toISOString() };
       } catch (err) {
         log('Eventabschluss: Rentman-Abgleich fehlgeschlagen, Status', err.status || 'unbekannt');

@@ -70,6 +70,18 @@ const MIGRATIONS = [
   ALTER TABLE ea_events ADD COLUMN end_push_at TEXT;
   ALTER TABLE ea_events ADD COLUMN overdue_push_at TEXT;
   `,
+  // 6: Kunde und Ort aus Rentman (Verweise aus /projects, Namen und Anschrift aus /contacts). *_seen: Kontakt, zu dem der
+  // gespeicherte Name gehört; contacts_at: letztes vollständiges Lesen.
+  `
+  ALTER TABLE ea_events ADD COLUMN customer_id TEXT;
+  ALTER TABLE ea_events ADD COLUMN location_id TEXT;
+  ALTER TABLE ea_events ADD COLUMN customer_name TEXT;
+  ALTER TABLE ea_events ADD COLUMN customer_seen TEXT;
+  ALTER TABLE ea_events ADD COLUMN location_name TEXT;
+  ALTER TABLE ea_events ADD COLUMN location_address TEXT;
+  ALTER TABLE ea_events ADD COLUMN location_seen TEXT;
+  ALTER TABLE ea_events ADD COLUMN contacts_at TEXT;
+  `,
 ];
 
 function migrate(db) {

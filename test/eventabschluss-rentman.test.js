@@ -27,7 +27,7 @@ const raw = () => ({
     { id: 3, crewmember: '/crew/8', function: '/projectfunctions/4', planperiod_start: null, planperiod_end: null },
     { id: 4, crewmember: null, function: '/projectfunctions/3', planperiod_start: null, planperiod_end: null },
   ],
-  projects: [{ id: 12, number: 1234, name: ' Firmenfeier Beispiel ', planperiod_start: '2026-12-12T15:00:00+01:00', planperiod_end: '2026-12-13T02:00:00+01:00' }],
+  projects: [{ id: 12, number: 1234, name: ' Firmenfeier Beispiel ', customer: '/contacts/5', location: '/contacts/6', planperiod_start: '2026-12-12T15:00:00+01:00', planperiod_end: '2026-12-13T02:00:00+01:00' }],
   subprojects: [{ id: 90, project: '/projects/12', status: '/statuses/2' }],
   statuses: [{ id: 2, name: 'Bestätigt' }],
 });
@@ -38,7 +38,7 @@ test('normalizeRentman: Personen, Projekte mit Status, Einteilungen mit den pass
     { id: '7', name: 'Max Beispiel', email: 'max@example.com' },
     { id: '8', name: 'Lisa Muster', email: null },
   ]);
-  assert.deepEqual(out.projects, [{ id: '12', number: '1234', name: 'Firmenfeier Beispiel', statusName: 'Bestätigt' }]);
+  assert.deepEqual(out.projects, [{ id: '12', number: '1234', name: 'Firmenfeier Beispiel', statusName: 'Bestätigt', customerId: '5', locationId: '6' }]);
   assert.deepEqual(out.assignments, [
     // eigene Zeiten
     { projectId: '12', crewId: '7', start: '2026-12-12T15:30:00.000Z', end: '2026-12-13T00:00:00.000Z' },
@@ -133,4 +133,14 @@ test('normalizeMaterial: Pauschale in Gruppe oder Artikel wird nicht gezählt', 
     { name: 'Getränke', kind: 'flaschen', items: ['Bier'], pauschal: ['Wasser Pauschale', 'Getränkepaket pauschal'] },
     { name: 'Smoothies', kind: 'gesamt', items: [] },   // nur teilweise pauschal: weiter zählen
   ]);
+});
+
+test('normalizeContact: Name und Anschrift (Besuchsanschrift vor Postanschrift)', () => {
+  const { normalizeContact } = require('../modules/eventabschluss/rentmanCrew');
+  assert.deepEqual(normalizeContact({ displayname: ' Beispiel GmbH ', visit_street: 'Musterweg', visit_number: '3', visit_postalcode: '80331', visit_city: 'München',
+    mailing_street: 'Postfach', mailing_city: 'Berlin' }), { name: 'Beispiel GmbH', address: 'Musterweg 3, 80331 München' });
+  assert.deepEqual(normalizeContact({ name: 'Halle Test', mailing_street: 'Hauptstraße', mailing_number: '1', mailing_postalcode: '10115', mailing_city: 'Berlin' }),
+    { name: 'Halle Test', address: 'Hauptstraße 1, 10115 Berlin' });
+  assert.deepEqual(normalizeContact({ firstname: 'Erika', surname: 'Muster' }), { name: 'Erika Muster', address: null });
+  assert.equal(normalizeContact(null), null);
 });

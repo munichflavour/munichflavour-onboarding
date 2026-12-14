@@ -187,6 +187,7 @@ test('Nächste 7 Tage: kommende Events als Zeilen, Tippen zeigt Zeitraum, Team u
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
   const page = await context.newPage();
   const week = { events: [{ projectId: '501', number: '2001', name: 'Sommerfest Test', status: 'Bestätigt',
+    customer: 'Kunde Test GmbH', location: { name: 'Halle Test', address: 'Musterweg 3, 80331 München' },
     start: '2026-12-16T15:00:00Z', end: '2026-12-16T22:30:00Z',
     crew: [{ name: 'Testperson Eins', start: '2026-12-16T14:00:00Z', end: '2026-12-16T23:00:00Z', hasAccount: true },
       { name: 'Testperson Zwei', start: '2026-12-16T14:00:00Z', end: '2026-12-16T23:00:00Z', hasAccount: false }],
@@ -203,6 +204,9 @@ test('Nächste 7 Tage: kommende Events als Zeilen, Tippen zeigt Zeitraum, Team u
     assert.match(detail, /2001/);
     assert.match(detail, /Bestätigt/);
     assert.match(detail, /16:00 bis 23:30/);
+    assert.match(detail, /KUNDE\s+Kunde Test GmbH/i);
+    assert.match(detail, /ORT\s+Halle Test\s+Musterweg 3, 80331 München/i);
+    assert.equal(await row.locator('a[href*="maps"]').count(), 1, 'Adresse öffnet die Karte');
     assert.match(detail, /Testperson Eins\s+15:00 bis 00:00/);
     assert.match(detail, /Testperson Zwei[\s\S]*ohne App-Konto/);
     assert.match(detail, /Cocktails und Longdrinks/);
