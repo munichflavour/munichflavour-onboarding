@@ -20,7 +20,7 @@ after(async () => {
   if (portal) await portal.close();
 });
 
-async function attention({ auslagen, employees, payables, ea } = {}) {
+async function attention({ auslagen, employees, payables, ea, pruefen } = {}) {
   const [name, ...rest] = cookie.split('=');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
@@ -28,6 +28,7 @@ async function attention({ auslagen, employees, payables, ea } = {}) {
   if (auslagen) await page.route('**/buchhaltung/api/auslagen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(auslagen) }));
   if (employees) await page.route('**/api/admin/employees', r => r.fulfill(employees));
   if (ea) await page.route('**/api/admin/eventabschluss', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ea) }));
+  if (pruefen) await page.route('**/buchhaltung/api/pruefen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pruefen) }));
   if (payables) await page.route('**/buchhaltung/api/zu-bezahlen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payables) }));
   await page.goto(portal.base + '/admin.html');
   await page.waitForSelector('#attentionList .att-item, #attentionList .att-done');
@@ -138,4 +139,25 @@ test('Überschrift der Startseite zeigt, wie viel ansteht; Fehler zählen nicht 
     await attention();   // Buchhaltung nicht erreichbar: nur ein Fehler, keine Entwarnung
     assert.match(lastTitle, /^nicht alles geladen$/i);
   } finally { portal.db.prepare('DELETE FROM users WHERE id = ?').run(id); }
+});
+
+test('Neue Belege in der Prüfliste: „N Belege zu prüfen“, Klick öffnet Belege prüfen in der Buchhaltung', async () => {
+  let text = await attention({ auslagen: { offen: 0, totalCents: 0 }, pruefen: { offen: 3 } });
+  assert.match(text, /3 Belege zu prüfen\s+Neu hochgeladen oder aus dem Eingang, wartet auf deine Prüfung\./);
+  text = await attention({ auslagen: { offen: 0, totalCents: 0 }, pruefen: { offen: 1 } });
+  assert.match(text, /1 Beleg zu prüfen/);
+  text = await attention({ auslagen: { offen: 0, totalCents: 0 }, pruefen: { offen: 0 } });
+  assert.doesNotMatch(text, /zu prüfen/);
+  const [name, ...rest] = cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  await page.route('**/buchhaltung/api/auslagen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"offen":0,"totalCents":0}' }));
+  await page.route('**/buchhaltung/api/pruefen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"offen":2}' }));
+  await page.route('**/buchhaltung/', r => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+  try {
+    await page.goto(portal.base + '/admin.html');
+    await page.getByRole('button', { name: /2 Belege zu prüfen/ }).click();
+    await page.waitForURL(/\/buchhaltung\/#pruefen$/);
+  } finally { await context.close(); }
 });
