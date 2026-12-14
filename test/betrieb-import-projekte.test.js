@@ -138,3 +138,117 @@ test('fetchAll ohne fields schickt keinen Schlüssel fields', async () => {
   assert.ok(calls.length >= 2);
   assert.ok(calls.some(c => !('fields' in c.params)), 'Projektliste des Teils projekte ohne fields');
 });
+
+// ---- Material je Projekt ----
+const { istVollerLauf } = require('../modules/betrieb/import/nachts');
+const { AUSFALL, PAGE } = require('../modules/betrieb/import/fetch');
+const materialAufrufe = (fake, rid) => fake.calls.filter(c => c.path === `/projects/${rid}/projectequipment`).length;
+const materialStand = db => db.prepare('SELECT rentman_id, projekt_id, gruppe_id IS NOT NULL g, eltern_id IS NOT NULL e, menge, menge_gesamt FROM bt_projekt_material ORDER BY rentman_id').all();
+
+test('Material: Gruppen, Positionen, Set mit Inhalt, Preise verborgen gespeichert', async () => {
+  const { db, run } = setup();
+  const r = await run();
+  assert.equal(r.ergebnis, 'ok', r.fehler);
+  const p = projekt(db, 1);
+  const pos = db.prepare('SELECT * FROM bt_projekt_material WHERE projekt_id = ? ORDER BY rang, id').all(p.id);
+  const by = rid => pos.find(x => x.rentman_id === rid);
+  assert.equal(by(902).eltern_id, by(901).id);
+  assert.equal(by(903).eltern_id, by(901).id);
+  assert.equal(by(903).menge, 4);
+  assert.equal(by(903).menge_gesamt, 8);
+  assert.equal(by(902).artikel_id, db.prepare('SELECT id FROM bt_artikel WHERE rentman_id = 100').get().id);
+  assert.equal(by(902).zeit_von, null);
+  assert.equal(by(905).zeit_von, '2026-06-01T10:00:00+02:00');
+  assert.equal(by(905).zeit_bis, '2026-06-02T02:00:00+02:00');
+  assert.equal(by(904).name, 'Maximal-Abnahmemenge');
+  assert.equal(by(904).menge, 1600);
+  assert.equal(by(901).preis_cent, 1000);
+  assert.equal(by(902).gruppe_id, db.prepare('SELECT id FROM bt_projekt_gruppen WHERE rentman_id = 801').get().id);
+  assert.equal(db.prepare('SELECT bemerkung FROM bt_projekt_gruppen WHERE rentman_id = 802').get().bemerkung, 'Abnahme 400 bis 1600');
+  assert.ok(p.material_gelesen_am);
+  assert.equal(r.zahlen.projekt_material.gelesen, 5);
+  assert.equal(r.zahlen.projekt_material.uebersprungen, 0);
+  assert.equal(r.zahlen.projekt_material.positionen, 7);
+});
+
+test('Kind ohne Eltern bleibt oben stehen', async () => {
+  const { db, run } = setup();
+  const r = await run();
+  const kind = db.prepare('SELECT * FROM bt_projekt_material WHERE rentman_id = 906').get();
+  assert.ok(kind);
+  assert.equal(kind.eltern_id, null);
+  assert.deepEqual(r.zahlen.projekt_material.nicht_uebernommen, {});
+});
+
+test('vergangenes unverändertes Projekt wird übersprungen', async () => {
+  const { fake, run } = setup();
+  await run();
+  const vorher = materialAufrufe(fake, 2);
+  const r = await run({ jetzt: () => new Date('2026-12-14T03:00:00Z') });
+  assert.equal(r.ergebnis, 'ok', r.fehler);
+  assert.equal(materialAufrufe(fake, 2), vorher);
+  assert.equal(r.zahlen.projekt_material.uebersprungen, 4); // 1, 2, 4 und 5 liegen mehr als 14 Tage zurück
+  assert.equal(r.zahlen.projekt_material.gelesen, 1);
+});
+
+test('geändertes vergangenes Projekt wird neu gelesen', async () => {
+  const { db, fake, run } = setup();
+  await run();
+  const vorher = materialAufrufe(fake, 2);
+  fake.data['/projects'].find(p => p.id === 2).modified = '2026-12-13T20:00:00+01:00';
+  fake.data['/projects/2/projectequipment'][0].quantity = 3;
+  await run({ jetzt: () => new Date('2026-12-14T03:00:00Z') });
+  assert.equal(materialAufrufe(fake, 2), vorher + 1);
+  assert.equal(db.prepare('SELECT menge FROM bt_projekt_material WHERE rentman_id = 911').get().menge, 3);
+});
+
+test('kommendes Projekt wird immer gelesen', async () => {
+  const { fake, run } = setup();
+  await run();
+  await run({ jetzt: () => new Date('2026-12-14T03:00:00Z') });
+  assert.equal(materialAufrufe(fake, 6), 2);
+});
+
+test('voller Lauf liest alles', async () => {
+  const { run } = setup();
+  await run();
+  const r = await run({ jetzt: () => new Date('2026-12-14T03:00:00Z'), voll: true });
+  assert.equal(r.zahlen.projekt_material.uebersprungen, 0);
+  assert.equal(r.zahlen.projekt_material.gelesen, 5);
+});
+
+test('Fehler mitten im Material behält den alten Stand', async () => {
+  const { db, fake, run } = setup();
+  const viele = [];
+  for (let i = 0; i < PAGE; i++) viele.push({ ...fake.data['/projects/1/projectequipment'][3], id: 10000 + i, order: 10 + i });
+  fake.data['/projects/1/projectequipment'].push(...viele);
+  assert.equal((await run()).ergebnis, 'ok');
+  const vorher = materialStand(db);
+  const gruppen = db.prepare('SELECT * FROM bt_projekt_gruppen ORDER BY id').all();
+  assert.equal(materialAufrufe(fake, 1), 2);
+  fake.data['/projects/1/projectequipment'][0].quantity = 7;
+  fake.data['/projects'].find(p => p.id === 1).modified = '2026-12-13T02:00:00+01:00';
+  fake.fail('/projects/1/projectequipment', 4, Object.assign(new Error('x'), { status: 500 }));
+  const r = await run();
+  assert.equal(r.ergebnis, 'fehler');
+  assert.equal(r.fehler, AUSFALL);
+  assert.deepEqual(materialStand(db), vorher);
+  assert.deepEqual(db.prepare('SELECT * FROM bt_projekt_gruppen ORDER BY id').all(), gruppen);
+});
+
+test('Material eines gelöschten Projekts wird mitgelöscht', async () => {
+  const { db, fake, run } = setup();
+  await run();
+  const id = projekt(db, 2).id;
+  assert.ok(db.prepare('SELECT COUNT(*) n FROM bt_projekt_material WHERE projekt_id = ?').get(id).n > 0);
+  Object.assign(fake.data['/projects'].find(p => p.id === 2), { planperiod_end: '2023-01-01T23:00:00+01:00', created: '2022-12-01T10:00:00+01:00' });
+  await run();
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM bt_projekt_material WHERE projekt_id = ?').get(id).n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM bt_projekt_gruppen WHERE projekt_id = ?').get(id).n, 0);
+});
+
+test('istVollerLauf: Sonntag in Berlin', () => {
+  assert.equal(istVollerLauf(new Date('2026-12-13T03:30:00Z')), true);
+  assert.equal(istVollerLauf(new Date('2026-12-14T03:30:00Z')), false);
+  assert.equal(istVollerLauf(new Date('2026-12-12T23:30:00Z')), true);
+});

@@ -3,8 +3,11 @@
 // Anlage; jeder Status zählt). Läuft nach „lager“ und „kontakte“, weil die Verweise auf deren Datensätze zeigen.
 // Fällt ein Projekt aus dem Zeitraum, wird es samt Material gelöscht; in Rentman gelöschte Projekte werden markiert.
 // Der Status kommt aus dem ersten Unterprojekt nach Rentman-Reihenfolge (die App kennt keine Unterprojekte).
+// Material je Projekt (Gruppen und Positionen): Ein Fehler beim Lesen bricht den ganzen Lauf ab, der alte Stand bleibt.
+// Vergangene Projekte (Ende vor heute minus 14 Tage), deren Änderungsdatum und Ende gleich geblieben sind, werden
+// übersprungen; voll (Nacht auf Sonntag, Knopf „Alles neu lesen“) liest alles. Die Köpfe werden immer geschrieben.
 const { fetchAll, ImportError, LEER } = require('./fetch');
-const { mapStatus, mapProjektart, mapProjekt, normSuche, idOf, text } = require('./map');
+const { mapStatus, mapProjektart, mapProjekt, mapGruppe, mapMaterial, normSuche, idOf, text } = require('./map');
 const { projektDatum, grenzeVon } = require('./einteilen');
 const { schreibeListe, pruefeNichtLeer, zaehleNicht } = require('./schreiben');
 
@@ -19,15 +22,45 @@ const FELDER = {
 };
 
 const GRUND_ALT = 'älter als 3 Jahre';
+const UEBERSPRINGEN_TAGE = 14;
+const FELDER_GRUPPEN = 'id,name,order,remark';
+const FELDER_MATERIAL = 'id,equipment,parent,quantity,quantity_total,equipment_group,discount,is_option,factor,order,unit_price,name,external_remark,internal_remark,planperiod_start,planperiod_end';
 // Nur in den Prüfwert: Verweise als Rentman-IDs, damit eine geänderte Zuordnung als Änderung zählt.
 const NUR_PRUEFWERT = ['projektart_rid', 'kunde_rid', 'kunde_ap_rid', 'ort_rid', 'ort_ap_rid', 'leitung_rid', 'status_rid'];
 
-async function holen(get, { pause, onProgress = () => {} } = {}) {
+// alt: Zeile der App (rentman_geaendert, plan_bis, material_gelesen_am) oder undefined; neu: Rentman-Zeile des Projekts.
+// Ob sich der Kopf geändert hat, zeigen Änderungsdatum und Ende; den Prüfwert der App-Zeile (mit aufgelösten Verweisen)
+// gibt es erst beim Schreiben.
+function materialNoetig(alt, neu, { jetzt, voll }) {
+  if (voll || !alt || !alt.material_gelesen_am) return true;
+  const ende = Date.parse(neu.planperiod_end);
+  if (Number.isNaN(ende) || ende >= jetzt.getTime() - UEBERSPRINGEN_TAGE * 86400000) return true;
+  return alt.rentman_geaendert !== text(neu.modified) || alt.plan_bis !== text(neu.planperiod_end);
+}
+
+async function holen(get, { pause, onProgress = () => {}, db, jetzt = new Date(), voll = false } = {}) {
   const daten = {};
   for (const [path, fields] of Object.entries(FELDER)) {
     onProgress(path);
     daten[path] = await fetchAll(get, path, fields, { pause });
   }
+  const alt = new Map(db ? db.prepare("SELECT rentman_id, rentman_geaendert, plan_bis, material_gelesen_am FROM bt_projekte WHERE herkunft = 'rentman'")
+    .all().map(r => [r.rentman_id, r]) : []);
+  const noetig = [];
+  let uebersprungen = 0;
+  for (const row of daten['/projects']) {
+    if (!imZeitraum(row, jetzt)) continue;
+    if (materialNoetig(alt.get(Number(row.id)), row, { jetzt, voll })) noetig.push(Number(row.id));
+    else uebersprungen += 1;
+  }
+  daten.material = {};
+  for (const [i, rid] of noetig.entries()) {
+    onProgress(`projektmaterial:${i + 1}/${noetig.length}`);
+    const gruppen = await fetchAll(get, `/projects/${rid}/projectequipmentgroup`, FELDER_GRUPPEN, { pause });
+    const positionen = await fetchAll(get, `/projects/${rid}/projectequipment`, FELDER_MATERIAL, { pause });
+    daten.material[rid] = { gruppen, positionen };
+  }
+  daten.uebersprungen = uebersprungen;
   return daten;
 }
 
@@ -60,6 +93,46 @@ function loescheProjekt(db, id) {
   db.prepare('DELETE FROM bt_projekt_material WHERE projekt_id = ?').run(id);
   db.prepare('DELETE FROM bt_projekt_gruppen WHERE projekt_id = ?').run(id);
   db.prepare('DELETE FROM bt_projekte WHERE id = ?').run(id);
+}
+
+// Gruppen und Positionen jedes gelesenen Projekts vollständig ersetzen. Positionen in zwei Durchgängen: erst alle
+// einfügen, dann die Eltern (Set-Inhalte) über die Rentman-ID setzen. Ohne gefundene Eltern bleibt die Position oben.
+function schreibeMaterial(db, daten, projektIds, zeit) {
+  const artikel = ids(db, 'bt_artikel');
+  const kopf = db.prepare('SELECT plan_von, plan_bis FROM bt_projekte WHERE id = ?');
+  const delM = db.prepare('DELETE FROM bt_projekt_material WHERE projekt_id = ?');
+  const delG = db.prepare('DELETE FROM bt_projekt_gruppen WHERE projekt_id = ?');
+  const insG = db.prepare('INSERT INTO bt_projekt_gruppen (rentman_id, projekt_id, name, rang, bemerkung) VALUES (?, ?, ?, ?, ?)');
+  const insM = db.prepare(`INSERT INTO bt_projekt_material (rentman_id, projekt_id, gruppe_id, artikel_id, name, menge, menge_gesamt, rang, optional,
+    bemerkung, interne_bemerkung, zeit_von, zeit_bis, preis_cent, rabatt, faktor)
+    VALUES (@rentman_id, @projekt_id, @gruppe_id, @artikel_id, @name, @menge, @menge_gesamt, @rang, @optional,
+    @bemerkung, @interne_bemerkung, @zeit_von, @zeit_bis, @preis_cent, @rabatt, @faktor)`);
+  const setEltern = db.prepare('UPDATE bt_projekt_material SET eltern_id = ? WHERE id = ?');
+  const markGelesen = db.prepare('UPDATE bt_projekte SET material_gelesen_am = ? WHERE id = ?');
+  let gelesen = 0;
+  for (const [ridText, { gruppen, positionen }] of Object.entries(daten.material || {})) {
+    const projektId = projektIds.get(Number(ridText));
+    if (!projektId) continue;
+    delM.run(projektId);
+    delG.run(projektId);
+    const gruppeIds = new Map();
+    for (const g of gruppen.map(mapGruppe)) gruppeIds.set(g.rentman_id, Number(insG.run(g.rentman_id, projektId, g.name, g.rang, g.bemerkung).lastInsertRowid));
+    const p = kopf.get(projektId);
+    const neu = new Map();
+    const zeilen = positionen.map(row => mapMaterial(row, p));
+    for (const m of zeilen) {
+      const { artikel_rid, eltern_rid, gruppe_rid, ...rest } = m;
+      const id = Number(insM.run({ ...rest, projekt_id: projektId, gruppe_id: gruppe_rid ? gruppeIds.get(gruppe_rid) || null : null,
+        artikel_id: artikel_rid ? artikel.get(artikel_rid) || null : null }).lastInsertRowid);
+      neu.set(m.rentman_id, id);
+    }
+    for (const m of zeilen) if (m.eltern_rid && neu.has(m.eltern_rid)) setEltern.run(neu.get(m.eltern_rid), neu.get(m.rentman_id));
+    markGelesen.run(zeit, projektId);
+    gelesen += 1;
+  }
+  const positionenGesamt = db.prepare(`SELECT COUNT(*) n FROM bt_projekt_material m JOIN bt_projekte p ON p.id = m.projekt_id
+    WHERE p.herkunft = 'rentman'`).get().n;
+  return { gelesen, uebersprungen: 0, positionen: positionenGesamt, nicht_uebernommen: {} };
 }
 
 function schreiben(db, daten, { jetzt }) {
@@ -120,8 +193,11 @@ function schreiben(db, daten, { jetzt }) {
   zaehleNicht(pr.zahlen, GRUND_ALT, projekte.length - drin.length);
   if (!pr.zahlen.nicht_uebernommen[GRUND_ALT]) delete pr.zahlen.nicht_uebernommen[GRUND_ALT];
 
-  return { status: status.zahlen, projektarten: arten.zahlen, projekte: pr.zahlen };
+  const material = schreibeMaterial(db, daten, pr.ids, zeit);
+  material.uebersprungen = daten.uebersprungen || 0;
+
+  return { status: status.zahlen, projektarten: arten.zahlen, projekte: pr.zahlen, projekt_material: material };
 }
 
 const projekte = { name: 'projekte', holen, schreiben };
-module.exports = { projekte, FELDER, GRUND_ALT, loescheProjekt };
+module.exports = { projekte, FELDER, GRUND_ALT, UEBERSPRINGEN_TAGE, materialNoetig, loescheProjekt };

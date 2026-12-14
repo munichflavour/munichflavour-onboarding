@@ -129,5 +129,48 @@ function mapProjekt(row) {
   };
 }
 
+const zahl = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const gleicheZeit = (a, b) => {
+  const x = Date.parse(a);
+  const y = Date.parse(b);
+  return Number.isNaN(x) || Number.isNaN(y) ? a === b : x === y;
+};
+
+function mapGruppe(row) {
+  return { rentman_id: Number(row.id), name: text(row.name) || '', rang: Number(row.order) || 0, bemerkung: text(row.remark) };
+}
+
+// projekt: { plan_von, plan_bis } des Projekts. Ein eigener Zeitraum wird nur gespeichert, wenn er davon abweicht.
+// menge: in Rentman eingetragene Menge (quantity); menge_gesamt: Gesamtmenge (quantity_total, bei Set-Inhalten mal die
+// Menge des Sets). Preis, Rabatt und Faktor nur für den späteren Vergleich (Phase 4), nie angezeigt.
+function mapMaterial(row, projekt = {}) {
+  const von = text(row.planperiod_start);
+  const bis = text(row.planperiod_end);
+  const eigen = (von || bis) && !(gleicheZeit(von, projekt.plan_von) && gleicheZeit(bis, projekt.plan_bis));
+  const preis = zahl(row.unit_price);
+  return {
+    rentman_id: Number(row.id),
+    artikel_rid: idOf(row.equipment),
+    eltern_rid: idOf(row.parent),
+    gruppe_rid: idOf(row.equipment_group),
+    name: text(row.name) || text(row.displayname) || '',
+    menge: zahl(row.quantity) || 0,
+    menge_gesamt: zahl(row.quantity_total),
+    rang: Number(row.order) || 0,
+    optional: row.is_option ? 1 : 0,
+    bemerkung: text(row.external_remark),
+    interne_bemerkung: text(row.internal_remark),
+    zeit_von: eigen ? von : null,
+    zeit_bis: eigen ? bis : null,
+    preis_cent: preis === null ? null : Math.round(preis * 100),
+    rabatt: zahl(row.discount),
+    faktor: zahl(row.factor),
+  };
+}
+
 module.exports = { idOf, text, normSuche, pruefwert, mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt, mapKontakt, mapAnsprechpartner,
-  mapStatus, mapProjektart, mapProjekt };
+  mapStatus, mapProjektart, mapProjekt, mapGruppe, mapMaterial };

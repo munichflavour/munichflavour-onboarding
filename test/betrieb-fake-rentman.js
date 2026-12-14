@@ -122,6 +122,12 @@ function projekteDaten() {
     account_manager: ref('crew', 70), tags: '', planperiod_start: plan[0], planperiod_end: plan[1],
     usageperiod_start: usage[0], usageperiod_end: usage[1], created, modified: '2026-12-01T10:00:00+01:00', updateHash: 'x', ...extra,
   });
+  const plan = { 1: ['2026-06-01T14:00:00+02:00', '2026-06-02T02:00:00+02:00'], 2: ['2026-02-28T16:00:00+01:00', '2026-03-01T01:00:00+01:00'] };
+  const pos = (id, projekt, equipment, quantity, quantityTotal, group, order, extra = {}) => ({
+    id, equipment: ref('equipment', equipment), parent: null, quantity, quantity_total: quantityTotal,
+    equipment_group: ref('projectequipmentgroup', group), discount: 0, is_option: false, factor: 1, order, unit_price: 10,
+    name: '', external_remark: '', internal_remark: '', planperiod_start: plan[projekt][0], planperiod_end: plan[projekt][1], ...extra,
+  });
   const sub = (id, project, status, order = 1) => ({ id, project: ref('projects', project), status: ref('statuses', STATUS[status]), order });
   return {
     '/statuses': STATUS_NAMEN.map((name, i) => ({ id: i + 1, name })),
@@ -145,6 +151,20 @@ function projekteDaten() {
       sub(10, 1, 'Bestätigt'), sub(20, 2, 'Option'), sub(30, 3, 'Anfrage'),
       sub(41, 4, 'Bestätigt', 2), sub(40, 4, 'Anfrage', 1), sub(50, 5, 'Bestätigt'), sub(60, 6, 'Bestätigt'),
     ],
+    '/projects/1/projectequipmentgroup': [
+      { id: 801, name: 'Bar', order: 1, remark: '' },
+      { id: 802, name: 'Drinks', order: 2, remark: 'Abnahme 400 bis 1600' },
+    ],
+    '/projects/1/projectequipment': [
+      pos(901, 1, 104, 2, 2, 801, 1, { name: 'Cocktailbar 4 Stunden' }),
+      pos(902, 1, 100, 1, 2, 801, 2, { parent: ref('projectequipment', 901), name: 'Barmodul Eiche' }),
+      pos(903, 1, 102, 4, 8, 801, 3, { parent: ref('projectequipment', 901), name: 'Barkeeper' }),
+      pos(904, 1, 101, 1600, 1600, 802, 1, { name: 'Maximal-Abnahmemenge' }),
+      pos(905, 1, 100, 1, 1, 801, 4, { name: 'Barmodul Eiche', planperiod_start: '2026-06-01T10:00:00+02:00', planperiod_end: '2026-06-02T02:00:00+02:00' }),
+      pos(906, 1, 103, 5, 5, 802, 2, { parent: ref('projectequipment', 999), name: 'Eiswürfel' }),
+    ],
+    '/projects/2/projectequipmentgroup': [{ id: 811, name: 'Bar', order: 1, remark: '' }],
+    '/projects/2/projectequipment': [pos(911, 2, 100, 1, 1, 811, 1, { name: 'Barmodul Eiche' })],
   };
 }
 

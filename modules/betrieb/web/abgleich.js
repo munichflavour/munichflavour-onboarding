@@ -3,11 +3,20 @@
 // Testprotokoll. Statusschilder nur mit Symbol und Text, nie Farbe allein.
 (function () {
   const { $, esc, api, errorText, datum } = window.BT;
-  const LISTE = { steuerklassen: 'Steuerklassen', ordner: 'Ordner', artikel: 'Artikel', set_inhalt: 'Set-Inhalte', kontakte: 'Kunden und Orte', ansprechpartner: 'Ansprechpartner' };
-  const STAND = { '/taxclasses': 'Steuerklassen', '/folders': 'Ordner', '/equipment': 'Artikel', '/equipmentsetscontent': 'Set-Inhalte', '/stockmovements': 'Lagerbewegungen', '/contacts': 'Kontakte', '/contactpersons': 'Ansprechpartner', '/projects': 'Projekte' };
+  const LISTE = { steuerklassen: 'Steuerklassen', ordner: 'Ordner', artikel: 'Artikel', set_inhalt: 'Set-Inhalte', kontakte: 'Kunden und Orte', ansprechpartner: 'Ansprechpartner', status: 'Status', projektarten: 'Projektarten', projekte: 'Projekte' };
+  const STAND = { '/taxclasses': 'Steuerklassen', '/folders': 'Ordner', '/equipment': 'Artikel', '/equipmentsetscontent': 'Set-Inhalte', '/stockmovements': 'Lagerbewegungen', '/contacts': 'Kontakte', '/contactpersons': 'Ansprechpartner', '/projects': 'Projekte', '/statuses': 'Status', '/projecttypes': 'Projektarten', '/crew': 'Projektleitung', '/subprojects': 'Unterprojekte' };
   const ICON = { open: '<path d="M12 5v9M12 19v.5"/>', done: '<path d="M5 12l5 5 9-10"/>' };
   const chip = (kind, text) => `<span class="st-chip st-${kind}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[kind]}</svg>${esc(text)}</span>`;
   const tag = iso => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+  // Fortschritt: Rentman-Pfad oder „projektmaterial:i/n“.
+  const standText = (stand) => {
+    const m = /^projektmaterial:(\d+)\/(\d+)$/.exec(stand || '');
+    if (m) return `Projektmaterial ${m[1]} von ${m[2]}`;
+    return STAND[stand] || 'Rentman lesen';
+  };
+  const zahlenText = (k, z) => (k === 'projekt_material'
+    ? `Projektmaterial: ${z.gelesen} gelesen, ${z.uebersprungen} übersprungen`
+    : `${LISTE[k] || k}: ${z.neu} neu, ${z.geaendert} geändert, ${z.verschwunden} verschwunden${z.geloescht ? `, ${z.geloescht} gelöscht` : ''}`);
   const nicht = n => Object.entries(n || {}).map(([g, z]) => `${z} ${g}`).join(', ');
 
   // ---- Import ----
@@ -18,14 +27,15 @@
     if (!r.ok) { $('importMsg').textContent = errorText(r, 'Stand nicht geladen.'); return; }
     const { laeuft, stand, fehler, laeufe } = r.data;
     $('importBtn').disabled = laeuft;
-    $('importStand').textContent = laeuft ? `Läuft${stand ? `: ${STAND[stand] || 'Rentman lesen'}` : ''}` : '';
+    $('vollBtn').disabled = laeuft;
+    $('importStand').textContent = laeuft ? `Läuft${stand ? `: ${standText(stand)}` : ''}` : '';
     $('importMsg').textContent = fehler || '';
     const letzter = laeufe.find(l => l.ergebnis !== 'laeuft');
     $('importMeta').textContent = letzter ? `Letzter Lauf ${datum(letzter.begonnenAm)}` : 'Noch kein Lauf';
     $('laeufe').innerHTML = laeufe.length ? laeufe.slice(0, 10).map((l) => {
       const ok = l.ergebnis === 'ok';
       const sub = ok && l.zahlen
-        ? Object.entries(l.zahlen).map(([k, z]) => `${LISTE[k] || k}: ${z.neu} neu, ${z.geaendert} geändert, ${z.verschwunden} verschwunden`).join('; ')
+        ? Object.entries(l.zahlen).map(([k, z]) => zahlenText(k, z)).join('; ')
         : (l.fehler || (l.ergebnis === 'laeuft' ? 'Läuft' : ''));
       return `<div class="list-row bt-row bt-lauf"><span class="list-row-info"><span class="list-row-title">${esc(datum(l.begonnenAm))}</span><span class="list-row-sub">${esc(sub)}</span></span>${
         l.ergebnis === 'laeuft' ? '' : chip(ok ? 'done' : 'open', ok ? 'Erfolgreich' : 'Fehler')}</div>`;
@@ -33,13 +43,16 @@
     clearTimeout(poll);
     if (laeuft) { wasRunning = true; poll = setTimeout(loadImport, 1000); } else if (wasRunning) { wasRunning = false; loadAbgleich(); }
   }
-  $('importBtn').addEventListener('click', async () => {
+  async function starten(body) {
     $('importBtn').disabled = true;
-    const r = await api('POST', '/api/betrieb/import', {});
-    if (!r.ok) { $('importMsg').textContent = errorText(r, 'Import nicht gestartet.'); $('importBtn').disabled = false; return; }
+    $('vollBtn').disabled = true;
+    const r = await api('POST', '/api/betrieb/import', body);
+    if (!r.ok) { $('importMsg').textContent = errorText(r, 'Import nicht gestartet.'); $('importBtn').disabled = false; $('vollBtn').disabled = false; return; }
     wasRunning = true;
     loadImport();
-  });
+  }
+  $('importBtn').addEventListener('click', () => starten({}));
+  $('vollBtn').addEventListener('click', () => starten({ voll: true }));
 
   // ---- Abgleich ----
   async function loadAbgleich() {

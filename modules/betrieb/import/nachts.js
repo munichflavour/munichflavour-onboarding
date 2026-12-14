@@ -15,4 +15,8 @@ function istFaellig(letzterBeginnIso, jetzt) {
   return !(l.tag === n.tag && l.stunde >= 3);
 }
 
-module.exports = { istFaellig, berlin };
+// Voller Lauf (alles Projektmaterial neu lesen) in der Nacht auf Sonntag, Berliner Zeit (Entwurf Phase 2a, Abschnitt 6).
+const WOCHENTAG = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', weekday: 'short' });
+const istVollerLauf = jetzt => WOCHENTAG.format(jetzt) === 'Sun';
+
+module.exports = { istFaellig, berlin, istVollerLauf };

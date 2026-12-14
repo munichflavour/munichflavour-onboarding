@@ -89,3 +89,18 @@ test('Fehlermeldung verrät nichts', async (t) => {
   assert.ok(!done.text.includes('rentman.net'));
   assert.ok(!done.text.includes('geheim-token-456'));
 });
+
+test('Alles neu lesen startet einen vollen Lauf', async (t) => {
+  const { kontakteDaten, projekteDaten } = require('./betrieb-fake-rentman');
+  const fake = createFakeRentman({ ...lagerDaten(), ...kontakteDaten(), ...projekteDaten() });
+  withRentman(t, fake.get);
+  assert.equal((await dev.call('POST', '/api/betrieb/import', {})).status, 202);
+  assert.equal((await waitForImport()).json.laeufe[0].ergebnis, 'ok');
+  assert.equal((await dev.call('POST', '/api/betrieb/import', {})).status, 202);
+  let done = await waitForImport();
+  assert.ok(done.json.laeufe[0].zahlen.projekt_material.uebersprungen > 0);
+  assert.equal((await dev.call('POST', '/api/betrieb/import', { voll: true })).status, 202);
+  done = await waitForImport();
+  assert.equal(done.json.laeufe[0].ergebnis, 'ok');
+  assert.equal(done.json.laeufe[0].zahlen.projekt_material.uebersprungen, 0);
+});
