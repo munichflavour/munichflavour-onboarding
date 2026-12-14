@@ -70,12 +70,14 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await view.getByRole('button', { name: /Altes Fest Test/ }).waitFor();
   await view.getByText('Thomas Rentman', { exact: true }).waitFor();
   await view.getByRole('button', { name: 'Thomas Rentman ausblenden' }).click();
+  await view.locator('#eaHiddenFold > summary').click();
   await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).waitFor();
   await view.getByText('Alle eingeplanten Personen sind zugeordnet.').waitFor();
   assert.equal(portal.db.prepare("SELECT ignored FROM ea_crew WHERE id = '9'").get().ignored, 1);
   await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).click();
   await view.getByRole('button', { name: 'Thomas Rentman ausblenden' }).waitFor();
 
+  await view.locator('#eaDoneFold > summary').click();
   await view.getByRole('button', { name: /Firmenfeier Test/ }).click();
   const summary = page.locator('#eaSummary');
   await summary.waitFor();
@@ -102,10 +104,10 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await page.getByRole('button', { name: 'Zurücknehmen' }).click();
   await page.locator('#eaInvoice[data-done="1"]').waitFor();
 
-  // Suche bei den eingegangenen
-  await page.getByLabel('Eingegangene Listen nach Eventname suchen').fill('xyz');
+  // Suche bei den abgeschlossenen
+  await page.getByLabel('Abgeschlossene Listen nach Eventname suchen').fill('xyz');
   await view.getByText('Keine Liste passt zur Suche.').waitFor();
-  await page.getByLabel('Eingegangene Listen nach Eventname suchen').fill('firmen');
+  await page.getByLabel('Abgeschlossene Listen nach Eventname suchen').fill('firmen');
   await view.locator('[data-ea="12"]').waitFor();
 
   // Wieder öffnen
@@ -120,7 +122,7 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await page.getByLabel('Ohne Liste schließen, Grund').fill('Kunde hat abgesagt');
   await page.getByRole('button', { name: 'Ohne Liste schließen' }).click();
   await page.getByText(/Ohne Liste geschlossen von Chef Test: Kunde hat abgesagt/).waitFor();
-  await page.getByLabel('Eingegangene Listen nach Eventname suchen').fill('');
+  await page.getByLabel('Abgeschlossene Listen nach Eventname suchen').fill('');
   await view.getByText(/ohne Liste geschlossen: Kunde hat abgesagt/).waitFor();
   await view.locator('.st-row-none .st-chip.st-none', { hasText: 'Ohne Liste' }).waitFor();
   await context.close();
@@ -156,5 +158,34 @@ test('Rentman-Daten prüfen zeigt die erkannten Getränkegruppen je Event, auch 
   assert.match(text, /Kaffee: pauschal, nicht zählen/);
   assert.match(text, /Technik: kommt nicht in die Liste/);
   assert.match(text, /Smoothies: nicht gebucht/);
+  await context.close();
+});
+
+test('Abgeschlossen und Ausgeblendet sind eingeklappt und lassen sich aufklappen', async () => {
+  portal.db.prepare("UPDATE ea_crew SET ignored = 1 WHERE id = '9'").run();
+  const { context, page } = await adminPage(390);
+  await page.goto(`${portal.base}/admin.html#eventabschluss`);
+  const view = page.locator('#view-eventabschluss');
+  const done = view.locator('details#eaDoneFold');
+  await done.waitFor();
+  assert.equal(await view.getByText('Eingegangen', { exact: true }).count(), 0, 'alter Name weg');
+  await done.locator('summary', { hasText: 'Abgeschlossen' }).waitFor();
+  assert.equal(await done.evaluate(d => d.open), false, 'Abgeschlossen eingeklappt');
+  assert.equal(await done.locator('.row-list').isVisible(), false, 'Liste verborgen');
+  const hidden = view.locator('details#eaHiddenFold');
+  assert.equal(await hidden.evaluate(d => d.open), false, 'Ausgeblendet eingeklappt');
+  await hidden.locator('summary', { hasText: 'Ausgeblendet (1)' }).waitFor();
+  assert.equal(await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).isVisible(), false);
+
+  await done.locator('summary').click();
+  await done.locator('.row-list .ea-row').first().waitFor();
+  // bleibt beim Suchen und Leeren der Suche offen
+  await page.getByLabel('Abgeschlossene Listen nach Eventname suchen').fill('xyz');
+  await done.getByText('Keine Liste passt zur Suche.').waitFor();
+  await page.getByLabel('Abgeschlossene Listen nach Eventname suchen').fill('');
+  await done.locator('.row-list .ea-row').first().waitFor();
+  await hidden.locator('summary').click();
+  await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).waitFor();
+  portal.db.prepare("UPDATE ea_crew SET ignored = 0 WHERE id = '9'").run();
   await context.close();
 });

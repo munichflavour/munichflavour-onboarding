@@ -74,6 +74,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (`reminders.run`, alle 5 Minuten mit `RENTMAN_API`, je Event nur einmal über `ea_events.end_push_at`/`overdue_push_at`, Migration 5):
   am Eventende Push „Abschlussliste ausfüllen“ an alle eingeplanten Personen mit App-Konto (bis 12 Stunden danach), bei
   überfälliger Liste Push „Abschlussliste überfällig“ an alle Admins (bis 1 Tag danach); Test `test/eventabschluss-meldungen.test.js`.
+  Die Unterseite zeigt „Offen“, darunter eingeklappt „Abgeschlossen“ (eingegangen, erledigt oder ohne Liste, mit Suche) und bei
+  „Aus Rentman ohne App-Konto“ eingeklappt „Ausgeblendet (N)“ (`<details>`, Zustand in `eaDoneOpen`/`eaHiddenOpen`).
   Eingegangene Listen zeigt der Admin als gegliederte Zusammenfassung (`summaryParts` in `logic.js`; Kopiertext weiter
   `summaryText`, kein Drucken). Darüber der Hinweis „Rechnung in Rentman stellen“ mit Knopf „Rechnung gestellt“
   (`POST /api/admin/eventabschluss/:id/invoiced`, Spalten `invoiced_at`/`invoiced_by`, Wieder öffnen setzt zurück);
