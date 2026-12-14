@@ -70,12 +70,11 @@ test('Startseite nennt offene Listen und Personen ohne Konto; Unterseite mit Zus
   await view.getByRole('button', { name: /Altes Fest Test/ }).waitFor();
   await view.getByText('Thomas Rentman', { exact: true }).waitFor();
   await view.getByRole('button', { name: 'Thomas Rentman ausblenden' }).click();
-  await view.locator('#eaHiddenFold > summary').click();
-  await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).waitFor();
-  await view.getByText('Alle eingeplanten Personen sind zugeordnet.').waitFor();
+  // Ausgeblendete stehen nirgends mehr; ohne offene Personen fällt der ganze Abschnitt weg
+  await view.getByText('Aus Rentman ohne App-Konto').waitFor({ state: 'detached' });
+  assert.equal(await view.getByText('Ausgeblendet').count(), 0);
   assert.equal(portal.db.prepare("SELECT ignored FROM ea_crew WHERE id = '9'").get().ignored, 1);
-  await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).click();
-  await view.getByRole('button', { name: 'Thomas Rentman ausblenden' }).waitFor();
+  portal.db.prepare("UPDATE ea_crew SET ignored = 0 WHERE id = '9'").run();
 
   await view.locator('#eaDoneFold > summary').click();
   await view.getByRole('button', { name: /Firmenfeier Test/ }).click();
@@ -142,26 +141,38 @@ test('Sprung #eventabschluss=12 öffnet die Liste; kein Feld Rentman-Person beim
   await context.close();
 });
 
-test('Rentman-Daten prüfen zeigt die erkannten Getränkegruppen je Event, auch ohne Rentman-Zugang', async () => {
-  portal.db.prepare("UPDATE ea_events SET material = ?, material_at = ? WHERE project_id = '12'").run(JSON.stringify({ groups: [], all: [
-    { name: 'Cocktails und Longdrinks', kind: 'gesamt', booked: true }, { name: 'Getränke', kind: 'flaschen', booked: true },
-    { name: 'Kaffee', kind: 'pauschal', booked: true }, { name: 'Technik', kind: null, booked: true }, { name: 'Smoothies', kind: 'gesamt', booked: false }] }),
-  new Date().toISOString());
-  const { page, context } = await adminPage(390);
-  await page.goto(`${portal.base}/admin.html#eventabschluss`);
-  await page.getByRole('button', { name: 'Rentman-Daten prüfen' }).click();
-  const diag = page.locator('#eaDiag');
-  await diag.getByText('Firmenfeier Test').waitFor();
-  const text = await diag.textContent();
-  assert.match(text, /Cocktails und Longdrinks: eine Zahl insgesamt/);
-  assert.match(text, /Getränke: jede Flasche einzeln/);
-  assert.match(text, /Kaffee: pauschal, nicht zählen/);
-  assert.match(text, /Technik: kommt nicht in die Liste/);
-  assert.match(text, /Smoothies: nicht gebucht/);
-  await context.close();
+test('Kein Rentman-Bereich auf der Unterseite; fehlgeschlagener Abgleich steht rot auf der Startseite', async () => {
+  const sync = portal.app.locals.eventabschlussSync;
+  const orig = { last: sync.last, run: sync.run };
+  let runs = 0;
+  sync.last = () => ({ ok: false, at: new Date().toISOString(), error: 'Rentman nicht erreichbar' });
+  sync.run = async () => { runs++; return sync.last(); };
+  try {
+    const { page, context } = await adminPage(390);
+    await page.goto(`${portal.base}/admin.html#eventabschluss`);
+    const view = page.locator('#view-eventabschluss');
+    await view.locator('#eaDoneFold').waitFor();
+    for (const t of ['Jetzt abgleichen', 'Rentman-Daten prüfen']) assert.equal(await page.getByRole('button', { name: t }).count(), 0, t);
+    assert.equal(await view.getByText(/mit Rentman abgeglichen/).count(), 0);
+
+    await page.goto(`${portal.base}/admin.html`);
+    const item = page.locator('.att-item.att-urgent', { hasText: 'Rentman-Abgleich fehlgeschlagen' });
+    await item.getByText(/Rentman nicht erreichbar/).waitFor();
+    await item.click();
+    await page.waitForFunction(() => true);
+    await item.waitFor();
+    assert.equal(runs, 1, 'Tippen versucht es noch einmal');
+
+    sync.last = () => ({ ok: true, at: new Date().toISOString() });
+    await page.reload();
+    await page.locator('#homeTitle').waitFor();
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.getByText('Rentman-Abgleich fehlgeschlagen').count(), 0);
+    await context.close();
+  } finally { Object.assign(sync, orig); }
 });
 
-test('Abgeschlossen und Ausgeblendet sind eingeklappt und lassen sich aufklappen', async () => {
+test('Abgeschlossen ist eingeklappt und lässt sich aufklappen', async () => {
   portal.db.prepare("UPDATE ea_crew SET ignored = 1 WHERE id = '9'").run();
   const { context, page } = await adminPage(390);
   await page.goto(`${portal.base}/admin.html#eventabschluss`);
@@ -172,10 +183,6 @@ test('Abgeschlossen und Ausgeblendet sind eingeklappt und lassen sich aufklappen
   await done.locator('summary', { hasText: 'Abgeschlossen' }).waitFor();
   assert.equal(await done.evaluate(d => d.open), false, 'Abgeschlossen eingeklappt');
   assert.equal(await done.locator('.row-list').isVisible(), false, 'Liste verborgen');
-  const hidden = view.locator('details#eaHiddenFold');
-  assert.equal(await hidden.evaluate(d => d.open), false, 'Ausgeblendet eingeklappt');
-  await hidden.locator('summary', { hasText: 'Ausgeblendet (1)' }).waitFor();
-  assert.equal(await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).isVisible(), false);
 
   await done.locator('summary').click();
   await done.locator('.row-list .ea-row').first().waitFor();
@@ -184,8 +191,6 @@ test('Abgeschlossen und Ausgeblendet sind eingeklappt und lassen sich aufklappen
   await done.getByText('Keine Liste passt zur Suche.').waitFor();
   await page.getByLabel('Abgeschlossene Listen nach Eventname suchen').fill('');
   await done.locator('.row-list .ea-row').first().waitFor();
-  await hidden.locator('summary').click();
-  await view.getByRole('button', { name: 'Thomas Rentman wieder zeigen' }).waitFor();
   portal.db.prepare("UPDATE ea_crew SET ignored = 0 WHERE id = '9'").run();
   await context.close();
 });

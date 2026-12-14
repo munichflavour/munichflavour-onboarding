@@ -1,9 +1,9 @@
 'use strict';
 // Admin: Eventabschlüsse (offene und abgeschlossene Abschlusslisten, Zusammenfassung für die Rechnung, Wieder öffnen,
-// Ohne Liste schließen, Rentman-Abgleich). Nutzt apiFetch, escHtml und eaDay/eaTime aus admin.js bzw. shared.js.
+// Ohne Liste schließen, Personen ohne App-Konto ausblenden). Der Rentman-Abgleich meldet sich nur auf der Startseite. Nutzt apiFetch, escHtml und eaDay/eaTime aus admin.js bzw. shared.js.
 
-// Abgeschlossen und Ausgeblendet sind eingeklappt; der Zustand bleibt beim Neuzeichnen (Suche, Ausblenden) erhalten.
-let eaData = null, eaSelected = null, eaQuery = '', eaDoneOpen = false, eaHiddenOpen = false;
+// Abgeschlossen ist eingeklappt; der Zustand bleibt beim Neuzeichnen (Suche, Ausblenden) erhalten.
+let eaData = null, eaSelected = null, eaQuery = '', eaDoneOpen = false;
 
 async function loadEventabschluss(openId) {
   const r = await apiFetch('/api/admin/eventabschluss');
@@ -27,17 +27,16 @@ function eaRow(e, sub) {
     ${statusChip(kind, label)}<span class="prog-arrow" aria-hidden="true">›</span></button>`;
 }
 
-function eaCrewRow(u, hide) {
+function eaCrewRow(u) {
   return `<div class="list-row" style="cursor:default;"><span class="list-row-info"><span class="list-row-title">${escHtml(u.name)}</span></span>
-    <button type="button" class="btn btn-secondary btn-sm" data-ea-hide="${hide ? '1' : '0'}" data-crew="${escHtml(u.crewId)}"
-      aria-label="${escHtml(u.name)} ${hide ? 'ausblenden' : 'wieder zeigen'}">${hide ? 'Ausblenden' : 'Wieder zeigen'}</button></div>`;
+    <button type="button" class="btn btn-secondary btn-sm" data-crew="${escHtml(u.crewId)}" aria-label="${escHtml(u.name)} ausblenden">Ausblenden</button></div>`;
 }
 
 // Ausblenden: kein Hinweis „ohne App-Konto“ mehr, und die Person steht nicht mehr vorgeschlagen in der Auftragszeit.
 async function eaHideCrew(btn) {
   btn.disabled = true;
   const r = await apiFetch(`/api/admin/rentman-crew/${encodeURIComponent(btn.dataset.crew)}/ignored`,
-    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ignored: btn.dataset.eaHide === '1' }) });
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ignored: true }) });
   if (!r?.ok) { btn.disabled = false; alert((r?.data?.error) || 'Hat nicht geklappt. Bitte noch einmal versuchen.'); return; }
   loadEventabschluss(eaSelected);
 }
@@ -46,9 +45,6 @@ function renderEaLists() {
   const d = eaData;
   const q = eaQuery.trim().toLowerCase();
   const done = d.done.filter(e => !q || e.name.toLowerCase().includes(q) || String(e.number || '').includes(q));
-  const syncText = d.sync && d.sync.at
-    ? (d.sync.ok ? `Zuletzt mit Rentman abgeglichen um ${eaTime(d.sync.at)}.` : `Abgleich mit Rentman fehlgeschlagen um ${eaTime(d.sync.at)}: ${d.sync.error || 'unbekannter Fehler'}.`)
-    : 'Seit dem Start noch nicht mit Rentman abgeglichen.';
   document.getElementById('eaLists').innerHTML = `
     <section class="home-block" aria-labelledby="eaOpenHead">
       <h3 class="section-title" id="eaOpenHead">Offen${d.open.length ? `<span class="st-count" aria-label="${d.open.length} offen">${d.open.length}</span>` : ''}</h3>
@@ -65,59 +61,16 @@ function renderEaLists() {
         : `<p class="ea-muted">${q ? 'Keine Liste passt zur Suche.' : 'Noch keine Liste abgeschlossen.'}</p>`}</div>
       </details>
     </section>
-    ${d.unmatched.length || (d.ignored || []).length ? `<section class="home-block" aria-labelledby="eaUnHead">
+    ${d.unmatched.length ? `<section class="home-block" aria-labelledby="eaUnHead">
       <h3 class="section-title" id="eaUnHead">Aus Rentman ohne App-Konto</h3>
-      ${d.unmatched.length ? `<p class="ea-muted">Diese Personen sind eingeplant, aber keinem Mitarbeiter zugeordnet. Die App ordnet über den Namen zu: Schreib ihn in Rentman und in der App genau gleich. Platzhalter wie „Aushilfe“ oder Personen ohne Liste blendest du aus.</p>
-      <div class="row-list">${d.unmatched.map(u => eaCrewRow(u, true)).join('')}</div>` : '<p class="ea-muted">Alle eingeplanten Personen sind zugeordnet.</p>'}
-      ${(d.ignored || []).length ? `<details class="ea-fold ea-fold-sub" id="eaHiddenFold"${eaHiddenOpen ? ' open' : ''}>
-      <summary class="ea-sub">Ausgeblendet (${d.ignored.length})</summary>
-      <div class="row-list">${d.ignored.map(u => eaCrewRow(u, false)).join('')}</div></details>` : ''}
-    </section>` : ''}
-    <section class="home-block" aria-labelledby="eaSyncHead">
-      <h3 class="section-title" id="eaSyncHead">Rentman</h3>
-      <p class="ea-muted" id="eaSyncText">${escHtml(syncText)}</p>
-      <div class="ea-btns"><button type="button" class="btn btn-secondary btn-sm" id="eaSyncBtn">Jetzt abgleichen</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="eaDiagBtn">Rentman-Daten prüfen</button></div>
-      <pre class="ea-diag hidden" id="eaDiag"></pre>
-    </section>`;
+      <p class="ea-muted">Diese Personen sind eingeplant, aber keinem Mitarbeiter zugeordnet. Die App ordnet über den Namen zu: Schreib ihn in Rentman und in der App genau gleich. Platzhalter wie „Aushilfe“ oder Personen ohne Liste blendest du aus.</p>
+      <div class="row-list">${d.unmatched.map(u => eaCrewRow(u)).join('')}</div>
+    </section>` : ''}`;
   document.querySelectorAll('#eaLists [data-ea]').forEach(b => b.addEventListener('click', () => openEaDetail(b.dataset.ea)));
   const s = document.getElementById('eaSearch');
   s.addEventListener('input', () => { eaQuery = s.value; renderEaLists(); const n = document.getElementById('eaSearch'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
   document.getElementById('eaDoneFold').addEventListener('toggle', e => { eaDoneOpen = e.target.open; });
-  document.getElementById('eaHiddenFold')?.addEventListener('toggle', e => { eaHiddenOpen = e.target.open; });
-  document.querySelectorAll('#eaLists [data-ea-hide]').forEach(b => b.addEventListener('click', () => eaHideCrew(b)));
-  document.getElementById('eaSyncBtn').addEventListener('click', eaSyncNow);
-  document.getElementById('eaDiagBtn').addEventListener('click', eaDiagnose);
-}
-
-async function eaSyncNow() {
-  const btn = document.getElementById('eaSyncBtn');
-  btn.disabled = true; btn.textContent = 'Gleicht ab …';
-  const r = await apiFetch('/api/admin/eventabschluss/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-  btn.disabled = false; btn.textContent = 'Jetzt abgleichen';
-  if (!r?.ok) { document.getElementById('eaSyncText').textContent = (r?.data?.error) || 'Abgleich fehlgeschlagen. Rentman antwortet gerade nicht.'; return; }
-  loadEventabschluss(eaSelected);
-}
-
-// Prüfen: zuerst, welche Getränkegruppen die App bei den nächsten Events erkannt hat (aus der eigenen Datenbank),
-// danach die Feldnamen, die Rentman liefert (direkte Abfrage).
-const EA_KIND = { gesamt: 'eine Zahl insgesamt', flaschen: 'jede Flasche einzeln', pauschal: 'pauschal, nicht zählen' };
-function eaMaterialText(list) {
-  if (!list || !list.length) return 'Keine anstehenden Events.';
-  return list.map(e => {
-    const head = `${eaDay(e.start)} ${e.name}${e.number ? ` (${e.number})` : ''}`;
-    if (!e.groups) return `${head}\n  Material noch nicht gelesen, die Liste zeigt alle Standardfelder.`;
-    if (!e.groups.length) return `${head}\n  Kein Material gebucht, die Liste zeigt alle Standardfelder.`;
-    return `${head}\n${e.groups.map(g => `  ${g.name}: ${!g.booked ? 'nicht gebucht' : EA_KIND[g.kind] || 'kommt nicht in die Liste'}`).join('\n')}`;
-  }).join('\n\n');
-}
-async function eaDiagnose() {
-  const out = document.getElementById('eaDiag');
-  out.classList.remove('hidden'); out.textContent = 'Frage Rentman ab …';
-  const [m, r] = await Promise.all([apiFetch('/api/admin/eventabschluss/material'), apiFetch('/api/admin/eventabschluss/diagnose')]);
-  out.textContent = 'Erkannte Getränke bei den nächsten Events\n\n'
-    + (m?.ok ? eaMaterialText(m.data) : 'Nicht lesbar.')
-    + '\n\nFelder aus Rentman\n\n' + (r?.ok ? JSON.stringify(r.data, null, 2) : (r?.data?.error || 'Rentman antwortet gerade nicht.'));
+  document.querySelectorAll('#eaLists [data-crew]').forEach(b => b.addEventListener('click', () => eaHideCrew(b)));
 }
 
 const EA_ACTIONS = { abgeschickt: 'abgeschickt', geaendert: 'geändert', geoeffnet: 'wieder geöffnet', ohne: 'ohne Liste geschlossen',

@@ -74,8 +74,10 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (`reminders.run`, alle 5 Minuten mit `RENTMAN_API`, je Event nur einmal über `ea_events.end_push_at`/`overdue_push_at`, Migration 5):
   am Eventende Push „Abschlussliste ausfüllen“ an alle eingeplanten Personen mit App-Konto (bis 12 Stunden danach), bei
   überfälliger Liste Push „Abschlussliste überfällig“ an alle Admins (bis 1 Tag danach); Test `test/eventabschluss-meldungen.test.js`.
-  Die Unterseite zeigt „Offen“, darunter eingeklappt „Abgeschlossen“ (eingegangen, erledigt oder ohne Liste, mit Suche) und bei
-  „Aus Rentman ohne App-Konto“ eingeklappt „Ausgeblendet (N)“ (`<details>`, Zustand in `eaDoneOpen`/`eaHiddenOpen`).
+  Die Unterseite zeigt „Offen“, darunter eingeklappt „Abgeschlossen“ (eingegangen, erledigt oder ohne Liste, mit Suche;
+  `<details>`, Zustand in `eaDoneOpen`) und nur bei Bedarf „Aus Rentman ohne App-Konto“ mit „Ausblenden“. Eine Liste der
+  Ausgeblendeten und einen Rentman-Bereich gibt es dort nicht mehr: Ein fehlgeschlagener Abgleich steht nur rot auf der
+  Admin-Startseite („Rentman-Abgleich fehlgeschlagen“, Tippen startet `eaRetrySync`).
   Eingegangene Listen zeigt der Admin als gegliederte Zusammenfassung (`summaryParts` in `logic.js`; Kopiertext weiter
   `summaryText`, kein Drucken). Darüber der Hinweis „Rechnung in Rentman stellen“ mit Knopf „Rechnung gestellt“
   (`POST /api/admin/eventabschluss/:id/invoiced`, Spalten `invoiced_at`/`invoiced_by`, Wieder öffnen setzt zurück);
@@ -88,8 +90,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   sonst lässt sich die Liste nicht abschicken (Prüfung in `validateReport` und im Formular). „Sonstige Getränke“ (Getränk und Menge) gibt es immer, mit einer Zeile und „Weiteres Getränk hinzufügen“; das frühere Feld
   „Diverse Getränke“ steht nur noch in alten Listen. In der Auftragszeit stehen die Namen aus der Planung, die Zeiten sind
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
-  kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit. „Rentman-Daten
-  prüfen“ zeigt die erkannten Gruppen (`GET /api/admin/eventabschluss/material`).
+  kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit, solange die Person kein App-Konto hat (`crewList`). Zur
+  Fehlersuche ohne Oberfläche: `GET /api/admin/eventabschluss/material` (erkannte Gruppen) und `/diagnose` (Rentman-Felder).
 - **Rentman-Ablösung** (`modules/betrieb/`, Konzept `docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md`, Plan Phase 0
   `docs/superpowers/plans/2026-12-13-betrieb-phase-0.md`): Rentman wird im Hintergrund nachgebaut und Anfang Januar 2028 an einem
   Stichtag abgelöst. Bis dahin **Schattenbetrieb**: Mitarbeiter und der Büro-Admin dürfen nichts davon sehen oder bekommen, in Rentman
