@@ -352,7 +352,8 @@ function weekForAdmin(db, nowMs) {
   const material = text => {
     try {
       const m = JSON.parse(text || 'null');
-      return m && Array.isArray(m.groups) ? m.groups.map(g => ({ name: String(g.name), items: Array.isArray(g.items) ? g.items.map(String) : [] })) : null;
+      // Nur die Namen der gebuchten Gruppen; Pauschalen (z. B. „Auftragspauschale“) sind keine Getränke und fallen weg.
+      return m && Array.isArray(m.groups) ? m.groups.map(g => String(g.name)).filter(n => !/pauschal/i.test(n)) : null;
     } catch { return null; }
   };
   return rows.filter(ev => berlin(ev.first_start).day <= last).map(ev => ({

@@ -205,7 +205,7 @@ test('Admin-Startseite: bevorstehende Events der nächsten 7 Tage mit Team und M
     .run(iso(now + 10 * 24 * H), iso(now + 10 * 24 * H), iso(now + 10 * 24 * H + 5 * H), iso(now + 48 * H), iso(now + 48 * H), iso(now + 52 * H));
   P.db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '13'").run(JSON.stringify({ groups: [
     { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] },
-    { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
+    { name: 'Kaffee', kind: 'pauschal', items: [] }, { name: 'Auftragspauschale', kind: 'pauschal', items: [] }] }));
   P.db.prepare("UPDATE ea_events SET customer_name = 'Kunde Test GmbH', location_name = 'Halle Test', location_address = 'Musterweg 3, 80331 München' WHERE project_id = '13'").run();
   const r = await admin.call('GET', '/api/admin/eventabschluss/woche');
   assert.equal(r.status, 200);
@@ -220,6 +220,6 @@ test('Admin-Startseite: bevorstehende Events der nächsten 7 Tage mit Team und M
   assert.deepEqual(e.location, { name: 'Halle Test', address: 'Musterweg 3, 80331 München' });
   assert.deepEqual(e.crew.map(c => [c.name, c.hasAccount]), [['Max Beispiel', true]]);
   assert.ok(e.crew[0].start && e.crew[0].end);
-  assert.deepEqual(e.material, [{ name: 'Cocktails und Longdrinks', items: [] }, { name: 'Getränke', items: ['Bier', 'Spezi'] }, { name: 'Kaffee', items: [] }]);
+  assert.deepEqual(e.material, ['Cocktails und Longdrinks', 'Getränke', 'Kaffee'], 'nur Gruppennamen, Pauschalen fallen weg');
   assert.equal((await a.call('GET', '/api/admin/eventabschluss/woche')).status, 403);
 });
