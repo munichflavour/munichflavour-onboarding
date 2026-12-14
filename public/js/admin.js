@@ -169,7 +169,7 @@ function renderAttention() {
   const eaLate = ea ? ea.open.filter(e => e.overdue) : [], eaOpen = ea ? ea.open.filter(e => !e.overdue) : [];
   const lists = n => `${n} ${n === 1 ? 'Abschlussliste' : 'Abschlusslisten'}`;
   if (eaLate.length) items.push({ icon: 'alert', urgent: true, title: `${lists(eaLate.length)} überfällig`,
-    sub: `Event seit über 2 Tagen vorbei: ${namesText(eaLate.map(e => e.name))}.`, action: "showTab('eventabschluss')" });
+    sub: `Event seit über einem Tag vorbei: ${namesText(eaLate.map(e => e.name))}.`, action: "showTab('eventabschluss')" });
   if (eaOpen.length) items.push({ icon: 'clipboard', title: `${lists(eaOpen.length)} offen`,
     sub: `Event vorbei, noch nicht ausgefüllt: ${namesText(eaOpen.map(e => e.name))}.`, action: "showTab('eventabschluss')" });
   if (ea && ea.counts.invoice > 0) items.push({ icon: 'fileText',

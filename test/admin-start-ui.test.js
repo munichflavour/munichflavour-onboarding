@@ -121,7 +121,7 @@ test('Abschlusslisten: offen (gold) und überfällig (rot) getrennt auf der Star
     counts: { overdue: 1, unmatched: 0, invoice: 0 }, sync: null };
   const text = await attention({ auslagen: { offen: 0, totalCents: 0 }, ea });
   assert.match(text, /1 Abschlussliste offen\s+Event vorbei, noch nicht ausgefüllt: Sommerfest Test\./);
-  assert.match(text, /1 Abschlussliste überfällig\s+Event seit über 2 Tagen vorbei: Altes Fest Test\./);
+  assert.match(text, /1 Abschlussliste überfällig\s+Event seit über einem Tag vorbei: Altes Fest Test\./);
   const only = await attention({ auslagen: { offen: 0, totalCents: 0 }, ea: { ...ea, open: [ev('Sommerfest Test', false)], counts: { overdue: 0, unmatched: 0, invoice: 0 } } });
   assert.match(only, /1 Abschlussliste offen/);
   assert.doesNotMatch(only, /überfällig|Alles erledigt/);

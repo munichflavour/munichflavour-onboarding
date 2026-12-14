@@ -65,6 +65,11 @@ const MIGRATIONS = [
   ALTER TABLE ea_reports ADD COLUMN invoiced_at TEXT;
   ALTER TABLE ea_reports ADD COLUMN invoiced_by TEXT;
   `,
+  // 5: Erinnerungen verschickt (Push an die Mitarbeiter am Eventende, an die Admins bei überfälliger Liste).
+  `
+  ALTER TABLE ea_events ADD COLUMN end_push_at TEXT;
+  ALTER TABLE ea_events ADD COLUMN overdue_push_at TEXT;
+  `,
 ];
 
 function migrate(db) {

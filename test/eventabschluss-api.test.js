@@ -30,7 +30,7 @@ test.before(async () => {
   }, now);
   setMeta(P.db, 'ab', '2000-01-01');
   pushes = [];
-  P.app.locals.eventabschlussNotify = (...args) => { pushes.push(args); };
+  P.app.locals.eventabschlussPush = (to, ...args) => { pushes.push([to, ...args]); };
   admin = P.client(); a = P.client(); b = P.client();
   await admin.login('chef', 'passwort-chef-1');
   await a.login('max', 'passwort-max-1');
@@ -84,7 +84,7 @@ test('Noch nicht ausfüllbar: 403; ungültig: 400', async () => {
 test('Abgabe: erste gewinnt, Push an Admins, Verlauf, danach nicht mehr offen', async () => {
   const r = await a.call('POST', '/api/eventabschluss/event/12', report());
   assert.equal(r.status, 200);
-  assert.deepEqual(pushes, [['Abschlussliste eingegangen', 'Firmenfeier: Die Rechnung kann gestellt werden.', '/admin.html#eventabschluss=12']]);
+  assert.deepEqual(pushes, [['owner', 'Abschlussliste eingegangen', 'Firmenfeier: Die Rechnung kann gestellt werden.', '/admin.html#eventabschluss=12']]);
   const again = await a.call('POST', '/api/eventabschluss/event/12', report());
   assert.equal(again.status, 409);
   assert.match(again.json.error, /^Schon ausgefüllt von Max Beispiel um \d\d:\d\d\./);
