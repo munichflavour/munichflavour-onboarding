@@ -97,4 +97,37 @@ function mapAnsprechpartner(row) {
   };
 }
 
-module.exports = { idOf, text, normSuche, pruefwert, mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt, mapKontakt, mapAnsprechpartner };
+// ---- Phase 2a: Projekte ----
+const mapStatus = row => ({ rentman_id: Number(row.id), name: text(row.name) || '' });
+const mapProjektart = row => ({ rentman_id: Number(row.id), name: text(row.name) || '' });
+const schlagworte = (v) => {
+  if (Array.isArray(v)) return text(v.map(t => (t && typeof t === 'object' ? t.name : t)).filter(Boolean).join(', '));
+  return text(v);
+};
+
+// Die Bemerkung des Projekts (Gästezahl, Anlass, Hinweise fürs Team) steht in Rentman vermutlich in remark; liefert
+// Rentman das Feld nicht, bleibt hinweise leer und der Abgleich zeigt das (Entwurf 4.1 und 11).
+function mapProjekt(row) {
+  return {
+    rentman_id: Number(row.id),
+    nummer: text(row.number),
+    name: text(row.name) || text(row.displayname) || '',
+    projektart_rid: idOf(row.project_type),
+    kunde_rid: idOf(row.customer),
+    kunde_ap_rid: idOf(row.cust_contact),
+    ort_rid: idOf(row.location),
+    ort_ap_rid: idOf(row.loc_contact),
+    leitung_rid: idOf(row.account_manager),
+    schlagworte: schlagworte(row.tags),
+    plan_von: text(row.planperiod_start),
+    plan_bis: text(row.planperiod_end),
+    nutzung_von: text(row.usageperiod_start),
+    nutzung_bis: text(row.usageperiod_end),
+    angelegt_am: text(row.created),
+    rentman_geaendert: text(row.modified),
+    hinweise: row.remark === null || row.remark === undefined ? null : (String(row.remark).trim() || null),
+  };
+}
+
+module.exports = { idOf, text, normSuche, pruefwert, mapSteuerklasse, mapOrdner, mapArtikel, mapSetInhalt, mapKontakt, mapAnsprechpartner,
+  mapStatus, mapProjektart, mapProjekt };

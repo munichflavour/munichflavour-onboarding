@@ -120,6 +120,114 @@ const MIGRATIONS = [
     zahlen TEXT
   );
   `,
+  // Phase 2a: Projekte und Material (Entwurf docs/superpowers/specs/2026-12-14-betrieb-phase-2a-design.md).
+  // Gruppen und Positionen gehören zum Projekt und werden beim Lesen eines Projekts vollständig ersetzt (ihre id ändert
+  // sich dabei, nie von außen darauf verweisen). bt_anzahl pflegt nur die App, der Import fasst sie nie an.
+  // bt_art_regeln wird neu gebaut, damit ein Artikel auch auf Mietmaterial gestellt werden kann.
+  `
+  CREATE TABLE bt_status (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    herkunft TEXT NOT NULL DEFAULT 'app' CHECK (herkunft IN ('rentman', 'app')),
+    test INTEGER NOT NULL DEFAULT 0,
+    verschwunden_am TEXT,
+    pruefwert TEXT,
+    importiert_am TEXT,
+    geaendert_am TEXT,
+    name TEXT NOT NULL
+  );
+  CREATE TABLE bt_projektarten (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    herkunft TEXT NOT NULL DEFAULT 'app' CHECK (herkunft IN ('rentman', 'app')),
+    test INTEGER NOT NULL DEFAULT 0,
+    verschwunden_am TEXT,
+    pruefwert TEXT,
+    importiert_am TEXT,
+    geaendert_am TEXT,
+    name TEXT NOT NULL
+  );
+  CREATE TABLE bt_anzahl (
+    artikel_id INTEGER PRIMARY KEY,
+    anzahl INTEGER NOT NULL CHECK (anzahl >= 0),
+    geaendert_am TEXT NOT NULL
+  );
+  CREATE TABLE bt_projekte (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER UNIQUE,
+    herkunft TEXT NOT NULL DEFAULT 'app' CHECK (herkunft IN ('rentman', 'app')),
+    test INTEGER NOT NULL DEFAULT 0,
+    verschwunden_am TEXT,
+    pruefwert TEXT,
+    importiert_am TEXT,
+    geaendert_am TEXT,
+    nummer TEXT,
+    name TEXT NOT NULL,
+    status_id INTEGER,
+    projektart_id INTEGER,
+    kunde_id INTEGER,
+    kunde_ap_id INTEGER,
+    ort_id INTEGER,
+    ort_ap_id INTEGER,
+    projektleitung TEXT,
+    schlagworte TEXT,
+    plan_von TEXT,
+    plan_bis TEXT,
+    nutzung_von TEXT,
+    nutzung_bis TEXT,
+    angelegt_am TEXT,
+    rentman_geaendert TEXT,
+    hinweise TEXT,
+    gaeste INTEGER,
+    anlass TEXT,
+    unterprojekte INTEGER,
+    fehlende_verweise TEXT,
+    material_gelesen_am TEXT,
+    kopie_von INTEGER,
+    suchtext TEXT
+  );
+  CREATE INDEX bt_projekte_plan_bis ON bt_projekte(plan_bis);
+  CREATE TABLE bt_projekt_gruppen (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER,
+    projekt_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    rang INTEGER,
+    bemerkung TEXT
+  );
+  CREATE INDEX bt_projekt_gruppen_projekt ON bt_projekt_gruppen(projekt_id);
+  CREATE TABLE bt_projekt_material (
+    id INTEGER PRIMARY KEY,
+    rentman_id INTEGER,
+    projekt_id INTEGER NOT NULL,
+    gruppe_id INTEGER,
+    eltern_id INTEGER,
+    artikel_id INTEGER,
+    name TEXT NOT NULL,
+    menge REAL NOT NULL,
+    menge_gesamt REAL,
+    rang INTEGER,
+    optional INTEGER NOT NULL DEFAULT 0,
+    bemerkung TEXT,
+    interne_bemerkung TEXT,
+    zeit_von TEXT,
+    zeit_bis TEXT,
+    preis_cent INTEGER,
+    rabatt REAL,
+    faktor REAL
+  );
+  CREATE INDEX bt_projekt_material_projekt ON bt_projekt_material(projekt_id);
+  CREATE INDEX bt_projekt_material_artikel ON bt_projekt_material(artikel_id);
+  CREATE TABLE bt_art_regeln_neu (
+    ziel TEXT NOT NULL CHECK (ziel IN ('ordner', 'artikel')),
+    ziel_id INTEGER NOT NULL,
+    art TEXT NOT NULL CHECK (art IN ('miete', 'verbrauch', 'leistung')),
+    PRIMARY KEY (ziel, ziel_id)
+  );
+  INSERT INTO bt_art_regeln_neu (ziel, ziel_id, art) SELECT ziel, ziel_id, art FROM bt_art_regeln;
+  DROP TABLE bt_art_regeln;
+  ALTER TABLE bt_art_regeln_neu RENAME TO bt_art_regeln;
+  `,
 ];
 
 function migrate(db) {

@@ -5,14 +5,15 @@ const { ImportError } = require('./fetch');
 
 const UNBEKANNT = 'Der Import ist fehlgeschlagen. Bitte später erneut versuchen.';
 
-async function runImport({ db, get, teile, jetzt = () => new Date(), pause = 200, onProgress = () => {} }) {
+// voll: alles vollständig lesen, auch unverändertes Material vergangener Projekte (Teil projekte).
+async function runImport({ db, get, teile, jetzt = () => new Date(), pause = 200, onProgress = () => {}, voll = false }) {
   const start = jetzt();
   const id = Number(db.prepare("INSERT INTO bt_import_laeufe (begonnen_am, ergebnis) VALUES (?, 'laeuft')").run(start.toISOString()).lastInsertRowid);
   const ende = (ergebnis, fehler, zahlen) => db.prepare('UPDATE bt_import_laeufe SET beendet_am = ?, ergebnis = ?, fehler = ?, zahlen = ? WHERE id = ?')
     .run(jetzt().toISOString(), ergebnis, fehler, zahlen ? JSON.stringify(zahlen) : null, id);
   try {
     const daten = [];
-    for (const teil of teile) daten.push(await teil.holen(get, { pause, onProgress }));
+    for (const teil of teile) daten.push(await teil.holen(get, { pause, onProgress, db, jetzt: start, voll }));
     const zahlen = {};
     db.transaction(() => {
       teile.forEach((teil, i) => Object.assign(zahlen, teil.schreiben(db, daten[i], { jetzt: start })));
