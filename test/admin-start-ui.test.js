@@ -72,7 +72,7 @@ test('Startseite: Hinweise, Schnellaktionen, dann Events, Team und Controlling; 
     await page.goto(portal.base + '/admin.html');
     await page.waitForSelector('#view-home a.prog-card');
     const heads = await page.locator('#view-home .home-block .section-title').allTextContents();
-    assert.deepEqual(heads.map(h => h.trim()), ['Braucht deine Aufmerksamkeit', 'Schnellaktionen', 'Events', 'Team', 'Controlling']);
+    assert.deepEqual(heads.map(h => h.trim()), ['Braucht deine Aufmerksamkeit', 'Schnellaktionen', 'Nächste 7 Tage', 'Events', 'Team', 'Controlling']);
     const titles = sel => page.locator(`${sel} .prog-title`).allTextContents().then(t => t.map(x => x.trim()));
     assert.deepEqual(await titles('#eventsList'), ['Eventabschlüsse', 'Anfragen', 'Kartengenerator', 'Catering-Kalkulator']);
     assert.deepEqual(await titles('#teamList'), ['Mitarbeiter', 'Codes', 'Ankündigungen', 'Dokumente']);
@@ -178,5 +178,41 @@ test('Neue Belege in der Prüfliste: „N Belege zu prüfen“, Klick öffnet Be
     await page.goto(portal.base + '/admin.html');
     await page.getByRole('button', { name: /2 Belege zu prüfen/ }).click();
     await page.waitForURL(/\/buchhaltung\/#pruefen$/);
+  } finally { await context.close(); }
+});
+
+test('Nächste 7 Tage: kommende Events als Zeilen, Tippen zeigt Zeitraum, Team und Getränke', async () => {
+  const [name, ...rest] = cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  const week = { events: [{ projectId: '501', number: '2001', name: 'Sommerfest Test', status: 'Bestätigt',
+    start: '2026-12-16T15:00:00Z', end: '2026-12-16T22:30:00Z',
+    crew: [{ name: 'Testperson Eins', start: '2026-12-16T14:00:00Z', end: '2026-12-16T23:00:00Z', hasAccount: true },
+      { name: 'Testperson Zwei', start: '2026-12-16T14:00:00Z', end: '2026-12-16T23:00:00Z', hasAccount: false }],
+    material: [{ name: 'Cocktails und Longdrinks', items: [] }, { name: 'Getränke', items: ['Bier', 'Spezi'] }] }] };
+  await page.route('**/api/admin/eventabschluss/woche', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) }));
+  try {
+    await page.goto(portal.base + '/admin.html');
+    const row = page.locator('#weekList details').first();
+    await row.waitFor();
+    assert.match(await row.locator('summary').innerText(), /Mi 16\.12\.[\s\S]*16:00[\s\S]*Sommerfest Test/);
+    assert.equal(await row.locator('.week-detail').isVisible(), false);
+    await row.locator('summary').click();
+    const detail = await row.locator('.week-detail').innerText();
+    assert.match(detail, /2001/);
+    assert.match(detail, /Bestätigt/);
+    assert.match(detail, /16:00 bis 23:30/);
+    assert.match(detail, /Testperson Eins\s+15:00 bis 00:00/);
+    assert.match(detail, /Testperson Zwei[\s\S]*ohne App-Konto/);
+    assert.match(detail, /Cocktails und Longdrinks/);
+    assert.match(detail, /Getränke: Bier, Spezi/);
+
+    await page.route('**/api/admin/eventabschluss/woche', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"events":[]}' }));
+    await page.reload();
+    await page.getByText('Keine Events in den nächsten 7 Tagen.').waitFor();
+    await page.route('**/api/admin/eventabschluss/woche', r => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }));
+    await page.reload();
+    await page.getByText('Events der nächsten 7 Tage nicht geladen.').waitFor();
   } finally { await context.close(); }
 });
