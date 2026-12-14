@@ -156,6 +156,27 @@
       cursor:pointer;text-align:left; }
     .quick-btn:hover { background:var(--surface-2); border-color: var(--border-strong); }
     .quick-btn svg { width:24px; height:24px; }
+    /* Nächste 7 Tage: eine Zeile je Event, Tippen klappt Zeitraum, Team und Getränke auf */
+    #weekList { border-top: 2px solid var(--text); }
+    .week-row { border-bottom: 1px solid var(--border); }
+    .week-row > summary { list-style: none; display: flex; align-items: center; gap: var(--sp-4); min-height: var(--min-touch);
+      padding: var(--sp-3) var(--sp-2); cursor: pointer; }
+    .week-row > summary::-webkit-details-marker { display: none; }
+    .week-row > summary:hover { background: var(--hover); }
+    .week-when { flex-shrink: 0; width: 84px; font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.4; }
+    .week-name { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+    .week-row > summary::after { content: '+'; font-size: 20px; color: var(--text-tertiary); }
+    .week-row[open] > summary::after { content: '\2212'; }
+    .week-detail { padding: 0 var(--sp-2) var(--sp-4) calc(84px + var(--sp-4) + var(--sp-2)); font-size: var(--fs-sm); }
+    .week-detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-4); }
+    .week-detail dt { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); text-transform: uppercase; padding-top: 2px; }
+    .week-detail dd { margin: 0; }
+    .week-detail ul { margin: 0; padding: 0; list-style: none; }
+    .week-detail li + li { margin-top: 2px; }
+    .week-time { color: var(--text-secondary); margin-left: var(--sp-1); }
+    .week-noacc { color: var(--st-todo-text); font-size: var(--fs-xs); margin-left: var(--sp-1); white-space: nowrap; }
+    .week-empty { padding: var(--sp-4) var(--sp-2); color: var(--text-secondary); }
+    @media (max-width: 600px) { .week-detail { padding-left: var(--sp-2); } }
     .home-link { white-space:nowrap;background:none;border:none;color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:8px 0;min-height:40px; }
     @media (max-width: 600px) {
       .quick-actions { grid-template-columns: 1fr 1fr; }
@@ -248,6 +269,10 @@
       <section class="home-block" aria-labelledby="quickTitle">
         <h2 class="section-title" id="quickTitle">Schnellaktionen</h2>
         <div class="quick-actions" id="quickActions"></div>
+      </section>
+      <section class="home-block" aria-labelledby="weekTitle">
+        <h2 class="section-title" id="weekTitle">Nächste 7 Tage</h2>
+        <div id="weekList"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
       </section>
     </div>
     <!-- Rechts (große Bildschirme): Bereiche Events, Team und Controlling -->

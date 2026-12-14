@@ -197,3 +197,26 @@ test('Mitarbeiter auf Admin-Routen: 403', async () => {
     assert.equal((await a.call(m, p, m === 'GET' ? undefined : {})).status, 403, `${m} ${p}`);
   }
 });
+
+test('Admin-Startseite: bevorstehende Events der nächsten 7 Tage mit Team und Material, nur für Admins', async () => {
+  const now = Date.now();
+  P.db.prepare(`INSERT INTO ea_events (project_id, number, name, status_name, confirmed_seen, cancelled, first_start, last_start, last_end)
+    VALUES ('30', '1300', 'Weit weg', 'Bestätigt', 1, 0, ?, ?, ?), ('31', '1301', 'Abgesagt', 'Bestätigt', 1, 1, ?, ?, ?)`)
+    .run(iso(now + 10 * 24 * H), iso(now + 10 * 24 * H), iso(now + 10 * 24 * H + 5 * H), iso(now + 48 * H), iso(now + 48 * H), iso(now + 52 * H));
+  P.db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '13'").run(JSON.stringify({ groups: [
+    { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] },
+    { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
+  const r = await admin.call('GET', '/api/admin/eventabschluss/woche');
+  assert.equal(r.status, 200);
+  // Vorbei (12), zu weit weg (30) und abgesagt (31) fehlen
+  assert.deepEqual(r.json.events.map(e => e.projectId), ['13']);
+  const e = r.json.events[0];
+  assert.equal(e.name, 'Morgen');
+  assert.equal(e.number, '1235');
+  assert.equal(e.status, 'Bestätigt');
+  assert.ok(e.start && e.end);
+  assert.deepEqual(e.crew.map(c => [c.name, c.hasAccount]), [['Max Beispiel', true]]);
+  assert.ok(e.crew[0].start && e.crew[0].end);
+  assert.deepEqual(e.material, [{ name: 'Cocktails und Longdrinks', items: [] }, { name: 'Getränke', items: ['Bier', 'Spezi'] }, { name: 'Kaffee', items: [] }]);
+  assert.equal((await a.call('GET', '/api/admin/eventabschluss/woche')).status, 403);
+});

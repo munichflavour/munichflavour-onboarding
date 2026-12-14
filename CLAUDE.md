@@ -47,7 +47,10 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite zeigt oben (ab 1100 px links) „Braucht deine
-  Aufmerksamkeit“ und darunter die Schnellaktionen, danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
+  Aufmerksamkeit“, darunter die Schnellaktionen und „Nächste 7 Tage“ (bestätigte, nicht abgesagte Events, die bis Ende des 7. Tages
+  beginnen und noch nicht vorbei sind, aus `GET /api/admin/eventabschluss/woche`, `weekForAdmin` in `logic.js`; je Event eine aufklappbare
+  Zeile mit Projektnummer, Status, Zeitraum, Team samt Zeiten und „ohne App-Konto“ sowie den gebuchten Getränkegruppen; Ort und Kunde
+  liefert der Rentman-Abgleich bisher nicht, Daten aus `bt_*` werden dafür nicht genutzt), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
   Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`) und
   „Controlling“ (Buchhaltung, Finanzen und die Kacheln aus `extraPrograms`, `#controllingList`; ohne freigegebenes Programm
   ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.

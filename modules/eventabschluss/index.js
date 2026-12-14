@@ -118,6 +118,11 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
     res.json(overview(req.session.userId));
   });
 
+  // Bevorstehende Events der nächsten 7 Tage für die Admin-Startseite (vor /:id, sonst wäre „woche“ eine Projekt-ID).
+  app.get('/api/admin/eventabschluss/woche', requireAdmin, (req, res) => {
+    res.json({ events: L.weekForAdmin(db, now()) });
+  });
+
   app.get('/api/admin/eventabschluss/diagnose', requireAdmin, async (req, res) => {
     try {
       res.json(await diagnoseCrew());

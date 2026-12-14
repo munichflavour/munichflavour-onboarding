@@ -339,8 +339,32 @@ function summaryText({ data, snapshot, byName, at }) {
   return lines.join('\n');
 }
 
+// Admin-Startseite: bestätigte Events, die noch nicht vorbei sind und bis zum Ende des 7. Tages (Berliner Zeit) beginnen.
+// Mit Status, Team (Einteilung, App-Konto ja/nein) und dem gebuchten Material, soweit schon aus Rentman gelesen.
+function weekForAdmin(db, nowMs) {
+  const last = addDays(berlin(nowMs).day, 7);
+  const rows = db.prepare(`SELECT * FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
+    AND first_start IS NOT NULL AND last_end > ? ORDER BY first_start`).all(new Date(nowMs).toISOString());
+  const crew = db.prepare(`SELECT COALESCE(c.name, 'Unbekannt') name, MIN(a.start) start, MAX(a.end) end,
+      EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) hasAccount
+    FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ?
+    GROUP BY a.crew_id ORDER BY MIN(a.start), c.name`);
+  const material = text => {
+    try {
+      const m = JSON.parse(text || 'null');
+      return m && Array.isArray(m.groups) ? m.groups.map(g => ({ name: String(g.name), items: Array.isArray(g.items) ? g.items.map(String) : [] })) : null;
+    } catch { return null; }
+  };
+  return rows.filter(ev => berlin(ev.first_start).day <= last).map(ev => ({
+    projectId: ev.project_id, number: ev.number, name: ev.name, status: ev.status_name,
+    start: ev.first_start, end: ev.last_end,
+    crew: crew.all(ev.project_id).map(c => ({ name: c.name, start: c.start, end: c.end, hasAccount: c.hasAccount === 1 })),
+    material: material(ev.material),
+  }));
+}
+
 module.exports = {
   MIXED, DRINKS, ISSUES, berlin, addDays, fieldsFor,
-  eventsForUser, eventForUser, eventDetail, eventState, crewList,
+  eventsForUser, eventForUser, eventDetail, eventState, crewList, weekForAdmin,
   validateReport, hoursOf, fmtMinutes, submitReport, summaryText, summaryParts,
 };

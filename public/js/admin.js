@@ -97,6 +97,7 @@ async function loadHome() {
     mayUse('buchhaltung') ? loadAuslagenCount() : undefined, mayUse('anfragen') ? loadAnfragenCount() : undefined,
     mayUse('buchhaltung') ? loadPayablesCount() : undefined, apiFetch('/api/admin/eventabschluss'),
     mayUse('buchhaltung') ? loadPruefenCount() : undefined]);
+  loadWeek();
   homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, pruefen, eventabschluss: ea?.ok ? ea.data : null };
   renderAttention();
 }
@@ -228,6 +229,45 @@ const QUICK_ACTIONS = [
   { icon: 'megaphone', title: 'Ankündigung schreiben', action: 'startAnnouncement()' },
   { icon: 'userPlus', title: 'Mitarbeiter anlegen', action: 'openNewEmpModal()' },
 ];
+// Nächste 7 Tage: bestätigte Events aus Rentman, je Event eine aufklappbare Zeile mit Zeitraum, Team und Getränken.
+const BERLIN_FMT = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+function berlinParts(iso) {
+  const p = Object.fromEntries(BERLIN_FMT.formatToParts(new Date(iso)).map(x => [x.type, x.value]));
+  return { day: `${p.weekday.replace('.', '')} ${p.day}.${p.month}.`, hm: `${p.hour}:${p.minute}` };
+}
+// Mehrtägige Events zeigen die Tage mit; beim Team reichen die Uhrzeiten (Ende nach Mitternacht ist klar).
+function timeSpan(start, end, withDays = true) {
+  if (!start || !end) return '';
+  const a = berlinParts(start), b = berlinParts(end);
+  return !withDays || a.day === b.day ? `${a.hm} bis ${b.hm}` : `${a.day} ${a.hm} bis ${b.day} ${b.hm}`;
+}
+async function loadWeek() {
+  const box = document.getElementById('weekList');
+  const r = await apiFetch('/api/admin/eventabschluss/woche');
+  if (!r?.ok || !Array.isArray(r.data?.events)) {
+    box.innerHTML = '<p class="week-empty">Events der nächsten 7 Tage nicht geladen.</p>';
+    return;
+  }
+  const events = r.data.events;
+  if (!events.length) { box.innerHTML = '<p class="week-empty">Keine Events in den nächsten 7 Tagen.</p>'; return; }
+  box.innerHTML = events.map(ev => {
+    const s = berlinParts(ev.start);
+    const crew = ev.crew.length ? `<ul>${ev.crew.map(c => `<li>${escHtml(c.name)} <span class="week-time">${escHtml(timeSpan(c.start, c.end, false))}</span>${
+      c.hasAccount ? '' : ' <span class="week-noacc">ohne App-Konto</span>'}</li>`).join('')}</ul>` : 'Noch niemand eingeplant';
+    const mat = ev.material === null ? 'Noch nicht aus Rentman gelesen'
+      : ev.material.length ? `<ul>${ev.material.map(g => `<li>${escHtml(g.name)}${g.items.length ? ': ' + escHtml(g.items.join(', ')) : ''}</li>`).join('')}</ul>`
+      : 'Keine Getränke gebucht';
+    return `<details class="week-row">
+      <summary><span class="week-when">${escHtml(s.day)}<br>${escHtml(s.hm)}</span><span class="week-name">${escHtml(ev.name)}</span></summary>
+      <div class="week-detail"><dl>
+        <dt>Projekt</dt><dd>${escHtml(ev.number || '')}${ev.status ? ' · ' + escHtml(ev.status) : ''}</dd>
+        <dt>Zeitraum</dt><dd>${escHtml(timeSpan(ev.start, ev.end))}</dd>
+        <dt>Team</dt><dd>${crew}</dd>
+        <dt>Getränke</dt><dd>${mat}</dd>
+      </dl></div></details>`;
+  }).join('');
+}
+
 function renderQuickActions() {
   document.getElementById('quickActions').innerHTML = QUICK_ACTIONS.map(q =>
     `<button type="button" class="quick-btn" onclick="${q.action}">${icon(q.icon, 22)}<span>${escHtml(q.title)}</span></button>`).join('');
