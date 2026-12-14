@@ -194,6 +194,8 @@ for (const width of [390, 1280]) {
       await page.click('#newBtn');
       await page.waitForSelector('#projektDialog:not(.hidden)');
       await page.fill('#fName', `Kundenprobe ${width}`);
+      // ohne gewählten Kunden kein Ansprechpartner zum Anlegen
+      assert.equal(await page.isDisabled('#kundeApNeuBtn'), true);
       await page.fill('#fAufbau', '2027-04-01T14:00');
       await page.fill('#fServiceVon', '2027-04-01T18:00');
       await page.fill('#fServiceBis', '2027-04-01T23:00');
@@ -219,6 +221,19 @@ for (const width of [390, 1280]) {
       assert.equal(await page.isVisible('#kundeNeu'), false);
       assert.equal(await page.isVisible('#projektDialog'), true);
 
+      // Ansprechpartner zum neuen Kunden: ohne Namen Fehler, Enter legt an und wählt ihn aus
+      await page.click('#kundeApNeuBtn');
+      await page.waitForSelector('#kundeApNeu:not(.hidden)');
+      await page.click('#kundeApNeu [data-ap-speichern]');
+      await page.waitForFunction(() => document.querySelector('#kundeApNeuMsg').textContent.includes('Bitte Vor- oder Nachnamen angeben.'));
+      await page.fill('#fkundeApNeuVorname', 'Lena');
+      await page.fill('#fkundeApNeuNachname', `Muster ${width}`);
+      await page.fill('#fkundeApNeuHandy', '0170 3');
+      await page.press('#fkundeApNeuNachname', 'Enter');
+      await page.waitForSelector('#kundeApNeu.hidden', { state: 'attached' });
+      assert.equal(await page.isVisible('#projektDialog'), true);
+      assert.equal((await page.locator('#fkundeAp option:checked').textContent()).trim(), `Lena Muster ${width}`);
+
       // Ort: ebenso, mit Anschrift
       await page.fill('#fortSuche', ort);
       await page.locator('#ortTreffer [data-neu]', { hasText: `„${ort}“ als neuen Ort anlegen` }).click();
@@ -235,6 +250,7 @@ for (const width of [390, 1280]) {
       await page.waitForSelector('#zeitplan');
       const text = await page.textContent('main');
       assert.ok(text.includes(kunde) && text.includes(ort), 'Kunde und Ort stehen im Projekt');
+      assert.ok(text.includes(`Lena Muster ${width}`), 'Ansprechpartner steht im Projekt');
 
       // beide sind Testeinträge in der richtigen Liste
       const k = await page.evaluate(async q => (await (await fetch(`/api/betrieb/kontakte?liste=kunden&q=${encodeURIComponent(q)}`)).json()).kontakte, kunde);

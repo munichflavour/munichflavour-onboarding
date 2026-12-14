@@ -49,8 +49,8 @@ function getKontakt(db, id) {
       ustId: r.ust_id, leitwegId: r.leitweg_id, zahlungszielTage: r.zahlungsziel_tage,
     });
   }
-  k.ansprechpartner = db.prepare(`SELECT id, vorname, nachname, funktion, email, telefon, handy FROM bt_ansprechpartner
-    WHERE kontakt_id = ? ORDER BY nachname COLLATE NOCASE, vorname COLLATE NOCASE, id`).all(id);
+  k.ansprechpartner = db.prepare(`SELECT id, vorname, nachname, funktion, email, telefon, handy, test FROM bt_ansprechpartner
+    WHERE kontakt_id = ? ORDER BY nachname COLLATE NOCASE, vorname COLLATE NOCASE, id`).all(id).map(p => ({ ...p, test: !!p.test }));
   return k;
 }
 
@@ -124,4 +124,19 @@ function deleteTestKontakt(db, id) {
   })();
 }
 
-module.exports = { listKontakte, getKontakt, doppelte, createTestKontakt, updateTestKontakt, deleteTestKontakt };
+// Test-Ansprechpartner: an Testkontakten und an importierten Kontakten erlaubt. Der Import fasst nur Rentman-Personen
+// an; verschwindet ein importierter Kontakt, gehen seine Testpersonen mit ihm.
+const PERSON_FELDER = ['vorname', 'nachname', 'funktion', 'email', 'telefon', 'handy'];
+function createTestAnsprechpartner(db, kontaktId, body) {
+  if (!db.prepare('SELECT 1 FROM bt_kontakte WHERE id = ?').get(kontaktId)) throw new LagerError(404, 'Kontakt nicht gefunden.');
+  const b = body || {};
+  const v = {};
+  for (const f of PERSON_FELDER) v[f] = feld(b, f);
+  if (!v.vorname && !v.nachname) throw new LagerError(400, 'Bitte Vor- oder Nachnamen angeben.');
+  if (v.email && !v.email.includes('@')) throw new LagerError(400, 'Bitte eine gültige E-Mail angeben.');
+  const r = db.prepare(`INSERT INTO bt_ansprechpartner (herkunft, test, geaendert_am, kontakt_id, ${PERSON_FELDER.join(', ')})
+    VALUES ('app', 1, datetime('now'), @kontakt_id, ${PERSON_FELDER.map(f => '@' + f).join(', ')})`).run({ ...v, kontakt_id: kontaktId });
+  return Number(r.lastInsertRowid);
+}
+
+module.exports = { listKontakte, getKontakt, doppelte, createTestKontakt, updateTestKontakt, deleteTestKontakt, createTestAnsprechpartner };

@@ -193,6 +193,10 @@ input.bt-menge-input { flex-shrink: 0; width: 72px; min-height: 40px; padding: 6
 .bt-treffer-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .bt-treffer-neu { justify-content: flex-start; font-weight: 600; border-top: 1px solid var(--border); }
 .bt-neu { border-left: 2px solid var(--border-strong); padding: var(--sp-2) 0 var(--sp-2) var(--sp-4); margin-bottom: var(--sp-3); }
+.bt-ap-zeile { display: flex; gap: var(--sp-2); align-items: center; }
+.bt-ap-zeile select { flex: 1; min-width: 0; }
+.bt-ap-zeile .btn { flex: none; min-height: var(--min-touch); }
+.bt-ap-zeile + .bt-neu { margin-top: var(--sp-3); }
 .bt-neu-titel { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); margin-bottom: var(--sp-2); }
 /* Datum mit Uhrzeit, E-Mail und Telefon wie die übrigen Felder der App */
 input[type="datetime-local"], input[type="email"], input[type="tel"] { width: 100%; min-height: var(--min-touch); padding: 10px 14px; font-family: var(--f-sans); font-size: var(--fs-base);

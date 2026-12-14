@@ -125,7 +125,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   und mit „Alles neu lesen“ (`starten({ voll: true })`) wird alles gelesen. Fehler mitten im Material bricht den ganzen Lauf ab.
   `projekte.js`: Liste, Detail mit Zeitplan (Aufbau, Service, Abbau aus Planungs- und Nutzungszeitraum, Anzeige immer Münchner Zeit),
   Testprojekte (anlegen, als Testprojekt kopieren mit `kopie_von`, ändern, Gruppen und Material, Sets bringen ihren Inhalt mit;
-  Kunde und Ort per Suche, findet sie nichts Passendes, legt der Dialog den Kontakt gleich als Testeintrag an).
+  Kunde und Ort per Suche, findet sie nichts Passendes, legt der Dialog den Kontakt gleich als Testeintrag an, ebenso einen
+  Ansprechpartner: `POST /api/betrieb/kontakte/:id/ansprechpartner`, Testperson auch an importierten Kontakten, der Import lässt sie stehen).
   `belegung.js`: belegt wird auf die genaue Uhrzeit vom Beginn des Aufbaus bis zum Ende des Abbaus (Ende exklusiv) von Projekten mit Status
   Bestätigt, Gepackt, Am Veranstaltungsort oder Retour; Option und optionale Positionen sind vorgemerkt („knapp“). Anzahl im Lager: in der App
   eingetragen (`PUT /api/betrieb/artikel/:id/anzahl`) vor der Rentman-Menge; Mietmaterial ohne Anzahl steht im Lager unter „Ohne Anzahl“.

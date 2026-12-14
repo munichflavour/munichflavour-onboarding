@@ -23,6 +23,11 @@ function register(api, { db }) {
   }));
   api.get('/doppelte', handle((req, res) => res.json(K.doppelte(db))));
   api.post('/kontakte', handle((req, res) => res.json({ id: K.createTestKontakt(db, req.body) })));
+  api.post('/kontakte/:id/ansprechpartner', handle((req, res) => {
+    const id = idParam(req.params.id);
+    if (!id) return res.status(404).json(NICHT_GEFUNDEN);
+    res.json({ id: K.createTestAnsprechpartner(db, id, req.body) });
+  }));
   api.put('/kontakte/:id', handle((req, res) => {
     const id = idParam(req.params.id);
     if (!id) return res.status(404).json(NICHT_GEFUNDEN);

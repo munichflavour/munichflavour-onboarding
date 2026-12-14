@@ -71,7 +71,29 @@ window.ProjektForm = (function () {
             <button type="button" class="btn btn-primary btn-sm" data-neu-speichern>${w === 'kunde' ? 'Kunden anlegen' : 'Ort anlegen'}</button>
           </div>
         </div>
-        <label for="f${w}Ap" class="bt-mt-s">Ansprechpartner</label><select id="f${w}Ap" disabled><option value="">Keiner</option></select>
+        <label for="f${w}Ap" class="bt-mt-s">Ansprechpartner</label>
+        <div class="bt-ap-zeile">
+          <select id="f${w}Ap" disabled><option value="">Keiner</option></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="${w}ApNeuBtn" aria-label="Neuer Ansprechpartner" disabled>Neu</button>
+        </div>
+        <div class="bt-neu hidden" id="${w}ApNeu" role="group" aria-labelledby="${w}ApNeuTitel">
+          <div class="bt-neu-titel" id="${w}ApNeuTitel">Neuer Test-Ansprechpartner</div>
+          <div class="bt-form-row">
+            <div class="form-group"><label for="f${w}ApNeuVorname">Vorname</label><input type="text" id="f${w}ApNeuVorname" maxlength="200" autocomplete="off"></div>
+            <div class="form-group"><label for="f${w}ApNeuNachname">Nachname</label><input type="text" id="f${w}ApNeuNachname" maxlength="200" autocomplete="off"></div>
+          </div>
+          <div class="form-group"><label for="f${w}ApNeuFunktion">Funktion</label><input type="text" id="f${w}ApNeuFunktion" maxlength="200" autocomplete="off"></div>
+          <div class="form-group"><label for="f${w}ApNeuEmail">E-Mail</label><input type="email" id="f${w}ApNeuEmail" maxlength="200" autocomplete="off"></div>
+          <div class="bt-form-row">
+            <div class="form-group"><label for="f${w}ApNeuTelefon">Telefon</label><input type="tel" id="f${w}ApNeuTelefon" maxlength="200" autocomplete="off"></div>
+            <div class="form-group"><label for="f${w}ApNeuHandy">Handy</label><input type="tel" id="f${w}ApNeuHandy" maxlength="200" autocomplete="off"></div>
+          </div>
+          <p id="${w}ApNeuMsg" class="bt-msg bt-msg-error" role="alert"></p>
+          <div class="bt-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-ap-weg>Abbrechen</button>
+            <button type="button" class="btn btn-primary btn-sm" data-ap-speichern>Ansprechpartner anlegen</button>
+          </div>
+        </div>
       </div>`).join('')}
       <div class="bt-form-row">
         <div class="form-group"><label for="fGaeste">Gäste</label><input type="text" id="fGaeste" inputmode="numeric" autocomplete="off"></div>
@@ -105,17 +127,26 @@ window.ProjektForm = (function () {
     gewaehlt[w] = kontakt;
     const b = box(w);
     $(`${w}Neu`).classList.add('hidden');
+    $(`${w}ApNeu`).classList.add('hidden');
     b.querySelector('.bt-wahl-aktuell').classList.toggle('hidden', !kontakt);
     $(`f${w}Suche`).classList.toggle('hidden', !!kontakt);
     $(`${w}Treffer`).innerHTML = '';
     b.querySelector('.bt-wahl-name').textContent = kontakt ? kontakt.name : '';
+    $(`${w}ApNeuBtn`).disabled = !kontakt;
+    await ladePersonen(w, apId);
+  }
+  // Ansprechpartner des gewählten Kontakts; Testpersonen an importierten Kontakten tragen „(Test)“.
+  async function ladePersonen(w, apId) {
+    const kontakt = gewaehlt[w];
     const sel = $(`f${w}Ap`);
     sel.innerHTML = '<option value="">Keiner</option>';
     sel.disabled = !kontakt;
     if (!kontakt) return;
     const r = await api('GET', `/api/betrieb/kontakte/${kontakt.id}`);
+    if (gewaehlt[w] !== kontakt) return; // inzwischen anderer Kontakt gewählt
     const personen = r.ok ? r.data.ansprechpartner : [];
-    sel.innerHTML += personen.map(p => `<option value="${p.id}">${esc([p.vorname, p.nachname].filter(Boolean).join(' ') || 'Ohne Namen')}</option>`).join('');
+    const mitTest = r.ok && !r.data.test;
+    sel.innerHTML += personen.map(p => `<option value="${p.id}">${esc(([p.vorname, p.nachname].filter(Boolean).join(' ') || 'Ohne Namen') + (mitTest && p.test ? ' (Test)' : ''))}</option>`).join('');
     sel.value = apId ? String(apId) : '';
   }
   const suchTimer = {};
@@ -150,7 +181,38 @@ window.ProjektForm = (function () {
     $(`${w}Neu`).addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); legeAn(w); }
     });
+    $(`${w}ApNeuBtn`).addEventListener('click', () => zeigeApNeu(w));
+    $(`${w}ApNeu`).querySelector('[data-ap-speichern]').addEventListener('click', () => legeApAn(w));
+    $(`${w}ApNeu`).querySelector('[data-ap-weg]').addEventListener('click', () => {
+      $(`${w}ApNeu`).classList.add('hidden');
+      $(`${w}ApNeuBtn`).focus();
+    });
+    $(`${w}ApNeu`).addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); legeApAn(w); }
+    });
   });
+
+  const AP_FELDER = { Vorname: 'vorname', Nachname: 'nachname', Funktion: 'funktion', Email: 'email', Telefon: 'telefon', Handy: 'handy' };
+  function zeigeApNeu(w) {
+    if (!gewaehlt[w]) return;
+    Object.keys(AP_FELDER).forEach((f) => { $(`f${w}ApNeu${f}`).value = ''; });
+    $(`${w}ApNeuMsg`).textContent = '';
+    $(`${w}ApNeu`).classList.remove('hidden');
+    $(`f${w}ApNeuVorname`).focus();
+  }
+  async function legeApAn(w) {
+    const kontakt = gewaehlt[w];
+    if (legtAn || !kontakt) return;
+    const body = {};
+    Object.entries(AP_FELDER).forEach(([f, key]) => { body[key] = $(`f${w}ApNeu${f}`).value; });
+    legtAn = true;
+    try {
+      const r = await api('POST', `/api/betrieb/kontakte/${kontakt.id}/ansprechpartner`, body);
+      if (!r.ok) { $(`${w}ApNeuMsg`).textContent = errorText(r, 'Nicht angelegt. Bitte erneut versuchen.'); return; }
+      $(`${w}ApNeu`).classList.add('hidden');
+      await ladePersonen(w, r.data.id);
+    } finally { legtAn = false; }
+  }
 
   const NEU_FELDER = { Strasse: 'strasse', Nr: 'hausnummer', Plz: 'plz', Ort: 'ort', Email: 'email', Telefon: 'telefon' };
   function zeigeNeu(w) {
@@ -194,8 +256,7 @@ window.ProjektForm = (function () {
     $('fHinweise').value = p ? p.hinweise || '' : '';
     $('fkundeSuche').value = '';
     $('fortSuche').value = '';
-    $('kundeNeu').classList.add('hidden');
-    $('ortNeu').classList.add('hidden');
+    ['kundeNeu', 'ortNeu', 'kundeApNeu', 'ortApNeu'].forEach((id) => { $(id).classList.add('hidden'); });
     $('projektFormMsg').textContent = '';
     await Promise.all([waehle('kunde', p && p.kunde, p && p.kundeAp && p.kundeAp.id), waehle('ort', p && p.ort, p && p.ortAp && p.ortAp.id)]);
     openDialog($('projektDialog'));
