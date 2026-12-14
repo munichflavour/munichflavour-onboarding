@@ -48,7 +48,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite führt im Block
   „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
-  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die große Überschrift der Startseite (`#homeTitle`) zeigt, wie viel ansteht: „1 Sache wartet auf dich“, „N Dinge warten auf dich“, „Alles erledigt“ oder bei Ladefehlern ohne andere Punkte „Nicht alles geladen“ (Fehlerpunkte zählen nicht mit). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 2 Tagen nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
+  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die große Überschrift der Startseite (`#homeTitle`) zeigt, wie viel ansteht: „1 Sache wartet auf dich“, „N Dinge warten auf dich“, „Alles erledigt“ oder bei Ladefehlern ohne andere Punkte „Nicht alles geladen“ (Fehlerpunkte zählen nicht mit). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 1 Tag nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
   `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; „N Belege zu prüfen“ aus `/buchhaltung/api/pruefen/count` (Prüfliste der Buchhaltung), führt zu `/buchhaltung/#pruefen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen für alle Admins, auch ohne Freigabe Buchhaltung, Ankündigung
   schreiben, Mitarbeiter anlegen); alle Hinweise und Push-Mitteilungen aus einem Programm (Buchhaltung, Anfragen) bekommen nur Admins mit dessen Freigabe (`mayUse` in `admin.js`, `sendPushToAdmins(…, program)`, Test in `test/admin-programme-ui.test.js`), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
@@ -66,9 +66,14 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   ersten Abgleichs, ältere Events zählen nicht) und Spalte `users.rentman_crew_id`. Zuordnung Rentman-Person zu Konto
   nur automatisch bei eindeutig gleichem Namen (eine Zuordnung von Hand gibt es nicht mehr; frühere wurden einmalig
   aufgelöst, Schlüssel `hand_aufgeloest` in `ea_meta`). Ausfüllen ab Beginn am letzten
-  Event-Tag, offen ab Ende, überfällig 2 Tage nach Ende. Die erste Abgabe schließt die Liste für alle (409 für spätere);
-  danach ändert nur der Admin (Bearbeiten, Wieder öffnen, Ohne Liste schließen mit Grund, jeweils im Verlauf). Admins
-  bekommen eine Push-Nachricht „<Event>: Die Rechnung kann gestellt werden.“ mit Link `/admin.html#eventabschluss=<id>`.
+  Event-Tag, offen ab Ende, überfällig 1 Tag nach Ende. Die erste Abgabe schließt die Liste für alle (409 für spätere);
+  danach ändert nur der Admin (Bearbeiten, Wieder öffnen, Ohne Liste schließen mit Grund, jeweils im Verlauf). Meldungen (alle Pushes über `send` in `index.js`, in Tests
+  `app.locals.eventabschlussPush(to, title, body, url)`): bei Eingang nur an den Inhaber „<Event>: Die Rechnung kann gestellt
+  werden.“ mit Link `/admin.html#eventabschluss=<id>` (`sendPushToOwner`, Inhaber wie `canManageAdmins`); „N Rechnungen stellen“
+  auf der Startseite ebenso nur für ihn (`isOwner`, für andere Admins sind `toInvoice` und `counts.invoice` leer). Erinnerungen
+  (`reminders.run`, alle 5 Minuten mit `RENTMAN_API`, je Event nur einmal über `ea_events.end_push_at`/`overdue_push_at`, Migration 5):
+  am Eventende Push „Abschlussliste ausfüllen“ an alle eingeplanten Personen mit App-Konto (bis 12 Stunden danach), bei
+  überfälliger Liste Push „Abschlussliste überfällig“ an alle Admins (bis 1 Tag danach); Test `test/eventabschluss-meldungen.test.js`.
   Eingegangene Listen zeigt der Admin als gegliederte Zusammenfassung (`summaryParts` in `logic.js`; Kopiertext weiter
   `summaryText`, kein Drucken). Darüber der Hinweis „Rechnung in Rentman stellen“ mit Knopf „Rechnung gestellt“
   (`POST /api/admin/eventabschluss/:id/invoiced`, Spalten `invoiced_at`/`invoiced_by`, Wieder öffnen setzt zurück);

@@ -25,7 +25,7 @@ const programsFor = (db, userId) => (isDeveloper(db, userId) ? [{ ...KACHEL }] :
 
 function mount(app, db, { sendPushToUser }) {
   migrate(db);
-  // In Tests über app.locals.betriebSendPush austauschbar (wie eventabschlussNotify).
+  // In Tests über app.locals.betriebSendPush austauschbar (wie eventabschlussPush).
   const sender = createSender({ db, sendPushToUser: (...args) => (app.locals.betriebSendPush || sendPushToUser)(...args) });
   const devOnly = (req, res, next) => (isDeveloper(db, req.session && req.session.userId) ? next() : next('router'));
   // Nichts aus diesem Bereich darf im Browser oder im Service Worker liegen bleiben: Sonst sähe die nächste Person

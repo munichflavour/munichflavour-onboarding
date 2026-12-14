@@ -36,7 +36,7 @@ before(async () => {
   portal.db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '12'").run(JSON.stringify({ groups: [
     { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Spezi'] },
     { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
-  portal.app.locals.eventabschlussNotify = () => {};
+  portal.app.locals.eventabschlussPush = () => {};
 });
 after(async () => {
   if (browser) await browser.close();

@@ -5,20 +5,32 @@ const { createSync } = require('./sync');
 const { diagnoseCrew } = require('./rentmanCrew');
 const L = require('./logic');
 
-const OVERDUE_MS = 2 * 24 * 3600 * 1000;
+const OVERDUE_MS = 24 * 3600 * 1000;   // überfällig 1 Tag nach dem Ende des Events
+// Erinnerungen nur für frische Fälle: Push an die Mitarbeiter bis 12 Stunden nach dem Ende, an die Admins bis 1 Tag
+// nach dem Überfälligwerden. So schickt der erste Lauf nach einer Pause keine alten Meldungen nach.
+const END_PUSH_WINDOW_MS = 12 * 3600 * 1000;
+const OVERDUE_PUSH_WINDOW_MS = 24 * 3600 * 1000;
+const REMINDER_INTERVAL_MS = 5 * 60 * 1000;
 const WINDOW_BACK_MS = 60 * 24 * 3600 * 1000;
 const WINDOW_AHEAD_MS = 14 * 24 * 3600 * 1000;
 
 const parse = text => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
 
-function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
+// push: { admins(title, body, url), owner(title, body, url), user(userId, title, body, url) }; isOwner(userId): bekommt der
+// Admin den Hinweis „Rechnungen stellen“ (nur der Inhaber).
+function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => true }) {
   migrate(db);
   const sync = createSync(db);
   app.locals.eventabschlussSync = sync;
   const now = () => (app.locals.eventabschlussNow || Date.now)();
-  const notify = (...args) => {
-    const fn = app.locals.eventabschlussNotify || notifyAdmins;
-    Promise.resolve().then(() => fn && fn(...args)).catch(err => console.error('Eventabschluss: Push fehlgeschlagen', err.message));
+  // to: 'admins', 'owner' oder { user: id }. In Tests fängt app.locals.eventabschlussPush alle Meldungen ab.
+  const send = (to, title, body, url) => {
+    const test = app.locals.eventabschlussPush;
+    const fn = test ? () => test(to, title, body, url)
+      : to === 'admins' ? () => push.admins && push.admins(title, body, url)
+        : to === 'owner' ? () => push.owner && push.owner(title, body, url)
+          : () => push.user && push.user(to.user, title, body, url);
+    return Promise.resolve().then(fn).catch(err => console.error('Eventabschluss: Push fehlgeschlagen', err.message));
   };
   const me = req => db.prepare('SELECT id, full_name name FROM users WHERE id = ?').get(req.session.userId);
 
@@ -65,12 +77,12 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     const user = me(req);
     const r = L.submitReport(db, req.params.id, v.data, { id: user.id, name: user.name }, now());
     if (r.conflict) return conflict(r.conflict);
-    notify('Abschlussliste eingegangen', `${d.event.name}: Die Rechnung kann gestellt werden.`, `/admin.html#eventabschluss=${encodeURIComponent(d.event.projectId)}`);
+    send('owner', 'Abschlussliste eingegangen', `${d.event.name}: Die Rechnung kann gestellt werden.`, `/admin.html#eventabschluss=${encodeURIComponent(d.event.projectId)}`);
     res.json({ ok: true });
   });
 
   // ---- Admin ----
-  function overview() {
+  function overview(userId) {
     const t = now();
     const events = db.prepare('SELECT * FROM ea_events WHERE confirmed_seen = 1 ORDER BY last_end DESC').all();
     const crewNames = db.prepare(`SELECT COALESCE(c.name, 'Unbekannt') name FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id
@@ -96,13 +108,14 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     const last = sync.last();
     const ignored = db.prepare('SELECT id crewId, name FROM ea_crew WHERE ignored = 1 ORDER BY name').all();
     // Eingegangen, aber noch keine Rechnung in Rentman gestellt: Hinweis auf der Admin-Startseite.
-    const toInvoice = done.filter(e => e.status === 'eingegangen' && !e.invoiced);
+    // Nur der Inhaber stellt die Rechnungen: alle anderen Admins bekommen den Hinweis nicht (die Listen sehen sie).
+    const toInvoice = isOwner(userId) ? done.filter(e => e.status === 'eingegangen' && !e.invoiced) : [];
     return { open, done, unmatched, ignored, toInvoice,
       counts: { overdue: open.filter(e => e.overdue).length, unmatched: unmatched.length, invoice: toInvoice.length }, sync: last };
   }
 
   app.get('/api/admin/eventabschluss', requireAdmin, (req, res) => {
-    res.json(overview());
+    res.json(overview(req.session.userId));
   });
 
   app.get('/api/admin/eventabschluss/diagnose', requireAdmin, async (req, res) => {
@@ -219,7 +232,43 @@ function mount(app, db, { requireAuth, requireAdmin, notifyAdmins }) {
     res.json({ ok: true });
   });
 
-  return { sync, overview };
+  // Erinnerungen (alle 5 Minuten): Push an die eingeplanten Mitarbeiter, sobald ein Event vorbei ist, und an die
+  // Admins, sobald eine Liste überfällig ist. Jede Meldung je Event nur einmal (ea_events.end_push_at, overdue_push_at).
+  const reminders = {
+    async run(t = now()) {
+      const events = db.prepare(`SELECT * FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
+        AND last_end IS NOT NULL AND last_end <= ? AND last_end >= ?`).all(new Date(t).toISOString(), new Date(t - OVERDUE_MS - OVERDUE_PUSH_WINDOW_MS).toISOString());
+      const crewUsers = db.prepare(`SELECT DISTINCT u.id FROM ea_assignments a JOIN users u ON u.rentman_crew_id = a.crew_id
+        WHERE a.project_id = ? ORDER BY u.id`);
+      const sent = [];
+      for (const ev of events) {
+        if (!L.eventState(db, ev, t).isOpen) continue;
+        const end = Date.parse(ev.last_end);
+        if (!ev.end_push_at && end >= t - END_PUSH_WINDOW_MS) {
+          db.prepare('UPDATE ea_events SET end_push_at = ? WHERE project_id = ?').run(new Date(t).toISOString(), ev.project_id);
+          for (const u of crewUsers.all(ev.project_id)) {
+            sent.push(send({ user: u.id }, 'Abschlussliste ausfüllen', `${ev.name} ist vorbei. Bitte fülle die Abschlussliste aus.`,
+              `/eventabschluss.html?id=${encodeURIComponent(ev.project_id)}`));
+          }
+        }
+        if (!ev.overdue_push_at && end + OVERDUE_MS < t && end + OVERDUE_MS >= t - OVERDUE_PUSH_WINDOW_MS) {
+          db.prepare('UPDATE ea_events SET overdue_push_at = ? WHERE project_id = ?').run(new Date(t).toISOString(), ev.project_id);
+          sent.push(send('admins', 'Abschlussliste überfällig', `${ev.name}: Die Abschlussliste fehlt seit über einem Tag.`,
+            `/admin.html#eventabschluss=${encodeURIComponent(ev.project_id)}`));
+        }
+      }
+      await Promise.all(sent);
+      return sent.length;
+    },
+    start() {
+      const tick = () => reminders.run().catch(err => console.error('Eventabschluss: Erinnerungen fehlgeschlagen', err.message));
+      tick();
+      setInterval(tick, REMINDER_INTERVAL_MS).unref();
+    },
+  };
+  app.locals.eventabschlussReminders = reminders;
+
+  return { sync, overview, reminders };
 }
 
 module.exports = { mount };

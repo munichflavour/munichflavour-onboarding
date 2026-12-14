@@ -240,6 +240,13 @@ async function sendPushToAdmins(title, body, url = '/admin.html', program = null
   return sendPush(subs, title, body, url);
 }
 
+// Nur an den Inhaber (Entwickler-Admin). Gibt es kein Inhaber-Konto, an alle Admins (wie canManageAdmins).
+async function sendPushToOwner(title, body, url = '/admin.html') {
+  const subs = db.prepare(`SELECT ps.user_id, ps.endpoint, ps.p256dh, ps.auth FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id WHERE u.role = 'admin'`).all()
+    .filter(s => canManageAdmins(s.user_id));
+  return sendPush(subs, title, body, url);
+}
+
 async function sendPushToAllEmployees(title, body, url = '/employee.html') {
   if (!isPushEnabled()) return { gesendet: 0, fehler: 0 };
   return sendPush(subscriptionsOfRole('employee'), title, body, url);
@@ -550,7 +557,12 @@ require('./modules/anfragen').mount(app, db, { requireAdmin });
 
 // ===== EVENTABSCHLUSS (modules/eventabschluss: Abschlussliste nach dem Event, Einteilung aus Rentman) =====
 const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
-  requireAuth, requireAdmin, notifyAdmins: (title, body, url) => sendPushToAdmins(title, body, url),
+  requireAuth, requireAdmin, isOwner: userId => canManageAdmins(userId),
+  push: {
+    admins: (title, body, url) => sendPushToAdmins(title, body, url),
+    owner: (title, body, url) => sendPushToOwner(title, body, url),
+    user: (userId, title, body, url) => sendPushToUser(userId, title, body, url),
+  },
 });
 
 // ===== RENTMAN-ABLÖSUNG (modules/betrieb: Schattenbetrieb, nur für den Entwickler-Admin aus PORTAL_ENTWICKLER) =====
@@ -1135,6 +1147,8 @@ if (require.main === module) {
   }).then((r) => console.log(`Anleitung: ${r}`)).catch((err) => console.error('Anleitung ablegen fehlgeschlagen:', err.message));
   // Crew-Planung aus Rentman alle 15 Minuten abgleichen (modules/eventabschluss/sync.js), nur mit Rentman-Zugang.
   if (process.env.RENTMAN_API) eventabschluss.sync.start();
+  // Erinnerungen zum Eventabschluss (Push am Eventende und bei überfälligen Listen), alle 5 Minuten.
+  if (process.env.RENTMAN_API) eventabschluss.reminders.start();
   // Rentman-Ablösung: nächtlicher Import (nur lesend) zwischen 3 und 6 Uhr Berliner Zeit
   if (process.env.RENTMAN_API) betriebModul.importer.nachts();
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
