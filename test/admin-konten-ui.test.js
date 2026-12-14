@@ -102,3 +102,16 @@ test('Neu: Admin-Konto anlegen ergibt Einladungslink und Rolle admin', async () 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Zurücksetzen: Nachricht mit dem Link nennt den Benutzernamen', async () => {
+  const { context, page, errors } = await open(390);
+  await row(page, 'Büro Beispiel').locator('button[aria-label^="Bearbeiten"]').click();
+  await page.click('#resetPwBtn');
+  await page.waitForSelector('#inviteModal:not(.hidden)');
+  const text = decodeURIComponent((await page.locator('#inviteWhatsapp').getAttribute('href')).split('text=')[1]);
+  assert.match(text, /zurückgesetzt/);
+  assert.match(text, /Dein Benutzername ist buero\./);
+  assert.match(text, /\/passwort\.html#.+/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
