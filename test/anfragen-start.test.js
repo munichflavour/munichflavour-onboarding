@@ -37,7 +37,7 @@ after(async () => {
 
 test('Programmliste enthält Anfragen an erster Stelle', async () => {
   const { context, page } = await openAdmin();
-  const first = page.locator('#programList .prog-card').first();
+  const first = page.locator('#view-home a.prog-card').first();
   assert.equal(await first.locator('.prog-title').innerText(), 'Anfragen');
   assert.equal(await first.locator('.prog-text').innerText(), 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen');
   assert.equal(await first.getAttribute('href'), '/anfragen/');
@@ -46,8 +46,8 @@ test('Programmliste enthält Anfragen an erster Stelle', async () => {
 
 test('Programmliste zeigt auch den Catering-Kalkulator', async () => {
   const { context, page } = await openAdmin();
-  const titles = await page.locator('#programList .prog-title').allInnerTexts();
-  assert.deepEqual(titles.map(t => t.trim()), ['Anfragen', 'Catering-Kalkulator', 'Kartengenerator', 'Buchhaltung', 'Finanzen']);
+  const titles = await page.locator('#view-home a.prog-card .prog-title').allInnerTexts();
+  assert.deepEqual(titles.map(t => t.trim()), ['Anfragen', 'Kartengenerator', 'Catering-Kalkulator', 'Buchhaltung', 'Finanzen']);
   await context.close();
 });
 
@@ -77,8 +77,8 @@ test('2 offene Anfragen zeigen Eintrag, Klick führt nach /anfragen/', async () 
 
 test('Programmkacheln ohne Schloss: kein Programm hat mehr ein eigenes Passwort', async () => {
   const { context, page } = await openAdmin();
-  assert.ok(await page.locator('#programList .prog-card').count() >= 5);
-  assert.equal(await page.locator('#programList [aria-label="passwortgeschützt"]').count(), 0);
+  assert.ok(await page.locator('#view-home a.prog-card').count() >= 5);
+  assert.equal(await page.locator('#view-home [aria-label="passwortgeschützt"]').count(), 0);
   await context.close();
 });
 

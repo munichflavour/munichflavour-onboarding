@@ -32,7 +32,7 @@ async function open(width = 1280) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());
   await page.goto(portal.base + '/admin.html');
-  await page.waitForSelector('#programList > *');
+  await page.waitForSelector('#view-home a.prog-card');
   await page.click('#nav-employees');
   await page.waitForSelector('#employeeList .employee-row');
   return { context, page, errors };

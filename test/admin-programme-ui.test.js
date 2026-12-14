@@ -85,8 +85,9 @@ test('Inhaber legt einen Admin mit Freigaben an', async () => {
 test('eingeschränkter Admin: nur seine Programme, keine Hinweise aus gesperrten, keine Admin-Verwaltung', async () => {
   portal.db.prepare('UPDATE users SET admin_programs = ? WHERE id = ?').run(JSON.stringify(['karten']), chefId);
   const { context, page, errors } = await open('chef', 'home');
-  const tiles = await page.locator('#programList .prog-title').allTextContents();
+  const tiles = await page.locator('#view-home a.prog-card .prog-title').allTextContents();
   assert.deepEqual(tiles.map(t => t.trim()), ['Kartengenerator']);
+  assert.equal(await page.locator('#controllingBlock').isVisible(), false, 'ohne Buchhaltung und Finanzen kein Bereich Controlling');
   const attention = await page.locator('#attentionList').textContent();
   assert.doesNotMatch(attention, /Buchhaltung|Anfragen/, 'keine Fehler oder Zähler aus gesperrten Programmen');
   await page.click('#nav-employees');

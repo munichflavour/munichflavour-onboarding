@@ -32,7 +32,7 @@ async function open(width) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(portal.base + '/admin.html');
-  await page.waitForSelector('#programList > *');   // Startseite fertig geladen
+  await page.waitForSelector('#view-home a.prog-card');   // Startseite fertig geladen
   await page.click('#nav-employees');
   await page.waitForSelector('#employeeList .employee-row');
   return { context, page, errors };

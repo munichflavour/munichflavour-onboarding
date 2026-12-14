@@ -77,14 +77,14 @@ test('Mitarbeiter: Server speichert nicht, Glocke bleibt aus und es kommt eine M
 });
 
 test('Admin: Server speichert nicht, Status zeigt einen Fehler statt „An“', async () => {
-  const { context, page } = await open('chef', '/admin.html', '#programList > *', { failPost: true });
+  const { context, page } = await open('chef', '/admin.html', '#view-home a.prog-card', { failPost: true });
   await page.evaluate(() => toggleOwnPush(true));
   assert.equal(await page.locator('#ownPushInput').isChecked(), false);
   assert.doesNotMatch(await page.locator('#ownPushStatus').innerText(), /Du bekommst hier Benachrichtigungen/);
   await context.close();
 });
 
-for (const [user, pagePath, ready, input] of [['test.eins', '/employee.html', '#headerSub', '#pushInput'], ['chef', '/admin.html', '#programList > *', '#ownPushInput']]) {
+for (const [user, pagePath, ready, input] of [['test.eins', '/employee.html', '#headerSub', '#pushInput'], ['chef', '/admin.html', '#view-home a.prog-card', '#ownPushInput']]) {
   test(`Abo mit altem Schlüssel wird beim Einschalten erneuert (${pagePath})`, async () => {
     const oldKey = 'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
     const { context, page, posts } = await open(user, pagePath, ready, { existingKey: oldKey });
