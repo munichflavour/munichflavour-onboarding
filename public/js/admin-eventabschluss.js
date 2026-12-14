@@ -1,8 +1,9 @@
 'use strict';
-// Admin: Eventabschlüsse (offene und eingegangene Abschlusslisten, Zusammenfassung für die Rechnung, Wieder öffnen,
+// Admin: Eventabschlüsse (offene und abgeschlossene Abschlusslisten, Zusammenfassung für die Rechnung, Wieder öffnen,
 // Ohne Liste schließen, Rentman-Abgleich). Nutzt apiFetch, escHtml und eaDay/eaTime aus admin.js bzw. shared.js.
 
-let eaData = null, eaSelected = null, eaQuery = '';
+// Abgeschlossen und Ausgeblendet sind eingeklappt; der Zustand bleibt beim Neuzeichnen (Suche, Ausblenden) erhalten.
+let eaData = null, eaSelected = null, eaQuery = '', eaDoneOpen = false, eaHiddenOpen = false;
 
 async function loadEventabschluss(openId) {
   const r = await apiFetch('/api/admin/eventabschluss');
@@ -54,20 +55,23 @@ function renderEaLists() {
       <div class="row-list">${d.open.length ? d.open.map(e => eaRow(e, `${eaDay(e.start)}, ${e.crew.join(', ')}${e.overdue ? ', seit über einem Tag offen' : ''}`)).join('')
         : '<p class="ea-muted">Keine offene Abschlussliste.</p>'}</div>
     </section>
-    <section class="home-block" aria-labelledby="eaDoneHead">
-      <h3 class="section-title" id="eaDoneHead">Eingegangen</h3>
-      <div class="search-bar"><input type="search" id="eaSearch" placeholder="Event suchen" aria-label="Eingegangene Listen nach Eventname suchen" value="${escHtml(eaQuery)}" autocomplete="off"></div>
+    <section class="home-block">
+      <details class="ea-fold" id="eaDoneFold"${eaDoneOpen || q ? ' open' : ''}>
+      <summary class="section-title">Abgeschlossen <span class="ea-fold-n">(${d.done.length})</span></summary>
+      <div class="search-bar"><input type="search" id="eaSearch" placeholder="Event suchen" aria-label="Abgeschlossene Listen nach Eventname suchen" value="${escHtml(eaQuery)}" autocomplete="off"></div>
       <div class="row-list">${done.length ? done.map(e => eaRow(e, e.status === 'ohne'
         ? `${e.start ? eaDay(e.start) + ', ' : ''}ohne Liste geschlossen: ${e.reason || ''}`
         : `${e.start ? eaDay(e.start) + ', ' : ''}von ${e.byName} um ${eaTime(e.at)}${e.invoiced ? ', Rechnung gestellt' : ''}`)).join('')
-        : `<p class="ea-muted">${q ? 'Keine Liste passt zur Suche.' : 'Noch keine Liste eingegangen.'}</p>`}</div>
+        : `<p class="ea-muted">${q ? 'Keine Liste passt zur Suche.' : 'Noch keine Liste abgeschlossen.'}</p>`}</div>
+      </details>
     </section>
     ${d.unmatched.length || (d.ignored || []).length ? `<section class="home-block" aria-labelledby="eaUnHead">
       <h3 class="section-title" id="eaUnHead">Aus Rentman ohne App-Konto</h3>
       ${d.unmatched.length ? `<p class="ea-muted">Diese Personen sind eingeplant, aber keinem Mitarbeiter zugeordnet. Die App ordnet über den Namen zu: Schreib ihn in Rentman und in der App genau gleich. Platzhalter wie „Aushilfe“ oder Personen ohne Liste blendest du aus.</p>
       <div class="row-list">${d.unmatched.map(u => eaCrewRow(u, true)).join('')}</div>` : '<p class="ea-muted">Alle eingeplanten Personen sind zugeordnet.</p>'}
-      ${(d.ignored || []).length ? `<div class="ea-sub">Ausgeblendet</div>
-      <div class="row-list">${d.ignored.map(u => eaCrewRow(u, false)).join('')}</div>` : ''}
+      ${(d.ignored || []).length ? `<details class="ea-fold ea-fold-sub" id="eaHiddenFold"${eaHiddenOpen ? ' open' : ''}>
+      <summary class="ea-sub">Ausgeblendet (${d.ignored.length})</summary>
+      <div class="row-list">${d.ignored.map(u => eaCrewRow(u, false)).join('')}</div></details>` : ''}
     </section>` : ''}
     <section class="home-block" aria-labelledby="eaSyncHead">
       <h3 class="section-title" id="eaSyncHead">Rentman</h3>
@@ -79,6 +83,8 @@ function renderEaLists() {
   document.querySelectorAll('#eaLists [data-ea]').forEach(b => b.addEventListener('click', () => openEaDetail(b.dataset.ea)));
   const s = document.getElementById('eaSearch');
   s.addEventListener('input', () => { eaQuery = s.value; renderEaLists(); const n = document.getElementById('eaSearch'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+  document.getElementById('eaDoneFold').addEventListener('toggle', e => { eaDoneOpen = e.target.open; });
+  document.getElementById('eaHiddenFold')?.addEventListener('toggle', e => { eaHiddenOpen = e.target.open; });
   document.querySelectorAll('#eaLists [data-ea-hide]').forEach(b => b.addEventListener('click', () => eaHideCrew(b)));
   document.getElementById('eaSyncBtn').addEventListener('click', eaSyncNow);
   document.getElementById('eaDiagBtn').addEventListener('click', eaDiagnose);
