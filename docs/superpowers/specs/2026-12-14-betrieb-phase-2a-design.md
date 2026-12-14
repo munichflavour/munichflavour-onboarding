@@ -119,10 +119,22 @@ Projekts überspringen, wenn sich dessen Prüfwert seit dem letzten Lauf nicht g
 
 ### 4.3 Verfügbarkeit und Überbuchung
 
-- **Was zählt:** nur Mietmaterial (Art aus Phase 1) mit einer Gesamtmenge über 0. Bei Sets zählen die Inhalte,
-  nicht der Set-Kopf, damit nichts doppelt zählt. Mietmaterial ohne Gesamtmenge, das in einem kommenden Projekt
-  gebucht ist, steht nicht als Überbuchung, sondern im Abgleich unter „Auffällig“ („Mietmaterial ohne Bestand“),
-  damit das Büro den Bestand in Rentman nachträgt (Entscheidung des Bauenden).
+- **Anzahl im Lager** (Wunsch des Inhabers, 14.12.2026): Für Material, das man nicht überbuchen darf (zum
+  Beispiel die verschiedenen Bars, Stehtische, Gläser), steht in der App, wie viele es davon gibt. Zutaten wie
+  Spirituosen, Sirup oder Eis sind Verbrauchsmaterial und bekommen keine Anzahl (Entscheidung 3 des Konzepts).
+  - Die Anzahl pflegt der Entwickler-Admin in der Detailansicht eines Artikels im Lager („Anzahl im Lager“). Sie
+    wird nur in der App gespeichert, der Import überschreibt sie nie, und sie gilt auch nach dem Stichtag weiter.
+  - Solange in der App keine Anzahl eingetragen ist, gilt für Mietmaterial die Menge aus Rentman (Summe der
+    Lagerbewegungen, Phase 1). Die Ansicht zeigt, woher die Zahl kommt („aus Rentman“ oder „in der App“).
+  - Das Feld gibt es nur für Mietmaterial. Ist ein Artikel, den man zählen muss, in Rentman als Verkauf angelegt,
+    stellt der Entwickler-Admin seine Art im Lager auf Mietmaterial um (dieselbe Einstellung je Artikel wie in
+    Phase 1, um „Mietmaterial“ ergänzt). Umgekehrt lässt sich Mietmaterial, das nicht gezählt werden soll, auf
+    Verbrauch stellen.
+  - Eine Liste „Ohne Anzahl“ im Lager zeigt Mietmaterial ohne Anzahl (weder in der App noch aus Rentman), zuerst das,
+    was in kommenden Projekten gebucht ist, damit man es nachträgt.
+- **Was zählt:** nur Artikel mit einer Anzahl über 0. Bei Sets zählen die Inhalte, nicht der Set-Kopf, damit nichts
+  doppelt zählt. Mietmaterial ohne Anzahl, das in einem kommenden Projekt gebucht ist, steht nicht als Überbuchung,
+  sondern in der Liste „Ohne Anzahl“ und im Abgleich unter „Auffällig“.
 - **Wann belegt:** auf die **genaue Uhrzeit** vom Beginn des Aufbaus bis zum Ende des Abbaus (Entscheidung des
   Inhabers: kein Vorlauf zum Packen, kein Rücklauf zum Spülen; endet Event A um 15 Uhr und beginnt Event B um 18 Uhr,
   können beide dasselbe Material nutzen). Hat eine Position einen eigenen Zeitraum, gilt der.
@@ -195,7 +207,8 @@ Projekte (Test)
 3. Anzahlen erklärt, Liste „Auffällig“ durchgesehen.
 4. Stichprobe ohne Unterschied.
 5. Zehn echte Events von Hand mit Rentman und der Eventmappe verglichen: Kunde, Ort, Zeitplan, Status, Material.
-6. Eine Überbuchung absichtlich in einem Testprojekt gebaut und erkannt; eine bekannte echte Engstelle geprüft.
+6. Anzahl für alle Bars und anderes knappes Material eingetragen, Liste „Ohne Anzahl“ leer oder erklärt; eine
+   Überbuchung absichtlich in einem Testprojekt gebaut und erkannt; eine bekannte echte Engstelle geprüft.
 7. Testprojekt neu angelegt, ein echtes Projekt als Testprojekt kopiert, beide geändert und gelöscht.
 8. Mit dem Büro-Admin und dem Test-Mitarbeiterkonto geprüft: nichts zu sehen.
 
@@ -205,6 +218,8 @@ Neuer Eintrag `MIGRATIONS[2]` in `modules/betrieb/schema.js`, mit den gemeinsame
 (`rentman_id`, `herkunft`, `test`, `verschwunden_am`, `pruefwert`, `importiert_am`):
 
 - `bt_status` und `bt_projektarten` (Listen aus Rentman)
+- `bt_anzahl` (Anzahl im Lager je Artikel, nur in der App gepflegt, vom Import unberührt); die Art-Einstellung je
+  Artikel aus Phase 1 (`bt_art_regeln`) kann zusätzlich „Mietmaterial“
 - `bt_projekte` (Kopf, Zeiten als ISO-Zeit, Verweise auf Kontakte, Ansprechpartner, Status, Art)
 - `bt_projekt_gruppen` und `bt_projekt_material` (Positionen mit `eltern_id` für Set-Inhalte)
 
@@ -219,7 +234,8 @@ von 2a nach Rückfrage beim Inhaber:
 2. Import des Materials je Projekt mit Überspringen unveränderter vergangener Projekte.
 3. Ansicht Projekte (Liste, Detail, Material) schreibgeschützt.
 4. Testprojekte: anlegen, kopieren, ändern, löschen, Material bearbeiten.
-5. Verfügbarkeit, Überbuchungen, Abgleich, Stichprobe, Testprotokoll.
+5. Anzahl im Lager pflegen, Liste „Ohne Anzahl“, Verfügbarkeit, Überbuchungen, Abgleich, Stichprobe,
+   Testprotokoll.
 
 ## 10. Antworten des Inhabers (14.12.2026)
 
@@ -227,6 +243,8 @@ von 2a nach Rückfrage beim Inhaber:
 2. Belegt sind Bestätigt, Gepackt, Am Veranstaltungsort und Retour; Option ist vorgemerkt; der Rest belegt nichts
    (4.3).
 3. Belegt wird auf die genaue Uhrzeit, nicht der ganze Tag (4.3).
+4. Für Material wie die Bars wird in der App hinterlegt, wie viele es gibt; Zutaten wie Spirituosen sind Verbrauch
+   ohne Anzahl (4.3).
 
 ## 11. Was dem Bauenden überlassen ist
 
