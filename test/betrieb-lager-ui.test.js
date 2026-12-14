@@ -86,3 +86,26 @@ test('Büro-Admin bekommt für die Lagerseite 404', async () => {
   const { context, res } = await open('buero', '/betrieb/lager.html', 1280);
   try { assert.equal(res.status(), 404); } finally { await context.close(); }
 });
+
+test('Anzahl im Lager eintragen', async () => {
+  const { context, page, errors } = await open('dev', '/betrieb/lager.html', 390);
+  try {
+    await page.waitForSelector('[data-artikel]');
+    assert.equal(await page.locator('#ohneAnzahlList').count(), 1);
+    await page.locator('#artikelList').getByText('Barmodul Eiche').click();
+    await page.waitForSelector('#detail:not(.hidden) #anzahlFeld');
+    assert.match(await page.textContent('#anzahlHerkunft'), /aus Rentman/);
+    await page.fill('#anzahlFeld', '3');
+    await page.click('#anzahlSpeichern');
+    await page.waitForFunction(() => /in der App/.test(document.getElementById('anzahlHerkunft').textContent));
+    assert.equal(await page.inputValue('#anzahlFeld'), '3');
+    await page.click('#anzahlLeeren');
+    await page.waitForFunction(() => /aus Rentman/.test(document.getElementById('anzahlHerkunft').textContent));
+    // Verkaufsartikel haben kein Anzahlfeld
+    await page.locator('#detail [data-close]').last().click();
+    await page.locator('#artikelList').getByText('Glühwein').click();
+    await page.waitForSelector('#detail:not(.hidden) #detailBody dl');
+    assert.equal(await page.locator('#anzahlFeld').count(), 0);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});

@@ -87,11 +87,15 @@ test('Art: Miete fest, Regel am Ordner erbt nach unten, Regel am Artikel gewinnt
   assert.deepEqual([(await art(104)).art, (await art(104)).artQuelle], ['verbrauch', 'artikel']);
   r = await dev.call('PUT', '/api/betrieb/art-regeln', { ziel: 'artikel', id: rid(104), art: null });
   assert.equal((await art(104)).artQuelle, 'ordner');
+  // Phase 2a: Rentman-Mietartikel lassen sich je Artikel auf Verbrauch oder Leistung stellen
   r = await dev.call('PUT', '/api/betrieb/art-regeln', { ziel: 'artikel', id: rid(100), art: 'leistung' });
-  assert.equal(r.status, 400);
-  assert.equal(r.json.error, 'Mietmaterial ist immer Mietmaterial.');
+  assert.equal(r.status, 200);
+  assert.deepEqual([(await art(100)).art, (await art(100)).artQuelle], ['leistung', 'artikel']);
+  await dev.call('PUT', '/api/betrieb/art-regeln', { ziel: 'artikel', id: rid(100), art: null });
+  assert.equal((await art(100)).art, 'miete');
   r = await dev.call('PUT', '/api/betrieb/art-regeln', { ziel: 'ordner', id: ordnerId(13), art: 'miete' });
   assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'Mietmaterial lässt sich nur je Artikel einstellen.');
   r = await dev.call('PUT', '/api/betrieb/art-regeln', { ziel: 'ordner', id: 99999, art: 'leistung' });
   assert.equal(r.status, 404);
 });
@@ -206,4 +210,47 @@ test('Testartikel löschen räumt Positionen in Testprojekten auf', async () => 
   assert.equal((await dev.call('DELETE', `/api/betrieb/artikel/${art}`)).status, 200);
   const rest = P.db.prepare('SELECT artikel_id FROM bt_projekt_material WHERE projekt_id = ?').all(pid).map(r => r.artikel_id);
   assert.deepEqual(rest, [rid(101)]);
+});
+
+test('Anzahl im Lager: Routen unsichtbar für alle anderen', async () => {
+  for (const c of [anon, max, buero]) {
+    await assertInvisible(c, 'PUT', `/api/betrieb/artikel/${rid(100)}/anzahl`, { anzahl: 3 });
+    await assertInvisible(c, 'GET', '/api/betrieb/ohne-anzahl');
+    await assertInvisible(c, 'GET', '/api/betrieb/ueberbuchungen');
+  }
+});
+
+test('Anzahl setzen und löschen, nur bei Mietmaterial', async (t) => {
+  t.after(() => P.db.prepare('DELETE FROM bt_art_regeln').run());
+  let d = (await dev.call('GET', `/api/betrieb/artikel/${rid(100)}`)).json;
+  assert.deepEqual(d.anzahl, { wert: 8, quelle: 'rentman', appWert: null });
+  assert.equal((await dev.call('PUT', `/api/betrieb/artikel/${rid(100)}/anzahl`, { anzahl: 3 })).status, 200);
+  d = (await dev.call('GET', `/api/betrieb/artikel/${rid(100)}`)).json;
+  assert.deepEqual(d.anzahl, { wert: 3, quelle: 'app', appWert: 3 });
+  // Die Liste zeigt dieselbe Anzahl, die für Überbuchungen zählt
+  const inListe = (await dev.call('GET', '/api/betrieb/artikel?q=Barmodul')).json.artikel.find(a => a.id === rid(100));
+  assert.deepEqual(inListe.anzahl, { wert: 3, quelle: 'app' });
+  assert.equal((await dev.call('PUT', `/api/betrieb/artikel/${rid(100)}/anzahl`, { anzahl: null })).status, 200);
+  d = (await dev.call('GET', `/api/betrieb/artikel/${rid(100)}`)).json;
+  assert.deepEqual(d.anzahl, { wert: 8, quelle: 'rentman', appWert: null });
+  for (const anzahl of [-1, 1.5, 'drei']) {
+    const r = await dev.call('PUT', `/api/betrieb/artikel/${rid(100)}/anzahl`, { anzahl });
+    assert.equal(r.status, 400, String(anzahl));
+  }
+  let r = await dev.call('PUT', `/api/betrieb/artikel/${rid(101)}/anzahl`, { anzahl: 3 });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'Eine Anzahl gibt es nur für Mietmaterial.');
+  assert.equal((await dev.call('PUT', `/api/betrieb/artikel/999999/anzahl`, { anzahl: 3 })).status, 404);
+  // Glühwein (Verkauf) als Mietmaterial einstellen, dann bekommt er eine Anzahl
+  r = await dev.call('PUT', '/api/betrieb/art-regeln', { ziel: 'artikel', id: rid(101), art: 'miete' });
+  assert.equal(r.status, 200);
+  d = (await dev.call('GET', `/api/betrieb/artikel/${rid(101)}`)).json;
+  assert.equal(d.art, 'miete');
+  assert.equal((await dev.call('PUT', `/api/betrieb/artikel/${rid(101)}/anzahl`, { anzahl: 4 })).status, 200);
+  const ohne = (await dev.call('GET', '/api/betrieb/ohne-anzahl')).json;
+  assert.ok(Array.isArray(ohne));
+  assert.ok(!ohne.some(a => a.id === rid(101) || a.id === rid(100)));
+  await dev.call('PUT', `/api/betrieb/artikel/${rid(101)}/anzahl`, { anzahl: null });
+  const ohne2 = (await dev.call('GET', '/api/betrieb/ohne-anzahl')).json;
+  assert.ok(ohne2.some(a => a.id === rid(101) && a.name === 'Glühwein'));
 });

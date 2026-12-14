@@ -1,7 +1,7 @@
 'use strict';
 // Projektliste (Projekte (Test), Phase 2a): Suche, Zeitraum, Status. Am Handy Zeilen, ab 1100 px wie eine Tabelle.
 (function () {
-  const { $, esc, api, errorText, tag } = window.BT;
+  const { $, esc, api, errorText, tag, chip } = window.BT;
   const FILTER = ['kommend', 'vergangen', 'test', 'alle'];
   const start = new URLSearchParams(location.search).get('filter');
   let filter = FILTER.includes(start) ? start : 'kommend';
@@ -10,11 +10,14 @@
 
   function zeile(p) {
     const tags = [p.test ? tag('Test') : ''].join('');
+    const w = p.warnung || {};
+    const warn = [w.ueberbucht ? chip('open', `${w.ueberbucht} überbucht`) : '', w.knapp ? chip('todo', `${w.knapp} knapp`) : ''].join('');
     return `<a class="list-row bt-row bt-projekt-row" href="/betrieb/projekt.html?id=${p.id}">
       <span class="bt-p-datum">${esc(tagDatum(p.datum))}</span>
       <span class="list-row-info"><span class="list-row-title">${esc(p.name)}</span><span class="list-row-sub">${esc([p.nummer ? `Nr. ${p.nummer}` : '', p.kunde].filter(Boolean).join(', '))}</span></span>
       <span class="bt-p-ort">${esc(p.ort || '')}</span>
       <span class="bt-p-status">${esc(p.status || '')}${tags}</span>
+      <span class="bt-p-warn">${warn}</span>
     </a>`;
   }
 

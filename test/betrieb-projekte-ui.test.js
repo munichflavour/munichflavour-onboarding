@@ -131,8 +131,42 @@ test('Als Testprojekt kopieren führt zur Kopie mit Schild Test', async () => {
   } finally { await context.close(); }
 });
 
+test('Überbuchungen am Handy und am Desktop', async () => {
+  // Projekt 1 liegt ab diesem Tag in der Zukunft und bucht Barmodul Eiche dreimal gleichzeitig
+  portal.app.locals.betriebJetzt = new Date('2026-05-01T00:00:00Z');
+  const a100 = portal.db.prepare('SELECT id FROM bt_artikel WHERE rentman_id = 100').get().id;
+  portal.db.prepare("INSERT OR REPLACE INTO bt_anzahl (artikel_id, anzahl, geaendert_am) VALUES (?, 1, datetime('now'))").run(a100);
+  try {
+    for (const width of [390, 1280]) {
+      const { page, errors, context } = await open('dev', '/betrieb/ueberbuchungen.html', width);
+      try {
+        const zeile = page.locator('#ueberbuchungList .bt-ueber', { hasText: 'Barmodul Eiche' });
+        await zeile.waitFor();
+        assert.match(await zeile.locator('.st-chip').textContent(), /überbucht/);
+        assert.match(await zeile.textContent(), /belegt 3 von 1/);
+        assert.equal(await zeile.locator('a[href*="projekt.html"]', { hasText: 'Sommerfest' }).count(), 1);
+        await page.goto(portal.base + '/betrieb/projekte.html?filter=kommend');
+        // Die Kopie aus dem vorigen Test heißt gleich, trägt aber das Schild Test
+        const p1 = page.locator('#projektList .list-row', { hasText: 'Sommerfest' })
+          .filter({ hasNot: page.locator('.bt-tag', { hasText: 'Test' }) });
+        await p1.waitFor();
+        assert.match(await p1.textContent(), /1 überbucht/);
+        await p1.click();
+        await page.waitForSelector('#zeitplan');
+        assert.ok(await page.locator('.bt-pos .st-chip', { hasText: 'überbucht' }).first().isVisible());
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+        assert.equal(overflow, false, `Seite ist bei ${width} px breiter als der Bildschirm`);
+        assert.deepEqual(errors, []);
+      } finally { await context.close(); }
+    }
+  } finally {
+    portal.db.prepare('DELETE FROM bt_anzahl WHERE artikel_id = ?').run(a100);
+    portal.app.locals.betriebJetzt = JETZT;
+  }
+});
+
 test('Büro bekommt 404 auf den Seiten', async () => {
-  for (const url of ['/betrieb/projekte.html', '/betrieb/projekt.html?id=1']) {
+  for (const url of ['/betrieb/projekte.html', '/betrieb/projekt.html?id=1', '/betrieb/ueberbuchungen.html']) {
     const { context, res } = await open('buero', url, 1280);
     try { assert.equal(res.status(), 404, url); } finally { await context.close(); }
   }

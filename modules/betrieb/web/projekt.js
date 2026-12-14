@@ -3,16 +3,11 @@
 // Importierte Projekte nur zum Ansehen (und kopieren); Testprojekte mit Bearbeiten, Gruppen und Material.
 // Preise zeigt die Seite nicht (die API liefert sie nicht).
 (function () {
-  const { $, esc, api, errorText, tag, ART_TEXT, openDialog, closeDialog } = window.BT;
+  const { $, esc, api, errorText, tag, chip, spanne, ART_TEXT, openDialog, closeDialog } = window.BT;
+  let warnung = new Map();
   const id = new URLSearchParams(location.search).get('id');
 
-  // Projektzeiten immer in Münchner Zeit, egal wo das Gerät steht.
-  const TZ = 'Europe/Berlin';
-  const zeit = iso => (iso ? new Date(iso).toLocaleString('de-DE', { timeZone: TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-  const nurZeit = iso => new Date(iso).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
-  const tagVon = iso => new Date(iso).toLocaleDateString('de-DE', { timeZone: TZ });
-  const gleicherTag = (a, b) => tagVon(a) === tagVon(b);
-  const spanne = (von, bis) => `${zeit(von)} bis ${gleicherTag(von, bis) ? nurZeit(bis) : zeit(bis)}`;
+  // Projektzeiten immer in Münchner Zeit (BT.spanne), egal wo das Gerät steht.
   const menge = m => (m === null || m === undefined ? '' : String(m).replace('.', ','));
   const feld = (label, value) => (value === null || value === undefined || value === '' ? '' : `<div class="bt-dl-row"><dt>${esc(label)}</dt><dd>${value}</dd></div>`);
   const mehrzeilig = text => esc(text).replace(/\n/g, '<br>');
@@ -29,10 +24,18 @@
   const PFEIL = '<svg class="bt-set-pfeil" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   const KREUZ = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
+  // Warnung einer Position; ein zugeklapptes Set zeigt die schlimmste Warnung seines Inhalts.
+  function schlimmste(pos) {
+    const alle = [warnung.get(pos.artikelId), ...(pos.kinder || []).map(schlimmste)].filter(Boolean);
+    return alle.find(w => w.stufe === 'ueberbucht') || alle[0];
+  }
+
   // Eine Position; bei Testprojekten mit Mengenfeld und Entfernen (Set-Inhalte rechnet der Server mit, sie bleiben Text).
   function position(pos, aendern, istKind) {
     const kinder = pos.kinder || [];
-    const zusatz = [pos.optional ? tag('Optional') : '', pos.von && pos.bis ? `<span class="bt-hint">${esc(spanne(pos.von, pos.bis))}</span>` : ''].join(' ');
+    const w = schlimmste(pos);
+    const zusatz = [w ? chip(w.stufe === 'ueberbucht' ? 'open' : 'todo', w.stufe === 'ueberbucht' ? `überbucht: ${w.belegt} von ${w.anzahl}` : `knapp: ${w.belegt} von ${w.anzahl}`) : '',
+      pos.optional ? tag('Optional') : '', pos.von && pos.bis ? `<span class="bt-hint">${esc(spanne(pos.von, pos.bis))}</span>` : ''].join(' ');
     const notizen = [pos.bemerkung, pos.interneBemerkung ? `Intern: ${pos.interneBemerkung}` : ''].filter(Boolean)
       .map(t => `<span class="bt-pos-notiz">${mehrzeilig(t)}</span>`).join('');
     const bearbeitbar = aendern && !istKind;
@@ -70,6 +73,7 @@
     $('projektKopf').innerHTML = [p.nummer ? `Nr. ${esc(p.nummer)}` : '', esc(p.status ? p.status.name : ''), esc(p.art ? p.art.name : '')].filter(Boolean).join(', ') +
       ' ' + tag(p.test ? 'Test' : 'Rentman') + (p.verschwunden ? ' ' + tag('Nicht mehr in Rentman') : '');
     projekt = p;
+    warnung = new Map((p.belegung || []).map(e => [e.artikelId, { stufe: e.stufe, anzahl: e.anzahl, belegt: e.stufe === 'ueberbucht' ? e.fest : e.mitOptionen }]));
     $('projektAktionen').innerHTML = [
       p.test ? '<button type="button" class="btn btn-secondary" id="editBtn">Bearbeiten</button>' : '',
       '<button type="button" class="btn btn-secondary" id="copyBtn">Als Testprojekt kopieren</button>',

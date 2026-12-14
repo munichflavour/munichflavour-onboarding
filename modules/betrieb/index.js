@@ -106,11 +106,12 @@ function mount(app, db, { sendPushToUser }) {
   // ---- Phase 1: Import aus Rentman (nur lesend) ----
   const importer = createImporter({ db, app, teile: [lager, kontakte, projekte] });
   require('./routes/import').register(api, { db, importer });
-  require('./routes/lager').register(api, { db });
+  // Uhr der App; in Tests über app.locals.betriebJetzt austauschbar.
+  const jetzt = () => app.locals.betriebJetzt || new Date();
+  require('./routes/lager').register(api, { db, jetzt });
   require('./routes/kontakte').register(api, { db });
   require('./routes/abgleich').register(api, { db, importer, app });
   // ---- Phase 2a: Projekte und Material ----
-  const jetzt = () => app.locals.betriebJetzt || new Date();
   require('./routes/projekte').register(api, { db, app, jetzt });
 
   app.use('/api/betrieb', api);

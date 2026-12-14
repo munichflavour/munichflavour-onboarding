@@ -11,8 +11,9 @@ const rentmanWebUrl = (pfad, rentmanId) => {
   return base && rentmanId ? `${base}/#/${pfad}/${rentmanId}` : null;
 };
 
-// Art eines Artikels: Testartikel eigene Angabe; Miete in Rentman immer Mietmaterial; sonst Regel am Artikel, dann
-// am nächsten Ordner nach oben (Untergruppen erben), sonst Verbrauch nach der Grundregel.
+// Art eines Artikels: Testartikel eigene Angabe; dann Regel am Artikel (auch Mietmaterial, und Rentman-Miete lässt sich
+// so auf Verbrauch oder Leistung stellen); Miete in Rentman ist Mietmaterial; dann Regel am nächsten Ordner nach oben
+// (Untergruppen erben), sonst Verbrauch nach der Grundregel.
 function createArtResolver(db) {
   const regeln = new Map(db.prepare('SELECT ziel, ziel_id, art FROM bt_art_regeln').all().map(r => [`${r.ziel}:${r.ziel_id}`, r.art]));
   const parent = new Map(db.prepare('SELECT id, parent_id FROM bt_ordner').all().map(o => [o.id, o.parent_id]));
@@ -29,9 +30,9 @@ function createArtResolver(db) {
     ordnerArt,
     artOf(a) {
       if (a.herkunft === 'app') return { art: a.art || 'verbrauch', quelle: 'test' };
-      if (a.rentman_art === 'Rental') return { art: 'miete', quelle: 'miete' };
       const eigene = regeln.get(`artikel:${a.id}`);
       if (eigene) return { art: eigene, quelle: 'artikel' };
+      if (a.rentman_art === 'Rental') return { art: 'miete', quelle: 'miete' };
       const geerbt = ordnerArt(a.ordner_id);
       if (geerbt) return { art: geerbt, quelle: 'ordner' };
       return { art: 'verbrauch', quelle: 'grundregel' };
@@ -39,6 +40,16 @@ function createArtResolver(db) {
   };
 }
 const artOf = (db, artikelRow) => createArtResolver(db).artOf(artikelRow);
+
+// Anzahl im Lager (nur Mietmaterial): in der App eingetragen vor der Rentman-Menge; Rentman-Menge 0 oder leer zählt
+// als keine Anzahl (die Gesamtmenge eines Testartikels gilt als Angabe der App). Bei Verbrauch oder Leistung ruht eine eingetragene Anzahl (sie bleibt gespeichert).
+function anzahlVon(artRow, art, appAnzahl) {
+  if (art !== 'miete') return { wert: null, quelle: null };
+  if (appAnzahl !== null && appAnzahl !== undefined) return { wert: appAnzahl, quelle: 'app' };
+  if (artRow.menge > 0) return { wert: artRow.menge, quelle: artRow.herkunft === 'app' ? 'app' : 'rentman' };
+  return { wert: null, quelle: null };
+}
+const appAnzahlVon = (db, artikelId) => { const r = db.prepare('SELECT anzahl FROM bt_anzahl WHERE artikel_id = ?').get(artikelId); return r ? r.anzahl : null; };
 
 // Ordner des Lagers: Rentman-itemtype mit „equip“ und, falls Rentman den Typ anders schreibt, jeder Ordner, in dem
 // Artikel liegen, samt seinen Oberordnern.
@@ -56,11 +67,12 @@ function listOrdner(db) {
     .map(o => ({ id: o.id, name: o.name, parentId: o.parent_id, regel: regeln.get(o.id) || null, art: arts.ordnerArt(o.id) || 'verbrauch', anzahl: anzahl.get(o.id) || 0 }));
 }
 
-const ARTIKEL_SQL = `SELECT a.*, s.name AS steuer_name FROM bt_artikel a LEFT JOIN bt_steuerklassen s ON s.id = a.steuerklasse_id`;
+const ARTIKEL_SQL = `SELECT a.*, s.name AS steuer_name, n.anzahl AS app_anzahl FROM bt_artikel a
+  LEFT JOIN bt_steuerklassen s ON s.id = a.steuerklasse_id LEFT JOIN bt_anzahl n ON n.artikel_id = a.id`;
 const kurz = (a, art) => ({
   id: a.id, name: a.name, code: a.code, istSet: !!a.ist_set, art: art.art, artQuelle: art.quelle, preisCent: a.preis_cent,
   einheit: a.einheit, steuer: a.steuer_name || null, menge: a.menge, ordnerId: a.ordner_id, herkunft: a.herkunft, test: !!a.test,
-  verschwunden: !!a.verschwunden_am, archiviert: !!a.archiviert,
+  verschwunden: !!a.verschwunden_am, archiviert: !!a.archiviert, anzahl: anzahlVon(a, art.art, a.app_anzahl),
 });
 
 // Unterordner gehören zur Auswahl eines Ordners dazu.
@@ -105,7 +117,9 @@ function getArtikel(db, id) {
   const inhalt = a.ist_set ? db.prepare(`SELECT si.artikel_id, si.menge, x.name FROM bt_set_inhalt si JOIN bt_artikel x ON x.id = si.artikel_id
     WHERE si.set_id = ? ORDER BY si.rang, si.id`).all(a.id).map(i => ({ artikelId: i.artikel_id, name: i.name, menge: i.menge })) : [];
   const ordner = a.ordner_id ? db.prepare('SELECT name FROM bt_ordner WHERE id = ?').get(a.ordner_id) : null;
-  return { ...kurz(a, artOf(db, a)), bemerkung: a.bemerkung, steuerklasseId: a.steuerklasse_id, ordner: ordner ? ordner.name : null,
+  const art = artOf(db, a);
+  const appWert = appAnzahlVon(db, a.id);
+  return { ...kurz(a, art), anzahl: { ...anzahlVon(a, art.art, appWert), appWert }, bemerkung: a.bemerkung, steuerklasseId: a.steuerklasse_id, ordner: ordner ? ordner.name : null,
     rentmanArt: a.rentman_art, inhalt, rentmanUrl: a.herkunft === 'rentman' ? rentmanWebUrl('equipment', a.rentman_id) : null };
 }
 
@@ -115,14 +129,14 @@ function artPruefen(db) {
 
 function setArtRegel(db, { ziel, id, art }) {
   if (!['ordner', 'artikel'].includes(ziel)) throw new LagerError(400, 'Ungültige Angabe.');
-  if (art !== null && !['verbrauch', 'leistung'].includes(art)) throw new LagerError(400, 'Bitte Verbrauch oder Leistung wählen.');
+  if (art !== null && !ARTEN.includes(art)) throw new LagerError(400, 'Bitte Mietmaterial, Verbrauch oder Leistung wählen.');
+  if (art === 'miete' && ziel !== 'artikel') throw new LagerError(400, 'Mietmaterial lässt sich nur je Artikel einstellen.');
   const zielId = Number(id);
   if (ziel === 'ordner' && !db.prepare('SELECT 1 FROM bt_ordner WHERE id = ?').get(zielId)) throw new LagerError(404, 'Ordner nicht gefunden.');
   if (ziel === 'artikel') {
     const a = db.prepare('SELECT herkunft, rentman_art FROM bt_artikel WHERE id = ?').get(zielId);
     if (!a) throw new LagerError(404, 'Artikel nicht gefunden.');
     if (a.herkunft === 'app') throw new LagerError(400, 'Bei Testartikeln steht die Art im Artikel.');
-    if (a.rentman_art === 'Rental') throw new LagerError(400, 'Mietmaterial ist immer Mietmaterial.');
   }
   if (art === null) db.prepare('DELETE FROM bt_art_regeln WHERE ziel = ? AND ziel_id = ?').run(ziel, zielId);
   else db.prepare('INSERT OR REPLACE INTO bt_art_regeln (ziel, ziel_id, art) VALUES (?, ?, ?)').run(ziel, zielId, art);
@@ -178,11 +192,25 @@ function deleteTestArtikel(db, id) {
       AND projekt_id IN (SELECT id FROM bt_projekte WHERE herkunft = 'app')`).run(id);
     db.prepare("DELETE FROM bt_projekt_material WHERE artikel_id = ? AND projekt_id IN (SELECT id FROM bt_projekte WHERE herkunft = 'app')").run(id);
     db.prepare("DELETE FROM bt_art_regeln WHERE ziel = 'artikel' AND ziel_id = ?").run(id);
+    db.prepare('DELETE FROM bt_anzahl WHERE artikel_id = ?').run(id);
     db.prepare('DELETE FROM bt_artikel WHERE id = ?').run(id);
   })();
+}
+
+// Anzahl im Lager eintragen (ganze Zahl ab 0) oder mit null löschen; nur bei Mietmaterial.
+function setAnzahl(db, artikelId, anzahl) {
+  const a = db.prepare('SELECT * FROM bt_artikel WHERE id = ?').get(artikelId);
+  if (!a) throw new LagerError(404, 'Artikel nicht gefunden.');
+  if (anzahl === null || anzahl === undefined || anzahl === '') {
+    db.prepare('DELETE FROM bt_anzahl WHERE artikel_id = ?').run(artikelId);
+    return;
+  }
+  if (artOf(db, a).art !== 'miete') throw new LagerError(400, 'Eine Anzahl gibt es nur für Mietmaterial.');
+  if (!ganzAb0(anzahl)) throw new LagerError(400, 'Die Anzahl muss eine ganze Zahl ab 0 sein.');
+  db.prepare("INSERT OR REPLACE INTO bt_anzahl (artikel_id, anzahl, geaendert_am) VALUES (?, ?, datetime('now'))").run(artikelId, anzahl);
 }
 
 const listSteuerklassen = db => db.prepare('SELECT id, name, prozent FROM bt_steuerklassen WHERE verschwunden_am IS NULL ORDER BY prozent DESC, name').all();
 
 module.exports = { LagerError, artOf, createArtResolver, listOrdner, listArtikel, getArtikel, artPruefen, setArtRegel,
-  createTestArtikel, updateTestArtikel, deleteTestArtikel, listSteuerklassen, rentmanWebUrl, MAX_LISTE };
+  createTestArtikel, updateTestArtikel, deleteTestArtikel, listSteuerklassen, rentmanWebUrl, MAX_LISTE, anzahlVon, setAnzahl };

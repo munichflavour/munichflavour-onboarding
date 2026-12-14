@@ -259,6 +259,38 @@ test('Gruppe umbenennen und löschen entfernt ihre Positionen samt Kindern', asy
   await dev.call('DELETE', `/api/betrieb/projekte/${id}`);
 });
 
+test('Überbuchung im Testprojekt bauen und erkennen', async (t) => {
+  P.app.locals.betriebJetzt = new Date('2026-05-01T00:00:00Z');
+  const listen = (await dev.call('GET', '/api/betrieb/projekte/listen')).json;
+  const bestaetigt = listen.status.find(s => s.name === 'Bestätigt').id;
+  const id = await neuesProjekt({ statusId: bestaetigt, aufbauVon: '2026-06-01T16:00:00.000Z', serviceVon: '2026-06-01T17:00:00.000Z',
+    serviceBis: '2026-06-01T21:00:00.000Z', abbauBis: '2026-06-01T22:00:00.000Z' });
+  t.after(async () => {
+    await dev.call('DELETE', `/api/betrieb/projekte/${id}`);
+    await dev.call('PUT', `/api/betrieb/artikel/${aid(100)}/anzahl`, { anzahl: null });
+    P.app.locals.betriebJetzt = JETZT;
+  });
+  const gid = (await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'Bar' })).json.id;
+  await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(100), menge: 1 });
+  assert.equal((await dev.call('PUT', `/api/betrieb/artikel/${aid(100)}/anzahl`, { anzahl: 1 })).status, 200);
+  let d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.equal(d.belegung[0].artikelId, aid(100));
+  assert.equal(d.belegung[0].stufe, 'ueberbucht');
+  let u = (await dev.call('GET', '/api/betrieb/ueberbuchungen')).json;
+  assert.ok(u.some(x => x.projekte.some(p => p.id === pid(1))));
+  assert.ok(u.every(x => x.projekte.every(p => p.id !== id && !p.test)));
+  const liste = (await dev.call('GET', '/api/betrieb/projekte?filter=kommend')).json;
+  assert.deepEqual(liste.projekte.find(p => p.id === pid(1)).warnung, { ueberbucht: 1, knapp: 0 });
+  assert.ok(!('warnung' in (await dev.call('GET', '/api/betrieb/projekte?filter=test')).json.projekte[0]));
+  assert.equal((await dev.call('GET', `/api/betrieb/projekte/${pid(1)}`)).json.belegung[0].stufe, 'ueberbucht');
+  assert.equal((await dev.call('PUT', `/api/betrieb/artikel/${aid(100)}/anzahl`, { anzahl: 3 })).status, 200);
+  u = (await dev.call('GET', '/api/betrieb/ueberbuchungen')).json;
+  assert.deepEqual(u, []);
+  d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.equal(d.belegung[0].stufe, 'ueberbucht');
+  assert.equal(d.belegung[0].fest, 4);
+});
+
 // Muss am Ende stehen: importiert mit einem späteren Datum, Projekt 2 fällt danach heraus.
 test('Kopie überlebt das Löschen des Originals', async () => {
   const original = pid(2);

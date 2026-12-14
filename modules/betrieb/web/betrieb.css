@@ -172,7 +172,7 @@
 .bt-pos-notiz { display: block; font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
 .bt-set-kinder { padding-left: var(--sp-5); border-top: 1px solid var(--border); }
 .bt-set-kinder .bt-pos:last-child { border-bottom: 0; }
-.bt-dl a { color: var(--text); text-underline-offset: 3px; }
+.bt-dl a, .bt-help a { color: var(--text); text-underline-offset: 3px; }
 input.bt-menge-input { flex-shrink: 0; width: 72px; min-height: 40px; padding: 6px 8px; text-align: right; font-family: var(--f-mono); font-size: 14px; }
 .bt-pos-weg { flex-shrink: 0; min-width: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .bt-gruppe-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
@@ -196,3 +196,24 @@ input[type="datetime-local"] { width: 100%; min-height: var(--min-touch); paddin
   border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); color-scheme: dark; }
 :root[data-theme="light"] input[type="datetime-local"] { color-scheme: light; }
 input[type="datetime-local"]:focus { border-color: var(--text); outline: none; }
+
+/* Anzahl im Lager und Überbuchungen (Phase 2a) */
+.bt-anzahl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-1); }
+input#anzahlFeld { width: 96px; min-height: 40px; padding: 6px 10px; font-family: var(--f-mono); text-align: right; }
+.bt-p-warn { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.bt-p-warn:empty { display: none; }
+@media (min-width: 1100px) {
+  .bt-projekt-row { grid-template-columns: 150px minmax(0, 5fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr); }
+  .bt-p-warn:empty { display: block; }
+}
+.bt-pos-name .st-chip { margin-left: var(--sp-1); vertical-align: middle; }
+.bt-ueber { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); padding: var(--sp-4) var(--sp-3); border-bottom: 1px solid var(--border); border-left: 3px solid transparent; }
+.bt-ueber-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.bt-ueber-name { font-weight: 700; font-size: var(--fs-md, 18px); }
+.bt-ueber-zahlen { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-secondary); }
+.bt-ueber-projekte { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.bt-ueber-projekte a { color: var(--text); text-underline-offset: 3px; }
+@media (min-width: 1100px) {
+  .bt-ueber { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); column-gap: var(--sp-6); align-items: start; }
+  .bt-ueber-projekte { grid-column: 2; grid-row: 1 / span 2; }
+}
