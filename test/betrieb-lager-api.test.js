@@ -195,3 +195,15 @@ test('Art prüfen sieht auch Artikel nach den ersten 300', () => {
     assert.ok(artPruefen(P.db).some(a => a.name === 'Zzz Verkauf spät'));
   } finally { P.db.prepare('DELETE FROM bt_artikel WHERE rentman_id >= 90000 AND rentman_id < 91000').run(); }
 });
+
+test('Testartikel löschen räumt Positionen in Testprojekten auf', async () => {
+  const art = (await dev.call('POST', '/api/betrieb/artikel', { name: 'Testartikel Gurke', art: 'verbrauch' })).json.id;
+  const pid = (await dev.call('POST', '/api/betrieb/projekte', { name: 'Testfeier Gurke', aufbauVon: '2027-03-01T13:00:00.000Z',
+    serviceVon: '2027-03-01T17:00:00.000Z', serviceBis: '2027-03-01T22:00:00.000Z', abbauBis: '2027-03-02T00:00:00.000Z' })).json.id;
+  const gid = (await dev.call('POST', `/api/betrieb/projekte/${pid}/gruppen`, { name: 'Bar' })).json.id;
+  assert.equal((await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: art, menge: 3 })).status, 200);
+  assert.equal((await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: rid(101), menge: 1 })).status, 200);
+  assert.equal((await dev.call('DELETE', `/api/betrieb/artikel/${art}`)).status, 200);
+  const rest = P.db.prepare('SELECT artikel_id FROM bt_projekt_material WHERE projekt_id = ?').all(pid).map(r => r.artikel_id);
+  assert.deepEqual(rest, [rid(101)]);
+});

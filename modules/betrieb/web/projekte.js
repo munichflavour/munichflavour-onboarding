@@ -54,6 +54,8 @@
   $('q').addEventListener('input', () => { clearTimeout(suchTimer); suchTimer = setTimeout(load, 250); });
   $('statusFilter').addEventListener('change', load);
 
+  $('newBtn').addEventListener('click', () => window.ProjektForm.open(null, (id) => { location.href = `/betrieb/projekt.html?id=${id}`; }));
+
   zeigeFilter();
   loadListen();
   load();

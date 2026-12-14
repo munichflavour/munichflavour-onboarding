@@ -103,3 +103,171 @@ test('unbekanntes Projekt ergibt 404 mit Text', async () => {
   assert.equal(r.status, 404);
   assert.equal(r.json.error, 'Projekt nicht gefunden.');
 });
+
+// ---- Task 4: Testprojekte ----
+const ZEITEN = { aufbauVon: '2027-03-01T13:00:00.000Z', serviceVon: '2027-03-01T17:00:00.000Z', serviceBis: '2027-03-01T22:00:00.000Z', abbauBis: '2027-03-02T00:00:00.000Z' };
+const neuesProjekt = async (extra = {}) => (await dev.call('POST', '/api/betrieb/projekte', { name: 'Testfeier', ...ZEITEN, ...extra })).json.id;
+
+test('Testprojekt-Routen sind für alle anderen unsichtbar', async () => {
+  const id = await neuesProjekt();
+  const gid = (await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'Bar' })).json.id;
+  const mid = (await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(100), menge: 1 })).json.id;
+  for (const c of [anon, max, buero]) {
+    await assertInvisible(c, 'POST', '/api/betrieb/projekte', { name: 'x', ...ZEITEN });
+    await assertInvisible(c, 'PUT', `/api/betrieb/projekte/${id}`, { name: 'x', ...ZEITEN });
+    await assertInvisible(c, 'DELETE', `/api/betrieb/projekte/${id}`);
+    await assertInvisible(c, 'POST', `/api/betrieb/projekte/${id}/kopie`);
+    await assertInvisible(c, 'POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'x' });
+    await assertInvisible(c, 'PUT', `/api/betrieb/projekt-gruppen/${gid}`, { name: 'x' });
+    await assertInvisible(c, 'DELETE', `/api/betrieb/projekt-gruppen/${gid}`);
+    await assertInvisible(c, 'POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(100), menge: 1 });
+    await assertInvisible(c, 'PUT', `/api/betrieb/projekt-material/${mid}`, { menge: 2 });
+    await assertInvisible(c, 'DELETE', `/api/betrieb/projekt-material/${mid}`);
+  }
+  assert.equal((await dev.call('DELETE', `/api/betrieb/projekte/${id}`)).status, 200);
+});
+
+test('Testprojekt anlegen, ändern, löschen', async () => {
+  const body = { name: 'Testfeier', kundeId: kid(200), ortId: kid(205), ...ZEITEN, gaeste: 80, anlass: 'Jubiläum' };
+  const { id } = (await dev.call('POST', '/api/betrieb/projekte', body)).json;
+  let d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.equal(d.test, true);
+  assert.equal(d.gaeste, 80);
+  assert.equal(d.kunde.name, 'Beispiel GmbH');
+  assert.deepEqual(d.zeitplan.map(z => z.abschnitt), ['Aufbau', 'Service', 'Abbau']);
+  assert.equal((await dev.call('PUT', `/api/betrieb/projekte/${id}`, { ...body, name: 'Testfeier 2' })).status, 200);
+  d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.equal(d.name, 'Testfeier 2');
+  const liste = (await dev.call('GET', '/api/betrieb/projekte?filter=test')).json;
+  assert.ok(liste.projekte.some(p => p.id === id && p.test));
+  const gid = (await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'Bar' })).json.id;
+  await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(104), menge: 1 });
+  assert.equal((await dev.call('DELETE', `/api/betrieb/projekte/${id}`)).status, 200);
+  assert.equal((await dev.call('GET', `/api/betrieb/projekte/${id}`)).status, 404);
+  assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_projekt_material WHERE projekt_id = ?').get(id).n, 0);
+  assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_projekt_gruppen WHERE projekt_id = ?').get(id).n, 0);
+});
+
+test('Prüfung: Name, Zeitplan in falscher Reihenfolge, Ansprechpartner fremd, Gäste', async () => {
+  const fehler = async (extra) => {
+    const r = await dev.call('POST', '/api/betrieb/projekte', { name: 'Testfeier', ...ZEITEN, ...extra });
+    assert.equal(r.status, 400, JSON.stringify(extra));
+    return r.json.error;
+  };
+  assert.equal(await fehler({ name: '  ' }), 'Bitte einen Namen angeben.');
+  assert.equal(await fehler({ name: 'x'.repeat(201) }), 'Der Name ist zu lang.');
+  assert.equal(await fehler({ serviceVon: '2027-03-01T12:00:00.000Z' }), 'Bitte den Zeitplan vollständig und in der richtigen Reihenfolge angeben.');
+  assert.equal(await fehler({ serviceBis: ZEITEN.serviceVon }), 'Bitte den Zeitplan vollständig und in der richtigen Reihenfolge angeben.');
+  assert.equal(await fehler({ abbauBis: '' }), 'Bitte den Zeitplan vollständig und in der richtigen Reihenfolge angeben.');
+  assert.equal(await fehler({ abbauBis: 'morgen' }), 'Bitte den Zeitplan vollständig und in der richtigen Reihenfolge angeben.');
+  assert.equal(await fehler({ kundeId: 999999 }), 'Kunde nicht gefunden.');
+  assert.equal(await fehler({ ortId: 999999 }), 'Ort nicht gefunden.');
+  const fremd = P.db.prepare('SELECT id FROM bt_ansprechpartner WHERE rentman_id = 301').get().id;
+  assert.equal(await fehler({ kundeId: kid(200), kundeApId: fremd }), 'Der Ansprechpartner gehört nicht zum Kunden.');
+  assert.equal(await fehler({ ortId: kid(205), ortApId: fremd }), 'Der Ansprechpartner gehört nicht zum Ort.');
+  assert.match(await fehler({ gaeste: -1 }), /Gäste/);
+  assert.match(await fehler({ gaeste: 2.5 }), /Gäste/);
+  assert.equal(await fehler({ anlass: 'x'.repeat(201) }), 'Der Anlass ist zu lang.');
+  assert.equal(await fehler({ hinweise: 'x'.repeat(4001) }), 'Die Hinweise sind zu lang.');
+  assert.equal(await fehler({ statusId: 999999 }), 'Status nicht gefunden.');
+  // Gleiche Zeiten für Aufbau und Service sind erlaubt (ohne Aufbau)
+  const id = await neuesProjekt({ serviceVon: ZEITEN.aufbauVon, abbauBis: ZEITEN.serviceBis });
+  const d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.deepEqual(d.zeitplan.map(z => z.abschnitt), ['Service']);
+  await dev.call('DELETE', `/api/betrieb/projekte/${id}`);
+});
+
+test('importiertes Projekt ist schreibgeschützt', async () => {
+  const gid = P.db.prepare('SELECT id FROM bt_projekt_gruppen WHERE projekt_id = ? ORDER BY id').get(pid(1)).id;
+  const mid = P.db.prepare('SELECT id FROM bt_projekt_material WHERE projekt_id = ? ORDER BY id').get(pid(1)).id;
+  for (const [m, url, body] of [
+    ['PUT', `/api/betrieb/projekte/${pid(1)}`, { name: 'x', ...ZEITEN }],
+    ['DELETE', `/api/betrieb/projekte/${pid(1)}`],
+    ['POST', `/api/betrieb/projekte/${pid(1)}/gruppen`, { name: 'x' }],
+    ['PUT', `/api/betrieb/projekt-gruppen/${gid}`, { name: 'x' }],
+    ['DELETE', `/api/betrieb/projekt-gruppen/${gid}`],
+    ['POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(100), menge: 1 }],
+    ['PUT', `/api/betrieb/projekt-material/${mid}`, { menge: 3 }],
+    ['DELETE', `/api/betrieb/projekt-material/${mid}`],
+  ]) {
+    const r = await dev.call(m, url, body);
+    assert.equal(r.status, 409, `${m} ${url}`);
+    assert.equal(r.json.error, 'Importierte Daten sind schreibgeschützt.');
+  }
+});
+
+test('Kopie übernimmt Kopf und Material, merkt sich das Original', async () => {
+  const r = await dev.call('POST', `/api/betrieb/projekte/${pid(1)}/kopie`);
+  assert.equal(r.status, 200);
+  const k = (await dev.call('GET', `/api/betrieb/projekte/${r.json.id}`)).json;
+  assert.equal(k.test, true);
+  assert.equal(k.kopieVon, pid(1));
+  assert.equal(k.rentmanUrl, null);
+  assert.equal(k.kunde.name, 'Beispiel GmbH');
+  assert.deepEqual(k.zeitplan.map(z => z.abschnitt), ['Aufbau', 'Service', 'Abbau']);
+  assert.deepEqual(k.gruppen.map(g => g.name), ['Bar', 'Drinks']);
+  const set = k.gruppen[0].positionen[0];
+  assert.equal(set.name, 'Cocktailbar 4 Stunden');
+  assert.deepEqual(set.kinder.map(x => x.menge), [2, 8]);
+  const o = (await dev.call('GET', `/api/betrieb/projekte/${pid(1)}`)).json;
+  const form = d => d.gruppen.map(g => [g.name, g.bemerkung, g.positionen.map(x => [x.name, x.menge, x.von, x.bis, x.kinder.map(c => [c.name, c.menge])])]);
+  assert.deepEqual(form(k), form(o));
+  assert.equal(k.ohneGruppe.length, o.ohneGruppe.length);
+  const zeilen = P.db.prepare('SELECT preis_cent, rabatt, faktor, rentman_id FROM bt_projekt_material WHERE projekt_id = ?').all(r.json.id);
+  assert.ok(zeilen.length > 0);
+  assert.ok(zeilen.every(z => z.preis_cent === null && z.rentman_id === null));
+  const kopf = P.db.prepare('SELECT herkunft, rentman_id, pruefwert, rentman_geaendert, material_gelesen_am FROM bt_projekte WHERE id = ?').get(r.json.id);
+  assert.deepEqual({ ...kopf }, { herkunft: 'app', rentman_id: null, pruefwert: null, rentman_geaendert: null, material_gelesen_am: null });
+  // Kopie einer Kopie zeigt weiter auf das importierte Original
+  const k2 = (await dev.call('POST', `/api/betrieb/projekte/${r.json.id}/kopie`)).json.id;
+  assert.equal((await dev.call('GET', `/api/betrieb/projekte/${k2}`)).json.kopieVon, pid(1));
+  for (const id of [r.json.id, k2]) await dev.call('DELETE', `/api/betrieb/projekte/${id}`);
+});
+
+test('Set hinzufügen bringt den Inhalt mit, Menge ändern rechnet die Kinder um', async () => {
+  const id = await neuesProjekt();
+  const gid = (await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'Bar' })).json.id;
+  const leer = await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(104), menge: 0 });
+  assert.equal(leer.status, 400);
+  assert.equal(leer.json.error, 'Die Menge muss größer als 0 sein.');
+  assert.equal((await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: 999999, menge: 1 })).status, 400);
+  const mid = (await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(104), menge: 2 })).json.id;
+  let set = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json.gruppen[0].positionen[0];
+  assert.equal(set.menge, 2);
+  assert.deepEqual(set.kinder.map(k => [k.artikelId, k.menge]), [[aid(100), 2], [aid(102), 8]]);
+  assert.equal((await dev.call('PUT', `/api/betrieb/projekt-material/${mid}`, { menge: 1 })).status, 200);
+  set = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json.gruppen[0].positionen[0];
+  assert.deepEqual(set.kinder.map(k => k.menge), [1, 4]);
+  assert.equal((await dev.call('PUT', `/api/betrieb/projekt-material/${mid}`, { menge: -1 })).status, 400);
+  assert.equal((await dev.call('DELETE', `/api/betrieb/projekt-material/${mid}`)).status, 200);
+  assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_projekt_material WHERE projekt_id = ?').get(id).n, 0);
+  await dev.call('DELETE', `/api/betrieb/projekte/${id}`);
+});
+
+test('Gruppe umbenennen und löschen entfernt ihre Positionen samt Kindern', async () => {
+  const id = await neuesProjekt();
+  const g1 = (await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'Bar' })).json.id;
+  const g2 = (await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'Drinks' })).json.id;
+  assert.equal((await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: ' ' })).status, 400);
+  await dev.call('POST', `/api/betrieb/projekt-gruppen/${g1}/material`, { artikelId: aid(104), menge: 1 });
+  await dev.call('POST', `/api/betrieb/projekt-gruppen/${g2}/material`, { artikelId: aid(101), menge: 5 });
+  assert.equal((await dev.call('PUT', `/api/betrieb/projekt-gruppen/${g2}`, { name: 'Getränke' })).status, 200);
+  assert.equal((await dev.call('DELETE', `/api/betrieb/projekt-gruppen/${g1}`)).status, 200);
+  const d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.deepEqual(d.gruppen.map(g => g.name), ['Getränke']);
+  assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_projekt_material WHERE projekt_id = ?').get(id).n, 1);
+  await dev.call('DELETE', `/api/betrieb/projekte/${id}`);
+});
+
+// Muss am Ende stehen: importiert mit einem späteren Datum, Projekt 2 fällt danach heraus.
+test('Kopie überlebt das Löschen des Originals', async () => {
+  const original = pid(2);
+  const kopie = (await dev.call('POST', `/api/betrieb/projekte/${original}/kopie`)).json.id;
+  assert.equal((await importieren(new Date('2029-06-01T12:00:00Z'))).ergebnis, 'ok');
+  assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_projekte WHERE id = ?').get(original).n, 0);
+  const r = await dev.call('GET', `/api/betrieb/projekte/${kopie}`);
+  assert.equal(r.status, 200);
+  assert.equal(r.json.kopieVon, original);
+  assert.equal((await dev.call('PUT', `/api/betrieb/projekte/${kopie}`, { name: 'Kopie bleibt', ...ZEITEN })).status, 200);
+  assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_projekt_material WHERE projekt_id = ?').get(kopie).n, 1);
+});

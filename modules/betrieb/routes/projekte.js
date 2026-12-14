@@ -22,6 +22,23 @@ function register(api, { db, jetzt }) {
     if (!p) return res.status(404).json({ error: 'Projekt nicht gefunden.' });
     res.json(p);
   }));
+
+  // Testprojekte. Eine ungültige Nummer verhält sich wie eine unbekannte (404 mit Text).
+  const mitId = (text, fn) => handle((req, res) => {
+    const id = idParam(req.params.id);
+    if (!id) return res.status(404).json({ error: text });
+    res.json(fn(id, req.body || {}) || { ok: true });
+  });
+  api.post('/projekte', handle((req, res) => res.json({ id: P.createTestProjekt(db, req.body || {}) })));
+  api.put('/projekte/:id', mitId('Projekt nicht gefunden.', (id, b) => { P.updateTestProjekt(db, id, b); }));
+  api.delete('/projekte/:id', mitId('Projekt nicht gefunden.', (id) => { P.deleteTestProjekt(db, id); }));
+  api.post('/projekte/:id/kopie', mitId('Projekt nicht gefunden.', id => ({ id: P.kopiereProjekt(db, id) })));
+  api.post('/projekte/:id/gruppen', mitId('Projekt nicht gefunden.', (id, b) => ({ id: P.addGruppe(db, id, b) })));
+  api.put('/projekt-gruppen/:id', mitId('Gruppe nicht gefunden.', (id, b) => { P.updateGruppe(db, id, b); }));
+  api.delete('/projekt-gruppen/:id', mitId('Gruppe nicht gefunden.', (id) => { P.deleteGruppe(db, id); }));
+  api.post('/projekt-gruppen/:id/material', mitId('Gruppe nicht gefunden.', (id, b) => ({ id: P.addMaterial(db, id, b) })));
+  api.put('/projekt-material/:id', mitId('Position nicht gefunden.', (id, b) => { P.updateMaterial(db, id, b); }));
+  api.delete('/projekt-material/:id', mitId('Position nicht gefunden.', (id) => { P.deleteMaterial(db, id); }));
 }
 
 module.exports = { register, idParam };

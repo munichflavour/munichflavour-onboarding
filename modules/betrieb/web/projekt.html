@@ -27,8 +27,38 @@
     <div class="bt-split bt-projekt" id="projektInhalt"></div>
   </main>
 
+  <div id="gruppeDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gruppeTitel">
+    <form class="modal" id="gruppeForm" novalidate>
+      <div class="modal-title" id="gruppeTitel">Gruppe</div>
+      <div class="form-group"><label for="gName">Name der Gruppe</label><input type="text" id="gName" maxlength="200" autocomplete="off"></div>
+      <p id="gruppeMsg" class="bt-msg bt-msg-error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close>Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="materialDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="materialTitel">
+    <form class="modal" id="materialForm" novalidate>
+      <div class="modal-title" id="materialTitel">Artikel hinzufügen</div>
+      <div class="form-group"><label for="artikelSuche">Artikel</label>
+        <div class="bt-wahl-aktuell hidden" id="artikelWahl"><span class="bt-wahl-name"></span><button type="button" class="btn btn-secondary btn-sm" id="artikelWeg">Ändern</button></div>
+        <input type="search" id="artikelSuche" placeholder="Name oder Nummer" autocomplete="off">
+        <div class="bt-treffer" id="artikelTreffer"></div>
+      </div>
+      <div class="form-group"><label for="mMenge">Menge</label><input type="text" id="mMenge" inputmode="decimal" autocomplete="off" value="1"></div>
+      <p id="materialMsg" class="bt-msg bt-msg-error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close>Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Hinzufügen</button>
+      </div>
+    </form>
+  </div>
+
   <script src="/js/theme-menu.js"></script>
   <script src="/betrieb/common.js"></script>
+  <script src="/betrieb/projekt-form.js"></script>
   <script src="/betrieb/projekt.js"></script>
 </body>
 </html>

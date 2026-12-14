@@ -173,6 +173,10 @@ function deleteTestArtikel(db, id) {
   testArtikelOr(db, id);
   db.transaction(() => {
     db.prepare('DELETE FROM bt_set_inhalt WHERE artikel_id = ? OR set_id = ?').run(id, id);
+    // Positionen mit diesem Artikel in Testprojekten samt ihren Kindern (importierte Projekte enthalten nie Testartikel)
+    db.prepare(`DELETE FROM bt_projekt_material WHERE eltern_id IN (SELECT id FROM bt_projekt_material WHERE artikel_id = ?)
+      AND projekt_id IN (SELECT id FROM bt_projekte WHERE herkunft = 'app')`).run(id);
+    db.prepare("DELETE FROM bt_projekt_material WHERE artikel_id = ? AND projekt_id IN (SELECT id FROM bt_projekte WHERE herkunft = 'app')").run(id);
     db.prepare("DELETE FROM bt_art_regeln WHERE ziel = 'artikel' AND ziel_id = ?").run(id);
     db.prepare('DELETE FROM bt_artikel WHERE id = ?').run(id);
   })();

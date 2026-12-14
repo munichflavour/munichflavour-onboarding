@@ -22,7 +22,7 @@
       <h2 class="page-title">Projekte</h2>
       <div class="page-meta" id="projektMeta">Wird geladen</div>
     </div>
-    <p class="bt-help">Projekte aus Rentman mit Zeitplan und Material, nur zum Ansehen. Projekte, die älter als drei Jahre sind, werden nicht übernommen.</p>
+    <p class="bt-help">Projekte aus Rentman mit Zeitplan und Material, nur zum Ansehen. Testprojekte kannst du frei anlegen und ändern. Projekte, die älter als drei Jahre sind, werden nicht übernommen.</p>
 
     <div class="bt-filter bt-filter-projekte">
       <input type="search" id="q" placeholder="Name, Nummer, Kunde oder Ort" aria-label="Projekte suchen">
@@ -34,12 +34,14 @@
       <button type="button" class="bt-seg-btn" data-filter="test">Test</button>
       <button type="button" class="bt-seg-btn" data-filter="alle">Alle</button>
     </div>
+    <div class="bt-actions"><button type="button" id="newBtn" class="btn btn-secondary">Testprojekt anlegen</button></div>
     <div class="bt-rows bt-projekt-liste" id="projektList" aria-live="polite"></div>
     <p id="projektMsg" class="bt-msg bt-msg-error" role="alert"></p>
   </main>
 
   <script src="/js/theme-menu.js"></script>
   <script src="/betrieb/common.js"></script>
+  <script src="/betrieb/projekt-form.js"></script>
   <script src="/betrieb/projekte.js"></script>
 </body>
 </html>

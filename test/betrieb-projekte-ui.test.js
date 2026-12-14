@@ -77,6 +77,60 @@ test('Filter und Suche in der Projektliste', async () => {
   } finally { await context.close(); }
 });
 
+for (const width of [390, 1280]) {
+  test(`Testprojekt anlegen, Set hinzufügen, löschen (${width} px)`, async () => {
+    const { page, errors, context } = await open('dev', '/betrieb/projekte.html?filter=test', width);
+    try {
+      page.on('dialog', d => d.accept());
+      const name = `Testfeier Probe ${width}`;
+      await page.click('#newBtn');
+      await page.waitForSelector('#projektDialog:not(.hidden)');
+      await page.fill('#fName', name);
+      await page.fill('#fAufbau', '2027-03-01T14:00');
+      await page.fill('#fServiceVon', '2027-03-01T18:00');
+      await page.fill('#fServiceBis', '2027-03-01T23:00');
+      await page.fill('#fAbbau', '2027-03-02T01:00');
+      await page.click('#projektForm button[type=submit]');
+      await page.waitForURL(/projekt\.html\?id=\d+/);
+      await page.waitForSelector('#zeitplan');
+      assert.match(await page.textContent('#zeitplan'), /Aufbau.*14:00/s);
+      assert.equal(await page.locator('#editBtn').count(), 1);
+      await page.click('#addGruppeBtn');
+      await page.fill('#gName', 'Bar');
+      await page.click('#gruppeForm button[type=submit]');
+      await page.locator('.bt-gruppe', { hasText: 'Bar' }).locator('[data-add-material]').click();
+      await page.fill('#artikelSuche', 'Cocktailbar');
+      await page.locator('#artikelTreffer [data-wahl]', { hasText: 'Cocktailbar 4 Stunden' }).click();
+      await page.fill('#mMenge', '2');
+      await page.click('#materialForm button[type=submit]');
+      await page.click('.bt-set-toggle');
+      await page.waitForSelector('.bt-set-kinder:not(.hidden)');
+      assert.equal(await page.locator('.bt-set-kinder .bt-pos').count(), 2);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert.equal(overflow, false, `Seite ist bei ${width} px breiter als der Bildschirm`);
+      await page.click('#deleteBtn');
+      await page.waitForURL(/projekte\.html/);
+      await page.waitForSelector('#projektList .list-row, #projektList .bt-empty');
+      assert.equal(await page.locator('#projektList').getByText(name).count(), 0);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
+test('Als Testprojekt kopieren führt zur Kopie mit Schild Test', async () => {
+  const id = portal.db.prepare('SELECT id FROM bt_projekte WHERE rentman_id = 1').get().id;
+  const { page, errors, context } = await open('dev', `/betrieb/projekt.html?id=${id}`, 390);
+  try {
+    await page.waitForSelector('#zeitplan');
+    await page.click('#copyBtn');
+    await page.waitForURL(url => !url.search.includes(`id=${id}&`) && !url.search.endsWith(`id=${id}`));
+    await page.waitForSelector('#zeitplan');
+    assert.ok(await page.locator('#projektKopf .bt-tag', { hasText: 'Test' }).isVisible());
+    assert.equal(await page.locator('#editBtn').count(), 1);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
 test('Büro bekommt 404 auf den Seiten', async () => {
   for (const url of ['/betrieb/projekte.html', '/betrieb/projekt.html?id=1']) {
     const { context, res } = await open('buero', url, 1280);
