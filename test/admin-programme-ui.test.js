@@ -98,3 +98,33 @@ test('eingeschränkter Admin: nur seine Programme, keine Hinweise aus gesperrten
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Admin ohne Buchhaltung: keine Hinweise aus der Buchhaltung, auch wenn sie antwortet, und kein „Belege scannen“', async () => {
+  portal.db.prepare('UPDATE users SET admin_programs = ? WHERE id = ?').run(JSON.stringify(['karten', 'finanzen']), chefId);
+  const [name, ...rest] = cookies.chef.split('=');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  const json = body => r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route('**/buchhaltung/api/auslagen/count', json({ offen: 2, totalCents: 1000 }));
+  await page.route('**/buchhaltung/api/zu-bezahlen/count', json({ offen: 1, totalCents: 500, ueberfaellig: 1, baldFaellig: 1 }));
+  await page.route('**/buchhaltung/api/pruefen/count', json({ offen: 3 }));
+  try {
+    await page.goto(portal.base + '/admin.html');
+    await page.waitForSelector('#homeTitle:not(:empty)');
+    await page.waitForFunction(() => !document.querySelector('#attentionList .spinner'));
+    const attention = await page.locator('#attentionList').textContent();
+    assert.doesNotMatch(attention, /Beleg|Auslage|Rechnung|Buchhaltung/);
+    const quick = await page.locator('#quickActions').textContent();
+    assert.doesNotMatch(quick, /Belege scannen/);
+    assert.match(quick, /Ankündigung schreiben/);
+  } finally {
+    await context.close();
+    portal.db.prepare('UPDATE users SET admin_programs = NULL WHERE id = ?').run(chefId);
+  }
+});
+
+test('Admin mit Buchhaltung sieht „Belege scannen“', async () => {
+  const { context, page } = await open('chef', 'home');
+  try { assert.match(await page.locator('#quickActions').textContent(), /Belege scannen/); } finally { await context.close(); }
+});
