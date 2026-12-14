@@ -9,13 +9,14 @@ let editingEmpId = null;
 // Icons aus icons.js; im Admin-Bereich mittig ausgerichtet und nicht schrumpfend.
 function icon(name, size) { return svgIcon(name, size, 'style="vertical-align:middle;flex-shrink:0;"'); }
 
-// Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr.
+// Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr. group sagt, in welchem
+// Bereich der Startseite die Kachel steht (events oder controlling); Kacheln vom Server ohne group kommen zu Controlling.
 const PROGRAMS = [
-  { key: 'anfragen', icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/' },
-  { key: 'catering', icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen', href: '/catering/' },
-  { key: 'karten', icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
-  { key: 'buchhaltung', icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
-  { key: 'finanzen', icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen' },
+  { key: 'anfragen', group: 'events', icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/' },
+  { key: 'catering', group: 'events', icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen', href: '/catering/' },
+  { key: 'karten', group: 'events', icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
+  { key: 'buchhaltung', group: 'controlling', icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
+  { key: 'finanzen', group: 'controlling', icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen' },
 ];
 
 
@@ -25,23 +26,28 @@ let manageAdmins = false;   // nur der Inhaber verwaltet Admin-Konten (solange e
 const ADMIN_PROGRAMS = PROGRAMS.filter(p => p.key);
 const mayUse = key => myPrograms.includes(key);
 
+// Programmkacheln in ihre Bereiche: Events (unter den Eventabschlüssen) und Controlling. Ohne freigegebenes
+// Programm bleibt der Bereich Controlling ganz weg.
 function renderPrograms() {
   const visible = PROGRAMS.filter(p => !p.key || mayUse(p.key));
-  if (!visible.length) {
-    document.getElementById('programList').innerHTML = '<div style="padding:16px 0;color:var(--text-tertiary);font-size:14px;">Für dich sind keine Programme freigegeben.</div>';
-    return;
-  }
-  document.getElementById('programList').innerHTML = visible.map(p => `
+  const card = p => `
     <a class="prog-card" href="${escHtml(p.href)}">
       <span class="prog-icon">${icon(p.icon, 20)}</span>
       <span class="prog-info"><span class="prog-title">${escHtml(p.title)}</span><span class="prog-text">${escHtml(p.text)}</span></span>
       <span class="prog-arrow">›</span>
-    </a>`).join('');
+    </a>`;
+  // Reihenfolge der Startseite (die Freigabe-Schalter behalten die Reihenfolge von PROGRAMS)
+  const EVENTS_ORDER = ['anfragen', 'karten', 'catering'];
+  const events = visible.filter(p => p.group === 'events').sort((a, b) => EVENTS_ORDER.indexOf(a.key) - EVENTS_ORDER.indexOf(b.key));
+  const controlling = visible.filter(p => p.group !== 'events');
+  document.getElementById('eventsPrograms').innerHTML = events.map(card).join('');
+  document.getElementById('controllingList').innerHTML = controlling.map(card).join('');
+  document.getElementById('controllingBlock').hidden = !controlling.length;
 }
 
 let currentTab = 'home';
 let eaOpenId = null;   // Event, dessen Abschlussliste beim Öffnen der Unterseite gleich aufgeht (Sprung #eventabschluss=ID)
-// Bereiche ohne Reiter: Die Startseite führt über "Verwalten" hinein. Eine Unterseite bekommt einen Eintrag im
+// Bereiche ohne Reiter: Die Startseite führt über die Bereiche Events und Team hinein. Eine Unterseite bekommt einen Eintrag im
 // Browserverlauf, damit die Zurück-Geste am Handy zur Startseite führt statt aus dem Portal heraus.
 // fromHistory: Aufruf aus popstate (Verlauf nicht noch einmal ändern).
 function showTab(tab, fromHistory) {
@@ -73,7 +79,7 @@ function goHome() {
 window.addEventListener('popstate', (e) => showTab((e.state && e.state.adminTab) || 'home', true));
 
 // ===== STARTSEITE =====
-// Oben nur, was gerade zu tun ist; darunter häufige Aktionen, die Programme und das Neueste.
+// Oben, was gerade zu tun ist, und die Schnellaktionen; daneben bzw. darunter die Bereiche Events, Team und Controlling.
 // null heißt: konnte nicht geladen werden (dann keine Entwarnung „Alles erledigt“).
 let homeData = null;   // bis zum ersten Laden bleibt der Ladekreis stehen
 const INACTIVE_DAYS = 60;
@@ -90,7 +96,7 @@ async function loadHome() {
   const [ann, emps, auslagen, anfragen, payables, ea, pruefen] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
     mayUse('buchhaltung') ? loadAuslagenCount() : undefined, mayUse('anfragen') ? loadAnfragenCount() : undefined,
     mayUse('buchhaltung') ? loadPayablesCount() : undefined, apiFetch('/api/admin/eventabschluss'),
-    mayUse('buchhaltung') ? loadPruefenCount() : undefined, loadDocuments()]);
+    mayUse('buchhaltung') ? loadPruefenCount() : undefined]);
   homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, pruefen, eventabschluss: ea?.ok ? ea.data : null };
   renderAttention();
 }
@@ -229,22 +235,6 @@ function renderQuickActions() {
 function startAnnouncement() {
   showTab('announcements');
   document.getElementById('annTitle').focus();
-}
-
-function renderRecentDocs() {
-  const el = document.getElementById('recentDocs');
-  if (!el) return;
-  const docs = docData.documents.slice(0, 3);   // vom Server schon nach Datum sortiert, neueste zuerst
-  if (!docs.length) {
-    el.innerHTML = '<div class="att-done">Noch keine Dokumente hochgeladen.</div>';
-    return;
-  }
-  const folderName = id => (docData.folders.find(f => f.id === id) || {}).name || 'Oberste Ebene';
-  el.innerHTML = docs.map(d => `<a class="recent-row" href="/view.html?id=${d.id}&name=${encodeURIComponent(d.original_name)}">
-      <span class="prog-icon" style="width:36px;height:36px;">${icon('file', 18)}</span>
-      <span class="recent-info"><span class="recent-name" style="display:block;">${escHtml(d.original_name)}</span>
-      <span class="recent-meta" style="display:block;">${escHtml(folderName(d.folder_id))}, ${new Date(d.uploaded_at + 'Z').toLocaleDateString('de-DE')}</span></span>
-      <span class="prog-arrow">›</span></a>`).join('');
 }
 
 // Abmelden beendet auch die Mitteilungen auf diesem Gerät (Abo beim Server löschen und im Browser kündigen).
@@ -589,7 +579,6 @@ async function loadDocuments() {
   if (!r) return;
   docData = r.data;
   renderDocTree();
-  renderRecentDocs();
 }
 
 function renderDocTree() {

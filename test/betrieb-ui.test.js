@@ -56,12 +56,12 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
 test('Kachel „Projekte (Test)“ nur für den Entwickler', async () => {
   for (const [who, expected] of [['buero', false], ['dev', true]]) {
     const { context, page, errors } = await open(who, '/admin.html');
-    await page.waitForSelector('#programList .prog-card');
+    await page.waitForSelector('#view-home a.prog-card');
     await page.waitForFunction(() => document.getElementById('greeting') === null || document.body.innerText.length > 0);
     await page.waitForLoadState('networkidle');
-    const text = await page.locator('#programList').innerText();
+    const text = await page.locator('#controllingList').innerText();
     assert.equal(/Projekte \(Test\)/i.test(text), expected, who);
-    if (expected) assert.equal(await page.locator('#programList a[href="/betrieb/"]').count(), 1);
+    if (expected) assert.equal(await page.locator('#controllingList a[href="/betrieb/"]').count(), 1);
     assert.deepEqual(errors, []);
     await context.close();
   }

@@ -758,7 +758,7 @@ a.att:hover { border-color: var(--border-strong); }
 /* ===== Große Bildschirme (ab 1100 px): breiter, Inhalte nebeneinander statt einer schmalen Spalte ===== */
 @media (min-width: 1100px) {
   main { max-width: 1180px; padding: 28px 32px 48px; }
-  /* Admin Start: Aufmerksamkeit und Schnellaktionen oben, Programme und Neuestes darunter */
+  /* Admin Start: links was ansteht und Schnellaktionen, rechts die Bereiche Events, Team und Controlling */
   #view-home:not(.hidden) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
   /* Ankündigungen und Codes: Formular links, Liste rechts */
   #view-announcements:not(.hidden), #view-codes:not(.hidden) {

@@ -46,12 +46,16 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   entscheiden (Test `test/programme-ohne-passwort.test.js`, Fehlversuchs-Begrenzung des Logins in `lib/limiter.js`).
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
-- Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite führt im Block
-  „Verwalten“ zu Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes (`showTab`); jede Unterseite hat oben „‹ Start“,
+- Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite zeigt oben (ab 1100 px links) „Braucht deine
+  Aufmerksamkeit“ und darunter die Schnellaktionen, danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
+  Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`) und
+  „Controlling“ (Buchhaltung, Finanzen und die Kacheln aus `extraPrograms`, `#controllingList`; ohne freigegebenes Programm
+  ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.
+  Eventabschlüsse und die Team-Bereiche öffnen Unterseiten (`showTab`); jede Unterseite hat oben „‹ Start“,
   und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die große Überschrift der Startseite (`#homeTitle`) zeigt, wie viel ansteht: „1 Sache wartet auf dich“, „N Dinge warten auf dich“, „Alles erledigt“ oder bei Ladefehlern ohne andere Punkte „Nicht alles geladen“ (Fehlerpunkte zählen nicht mit). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 1 Tag nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
-  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; „N Belege zu prüfen“ aus `/buchhaltung/api/pruefen/count` (Prüfliste der Buchhaltung), führt zu `/buchhaltung/#pruefen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen (Belege scannen für alle Admins, auch ohne Freigabe Buchhaltung, Ankündigung
-  schreiben, Mitarbeiter anlegen); alle Hinweise und Push-Mitteilungen aus einem Programm (Buchhaltung, Anfragen) bekommen nur Admins mit dessen Freigabe (`mayUse` in `admin.js`, `sendPushToAdmins(…, program)`, Test in `test/admin-programme-ui.test.js`), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`), Programme (darunter Buchhaltung
-  `/buchhaltung/` und Finanzen `/buchhaltung/finanzen`, dieselbe App) und neue Dokumente.
+  `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; „N Belege zu prüfen“ aus `/buchhaltung/api/pruefen/count` (Prüfliste der Buchhaltung), führt zu `/buchhaltung/#pruefen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen unter den Hinweisen (Belege scannen für alle Admins, auch ohne Freigabe Buchhaltung, Ankündigung
+  schreiben, Mitarbeiter anlegen); alle Hinweise und Push-Mitteilungen aus einem Programm (Buchhaltung, Anfragen) bekommen nur Admins mit dessen Freigabe (`mayUse` in `admin.js`, `sendPushToAdmins(…, program)`, Test in `test/admin-programme-ui.test.js`), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`) und Buchhaltung
+  `/buchhaltung/` und Finanzen `/buchhaltung/finanzen` (dieselbe App).
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Überschrift ist der Gruß „Servus, <Vorname>.“
   (`.page-hello-title`), darunter das Datum (Test `test/mitarbeiter-start-ui.test.js`); dann ganz oben
   Pflicht-Ankündigungen, „Abschlussliste offen“ (Eventabschluss) und Ankündigungen, dann „Deine Events“ (eingeplante Events der nächsten 7 Tage), Suche, Kacheln (Belege scannen, Überstunden
@@ -174,7 +178,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (dunkles Gold) und Flächen `--accent-soft`. **Statusfarben** nur wo Handlungsbedarf besteht oder etwas erledigt ist
   (`--st-open` rot: fehlt oder überfällig, `--st-todo` gold: zu tun, `--st-done` grün: erledigt, `--st-none` grau: ohne Vorgang,
   je mit `-soft`, eigene Stufen für Hell): Leiste links (`.st-row-*`), Schild mit Symbol und Text (`statusChip(kind, text)` in
-  `shared.js`, `.st-chip`), roter Zähler `.st-count`. Nie Farbe allein, nie als Schmuck (Symbole unter „Verwalten“ bleiben
+  `shared.js`, `.st-chip`), roter Zähler `.st-count`. Nie Farbe allein, nie als Schmuck (Symbole der Bereiche auf der Startseite bleiben
   schwarz-weiß). Offene Punkte der Admin-Startseite: gold, überfällig oder Fehler rot (`urgent`, `.att-urgent`). Das weiße Logo wird im hellen Modus per Filter schwarz.
 - Maße: `--radius 4px` (Pillen `--radius-pill`), `--min-touch 48px`, Abstände `--sp-1` bis `--sp-9`
   (4 bis 96 px), Schriftgrößen `--fs-xs` bis `--fs-display`. Listen mit Linien statt Kästen (`.row-list`,

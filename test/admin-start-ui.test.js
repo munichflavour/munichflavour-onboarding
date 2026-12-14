@@ -63,7 +63,26 @@ test('Leere Mitarbeiterliste: „Noch keine Mitarbeiter“; Liste nicht geladen:
   assert.match(text, /nicht geladen/);
 });
 
-test('Ohne Reiter: Startseite führt über „Verwalten“ in die Bereiche, „Start“ und die Zurück-Geste führen zurück', async () => {
+test('Startseite: Hinweise, Schnellaktionen, dann Events, Team und Controlling; nichts mehr „Zuletzt hochgeladen“', async () => {
+  const [name, ...rest] = cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  try {
+    await page.goto(portal.base + '/admin.html');
+    await page.waitForSelector('#view-home a.prog-card');
+    const heads = await page.locator('#view-home .home-block .section-title').allTextContents();
+    assert.deepEqual(heads.map(h => h.trim()), ['Braucht deine Aufmerksamkeit', 'Schnellaktionen', 'Events', 'Team', 'Controlling']);
+    const titles = sel => page.locator(`${sel} .prog-title`).allTextContents().then(t => t.map(x => x.trim()));
+    assert.deepEqual(await titles('#eventsList'), ['Eventabschlüsse', 'Anfragen', 'Kartengenerator', 'Catering-Kalkulator']);
+    assert.deepEqual(await titles('#teamList'), ['Mitarbeiter', 'Codes', 'Ankündigungen', 'Dokumente']);
+    assert.deepEqual(await titles('#controllingList'), ['Buchhaltung', 'Finanzen']);
+    assert.equal(await page.locator('#recentDocs').count(), 0);
+    assert.equal(await page.getByText('Zuletzt hochgeladen').count(), 0);
+  } finally { await context.close(); }
+});
+
+test('Ohne Reiter: Startseite führt über Events und Team in die Bereiche, „Start“ und die Zurück-Geste führen zurück', async () => {
   const [name, ...rest] = cookie.split('=');
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
@@ -71,8 +90,8 @@ test('Ohne Reiter: Startseite führt über „Verwalten“ in die Bereiche, „S
   try {
     await page.goto(portal.base + '/admin.html');
     assert.equal(await page.locator('nav.tabs, .tab-btn').count(), 0, 'keine Reiterleiste mehr');
-    const ids = await page.locator('#manageList .prog-card').evaluateAll(bs => bs.map(b => b.id));
-    assert.deepEqual(ids, ['nav-documents', 'nav-employees', 'nav-announcements', 'nav-eventabschluss', 'nav-codes']);
+    const ids = await page.locator('#eventsList button.prog-card, #teamList button.prog-card').evaluateAll(bs => bs.map(b => b.id));
+    assert.deepEqual(ids, ['nav-eventabschluss', 'nav-employees', 'nav-codes', 'nav-announcements', 'nav-documents']);
     const visible = () => page.evaluate(() => ['home', 'documents', 'employees', 'announcements', 'codes', 'eventabschluss']
       .filter(t => !document.getElementById(`view-${t}`).classList.contains('hidden')));
 

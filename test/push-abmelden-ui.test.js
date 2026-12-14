@@ -59,7 +59,7 @@ async function logoutFlow(user, pagePath, ready, { hang = false } = {}) {
   return { calls, unsubscribed, ms };
 }
 
-for (const [user, pagePath, ready] of [['test.eins', '/employee.html', '#headerSub'], ['chef', '/admin.html', '#programList > *']]) {
+for (const [user, pagePath, ready] of [['test.eins', '/employee.html', '#headerSub'], ['chef', '/admin.html', '#view-home a.prog-card']]) {
   test(`Abmelden kündigt das Push-Abo dieses Geräts (${pagePath})`, async () => {
     const { calls, unsubscribed } = await logoutFlow(user, pagePath, ready);
     assert.equal(unsubscribed, true, 'Abo im Browser kündigen');

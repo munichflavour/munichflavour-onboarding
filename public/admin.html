@@ -80,7 +80,7 @@
     .search-icon { font-size: 18px; color: var(--text-tertiary); flex-shrink: 0; }
     .search-clear { font-size: 18px; color: var(--text-tertiary); cursor: pointer; flex-shrink: 0; padding: 4px; }
 
-    /* Kein Reiter mehr: Die Startseite führt über "Verwalten" in die Bereiche, jede Unterseite hat oben "‹ Start". */
+    /* Kein Reiter mehr: Die Startseite führt über die Bereiche Events und Team in die Unterseiten, jede hat oben "‹ Start". */
     .back-home {
       display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 2px; margin:0 0 var(--sp-4); justify-self:start;
       background:none; border:0; color:var(--text-secondary); cursor:pointer;
@@ -136,7 +136,7 @@
     .home-block > .section-title, .home-block > .card-header { margin-bottom: var(--sp-4); }
     #view-home > .page-head { grid-column: 1 / -1; }
     .prog-grid { display:block; border-top: 2px solid var(--text); }
-    #attentionList, #recentDocs { border-top: 2px solid var(--text); }
+    #attentionList { border-top: 2px solid var(--text); }
     /* Offene Punkte: Balken links gold (zu tun) oder rot (überfällig, fehlt), mit Statusschild */
     .att-item { border-left: 4px solid var(--st-todo); padding-left: var(--sp-4);
       background: linear-gradient(90deg, var(--st-todo-soft), transparent 70%); }
@@ -156,9 +156,6 @@
       cursor:pointer;text-align:left; }
     .quick-btn:hover { background:var(--surface-2); border-color: var(--border-strong); }
     .quick-btn svg { width:24px; height:24px; }
-    .recent-info { flex:1;min-width:0; }
-    .recent-name { font-size:var(--fs-base);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-    .recent-meta { font-family:var(--f-mono);font-size:var(--fs-xs);color:var(--text-tertiary);margin-top:2px; }
     .home-link { white-space:nowrap;background:none;border:none;color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:8px 0;min-height:40px; }
     @media (max-width: 600px) {
       .quick-actions { grid-template-columns: 1fr 1fr; }
@@ -235,38 +232,43 @@
       <button class="btn btn-primary btn-sm" onclick="openPasswordModal()">Passwort ändern</button>
     </div>
 
-    <!-- START: was gerade zu tun ist, häufige Aktionen, Programme, Neuestes -->
+    <!-- START: was gerade zu tun ist, Schnellaktionen, dann die Bereiche Events, Team und Controlling -->
     <div id="view-home">
       <div class="page-head">
         <p class="page-hello" id="helloLine">Servus.</p>
         <h2 class="page-title" id="homeTitle">Was ansteht</h2>
         <p class="page-meta" id="todayLine"></p>
       </div>
+    <!-- Links (große Bildschirme): was ansteht und Schnellaktionen -->
+    <div class="home-col">
       <section class="home-block" aria-labelledby="attTitle">
         <h2 class="section-title" id="attTitle">Braucht deine Aufmerksamkeit</h2>
         <div id="attentionList"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
       </section>
-      <section class="home-block" aria-labelledby="manageTitle">
-        <h2 class="section-title" id="manageTitle">Verwalten</h2>
-        <nav id="manageList" class="prog-grid" aria-labelledby="manageTitle">
-          <button type="button" class="prog-card" id="nav-documents" onclick="showTab('documents')">
-            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/></svg></span>
-            <span class="prog-info"><span class="prog-title">Dokumente</span><span class="prog-text">Ordner und Dateien für das Team</span></span>
-            <span class="prog-arrow" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="prog-card" id="nav-employees" onclick="showTab('employees')">
-            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/></svg></span>
-            <span class="prog-info"><span class="prog-title">Mitarbeiter</span><span class="prog-text">Konten, Überstunden und freigegebene Programme</span></span>
-            <span class="prog-arrow" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="prog-card" id="nav-announcements" onclick="showTab('announcements')">
-            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l10 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 9.5a3 3 0 0 1 0 5"/></svg></span>
-            <span class="prog-info"><span class="prog-title">Ankündigungen</span><span class="prog-text">Schreiben und sehen, wer bestätigt hat</span></span>
-            <span class="prog-arrow" aria-hidden="true">›</span>
-          </button>
+      <section class="home-block" aria-labelledby="quickTitle">
+        <h2 class="section-title" id="quickTitle">Schnellaktionen</h2>
+        <div class="quick-actions" id="quickActions"></div>
+      </section>
+    </div>
+    <!-- Rechts (große Bildschirme): Bereiche Events, Team und Controlling -->
+    <div class="home-col">
+      <section class="home-block" aria-labelledby="eventsTitle">
+        <h2 class="section-title" id="eventsTitle">Events</h2>
+        <nav id="eventsList" class="prog-grid" aria-labelledby="eventsTitle">
           <button type="button" class="prog-card" id="nav-eventabschluss" onclick="showTab('eventabschluss')">
             <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 3v2h6V3"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg></span>
             <span class="prog-info"><span class="prog-title">Eventabschlüsse</span><span class="prog-text">Abschlusslisten nach dem Event, Zusammenfassung für die Rechnung</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+          <div id="eventsPrograms"></div>
+        </nav>
+      </section>
+      <section class="home-block" aria-labelledby="teamTitle">
+        <h2 class="section-title" id="teamTitle">Team</h2>
+        <nav id="teamList" class="prog-grid" aria-labelledby="teamTitle">
+          <button type="button" class="prog-card" id="nav-employees" onclick="showTab('employees')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Mitarbeiter</span><span class="prog-text">Konten, Überstunden und freigegebene Programme</span></span>
             <span class="prog-arrow" aria-hidden="true">›</span>
           </button>
           <button type="button" class="prog-card" id="nav-codes" onclick="showTab('codes')">
@@ -274,23 +276,23 @@
             <span class="prog-info"><span class="prog-title">Codes</span><span class="prog-text">WLAN, Türen und Tresor für das Team</span></span>
             <span class="prog-arrow" aria-hidden="true">›</span>
           </button>
+          <button type="button" class="prog-card" id="nav-announcements" onclick="showTab('announcements')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l10 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M17 9.5a3 3 0 0 1 0 5"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Ankündigungen</span><span class="prog-text">Schreiben und sehen, wer bestätigt hat</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="prog-card" id="nav-documents" onclick="showTab('documents')">
+            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v5h5"/></svg></span>
+            <span class="prog-info"><span class="prog-title">Dokumente</span><span class="prog-text">Ordner und Dateien für das Team</span></span>
+            <span class="prog-arrow" aria-hidden="true">›</span>
+          </button>
         </nav>
       </section>
-      <section class="home-block" aria-labelledby="progTitle">
-        <h2 class="section-title" id="progTitle">Programme</h2>
-        <div id="programList" class="prog-grid"></div>
+      <section class="home-block" aria-labelledby="controllingTitle" id="controllingBlock" hidden>
+        <h2 class="section-title" id="controllingTitle">Controlling</h2>
+        <nav id="controllingList" class="prog-grid" aria-labelledby="controllingTitle"></nav>
       </section>
-      <section class="home-block" aria-labelledby="quickTitle">
-        <h2 class="section-title" id="quickTitle">Schnellaktionen</h2>
-        <div class="quick-actions" id="quickActions"></div>
-      </section>
-      <section class="home-block" aria-labelledby="recentTitle">
-        <div class="card-header" style="margin-bottom:10px;">
-          <span class="section-title" id="recentTitle" style="margin:0;">Zuletzt hochgeladen</span>
-          <button class="home-link" type="button" onclick="showTab('documents')">Alle Dokumente</button>
-        </div>
-        <div id="recentDocs"></div>
-      </section>
+    </div>
     </div>
 
     <!-- DOKUMENTE -->

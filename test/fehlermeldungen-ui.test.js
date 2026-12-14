@@ -41,7 +41,7 @@ const fail500 = route => route.request().method() === 'DELETE'
   : route.continue();
 
 test('Admin: Ordner, Dokument und Code löschen scheitert, es kommt eine Meldung', async () => {
-  const { context, page, alerts } = await open('chef', '/admin.html', '#programList > *', {
+  const { context, page, alerts } = await open('chef', '/admin.html', '#view-home a.prog-card', {
     '**/api/admin/folders/*': fail500, '**/api/admin/documents/*': fail500, '**/api/admin/access-codes/*': fail500 });
   await page.evaluate(() => deleteFolder(1, 'Testordner'));
   await page.evaluate(() => deleteDocument(1, 'Testdokument'));
@@ -51,7 +51,7 @@ test('Admin: Ordner, Dokument und Code löschen scheitert, es kommt eine Meldung
 });
 
 test('Admin: Mitarbeiterliste lädt nicht, Fehlerzeile statt Ladekreis', async () => {
-  const { context, page } = await open('chef', '/admin.html', '#programList > *', {
+  const { context, page } = await open('chef', '/admin.html', '#view-home a.prog-card', {
     '**/api/admin/employees': route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }) });
   await page.click('#nav-employees');
   await page.locator('#employeeList', { hasText: 'konnten nicht geladen werden' }).waitFor({ timeout: 3000 });
