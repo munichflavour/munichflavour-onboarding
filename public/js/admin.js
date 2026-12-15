@@ -227,7 +227,6 @@ function openPushMenu() {
 const QUICK_ACTIONS = [
   { icon: 'scan', title: 'Belege scannen', action: "location.href='/buchhaltung/scan'" },
   { icon: 'megaphone', title: 'Ankündigung schreiben', action: 'startAnnouncement()' },
-  { icon: 'userPlus', title: 'Mitarbeiter anlegen', action: 'openNewEmpModal()' },
 ];
 // Nächste 7 Tage: bestätigte Events aus Rentman, je Event eine aufklappbare Zeile mit Zeitraum, Team und Getränken.
 const BERLIN_FMT = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
