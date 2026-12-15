@@ -85,6 +85,9 @@ for (const width of [390, 1280]) {
       const name = `Testfeier Probe ${width}`;
       await page.click('#newBtn');
       await page.waitForSelector('#projektDialog:not(.hidden)');
+      // Ein Klick neben das Fenster darf das Formular nicht schließen.
+      await page.mouse.click(3, 3);
+      assert.equal(await page.isVisible('#projektDialog'), true, 'Dialog bleibt nach Klick daneben offen');
       await page.fill('#fName', name);
       await page.fill('#fAufbau', '2027-03-01T14:00');
       await page.fill('#fServiceVon', '2027-03-01T18:00');
