@@ -56,13 +56,19 @@ function positionenVon(db, projektId) {
     kinder.get(r.eltern_id).push(r);
   }
   const ids = new Set(rows.map(r => r.id));
-  const pos = r => ({
-    id: r.id, artikelId: r.artikel_id, name: r.name, menge: mengeVon(r), optional: !!r.optional, bemerkung: r.bemerkung,
-    interneBemerkung: r.interne_bemerkung, von: r.zeit_von, bis: r.zeit_bis, gruppeId: r.gruppe_id,
-    kinder: (kinder.get(r.id) || []).map(pos),
-  });
+  // Oberste Positionen sind die Leistungen: nur sie zeigen den Stückpreis (zur Ansicht, Summen erst in Phase 4).
+  // „Menge fehlt“ trägt eine Position mit Menge 0, außer ihre Eltern-Position hat selbst schon Menge 0.
+  const pos = (r, eltern) => {
+    const menge = mengeVon(r);
+    return {
+      id: r.id, artikelId: r.artikel_id, name: r.name, menge, optional: !!r.optional, bemerkung: r.bemerkung,
+      interneBemerkung: r.interne_bemerkung, von: r.zeit_von, bis: r.zeit_bis, gruppeId: r.gruppe_id,
+      preisCent: eltern ? null : r.preis_cent, mengeFehlt: menge === 0 && !(eltern && mengeVon(eltern) === 0),
+      kinder: (kinder.get(r.id) || []).map(k => pos(k, r)),
+    };
+  };
   // Oben steht jede Position ohne Eltern oder mit Eltern, die es nicht gibt.
-  return rows.filter(r => !r.eltern_id || !ids.has(r.eltern_id)).map(pos);
+  return rows.filter(r => !r.eltern_id || !ids.has(r.eltern_id)).map(r => pos(r, null));
 }
 
 function getProjekt(db, id) {
@@ -96,6 +102,26 @@ function getProjekt(db, id) {
     angelegt: angelegtVon(db, p),
     importiertAm: p.herkunft === 'rentman' ? p.importiert_am : null,
   };
+}
+
+// „Was fehlt noch“: nur offene Punkte, überbucht (rot) zuerst. belegung wie belegungFuerProjekt (je Artikel zählt die
+// schlimmste Stufe). Personal, Angebot und Rechnung kommen in ihren Phasen dazu.
+function offenePunkte(p, belegung = []) {
+  const stufe = new Map();
+  for (const e of belegung) if (stufe.get(e.artikelId) !== 'ueberbucht') stufe.set(e.artikelId, e.stufe);
+  const zahl = s => [...stufe.values()].filter(x => x === s).length;
+  const alle = [...p.gruppen.flatMap(g => g.positionen), ...p.ohneGruppe];
+  const ohneMenge = (liste) => liste.reduce((n, x) => n + (x.mengeFehlt ? 1 : 0) + ohneMenge(x.kinder || []), 0);
+  const fehlt = ohneMenge(alle);
+  const out = [];
+  if (zahl('ueberbucht')) out.push({ stufe: 'open', text: `${zahl('ueberbucht')} Artikel überbucht` });
+  if (!p.kunde) out.push({ stufe: 'todo', text: 'Kunde fehlt' });
+  if (!p.ort) out.push({ stufe: 'todo', text: 'Ort fehlt' });
+  if ([p.planVon, p.nutzungVon, p.nutzungBis, p.planBis].some(v => !v)) out.push({ stufe: 'todo', text: 'Zeitplan unvollständig' });
+  if (!alle.length) out.push({ stufe: 'todo', text: 'Kein Material' });
+  if (fehlt) out.push({ stufe: 'todo', text: fehlt === 1 ? '1 Position ohne Menge' : `${fehlt} Positionen ohne Menge` });
+  if (zahl('knapp')) out.push({ stufe: 'todo', text: `${zahl('knapp')} Artikel knapp` });
+  return out;
 }
 
 // ---- Verlauf (nur Änderungen in der App; der Import schreibt keinen). Der Name wird beim Speichern festgehalten. ----
@@ -362,6 +388,6 @@ function deleteMaterial(db, mid, wer) {
   })();
 }
 
-module.exports = { zeitplan, mengeVon, listProjekte, getProjekt, listen, LagerError, FILTER,
+module.exports = { zeitplan, mengeVon, offenePunkte, listProjekte, getProjekt, listen, LagerError, FILTER,
   createTestProjekt, updateTestProjekt, deleteTestProjekt, kopiereProjekt, addGruppe, updateGruppe, deleteGruppe,
   addMaterial, updateMaterial, deleteMaterial };

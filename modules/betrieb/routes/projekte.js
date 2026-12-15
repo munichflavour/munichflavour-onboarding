@@ -31,6 +31,7 @@ function register(api, { db, jetzt }) {
     p.belegung = B.belegungFuerProjekt(db, p.id);
     // Ohne belegenden oder vormerkenden Status zählt das Projekt in keiner Belegung (die Seite sagt es dazu).
     p.belegtMaterial = !!p.status && [...B.BELEGT, ...B.VORGEMERKT].includes(p.status.name);
+    p.offen = P.offenePunkte(p, p.belegung);
     res.json(p);
   }));
 
