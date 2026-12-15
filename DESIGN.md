@@ -2,7 +2,8 @@
 
 Gilt für das Portal (dieses Repository: Portal, Catering-Kalkulator, Anfragen, Kartengenerator) und die
 Buchhaltung (`munichflavour/munichflavour-buchhaltung`). Teil A beschreibt den Ist-Zustand (Stand Dezember 2026,
-erfasst aus dem Code und aus `design-review/vorher/`). Teil B beschreibt das Zielbild.
+erfasst aus dem Code und aus `design-review/vorher/`). Teil B beschreibt das Zielbild. Teil C beschreibt den
+Arbeitsmodus der Bar-Karte für dichte Arbeitsoberflächen (Eventplaner).
 
 Quellen: `public/css/style.css`, Stile in `public/admin.html`, `public/employee.html`, `public/view.html`,
 `public/js/theme-menu.js`, `modules/catering/web/catering.css` plus Inline-Stile in den Catering-Skripten,
@@ -264,3 +265,113 @@ wird beachtet.
 - Schriftgrößen nur aus der Skala, Abstände nur aus `--sp-*`, Radius 4 px außer Pillen.
 - Keine Karte in einer Karte; innen gliedern Linien und Abstand.
 - Hell und Dunkel immer beide prüfen, Handy 390 px und Desktop 1440 px.
+
+---
+
+# Teil C: Arbeitsmodus der Bar-Karte (Eventplaner)
+
+## 1. Problem
+
+Teil B ist für Seiten mit wenig Inhalt gemacht (Start, Kacheln, Eventabschluss): ein großer Titel, viel Luft.
+Im Eventplaner arbeitet das Büro stundenlang mit Listen, Mengen, Terminen und Preisen. Dort bremsen große
+Versalientitel, Space Mono als Textschrift, eine Kopfzeile ohne Seitenleiste und Gold als einzige Signalfarbe.
+Der Arbeitsmodus ist deshalb **keine neue Marke**, sondern dieselbe Bar-Karte mit höherer Dichte.
+
+| Teil B | Warum es im Eventplaner nicht reicht | Arbeitsmodus |
+|---|---|---|
+| Titel Archivo 900, Versalien, bis 56 px | frisst Platz, liest sich langsam | Titel Archivo 800, normal geschrieben, 24 px |
+| Space Mono für Beschriftungen | breit, lange Artikelnamen brechen um | Space Mono nur für Zahlen, Mengen, Preise, Zeiten, Nummern |
+| Kopfzeile mit Reitern | 6 Bereiche plus Unterpunkte passen nicht | Seitenleiste links |
+| Dunkel als Standard | lange Büroarbeit in Tabellen | Hell als Standard, Dunkel umschaltbar |
+| Gold als einziger Akzent | 7 Status und 3 Verfügbarkeiten | Statuspunkt mit Text, Farben aus vorhandenen Tokens |
+
+**Gilt für:** Eventplaner am Schreibtisch (Büro, Admin) und den Kundenlink. **Gilt nicht für:** die Handy-Ansichten
+für Lager und Barkeeper (Packliste, Rücklauf). Dort bleibt Teil B, weil große, fette Schrift und 48-px-Tasten beim
+Packen genau richtig sind.
+
+## 2. Tokens
+
+Alle Farben aus Teil B bleiben. Neu ist nur `--mark` für Punkte und Balken, weil Gold auf Weiß als Fläche unter
+3 : 1 liegt.
+
+| Token | Hell | Dunkel | Rolle | Kontrast (Nicht-Text, mind. 3 : 1) |
+|---|---|---|---|---|
+| `--mark` | `#a86d12` | `#f3bc66` | Gold als Punkt, Balken, Rahmen | 4,3 auf Weiß / 10,5 auf `#161615` |
+
+| Token | Wert | Rolle |
+|---|---|---|
+| `--fs-xs` | 12 px | Space Mono: Zahlen in Tabellen, Nummern, Tagesköpfe |
+| `--fs-sm` | 13 px | Nebentext, Meta, Feldbeschriftung (Archivo 600) |
+| `--fs-base` | 14 px | Text, Tabellenzeilen, Felder |
+| `--fs-md` | 16 px | Abschnittstitel (Archivo 700) |
+| `--fs-lg` | 20 px | Titel im Detailpanel |
+| `--fs-title` | 24 px | Seitentitel (Archivo 800, Laufweite −0,01 em) |
+| `--row` | 40 px | Zeilenhöhe Listen und Tabellen |
+| `--ctl` | 32 px | Knöpfe und Felder in dichten Bereichen (Klickfläche mind. 24 px, WCAG 2.5.8) |
+| `--side-w` | 232 px | Seitenleiste (unter 1100 px nur Symbole, 64 px) |
+| `--rail-w` | 320 px | Eigenschaftenleiste rechts |
+| `--panel-w` | 440 px | Detailpanel neben einer Liste |
+
+Abstände und Radius wie Teil B (4-px-Raster, Radius 4 px, Pillen nur für Abzeichen). Schatten nur für Panel und
+schwebende Menüs.
+
+## 3. Muster
+
+### Seitenleiste
+Logo und „Eventplaner“ oben, darunter die Bereiche Projekte, Kalender, Material, Lager, Kunden, Orte, unten
+Darstellung und „Zum Portal“. Eintrag 36 px, Archivo 600 14 px, Symbol links. Aktiver Eintrag: Fläche
+`--surface-2` und 3 px Leiste links in `--text`. Zähler rechts in Space Mono (z. B. offene Anfragen).
+`nav` mit `aria-current="page"`.
+
+### Statuspunkt
+8 px Punkt plus Text, nie Farbe allein. Die Farbe sagt, wer dran ist:
+
+| Status | Punkt | Bedeutung der Farbe |
+|---|---|---|
+| Anfrage | hohl, `--line-strong` | noch nichts zugesagt |
+| Angebot | `--mark` | wartet auf den Kunden |
+| Bestätigt, Gepackt, Event | `--ok` | läuft |
+| Rücklauf | `--mark` | Lager muss noch etwas tun |
+| Abgerechnet | `--text-3` | fertig |
+| Abgesagt | hohl, `--danger` | nicht mehr aktiv |
+
+### Statustafel (Projekte)
+Spalten Anfrage, Angebot, Bestätigt, Gepackt, Event, Rücklauf. Spaltenkopf: Statuspunkt, Name, Anzahl, darunter
+die Nettosumme in Space Mono. Karte: Projektname 14/700, Kunde, Datum in Space Mono, Gäste, bei offenen Punkten
+eine Goldleiste links mit Anzahl. Karten lassen sich in die nächste Spalte ziehen; Tastatur: Statusmenü auf der
+Karte. Umschalter Tafel / Liste oben rechts.
+
+### Liste mit Detailpanel (Material, Lager, Kunden, Orte)
+Tabelle links, Klick auf eine Zeile öffnet rechts ein Panel (`--panel-w`) mit Titel, Eigenschaften und Aktionen.
+Die Liste bleibt sichtbar, die gewählte Zeile ist mit `--surface-2` hinterlegt. Esc schließt das Panel. Auf dem
+Handy wird das Panel zur ganzen Seite.
+
+### Projektseite
+Drei Spalten: Seitenleiste, Arbeitsbereich, Eigenschaftenleiste.
+- Kopf: Titel, Statusleiste als Schrittfolge (erledigte Schritte mit Haken, aktueller Schritt fett mit
+  Unterstreichung), rechts die nächste Aktion als einziger Gold-Knopf (z. B. „Angebot senden“).
+- Arbeitsbereich: Reiter Leistungen, Zeitplan, Packliste, Angebot, Verlauf.
+- Eigenschaftenleiste: Beschriftung links (Archivo 600 13 px, `--text-2`), Wert rechts, Klick macht den Wert direkt
+  bearbeitbar. Darunter „Was fehlt noch“ als Liste mit Goldpunkten.
+
+### Leistungszeile (Baukasten)
+Ziehgriff, Bild 40 px, Name 14/700 mit Unterzeile (Paket, Regel), Menge als Stepper, Einzelpreis und Summe
+rechtsbündig in Space Mono, Menü. Gruppen (Bar, Pauschalen, Getränke) als Abschnitt mit Zwischensumme.
+Ablagefläche am Ende mit gestricheltem Rand `--line-strong`.
+
+### Verfügbarkeitszeitleiste (Kalender)
+Zeilen sind Artikel oder Fahrzeuge, Spalten sind Tage (Kopf in Space Mono, Wochenende `--surface-2`). Balken je
+Projekt mit Name, Linie für heute in `--mark`. Je Tag eine Ampel: frei `--ok`, knapp `--mark`, überbucht
+`--danger` mit Zahl („−2“). Klick auf einen Balken öffnet das Projekt im Panel.
+
+### Knöpfe im Arbeitsmodus
+Wie Teil B, aber `--ctl` 32 px hoch, Archivo 600 14 px, normal geschrieben (nicht Versalien). Pro Ansicht
+höchstens ein Gold-Knopf.
+
+## 4. Hinweise für Agenten (Arbeitsmodus)
+
+- Nur im Eventplaner am Schreibtisch und im Kundenlink; Handy-Ansichten für Lager und Barkeeper nach Teil B.
+- Keine Versalien außer Space-Mono-Tabellenköpfen; ein Seitentitel je Ansicht in 24 px.
+- Status immer als Punkt plus Text; Gold als Fläche oder Punkt nur über `--mark`, als Text nur `--accent-text`.
+- Zahlen, Mengen, Preise und Zeiten in Space Mono mit tabellarischen Ziffern, rechtsbündig.
+- Hell und Dunkel prüfen, Desktop 1440 px und 1280 px; Kundenlink zusätzlich Handy 390 px.

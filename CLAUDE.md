@@ -182,7 +182,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `<a href="/zurueck" class="logout-btn portal-back">` mit Pfeil und „Zum Portal“ (Test `test/kopfzeile-ui.test.js`).
 - **Große Bildschirme:** ab 1100 px ist `main` 1180 px breit (ab 1700 px 1440 px), Admin-Start, Ankündigungen,
   Codes und die Mitarbeiter-Startseite stehen zweispaltig (Abschnitt am Ende von `public/css/style.css`).
-- **Designsprache „Bar-Karte“** (angelehnt an www.munichflavour.de, Einzelheiten in `DESIGN.md` Teil B): Schwarz-Weiß
+- **Designsprache „Bar-Karte“** (angelehnt an www.munichflavour.de, Einzelheiten in `DESIGN.md` Teil B; für den
+  Eventplaner gilt der dichtere Arbeitsmodus in Teil C): Schwarz-Weiß
   mit Gold `#f3bc66` als einzigem Akzent, viel Weißraum, große Überschriften in Versalien. Schriften liegen selbst
   gehostet in `public/fonts/` (Archivo für alles, Space Mono für Feldbeschriftungen, Daten und Metazeilen,
   Instrument Serif kursiv nur für die Begrüßung „Servus, <Vorname>.“). Startseiten haben oben `.page-head` mit
