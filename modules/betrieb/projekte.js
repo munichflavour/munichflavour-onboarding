@@ -56,13 +56,19 @@ function positionenVon(db, projektId) {
     kinder.get(r.eltern_id).push(r);
   }
   const ids = new Set(rows.map(r => r.id));
-  const pos = r => ({
-    id: r.id, artikelId: r.artikel_id, name: r.name, menge: mengeVon(r), optional: !!r.optional, bemerkung: r.bemerkung,
-    interneBemerkung: r.interne_bemerkung, von: r.zeit_von, bis: r.zeit_bis, gruppeId: r.gruppe_id,
-    kinder: (kinder.get(r.id) || []).map(pos),
-  });
+  // Oberste Positionen sind die Leistungen: nur sie zeigen den Stückpreis (zur Ansicht, Summen erst in Phase 4).
+  // „Menge fehlt“ trägt eine Position mit Menge 0, außer ihre Eltern-Position hat selbst schon Menge 0.
+  const pos = (r, eltern) => {
+    const menge = mengeVon(r);
+    return {
+      id: r.id, artikelId: r.artikel_id, name: r.name, menge, optional: !!r.optional, bemerkung: r.bemerkung,
+      interneBemerkung: r.interne_bemerkung, von: r.zeit_von, bis: r.zeit_bis, gruppeId: r.gruppe_id,
+      preisCent: eltern ? null : r.preis_cent, mengeFehlt: menge === 0 && !(eltern && mengeVon(eltern) === 0),
+      kinder: (kinder.get(r.id) || []).map(k => pos(k, r)),
+    };
+  };
   // Oben steht jede Position ohne Eltern oder mit Eltern, die es nicht gibt.
-  return rows.filter(r => !r.eltern_id || !ids.has(r.eltern_id)).map(pos);
+  return rows.filter(r => !r.eltern_id || !ids.has(r.eltern_id)).map(r => pos(r, null));
 }
 
 function getProjekt(db, id) {
@@ -92,7 +98,73 @@ function getProjekt(db, id) {
     gaeste: p.gaeste, anlass: p.anlass, hinweise: p.hinweise,
     rentmanUrl: p.herkunft === 'rentman' ? rentmanWebUrl('projects', p.rentman_id) : null,
     gruppen, ohneGruppe: alle.filter(x => !gruppenIds.has(x.gruppeId)),
+    verlauf: verlaufVon(db, p.id),
+    angelegt: angelegtVon(db, p),
+    importiertAm: p.herkunft === 'rentman' ? p.importiert_am : null,
   };
+}
+
+// „Was fehlt noch“: nur offene Punkte, überbucht (rot) zuerst. belegung wie belegungFuerProjekt (je Artikel zählt die
+// schlimmste Stufe). Personal, Angebot und Rechnung kommen in ihren Phasen dazu.
+function offenePunkte(p, belegung = []) {
+  const stufe = new Map();
+  for (const e of belegung) if (stufe.get(e.artikelId) !== 'ueberbucht') stufe.set(e.artikelId, e.stufe);
+  const zahl = s => [...stufe.values()].filter(x => x === s).length;
+  const alle = [...p.gruppen.flatMap(g => g.positionen), ...p.ohneGruppe];
+  const ohneMenge = (liste) => liste.reduce((n, x) => n + (x.mengeFehlt ? 1 : 0) + ohneMenge(x.kinder || []), 0);
+  const fehlt = ohneMenge(alle);
+  const out = [];
+  if (zahl('ueberbucht')) out.push({ stufe: 'open', text: `${zahl('ueberbucht')} Artikel überbucht` });
+  if (!p.kunde) out.push({ stufe: 'todo', text: 'Kunde fehlt' });
+  if (!p.ort) out.push({ stufe: 'todo', text: 'Ort fehlt' });
+  if ([p.planVon, p.nutzungVon, p.nutzungBis, p.planBis].some(v => !v)) out.push({ stufe: 'todo', text: 'Zeitplan unvollständig' });
+  if (!alle.length) out.push({ stufe: 'todo', text: 'Kein Material' });
+  if (fehlt) out.push({ stufe: 'todo', text: fehlt === 1 ? '1 Position ohne Menge' : `${fehlt} Positionen ohne Menge` });
+  if (zahl('knapp')) out.push({ stufe: 'todo', text: `${zahl('knapp')} Artikel knapp` });
+  return out;
+}
+
+// ---- Verlauf (nur Änderungen in der App; der Import schreibt keinen). Der Name wird beim Speichern festgehalten. ----
+const verlaufVon = (db, projektId) => db.prepare('SELECT wann, wer, text FROM bt_projekt_verlauf WHERE projekt_id = ? ORDER BY id DESC').all(projektId);
+function angelegtVon(db, p) {
+  if (p.herkunft !== 'app') return null;
+  const erst = db.prepare('SELECT wann, wer FROM bt_projekt_verlauf WHERE projekt_id = ? ORDER BY id LIMIT 1').get(p.id);
+  return { wer: erst ? erst.wer : null, wann: erst ? erst.wann : p.angelegt_am };
+}
+// texte in Lesereihenfolge; gespeichert rückwärts, damit „neueste zuerst“ (id absteigend) sie in dieser Reihenfolge zeigt.
+function schreibeVerlauf(db, projektId, wer, texte) {
+  const ins = db.prepare('INSERT INTO bt_projekt_verlauf (projekt_id, wann, user_id, wer, text) VALUES (?, ?, ?, ?, ?)');
+  const wann = new Date().toISOString();
+  for (const t of [...texte].reverse()) ins.run(projektId, wann, (wer && wer.id) || null, (wer && wer.name) || null, t);
+}
+const zahlText = n => String(n).replace('.', ',');
+const zeitText = (v) => {
+  const t = zeit(v);
+  if (t === null) return 'leer';
+  return new Date(t).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(', ', ' ');
+};
+const FELDER = [
+  ['name', 'Name', 'text'], ['status_id', 'Status', 'bt_status'], ['projektart_id', 'Projektart', 'bt_projektarten'],
+  ['kunde_id', 'Kunde', 'bt_kontakte'], ['kunde_ap_id', 'Ansprechpartner Kunde', 'person'], ['ort_id', 'Ort', 'bt_kontakte'],
+  ['ort_ap_id', 'Ansprechpartner Ort', 'person'], ['plan_von', 'Beginn Aufbau', 'zeit'], ['nutzung_von', 'Beginn Service', 'zeit'],
+  ['nutzung_bis', 'Ende Service', 'zeit'], ['plan_bis', 'Ende Abbau', 'zeit'], ['gaeste', 'Gäste', 'text'], ['anlass', 'Anlass', 'text'],
+  ['hinweise', 'Hinweise', 'lang'],
+];
+// Je geändertem Feld ein Text („Name: Alt → Neu“); Verweise mit Namen, Zeiten in Münchner Zeit, lange Texte nur „geändert“.
+function aenderungen(db, alt, neu) {
+  const wert = (art, v) => {
+    if (v === null || v === undefined || v === '') return 'leer';
+    if (art === 'zeit') return zeitText(v);
+    if (art === 'person') {
+      const a = db.prepare('SELECT vorname, nachname FROM bt_ansprechpartner WHERE id = ?').get(v);
+      return a ? name2(a) || 'Ohne Namen' : 'leer';
+    }
+    if (art.startsWith('bt_')) { const r = db.prepare(`SELECT name FROM ${art} WHERE id = ?`).get(v); return r ? r.name : 'leer'; }
+    return String(v);
+  };
+  const gleich = (art, a, b) => (art === 'zeit' ? zeit(a) === zeit(b) : (a ?? null) === (b ?? null));
+  return FELDER.filter(([k, , art]) => !gleich(art, alt[k], neu[k]))
+    .map(([k, label, art]) => (art === 'lang' ? `${label} geändert` : `${label}: ${wert(art, alt[k])} → ${wert(art, neu[k])}`));
 }
 
 function listen(db) {
@@ -123,13 +195,13 @@ function testProjektOr(db, id) {
   return p;
 }
 function gruppeOr(db, gid) {
-  const g = db.prepare('SELECT id, projekt_id FROM bt_projekt_gruppen WHERE id = ?').get(gid);
+  const g = db.prepare('SELECT id, projekt_id, name FROM bt_projekt_gruppen WHERE id = ?').get(gid);
   if (!g) throw new LagerError(404, 'Gruppe nicht gefunden.');
   testProjektOr(db, g.projekt_id);
   return g;
 }
 function materialOr(db, mid) {
-  const m = db.prepare('SELECT id, projekt_id, menge FROM bt_projekt_material WHERE id = ?').get(mid);
+  const m = db.prepare('SELECT id, projekt_id, menge, name FROM bt_projekt_material WHERE id = ?').get(mid);
   if (!m) throw new LagerError(404, 'Position nicht gefunden.');
   testProjektOr(db, m.projekt_id);
   return m;
@@ -180,20 +252,29 @@ function pruefeTestProjekt(db, b = {}) {
 }
 
 const KOPF = ['name', 'status_id', 'projektart_id', 'kunde_id', 'kunde_ap_id', 'ort_id', 'ort_ap_id', 'plan_von', 'nutzung_von', 'nutzung_bis', 'plan_bis', 'gaeste', 'anlass', 'hinweise', 'suchtext'];
-function createTestProjekt(db, body) {
+function createTestProjekt(db, body, wer) {
   const v = pruefeTestProjekt(db, body);
-  const r = db.prepare(`INSERT INTO bt_projekte (herkunft, test, ${KOPF.join(', ')}, angelegt_am, geaendert_am)
-    VALUES ('app', 1, ${KOPF.map(k => '@' + k).join(', ')}, datetime('now'), datetime('now'))`).run(v);
-  return Number(r.lastInsertRowid);
+  return db.transaction(() => {
+    const r = db.prepare(`INSERT INTO bt_projekte (herkunft, test, ${KOPF.join(', ')}, angelegt_am, geaendert_am)
+      VALUES ('app', 1, ${KOPF.map(k => '@' + k).join(', ')}, datetime('now'), datetime('now'))`).run(v);
+    const id = Number(r.lastInsertRowid);
+    schreibeVerlauf(db, id, wer, ['Testprojekt angelegt']);
+    return id;
+  })();
 }
-function updateTestProjekt(db, id, body) {
+function updateTestProjekt(db, id, body, wer) {
   testProjektOr(db, id);
   const v = pruefeTestProjekt(db, body);
-  db.prepare(`UPDATE bt_projekte SET ${KOPF.map(k => `${k} = @${k}`).join(', ')}, geaendert_am = datetime('now') WHERE id = @id`).run({ ...v, id });
+  const alt = db.prepare('SELECT * FROM bt_projekte WHERE id = ?').get(id);
+  db.transaction(() => {
+    db.prepare(`UPDATE bt_projekte SET ${KOPF.map(k => `${k} = @${k}`).join(', ')}, geaendert_am = datetime('now') WHERE id = @id`).run({ ...v, id });
+    schreibeVerlauf(db, id, wer, aenderungen(db, alt, v));
+  })();
 }
 function deleteTestProjekt(db, id) {
   testProjektOr(db, id);
   db.transaction(() => {
+    db.prepare('DELETE FROM bt_projekt_verlauf WHERE projekt_id = ?').run(id);
     db.prepare('DELETE FROM bt_projekt_material WHERE projekt_id = ?').run(id);
     db.prepare('DELETE FROM bt_projekt_gruppen WHERE projekt_id = ?').run(id);
     db.prepare('DELETE FROM bt_projekte WHERE id = ?').run(id);
@@ -202,7 +283,7 @@ function deleteTestProjekt(db, id) {
 
 // Kopie: Kopf, Gruppen und Positionen (mit Eltern-Bezug), ohne Rentman-Bezug und ohne Preise.
 // kopie_von zeigt immer auf das importierte Original, auch bei der Kopie einer Kopie.
-function kopiereProjekt(db, id) {
+function kopiereProjekt(db, id, wer) {
   const o = db.prepare('SELECT * FROM bt_projekte WHERE id = ?').get(id);
   if (!o) throw new LagerError(404, 'Projekt nicht gefunden.');
   return db.transaction(() => {
@@ -217,11 +298,12 @@ function kopiereProjekt(db, id) {
     }
     const positionen = new Map();
     const rows = db.prepare('SELECT * FROM bt_projekt_material WHERE projekt_id = ? ORDER BY rang, id').all(id);
-    const ins = db.prepare(`INSERT INTO bt_projekt_material (projekt_id, gruppe_id, artikel_id, name, menge, menge_gesamt, rang, optional, bemerkung, interne_bemerkung, zeit_von, zeit_bis)
-      VALUES (@projekt_id, @gruppe_id, @artikel_id, @name, @menge, @menge_gesamt, @rang, @optional, @bemerkung, @interne_bemerkung, @zeit_von, @zeit_bis)`);
+    const ins = db.prepare(`INSERT INTO bt_projekt_material (projekt_id, gruppe_id, artikel_id, name, menge, menge_gesamt, rang, optional, bemerkung, interne_bemerkung, zeit_von, zeit_bis, zugemietet, lieferant)
+      VALUES (@projekt_id, @gruppe_id, @artikel_id, @name, @menge, @menge_gesamt, @rang, @optional, @bemerkung, @interne_bemerkung, @zeit_von, @zeit_bis, @zugemietet, @lieferant)`);
     for (const r of rows) positionen.set(r.id, Number(ins.run({ ...r, projekt_id: neu, gruppe_id: gruppen.get(r.gruppe_id) ?? null }).lastInsertRowid));
     const eltern = db.prepare('UPDATE bt_projekt_material SET eltern_id = ? WHERE id = ?');
     for (const r of rows) if (r.eltern_id && positionen.has(r.eltern_id)) eltern.run(positionen.get(r.eltern_id), positionen.get(r.id));
+    schreibeVerlauf(db, neu, wer, [o.nummer ? `Als Kopie von Nr. ${o.nummer} angelegt` : `Als Kopie von „${o.name}“ angelegt`]);
     return neu;
   })();
 }
@@ -232,19 +314,29 @@ const gruppenName = (b = {}) => {
   if (name.length > 200) throw new LagerError(400, 'Der Name ist zu lang.');
   return name;
 };
-function addGruppe(db, projektId, body) {
+function addGruppe(db, projektId, body, wer) {
   testProjektOr(db, projektId);
   const name = gruppenName(body);
   const rang = db.prepare('SELECT COALESCE(MAX(rang), 0) + 1 r FROM bt_projekt_gruppen WHERE projekt_id = ?').get(projektId).r;
-  return Number(db.prepare('INSERT INTO bt_projekt_gruppen (projekt_id, name, rang) VALUES (?, ?, ?)').run(projektId, name, rang).lastInsertRowid);
+  return db.transaction(() => {
+    const gid = Number(db.prepare('INSERT INTO bt_projekt_gruppen (projekt_id, name, rang) VALUES (?, ?, ?)').run(projektId, name, rang).lastInsertRowid);
+    schreibeVerlauf(db, projektId, wer, [`Gruppe „${name}“ hinzugefügt`]);
+    return gid;
+  })();
 }
-function updateGruppe(db, gid, body) {
-  gruppeOr(db, gid);
-  db.prepare('UPDATE bt_projekt_gruppen SET name = ? WHERE id = ?').run(gruppenName(body), gid);
-}
-function deleteGruppe(db, gid) {
-  gruppeOr(db, gid);
+function updateGruppe(db, gid, body, wer) {
+  const g = gruppeOr(db, gid);
+  const name = gruppenName(body);
+  if (name === g.name) return;
   db.transaction(() => {
+    db.prepare('UPDATE bt_projekt_gruppen SET name = ? WHERE id = ?').run(name, gid);
+    schreibeVerlauf(db, g.projekt_id, wer, [`Gruppe „${g.name}“ in „${name}“ umbenannt`]);
+  })();
+}
+function deleteGruppe(db, gid, wer) {
+  const g = gruppeOr(db, gid);
+  db.transaction(() => {
+    schreibeVerlauf(db, g.projekt_id, wer, [`Gruppe „${g.name}“ gelöscht`]);
     db.prepare('DELETE FROM bt_projekt_material WHERE eltern_id IN (SELECT id FROM bt_projekt_material WHERE gruppe_id = ?)').run(gid);
     db.prepare('DELETE FROM bt_projekt_material WHERE gruppe_id = ?').run(gid);
     db.prepare('DELETE FROM bt_projekt_gruppen WHERE id = ?').run(gid);
@@ -257,7 +349,7 @@ const mengeAus = (b = {}) => {
   if (m > 1e6) throw new LagerError(400, 'Die Menge ist zu groß.');
   return m;
 };
-function addMaterial(db, gid, body = {}) {
+function addMaterial(db, gid, body = {}, wer = null) {
   const g = gruppeOr(db, gid);
   const menge = mengeAus(body);
   const artikelId = optId(body.artikelId);
@@ -273,23 +365,29 @@ function addMaterial(db, gid, body = {}) {
         WHERE si.set_id = ? ORDER BY si.rang, si.id`).all(a.id);
       inhalt.forEach((i, n) => ins.run(g.projekt_id, gid, kopf, i.artikel_id, i.name, i.menge * menge, i.menge * menge, n + 1));
     }
+    schreibeVerlauf(db, g.projekt_id, wer, [`${a.name} hinzugefügt (Menge ${zahlText(menge)})`]);
     return kopf;
   })();
 }
-function updateMaterial(db, mid, body) {
+function updateMaterial(db, mid, body, wer) {
   const m = materialOr(db, mid);
   const menge = mengeAus(body);
+  if (menge === m.menge) return;
   db.transaction(() => {
+    schreibeVerlauf(db, m.projekt_id, wer, [`Menge ${m.name}: ${zahlText(m.menge)} → ${zahlText(menge)}`]);
     const faktor = m.menge > 0 ? menge / m.menge : 1;
     db.prepare('UPDATE bt_projekt_material SET menge = menge * ?, menge_gesamt = COALESCE(menge_gesamt, menge) * ? WHERE eltern_id = ?').run(faktor, faktor, mid);
     db.prepare('UPDATE bt_projekt_material SET menge = ?, menge_gesamt = ? WHERE id = ?').run(menge, menge, mid);
   })();
 }
-function deleteMaterial(db, mid) {
-  materialOr(db, mid);
-  db.prepare('DELETE FROM bt_projekt_material WHERE id = ? OR eltern_id = ?').run(mid, mid);
+function deleteMaterial(db, mid, wer) {
+  const m = materialOr(db, mid);
+  db.transaction(() => {
+    db.prepare('DELETE FROM bt_projekt_material WHERE id = ? OR eltern_id = ?').run(mid, mid);
+    schreibeVerlauf(db, m.projekt_id, wer, [`${m.name} entfernt`]);
+  })();
 }
 
-module.exports = { zeitplan, mengeVon, listProjekte, getProjekt, listen, LagerError, FILTER,
+module.exports = { zeitplan, mengeVon, offenePunkte, listProjekte, getProjekt, listen, LagerError, FILTER,
   createTestProjekt, updateTestProjekt, deleteTestProjekt, kopiereProjekt, addGruppe, updateGruppe, deleteGruppe,
   addMaterial, updateMaterial, deleteMaterial };

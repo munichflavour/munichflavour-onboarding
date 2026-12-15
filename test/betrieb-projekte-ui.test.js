@@ -98,6 +98,8 @@ for (const width of [390, 1280]) {
       await page.waitForSelector('#zeitplan');
       assert.match(await page.textContent('#zeitplan'), /Aufbau.*14:00/s);
       assert.equal(await page.locator('#editBtn').count(), 1);
+      assert.match(await page.textContent('#offen'), /Kunde fehlt.*Ort fehlt.*Kein Material/s);
+      assert.match(await page.textContent('#projektHerkunft'), /Angelegt von Entwickler Konto am/);
       await page.click('#addGruppeBtn');
       await page.fill('#gName', 'Bar');
       await page.click('#gruppeForm button[type=submit]');
@@ -106,9 +108,15 @@ for (const width of [390, 1280]) {
       await page.locator('#artikelTreffer [data-wahl]', { hasText: 'Cocktailbar 4 Stunden' }).click();
       await page.fill('#mMenge', '2');
       await page.click('#materialForm button[type=submit]');
+      await page.waitForSelector('.bt-set-toggle');
+      assert.match(await page.textContent('.bt-set-toggle'), /Was eingepackt wird \(2\)/);
       await page.click('.bt-set-toggle');
       await page.waitForSelector('.bt-set-kinder:not(.hidden)');
       assert.equal(await page.locator('.bt-set-kinder .bt-pos').count(), 2);
+      assert.doesNotMatch(await page.textContent('#offen'), /Kein Material/);
+      assert.match(await page.textContent('#verlauf summary'), /Verlauf \(3\)/);
+      await page.click('#verlauf summary');
+      assert.match(await page.textContent('#verlauf'), /Cocktailbar 4 Stunden hinzugefügt \(Menge 2\).*Entwickler Konto/s);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       assert.equal(overflow, false, `Seite ist bei ${width} px breiter als der Bildschirm`);
       await page.click('#deleteBtn');
@@ -125,6 +133,10 @@ test('Als Testprojekt kopieren führt zur Kopie mit Schild Test', async () => {
   const { page, errors, context } = await open('dev', `/betrieb/projekt.html?id=${id}`, 390);
   try {
     await page.waitForSelector('#zeitplan');
+    assert.match(await page.textContent('#projektHerkunft'), /Aus Rentman übernommen/);
+    assert.match(await page.getAttribute('#kundeOrt a.bt-maps', 'href'), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
+    assert.match(await page.textContent('.bt-pos-preis'), /je 10,00\s€/);
+    assert.equal(await page.locator('#verlauf').count(), 0);
     await page.click('#copyBtn');
     await page.waitForURL(url => !url.search.includes(`id=${id}&`) && !url.search.endsWith(`id=${id}`));
     await page.waitForSelector('#zeitplan');

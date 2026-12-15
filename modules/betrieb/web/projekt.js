@@ -1,9 +1,10 @@
 'use strict';
-// Ein Projekt (Projekte (Test), Phase 2a): Kopf, Kunde und Ort, Zeitplan, Angaben, Material nach Gruppen.
-// Importierte Projekte nur zum Ansehen (und kopieren); Testprojekte mit Bearbeiten, Gruppen und Material.
-// Preise zeigt die Seite nicht (die API liefert sie nicht).
+// Ein Projekt (Projekte (Test), Phase 2a, Entwurf docs/superpowers/specs/2026-12-15-betrieb-projektseite-design.md):
+// Kopf mit Herkunft, „Was fehlt noch“, Zeitplan und Eckdaten, Kunde und Ort, Material (Leistungen mit Stückpreis,
+// darunter „Was eingepackt wird“), Verlauf. Importierte Projekte nur zum Ansehen (und kopieren); Testprojekte mit
+// Bearbeiten, Gruppen und Material. Summen, Rabatte und Angebote kommen erst in Phase 4.
 (function () {
-  const { $, esc, api, errorText, tag, chip, spanne, ART_TEXT, openDialog, closeDialog } = window.BT;
+  const { $, esc, api, errorText, tag, chip, spanne, euro, datum, ART_TEXT, openDialog, closeDialog } = window.BT;
   let warnung = new Map();
   const id = new URLSearchParams(location.search).get('id');
 
@@ -12,12 +13,15 @@
   const feld = (label, value) => (value === null || value === undefined || value === '' ? '' : `<div class="bt-dl-row"><dt>${esc(label)}</dt><dd>${value}</dd></div>`);
   const mehrzeilig = text => esc(text).replace(/\n/g, '<br>');
 
+  // Kontakt mit Anschrift (öffnet Google Maps) und Ansprechpartner mit anklickbarer Nummer und Mail.
+  const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
   function kontakt(titel, k, ap) {
-    if (!k && !ap) return '';
+    if (!k && !ap) return feld(titel, '<span class="bt-hint">fehlt</span>');
     const adresse = k ? [[k.strasse, k.hausnummer].filter(Boolean).join(' '), [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '';
+    const karte = adresse ? `<br><a class="bt-maps" href="${MAPS}${encodeURIComponent(`${k.name}, ${adresse}`)}" target="_blank" rel="noopener">${esc(adresse)}</a>` : '';
     const person = ap ? [esc(ap.name), ...[ap.telefon, ap.handy].filter(Boolean).map(t => `<a href="tel:${esc(t.replace(/\s/g, ''))}">${esc(t)}</a>`),
       ap.email ? `<a href="mailto:${esc(ap.email)}">${esc(ap.email)}</a>` : ''].filter(Boolean).join('<br>') : '';
-    return feld(titel, k ? `${esc(k.name)}${adresse ? `<br><span class="bt-hint">${esc(adresse)}</span>` : ''}` : '') +
+    return feld(titel, k ? `${esc(k.name)}${karte}` : '<span class="bt-hint">fehlt</span>') +
       feld(`Ansprechpartner ${titel === 'Kunde' ? 'Kunde' : 'Ort'}`, person);
   }
 
@@ -35,18 +39,20 @@
     const kinder = pos.kinder || [];
     const w = schlimmste(pos);
     const zusatz = [w ? chip(w.stufe === 'ueberbucht' ? 'open' : 'todo', w.stufe === 'ueberbucht' ? `überbucht: ${w.belegt} von ${w.anzahl}` : `knapp: ${w.belegt} von ${w.anzahl}`) : '',
+      pos.mengeFehlt ? chip('todo', 'Menge fehlt') : '',
       pos.optional ? tag('Optional') : '', pos.von && pos.bis ? `<span class="bt-hint">${esc(spanne(pos.von, pos.bis))}</span>` : ''].join(' ');
+    const preis = pos.preisCent !== null && pos.preisCent !== undefined ? `<span class="bt-pos-preis">je ${esc(euro(pos.preisCent))}</span>` : '';
     const notizen = [pos.bemerkung, pos.interneBemerkung ? `Intern: ${pos.interneBemerkung}` : ''].filter(Boolean)
       .map(t => `<span class="bt-pos-notiz">${mehrzeilig(t)}</span>`).join('');
     const bearbeitbar = aendern && !istKind;
     const mengeTeil = bearbeitbar
       ? `<input type="text" class="bt-menge-input" inputmode="decimal" data-menge="${pos.id}" value="${esc(menge(pos.menge))}" aria-label="Menge für ${esc(pos.name)}">`
       : `<span class="bt-pos-menge">${esc(menge(pos.menge))}</span>`;
-    const name = `<span class="bt-pos-name">${esc(pos.name)} ${zusatz}${notizen}</span>`;
+    const name = `<span class="bt-pos-name">${esc(pos.name)} ${zusatz}${preis}${notizen}</span>`;
     const weg = bearbeitbar ? `<button type="button" class="btn btn-danger btn-sm bt-pos-weg" data-del-material="${pos.id}" aria-label="${esc(pos.name)} entfernen" title="Entfernen">${KREUZ}</button>` : '';
     if (!kinder.length) return `<div class="bt-pos"><div class="bt-pos-zeile">${mengeTeil}${name}${weg}</div></div>`;
     return `<div class="bt-pos bt-pos-set">
-      <div class="bt-pos-zeile">${mengeTeil}<button type="button" class="bt-set-toggle" aria-expanded="false">${name}${PFEIL}</button>${weg}</div>
+      <div class="bt-pos-zeile">${mengeTeil}<button type="button" class="bt-set-toggle" aria-expanded="false"><span class="bt-set-text">${name}<span class="bt-set-label">Was eingepackt wird (${kinder.length})</span></span>${PFEIL}</button>${weg}</div>
       <div class="bt-set-kinder hidden">${kinder.map(k => position(k, aendern, true)).join('')}</div>
     </div>`;
   }
@@ -70,8 +76,11 @@
   function render(p) {
     document.title = `${p.name}: Projekte (Test)`;
     $('projektTitel').textContent = p.name;
-    $('projektKopf').innerHTML = [p.nummer ? `Nr. ${esc(p.nummer)}` : '', esc(p.status ? p.status.name : ''), esc(p.art ? p.art.name : '')].filter(Boolean).join(', ') +
-      ' ' + tag(p.test ? 'Test' : 'Rentman') + (p.verschwunden ? ' ' + tag('Nicht mehr in Rentman') : '');
+    $('projektKopf').innerHTML = [p.nummer ? `Nr. ${esc(p.nummer)}` : '', esc(p.art ? p.art.name : '')].filter(Boolean).join(', ') +
+      ' ' + [p.status ? tag(p.status.name) : tag('Ohne Status'), tag(p.test ? 'Test' : 'Rentman'), p.verschwunden ? tag('Nicht mehr in Rentman') : ''].join(' ');
+    $('projektHerkunft').textContent = p.angelegt
+      ? `Angelegt von ${p.angelegt.wer || 'unbekannt'}${p.angelegt.wann ? ` am ${datum(p.angelegt.wann)}` : ''}`
+      : `Aus Rentman übernommen${p.importiertAm ? `, zuletzt abgeglichen am ${datum(p.importiertAm)}` : ''}`;
     projekt = p;
     // Je Artikel die schlimmste Warnung (ein Artikel kann im Zeitraum des Projekts mehrere Engpässe haben).
     warnung = new Map();
@@ -86,22 +95,26 @@
       p.rentmanUrl ? `<a class="btn btn-secondary" href="${esc(p.rentmanUrl)}" target="_blank" rel="noopener">In Rentman öffnen</a>` : '',
       p.test ? '<button type="button" class="btn btn-danger btn-sm" id="deleteBtn">Löschen</button>' : '',
     ].join('');
+    const offen = p.offen || [];
+    $('offen').classList.remove('hidden');
+    $('offen').innerHTML = `<h3 class="section-title" id="h-offen">Was fehlt noch</h3>
+      <div class="bt-offen-liste">${offen.length ? offen.map(o => chip(o.stufe, o.text)).join('') : chip('done', 'Alles da')}</div>`;
     const plan = p.zeitplan.length
       ? p.zeitplan.map(z => `<div class="bt-dl-row"><dt>${esc(z.abschnitt)}</dt><dd>${esc(spanne(z.von, z.bis))}</dd></div>`).join('')
       : '<p class="bt-empty">Keine Zeiten eingetragen.</p>';
-    $('projektInhalt').innerHTML = `<section class="bt-sec" aria-labelledby="h-angaben">
-        <h3 class="section-title" id="h-angaben">Zeitplan</h3>
+    const eckdaten = [
+      feld('Gäste', p.gaeste !== null && p.gaeste !== undefined ? esc(p.gaeste) : ''),
+      feld('Anlass', esc(p.anlass || '')),
+      feld('Projektleitung', esc(p.projektleitung || '')),
+      feld('Schlagworte', esc(p.schlagworte || '')),
+      feld('Hinweise', p.hinweise ? mehrzeilig(p.hinweise) : ''),
+    ].join('');
+    $('projektInhalt').innerHTML = `<section class="bt-sec" aria-labelledby="h-zeitplan">
+        <h3 class="section-title" id="h-zeitplan">Zeitplan</h3>
         <dl class="bt-dl" id="zeitplan">${plan}</dl>
-        <h3 class="section-title bt-mt">Angaben</h3>
-        <dl class="bt-dl">
-          ${kontakt('Kunde', p.kunde, p.kundeAp)}
-          ${kontakt('Ort', p.ort, p.ortAp)}
-          ${feld('Gäste', p.gaeste !== null && p.gaeste !== undefined ? esc(p.gaeste) : '')}
-          ${feld('Anlass', esc(p.anlass || ''))}
-          ${feld('Projektleitung', esc(p.projektleitung || ''))}
-          ${feld('Schlagworte', esc(p.schlagworte || ''))}
-          ${feld('Hinweise', p.hinweise ? mehrzeilig(p.hinweise) : '')}
-        </dl>
+        ${eckdaten ? `<h3 class="section-title bt-mt">Eckdaten</h3><dl class="bt-dl" id="eckdaten">${eckdaten}</dl>` : ''}
+        <h3 class="section-title bt-mt" id="h-kunde-ort">Kunde und Ort</h3>
+        <dl class="bt-dl" id="kundeOrt">${kontakt('Kunde', p.kunde, p.kundeAp)}${kontakt('Ort', p.ort, p.ortAp)}</dl>
       </section>
       <section class="bt-sec" aria-labelledby="h-material">
         <h3 class="section-title" id="h-material">Material</h3>
@@ -110,6 +123,14 @@
     : 'Ohne Status belegt das Projekt kein Material: Es zählt bei Überbuchungen nicht mit.'}${p.test ? ' Für eine Prüfung den Status auf Bestätigt oder Option stellen.' : ''}</p>` : ''}
         ${material(p)}
       </section>`;
+    // Verlauf zugeklappt am Ende; bleibt nach dem Neuladen offen, wenn er offen war.
+    const warOffen = !!document.querySelector('#verlauf[open]');
+    const v = p.verlauf || [];
+    $('verlaufBox').innerHTML = v.length ? `<details class="bt-verlauf" id="verlauf"${warOffen ? ' open' : ''}>
+        <summary><h3 class="section-title">Verlauf (${v.length})</h3></summary>
+        <ul class="row-list bt-verlauf-liste">${v.map(e => `<li class="bt-verlauf-zeile"><span>${esc(e.text)}</span>
+          <span class="bt-hint">${esc([e.wer || 'unbekannt', datum(e.wann)].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>
+      </details>` : '';
   }
 
   $('projektInhalt').addEventListener('click', (e) => {
