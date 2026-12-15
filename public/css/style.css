@@ -835,6 +835,27 @@ a.att:hover { border-color: var(--border-strong); }
 .ea-next .ea-next-btn:hover { filter: none; opacity: .88; }
 .ea-next .ea-week-done { color: var(--on-accent); }
 .ea-next a:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 3px; box-shadow: none; }
+.ea-next .ea-next-noacc { font-weight: 700; }
+/* Admin: Projekt und Status bzw. Kunde unter dem Namen, Hinweis „Tag X von N“ bei mehrtägigen Events */
+.ea-next-meta { font-family: var(--f-mono); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; margin-top: var(--sp-1) !important; }
+.ea-next-multi { display: inline-block; margin: var(--sp-2) 0 0 !important; padding: 2px var(--sp-2); border: 1.5px solid var(--on-accent); border-radius: var(--radius);
+  font-family: var(--f-mono); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+/* Admin: mehrere Events am selben Tag als einzelne goldene Kacheln. Im Dunkeln auf schwarzer Fläche (am Handy randlos),
+   im Hellen direkt auf der Seite. */
+.ea-next-group { background: rgb(var(--hero-shade)); color: var(--hero-ink); margin: 0 -16px var(--sp-4); padding: var(--sp-5) 16px; }
+.ea-next-group > p { margin: 0; }
+.ea-next-group > .ea-next-kicker { color: var(--hero-meta); }
+.ea-next-group > .ea-next-when { margin-top: var(--sp-2); font-size: var(--fs-lg); font-weight: 900; text-transform: uppercase; line-height: 1; }
+.ea-next-count { margin-top: var(--sp-1) !important; font-size: var(--fs-md); font-weight: 800; text-transform: uppercase; }
+:root[data-theme="light"] .ea-next-group { background: none; color: var(--text); margin: 0 0 var(--sp-4); padding: var(--sp-2) 0 0; }
+:root[data-theme="light"] .ea-next-group > .ea-next-kicker { color: var(--text-secondary); }
+.ea-next-tile { margin: var(--sp-4) 0 0; }
+.ea-next-tile + .ea-next-tile { margin-top: var(--sp-3); }
+.ea-next-evhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--sp-3); }
+.ea-next-evtime { font-size: 44px; font-weight: 900; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ea-next-evspan { font-family: var(--f-mono); font-size: var(--fs-sm); }
+.ea-next-tile .ea-next-facts { margin-top: var(--sp-3); }
+.ea-next-tile .ea-next-btn { margin-top: var(--sp-3); min-height: 40px; }
 @media (min-width: 800px) {
   .home-hero { margin: 0 0 var(--sp-6); padding: var(--sp-9) var(--sp-7) var(--sp-7); min-height: 440px; border-radius: var(--radius);
     background-size: 50% auto; background-position: right 30%; }
@@ -842,4 +863,6 @@ a.att:hover { border-color: var(--border-strong); }
     background: linear-gradient(90deg, rgb(var(--hero-shade)) 0%, rgb(var(--hero-shade)) 50%, rgba(var(--hero-shade),0) 68%); }
   .home-hero .page-hello-title { font-size: clamp(40px, 5vw, 72px); }
   .home-band { margin: 0 0 var(--sp-6); padding: var(--sp-6); border-radius: var(--radius); }
+  :root:not([data-theme="light"]) .ea-next-group { margin: 0 0 var(--sp-4); padding: var(--sp-5); border-radius: var(--radius); }
 }
+@media (min-width: 1100px) { #view-home > .home-col.home-band { margin: 0; } }

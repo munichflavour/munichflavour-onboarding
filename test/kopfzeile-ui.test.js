@@ -66,9 +66,11 @@ test('Große Bildschirme: Portal nutzt die Breite, Start und Ankündigungen zwei
   await page.waitForSelector('#view-home a.prog-card');
   const home = await page.evaluate(() => {
     const main = document.querySelector('main').getBoundingClientRect();
+    // Spalten vergleichen: Die rechte steht im Band mit Innenabstand, die Überschrift darin also etwas tiefer
+    const [left, right] = [...document.querySelectorAll('#view-home > .home-col')].map(c => c.getBoundingClientRect());
     const att = document.getElementById('attTitle').getBoundingClientRect();
     const quick = document.getElementById('eventsTitle').getBoundingClientRect();
-    return { width: main.width, sideBySide: Math.abs(att.top - quick.top) < 4 && quick.left > att.right };
+    return { width: main.width, sideBySide: Math.abs(left.top - right.top) < 4 && quick.left > att.right };
   });
   assert.ok(home.width >= 1400, `Breite ${home.width}`);
   assert.ok(home.sideBySide, 'Aufmerksamkeit und Events nicht nebeneinander');
