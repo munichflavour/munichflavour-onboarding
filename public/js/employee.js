@@ -126,7 +126,7 @@ async function loadEvents() {
   document.getElementById('eaOpenSection').classList.toggle('hidden', !open.length);
   document.getElementById('eaOpenList').innerHTML = open.map(e => `<div class="ea-open${e.overdue ? ' ea-open-urgent' : ''}">
     <div class="ea-open-info"><div class="ea-open-title">Abschlussliste: ${escHtml(e.name)}</div>
-      <div class="ea-open-sub">${escHtml(eaDay(e.start))}</div>
+      <div class="ea-open-sub">${escHtml(eaDay(e.start) + (e.isOpen ? '' : `, geplantes Ende ${eaTime(e.end)}`))}</div>
       ${statusChip(e.overdue ? 'open' : 'todo', e.overdue ? 'überfällig' : 'offen')}</div>
     <a class="btn btn-accent btn-sm" href="${eaLink(e.projectId)}">Jetzt ausfüllen</a></div>`).join('');
   document.getElementById('eaWeekSection').classList.toggle('hidden', !linked);

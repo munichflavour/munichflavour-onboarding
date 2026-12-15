@@ -35,7 +35,7 @@ function setup() {
 }
 const ids = list => list.map(e => e.projectId);
 
-test('eventsForUser: ausfüllbar ab Beginn der spätesten Einteilung, offen ab deren Ende', () => {
+test('eventsForUser: ausfüllbar ab Beginn am letzten Event-Tag, dann gleich unter Zu erledigen, offen ab Ende', () => {
   const db = setup();
   let r = L.eventsForUser(db, 1, Date.parse('2026-12-12T20:00:00Z'));
   assert.deepEqual(ids(r.open), [], 'Altes Fest liegt vor dem Stichtag, Abgesagt zählt nicht');
@@ -43,11 +43,33 @@ test('eventsForUser: ausfüllbar ab Beginn der spätesten Einteilung, offen ab d
   assert.equal(feier.fillable, false, 'Lisa arbeitet noch am Folgetag');
   r = L.eventsForUser(db, 1, Date.parse('2026-12-13T15:00:00Z'));
   assert.equal(r.week.find(e => e.projectId === '12').fillable, true);
-  assert.deepEqual(ids(r.open), []);
+  assert.deepEqual(ids(r.open), ['12'], 'schon vor dem geplanten Ende unter Zu erledigen');
+  assert.equal(r.open[0].isOpen, false);
+  assert.equal(r.open[0].overdue, false);
   r = L.eventsForUser(db, 2, Date.parse('2026-12-13T22:30:00Z'));
   assert.deepEqual(ids(r.open), ['12']);
   assert.equal(r.open[0].isOpen, true);
   assert.equal(r.linked, true);
+});
+
+test('eventsForUser: ausfüllbar ab der ersten Einteilung am letzten Event-Tag, nicht erst ab der letzten Schicht', () => {
+  const db = setup();
+  applySync(db, {
+    crew: [{ id: '7', name: 'Max Beispiel', email: null }, { id: '8', name: 'Lisa Muster', email: null }],
+    projects: [{ id: '20', number: '1240', name: 'Sommerfest', statusName: 'Bestätigt' }],
+    assignments: [
+      { projectId: '20', crewId: '7', start: '2026-12-20T09:00:00.000Z', end: '2026-12-20T11:00:00.000Z' },
+      { projectId: '20', crewId: '7', start: '2026-12-21T15:00:00.000Z', end: '2026-12-21T21:00:00.000Z' },
+      { projectId: '20', crewId: '8', start: '2026-12-21T21:00:00.000Z', end: '2026-12-21T23:00:00.000Z' },
+    ],
+  }, FIRST);
+  const at = iso => L.eventsForUser(db, 1, Date.parse(iso)).week.find(e => e.projectId === '20');
+  assert.equal(at('2026-12-20T10:00:00Z').fillable, false, 'am Vortag noch nicht');
+  assert.equal(at('2026-12-21T14:59:00Z').fillable, false);
+  assert.equal(at('2026-12-21T15:00:00Z').fillable, true, 'ab Beginn am letzten Tag, obwohl Lisa erst um 21 Uhr anfängt');
+  const r = L.eventsForUser(db, 1, Date.parse('2026-12-21T19:00:00Z'));
+  assert.deepEqual(ids(r.open), ['20']);
+  assert.equal(r.open[0].isOpen, false);
 });
 
 test('eventsForUser: Woche von heute bis heute plus 7 Tage, nur eigene, sortiert; ohne Zuordnung nichts', () => {

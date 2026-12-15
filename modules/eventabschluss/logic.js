@@ -95,12 +95,23 @@ function reportOf(db, projectId) {
 }
 const isDone = report => !!report && report.status !== 'offen';
 
+// Ab wann die Liste ausfüllbar ist: Beginn der ersten Einteilung am letzten Event-Tag (Tag, an dem die zuletzt endende
+// Einteilung beginnt). So geht es auch, wenn das Event früher endet oder die letzte Schicht erst spät anfängt.
+function fillFrom(db, ev) {
+  if (!ev.last_start) return null;
+  const day = berlin(ev.last_start).day;
+  const starts = db.prepare('SELECT start FROM ea_assignments WHERE project_id = ?').all(ev.project_id)
+    .map(r => r.start).filter(st => berlin(st).day === day).sort();
+  return starts[0] && starts[0] < ev.last_start ? starts[0] : ev.last_start;
+}
+
 // Zustand eines Events zum Zeitpunkt nowMs (für Mitarbeiter und Admin gleich).
 function eventState(db, ev, nowMs) {
   const report = reportOf(db, ev.project_id);
   const ab = getMeta(db, 'ab');
   const counts = !ev.cancelled && !ev.gone && !!ev.last_end && (!ab || berlin(ev.last_end).day >= ab);
-  const fillable = counts && !isDone(report) && Date.parse(ev.last_start) <= nowMs;
+  const from = counts ? fillFrom(db, ev) : null;
+  const fillable = counts && !isDone(report) && !!from && Date.parse(from) <= nowMs;
   const isOpen = fillable && Date.parse(ev.last_end) <= nowMs;
   return {
     projectId: ev.project_id, number: ev.number, name: ev.name,
@@ -121,7 +132,8 @@ function eventsForUser(db, userId, nowMs) {
   const week = [];
   for (const r of rows) {
     const st = eventState(db, r, nowMs);
-    if (st.isOpen && !open.has(st.projectId)) open.set(st.projectId, { ...st, overdue: Date.parse(st.end) + OVERDUE_MS < nowMs });
+    // Unter „Zu erledigen“ schon ab ausfüllbar, nicht erst ab dem geplanten Ende (Events enden manchmal früher).
+    if (st.fillable && !open.has(st.projectId)) open.set(st.projectId, { ...st, overdue: Date.parse(st.end) + OVERDUE_MS < nowMs });
     if (r.cancelled || r.gone) continue;
     if (berlin(r.my_end).day >= today && berlin(r.my_start).day <= last) {
       // Für Mitarbeiter ohne Interna: kein Hinweis, wer ein App-Konto hat.

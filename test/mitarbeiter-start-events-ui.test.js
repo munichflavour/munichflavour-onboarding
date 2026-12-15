@@ -18,17 +18,20 @@ before(async () => {
   browser = await chromium.launch();
   portal.addUser('anna', 'pw-anna-123456', 'employee', 'Anna Probe');
   portal.addUser('bea', 'pw-bea-1234567', 'employee', 'Bea Leer');
+  portal.addUser('cara', 'pw-cara-123456', 'employee', 'Cara Probe');
   const now = Date.now();
   applySync(portal.db, {
-    crew: [{ id: '21', name: 'Anna Probe', email: null }, { id: '22', name: 'Ben Probe', email: null }],
+    crew: [{ id: '21', name: 'Anna Probe', email: null }, { id: '22', name: 'Ben Probe', email: null }, { id: '23', name: 'Cara Probe', email: null }],
     projects: [
       { id: '31', number: '4711', name: 'Gartenfest Probe', statusName: 'Bestätigt' },
       { id: '32', number: '4712', name: 'Hochzeit Probe', statusName: 'Bestätigt' },
+      { id: '33', number: '4713', name: 'Sommerfest Probe', statusName: 'Bestätigt' },
     ],
     assignments: [
       { projectId: '31', crewId: '21', start: iso(now - 36 * H), end: iso(now - 30 * H) },
       { projectId: '32', crewId: '21', start: iso(now + 26 * H), end: iso(now + 32 * H) },
       { projectId: '32', crewId: '22', start: iso(now + 25 * H), end: iso(now + 33 * H) },
+      { projectId: '33', crewId: '23', start: iso(now - 1 * H), end: iso(now + 4 * H) },
     ],
   }, now);
   setMeta(portal.db, 'ab', '2000-01-01');
@@ -95,6 +98,20 @@ test('Zu erledigen mit Pflicht-Ankündigung und überfälliger Liste, Events mit
   // Bestätigen zählt sofort herunter
   await todo.getByRole('button', { name: 'Gelesen und verstanden' }).click();
   await page.locator('#homeStatus', { hasText: '1 Sache wartet auf dich' }).waitFor();
+  await context.close();
+});
+
+test('Laufendes Event: Abschlussliste schon vor dem geplanten Ende unter Zu erledigen', async () => {
+  const { context, page } = await pageFor('cara', 'pw-cara-123456');
+  await page.goto(portal.base + '/employee.html');
+  const open = page.locator('#todoSection .ea-open', { hasText: 'Sommerfest Probe' });
+  await open.waitFor();
+  assert.match(await open.textContent(), /geplantes Ende/);
+  assert.equal(await open.evaluate(el => el.classList.contains('ea-open-urgent')), false, 'noch nicht überfällig');
+  await open.getByRole('link', { name: 'Jetzt ausfüllen' }).click();
+  await page.waitForURL(/eventabschluss\.html/);
+  await page.getByText('Verbrauch', { exact: false }).first().waitFor();
+  assert.equal(await page.getByText('erst am letzten Event-Tag').count(), 0, 'Formular statt Hinweis');
   await context.close();
 });
 
