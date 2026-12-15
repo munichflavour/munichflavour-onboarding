@@ -364,6 +364,15 @@ Zeilen sind Artikel oder Fahrzeuge, Spalten sind Tage (Kopf in Space Mono, Woche
 Projekt mit Name, Linie für heute in `--mark`. Je Tag eine Ampel: frei `--ok`, knapp `--mark`, überbucht
 `--danger` mit Zahl („−2“). Klick auf einen Balken öffnet das Projekt im Panel.
 
+### Dialog, Mengenfeld, Rückmeldung
+- **Dialog** nur für kurze Eingaben (z. B. „Neues Projekt“: Name, Kunde, Datum, Gäste). Karte 480 px breit,
+  Schatten wie schwebende Menüs, Titel 20/700, Aktionen rechts unten. Esc und Klick auf „Abbrechen“ schließen,
+  Klick daneben nicht (Eingaben gehen sonst verloren). Alles Weitere passiert auf der Projektseite.
+- **Mengenfeld**: Zahl in Space Mono zwischen − und +, 32 px hoch, direkt tippbar. Weicht eine Menge von der
+  Regel des Pakets ab, steht „Abweichung“ als Abzeichen daneben, mit „Zurücksetzen“.
+- **Rückmeldung** nach einer Aktion unten mittig als kurze Leiste (Ink-Fläche, 4 s), bei umkehrbaren Aktionen
+  mit „Rückgängig“.
+
 ### Knöpfe im Arbeitsmodus
 Wie Teil B, aber `--ctl` 32 px hoch, Archivo 600 14 px, normal geschrieben (nicht Versalien). Pro Ansicht
 höchstens ein Gold-Knopf.
