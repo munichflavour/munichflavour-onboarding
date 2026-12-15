@@ -157,6 +157,14 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Materialpositionen, „Hinweise gefüllt“, Liste „Auffällig“ (Datum vor 2022 oder mehr als 2 Jahre voraus, mehrere Unterprojekte, fehlender
   Kunde oder Ort, kommendes Mietmaterial ohne Anzahl) und Stichprobe von Projekten samt Positionen; Testprotokoll 2a in
   `bt_meta.testprotokoll_2a` (`/api/betrieb/testprotokoll/2a`). Uhr in Tests über `app.locals.betriebJetzt`.
+  **Projektseite** (Entwurf `docs/superpowers/specs/2026-12-15-betrieb-projektseite-design.md`): Kopf mit Status und Herkunft
+  („Angelegt von … am …“ bzw. „Aus Rentman übernommen, zuletzt abgeglichen am …“), „Was fehlt noch“ (`offenePunkte` in `projekte.js`:
+  Überbuchung zuerst, dann Kunde, Ort, Zeitplan, Material, Positionen ohne Menge, knapp; leer „Alles da“), links Zeitplan, Eckdaten,
+  „Kunde und Ort“ (Anschrift öffnet Google Maps), rechts Material. Nur oberste Positionen sind Leistungen und zeigen den Stückpreis
+  („je 7,00 €“, `preisCent`), Set-Inhalte stehen unter „Was eingepackt wird (N)“ ohne Preis; „Menge fehlt“ bei Menge 0 (nicht bei
+  Inhalt eines Sets mit Menge 0). Verlauf je Testprojekt in `bt_projekt_verlauf` (`MIGRATIONS[3]`, mit Name aus dem Konto,
+  `schreibeVerlauf`; jede ändernde Funktion bekommt `wer`; gleiche Werte schreiben nichts). `bt_projekt_material.zugemietet` und
+  `lieferant` sind für die Zumietung in 2c vorgesehen und haben noch keine Oberfläche.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.
