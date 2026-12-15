@@ -5,7 +5,7 @@ const { createSync } = require('./sync');
 const { diagnoseCrew } = require('./rentmanCrew');
 const L = require('./logic');
 
-const OVERDUE_MS = 24 * 3600 * 1000;   // überfällig 1 Tag nach dem Ende des Events
+const { OVERDUE_MS } = L;   // überfällig 1 Tag nach dem Ende des Events
 // Erinnerungen nur für frische Fälle: Push an die Mitarbeiter bis 12 Stunden nach dem Ende, an die Admins bis 1 Tag
 // nach dem Überfälligwerden. So schickt der erste Lauf nach einer Pause keine alten Meldungen nach.
 const END_PUSH_WINDOW_MS = 12 * 3600 * 1000;

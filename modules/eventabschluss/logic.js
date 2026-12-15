@@ -1,6 +1,7 @@
 // Eventabschluss: wer sieht welches Event, Prüfung und Abgabe der Liste, Zusammenfassung für die Rechnung.
 // Zeiten liegen als ISO (UTC) in der Datenbank, angezeigt und gerechnet wird in deutscher Zeit.
 const { getMeta } = require('./schema');
+const OVERDUE_MS = 24 * 3600 * 1000;   // überfällig 1 Tag nach dem Ende des Events
 
 const MIXED = [
   { key: 'cocktails', label: 'Cocktails' },
@@ -120,9 +121,13 @@ function eventsForUser(db, userId, nowMs) {
   const week = [];
   for (const r of rows) {
     const st = eventState(db, r, nowMs);
-    if (st.isOpen && !open.has(st.projectId)) open.set(st.projectId, st);
+    if (st.isOpen && !open.has(st.projectId)) open.set(st.projectId, { ...st, overdue: Date.parse(st.end) + OVERDUE_MS < nowMs });
     if (r.cancelled || r.gone) continue;
-    if (berlin(r.my_end).day >= today && berlin(r.my_start).day <= last) week.push({ ...st, myStart: r.my_start, myEnd: r.my_end });
+    if (berlin(r.my_end).day >= today && berlin(r.my_start).day <= last) {
+      // Für Mitarbeiter ohne Interna: kein Hinweis, wer ein App-Konto hat.
+      const info = eventInfo(db, r);
+      week.push({ ...st, myStart: r.my_start, myEnd: r.my_end, ...info, crew: info.crew.map(({ hasAccount, ...c }) => c) });
+    }
   }
   return { linked: true, open: [...open.values()].sort((a, b) => a.end.localeCompare(b.end)), week };
 }
@@ -339,35 +344,42 @@ function summaryText({ data, snapshot, byName, at }) {
   return lines.join('\n');
 }
 
+// Infos zu einem Event für die Startseiten: Kunde, Ort, Team (je Person erste bis letzte Einteilung) und die Namen der
+// gebuchten Getränkegruppen, soweit schon aus Rentman gelesen. hasAccount nur für Admins.
+function eventInfo(db, ev) {
+  const crew = db.prepare(`SELECT COALESCE(c.name, 'Unbekannt') name, MIN(a.start) start, MAX(a.end) end,
+      EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) hasAccount
+    FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ?
+    GROUP BY a.crew_id ORDER BY MIN(a.start), c.name`).all(ev.project_id);
+  let material = null;
+  try {
+    const m = JSON.parse(ev.material || 'null');
+    // Nur die Namen der gebuchten Gruppen; Pauschalen (z. B. „Auftragspauschale“) sind keine Getränke und fallen weg.
+    if (m && Array.isArray(m.groups)) material = m.groups.map(g => String(g.name)).filter(n => !/pauschal/i.test(n));
+  } catch { material = null; }
+  return {
+    customer: ev.customer_name || null,
+    location: ev.location_name || ev.location_address ? { name: ev.location_name || null, address: ev.location_address || null } : null,
+    crew: crew.map(c => ({ name: c.name, start: c.start, end: c.end, hasAccount: c.hasAccount === 1 })),
+    material,
+  };
+}
+
 // Admin-Startseite: bestätigte Events, die noch nicht vorbei sind und bis zum Ende des 7. Tages (Berliner Zeit) beginnen.
 // Mit Status, Team (Einteilung, App-Konto ja/nein) und dem gebuchten Material, soweit schon aus Rentman gelesen.
 function weekForAdmin(db, nowMs) {
   const last = addDays(berlin(nowMs).day, 7);
   const rows = db.prepare(`SELECT * FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
     AND first_start IS NOT NULL AND last_end > ? ORDER BY first_start`).all(new Date(nowMs).toISOString());
-  const crew = db.prepare(`SELECT COALESCE(c.name, 'Unbekannt') name, MIN(a.start) start, MAX(a.end) end,
-      EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) hasAccount
-    FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ?
-    GROUP BY a.crew_id ORDER BY MIN(a.start), c.name`);
-  const material = text => {
-    try {
-      const m = JSON.parse(text || 'null');
-      // Nur die Namen der gebuchten Gruppen; Pauschalen (z. B. „Auftragspauschale“) sind keine Getränke und fallen weg.
-      return m && Array.isArray(m.groups) ? m.groups.map(g => String(g.name)).filter(n => !/pauschal/i.test(n)) : null;
-    } catch { return null; }
-  };
   return rows.filter(ev => berlin(ev.first_start).day <= last).map(ev => ({
     projectId: ev.project_id, number: ev.number, name: ev.name, status: ev.status_name,
     start: ev.first_start, end: ev.last_end,
-    customer: ev.customer_name || null,
-    location: ev.location_name || ev.location_address ? { name: ev.location_name || null, address: ev.location_address || null } : null,
-    crew: crew.all(ev.project_id).map(c => ({ name: c.name, start: c.start, end: c.end, hasAccount: c.hasAccount === 1 })),
-    material: material(ev.material),
+    ...eventInfo(db, ev),
   }));
 }
 
 module.exports = {
-  MIXED, DRINKS, ISSUES, berlin, addDays, fieldsFor,
+  MIXED, DRINKS, ISSUES, OVERDUE_MS, berlin, addDays, fieldsFor,
   eventsForUser, eventForUser, eventDetail, eventState, crewList, weekForAdmin,
   validateReport, hoursOf, fmtMinutes, submitReport, summaryText, summaryParts,
 };
