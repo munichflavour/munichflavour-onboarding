@@ -76,23 +76,21 @@ test('Zu erledigen mit Pflicht-Ankündigung und überfälliger Liste, Events mit
   assert.equal(await open.evaluate(el => el.classList.contains('ea-open-urgent')), true, 'überfällig ist rot');
   assert.doesNotMatch(await open.textContent(), /Rentman|4711/, 'keine Projektnummer');
 
-  // Deine Events: Zeile zum Aufklappen, Infos ohne Interna
-  const row = page.locator('#eaWeekList details.week-row', { hasText: 'Hochzeit Probe' });
-  await row.waitFor();
-  assert.equal(await row.evaluate(el => el.open), false);
-  await row.locator('summary').click();
-  const detail = row.locator('.week-detail');
-  await detail.getByText('Erika Beispiel').waitFor();
-  await detail.getByText('Schloss Beispiel').waitFor();
-  const maps = detail.getByRole('link', { name: 'Am Park 3, 82000 Musterdorf' });
-  assert.match(await maps.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
-  await detail.getByText('Ben Probe').waitFor();
-  await detail.getByText('Cocktails').waitFor();
-  const text = await detail.textContent();
-  assert.doesNotMatch(text, /Auftragspauschale|ohne App-Konto|4712|Bestätigt/);
-  for (const label of ['Deine Zeit', 'Event', 'Kunde', 'Ort', 'Team', 'Getränke']) {
-    assert.equal(await detail.locator('dt', { hasText: new RegExp(`^${label}$`) }).count(), 1, label);
+  // Deine Events: das nächste Event als goldene Karte, Infos ohne Interna
+  const card = page.locator('#eaWeekSection .ea-next', { hasText: 'Hochzeit Probe' });
+  await card.waitFor();
+  await card.getByText('Erika Beispiel').waitFor();
+  await card.getByText('Schloss Beispiel').waitFor();
+  const maps = card.getByRole('link', { name: 'Route öffnen' });
+  assert.match(await maps.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Am%20Park%203/);
+  await card.getByText('Mit Ben Probe').waitFor();
+  await card.getByText('Cocktails').waitFor();
+  const text = await card.textContent();
+  assert.doesNotMatch(text, /Auftragspauschale|ohne App-Konto|4712|Bestätigt|Anna Probe/);
+  for (const label of ['Ort', 'Team', 'Kunde', 'Getränke', 'Ende']) {
+    assert.equal(await card.locator('dt', { hasText: new RegExp(`^${label}$`) }).count(), 1, label);
   }
+  assert.equal(await page.locator('#eaWeekList details.week-row').count(), 0, 'nicht doppelt als Zeile');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein Überlauf bei 390 px');
 
   // Bestätigen zählt sofort herunter
@@ -118,7 +116,7 @@ test('Laufendes Event: Abschlussliste schon vor dem geplanten Ende unter Zu erle
 test('Ab 1100 px: Zu erledigen und Events links, Dokumente rechts', async () => {
   const { context, page } = await pageFor('anna', 'pw-anna-123456', 1280);
   await page.goto(portal.base + '/employee.html');
-  await page.locator('#eaWeekList details.week-row').first().waitFor();
+  await page.locator('#eaWeekSection .ea-next').waitFor();
   await page.locator('#todoSection .ea-open').first().waitFor();
   const box = sel => page.locator(sel).boundingBox();
   const todo = await box('#todoSection'), week = await box('#eaWeekSection'), docs = await box('#browserView'), tiles = await box('#homeView');

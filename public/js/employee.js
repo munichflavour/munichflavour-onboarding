@@ -41,6 +41,8 @@ async function init() {
   renderProgramTiles(me ? me.programs || [] : []);
   // Ordner aus der Adresse übernehmen (z. B. nach "Zurück" aus der Dokumentansicht).
   currentFolderId = folderFromHash();
+  // Mit Ordner in der Adresse den Fotokopf gar nicht erst zeigen (sonst springt die Seite nach dem Laden).
+  if (currentFolderId !== null) ['homeHead', 'homeView'].forEach(id => document.getElementById(id).classList.add('hidden'));
   await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents()]);
   initPush();
   initOfflineBanner();
@@ -96,10 +98,39 @@ function eaWhen(iso) {
   const tomorrow = eaIsoDay(new Date(Date.now() + 86400000).toISOString());
   return day === today ? 'Heute' : day === tomorrow ? 'Morgen' : eaDay(iso);
 }
-function eaWeekItem(e, openIds) {
+// Abschluss-Hinweis eines Events: schon ausgefüllt, oder Link zum Ausfüllen (wenn nicht schon oben unter „Zu erledigen“).
+function eaAction(e, openIds, btnClass = 'btn-secondary') {
   const done = e.report && e.report.status !== 'offen';
-  const action = done ? `<span class="ea-week-done">Abschlussliste von ${escHtml(e.report.byName || 'jemandem')} ausgefüllt</span>`
-    : e.fillable && !openIds.has(e.projectId) ? `<a class="btn btn-secondary btn-sm" href="${eaLink(e.projectId)}">Abschlussliste ausfüllen</a>` : '';
+  return done ? `<span class="ea-week-done">Abschlussliste von ${escHtml(e.report.byName || 'jemandem')} ausgefüllt</span>`
+    : e.fillable && !openIds.has(e.projectId) ? `<a class="btn ${btnClass} btn-sm" href="${eaLink(e.projectId)}">Abschlussliste ausfüllen</a>` : '';
+}
+const eaMaps = address => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+// Goldene Karte „Als Nächstes“: das nächste eigene Event groß mit Zeit, Ort, Team, Kunde, Getränken und Route.
+function eaNextCard(e, openIds) {
+  const loc = e.location || {};
+  // Die eigene Person markiert der Server (self), unabhängig von der Schreibweise des Namens.
+  const others = [...new Set((e.crew || []).filter(c => !c.self).map(c => c.name).filter(Boolean))];
+  const mat = e.material === null || e.material === undefined ? 'Noch nicht bekannt'
+    : e.material.length ? e.material.join(', ') : 'Keine Getränke gebucht';
+  const action = eaAction(e, openIds, 'ea-next-btn');
+  return `<article class="ea-next" aria-label="Als Nächstes: ${escHtml(e.name)}">
+    <p class="ea-next-kicker">Als Nächstes</p>
+    <p class="ea-next-when">${escHtml(eaWhen(e.myStart))}</p>
+    <p class="ea-next-time">${escHtml(eaTime(e.myStart))}</p>
+    <h3 class="ea-next-name">${escHtml(e.name)}</h3>
+    <dl class="ea-next-facts">
+      ${loc.name || loc.address ? `<dt>Ort</dt><dd>${loc.name ? escHtml(loc.name) : ''}${loc.name && loc.address ? '<br>' : ''}${loc.address ? escHtml(loc.address) : ''}</dd>` : ''}
+      <dt>Team</dt><dd>${others.length ? `Mit ${escHtml(others.join(', '))}` : 'Nur du'}</dd>
+      ${e.customer ? `<dt>Kunde</dt><dd>${escHtml(e.customer)}</dd>` : ''}
+      <dt>Getränke</dt><dd>${escHtml(mat)}</dd>
+      <dt>Ende</dt><dd>${escHtml(eaTime(e.myEnd))} Uhr</dd>
+    </dl>
+    ${loc.address || action ? `<div class="ea-next-actions">${loc.address
+      ? `<a class="btn ea-next-btn" href="${eaMaps(loc.address)}" target="_blank" rel="noopener">Route öffnen</a>` : ''}${action}</div>` : ''}
+  </article>`;
+}
+function eaWeekItem(e, openIds) {
+  const action = eaAction(e, openIds);
   const crew = (e.crew || []).length ? `<ul>${e.crew.map(c => `<li>${escHtml(c.name)} <span class="week-time">${escHtml(eaSpan(c.start, c.end, false))}</span></li>`).join('')}</ul>`
     : '<span class="week-unknown">Noch niemand eingeplant</span>';
   const mat = e.material === null || e.material === undefined ? '<span class="week-unknown">Noch nicht bekannt</span>'
@@ -112,7 +143,7 @@ function eaWeekItem(e, openIds) {
       <dt>Event</dt><dd>${escHtml(eaSpan(e.start, e.end))}</dd>
       ${e.customer ? `<dt>Kunde</dt><dd>${escHtml(e.customer)}</dd>` : ''}
       ${loc ? `<dt>Ort</dt><dd>${loc.name ? `<span class="week-place">${escHtml(loc.name)}</span>` : ''}${loc.address
-        ? `<a class="week-addr" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.address)}" target="_blank" rel="noopener">${escHtml(loc.address)}</a>` : ''}</dd>` : ''}
+        ? `<a class="week-addr" href="${eaMaps(loc.address)}" target="_blank" rel="noopener">${escHtml(loc.address)}</a>` : ''}</dd>` : ''}
       <dt>Team</dt><dd>${crew}</dd>
       <dt>Getränke</dt><dd>${mat}</dd>
     </dl></div></details>${action ? `<div class="ea-week-action">${action}</div>` : ''}</div>`;
@@ -132,7 +163,12 @@ async function loadEvents() {
   document.getElementById('eaWeekSection').classList.toggle('hidden', !linked);
   if (linked) {
     const openIds = new Set(open.map(e => e.projectId));
-    document.getElementById('eaWeekList').innerHTML = data.week.length ? data.week.map(e => eaWeekItem(e, openIds)).join('')
+    // Das nächste noch nicht beendete Event als goldene Karte (nach einem Event über Mitternacht steht das vorbeie
+    // noch in der Woche), alle anderen der Woche als Zeilen darunter.
+    const next = data.week.find(e => Date.parse(e.myEnd) > Date.now());
+    const rest = data.week.filter(e => e !== next);
+    document.getElementById('eaNext').innerHTML = next ? eaNextCard(next, openIds) : '';
+    document.getElementById('eaWeekList').innerHTML = data.week.length ? rest.map(e => eaWeekItem(e, openIds)).join('')
       : '<p class="ea-empty">Diese Woche bist du für kein Event eingeplant.</p>';
   }
   renderStatus();

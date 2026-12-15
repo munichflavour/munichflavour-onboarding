@@ -75,7 +75,7 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   await open.getByText('Firmenfeier Test').waitFor();
   assert.equal(await open.locator('.ea-open').first().evaluate(el => getComputedStyle(el).borderLeftWidth), '4px');
   await open.locator('.ea-open', { hasText: 'Sommerfest Test' }).getByText(/geplantes Ende \d\d:\d\d/).waitFor();
-  const week = page.locator('#eaWeekList');
+  const week = page.locator('#eaWeekSection');
   await week.getByText('Sommerfest Test').waitFor();
   assert.equal(await week.getByRole('link', { name: 'Abschlussliste ausfüllen' }).count(), 0, 'beide stehen schon oben unter Zu erledigen');
   assert.ok(await noOverflow(page));

@@ -789,3 +789,57 @@ a.att:hover { border-color: var(--border-strong); }
 .ea-fold[open] > summary::before { transform: rotate(90deg); }
 .ea-fold-n { color: var(--text-tertiary); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) { .ea-fold > summary::before { transition: none; } }
+
+/* ===== Mitarbeiter-Startseite: Fotokopf, Band in umgekehrter Fläche, Karte „Als Nächstes“ =====
+   Der Fotokopf bleibt in Hell und Dunkel dunkel mit weißer Schrift. Das Band setzt die Farben der jeweils anderen
+   Darstellung (im Dunkeln Creme, im Hellen Schwarz), wie die Abschnitte der Website. */
+:root { --hero-ink: #ffffff; --hero-meta: #e6e4df; --hero-shade: 13,13,13; }
+.home-hero { position: relative; isolation: isolate; color: var(--hero-ink); background: rgb(var(--hero-shade)) url('/assets/start-bar.jpg') center 30% / cover no-repeat;
+  min-height: 470px; display: flex; flex-direction: column; justify-content: flex-end;
+  /* Randlos über den Innenabstand von main (16 px) hinaus, ohne vw: kein Querscrollen bei Bildlaufleisten */
+  margin: -20px -16px var(--sp-6); padding: var(--sp-9) calc(16px + var(--sp-4)) var(--sp-6); }
+#offlineBanner:not(.hidden) + .home-hero { margin-top: 0; }
+.home-hero::before { content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(var(--hero-shade),0) 0%, rgba(var(--hero-shade),0) 50%, rgba(var(--hero-shade),.85) 100%); }
+.home-hero .page-hello-title, .home-hero .home-status { color: var(--hero-ink); }
+.home-hero .page-meta { color: var(--hero-meta); }
+
+.home-band { background: var(--bg); color: var(--text); margin: var(--sp-6) -16px; padding: var(--sp-6) calc(16px + var(--sp-4)) var(--sp-5); }
+/* Achtung: Die beiden Blöcke unten wiederholen die Werte des jeweils anderen Modus. Ändern sich die Farben oben, hier mitziehen. */
+.home-band > .block:last-child { margin-bottom: 0; }
+:root:not([data-theme="light"]) .home-band {
+  --black: #ffffff; --white: #0d0d0d; --bg: #f2f1ee; --surface: #ffffff; --surface-2: #e6e4df; --border: rgba(13,13,13,0.12);
+  --text: #0d0d0d; --text-secondary: #555452; --text-tertiary: #605e5a; --accent-text: #8a5a14; --accent-soft: #fbeed6;
+  --border-strong: #7d7b76; --hover: rgba(13,13,13,0.06); --primary-hover: #333230; --danger: #c4271d; --danger-text: #c4271d;
+  --danger-soft: #fbe4e1; --on-color: #ffffff; --focus: 0 0 0 2px #f2f1ee, 0 0 0 4px #0d0d0d; color-scheme: light; }
+:root[data-theme="light"] .home-band {
+  --black: #0d0d0d; --white: #ffffff; --bg: #0d0d0d; --surface: #161615; --surface-2: #21201e; --border: rgba(255,255,255,0.14);
+  --text: #ffffff; --text-secondary: #cfcac2; --text-tertiary: #9c978e; --accent-text: #f3bc66; --accent-soft: rgba(243,188,102,0.12);
+  --border-strong: #7a766f; --hover: rgba(255,255,255,0.08); --primary-hover: #e6e4df; --danger: #ff6b5e; --danger-text: #ff6b5e;
+  --danger-soft: rgba(255,107,94,0.12); --on-color: #0d0d0d; --focus: 0 0 0 2px #0d0d0d, 0 0 0 4px #ffffff; color-scheme: dark; }
+.home-band .icon-badge { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.home-band .tile-value { color: var(--accent-text); font-size: 34px; line-height: 1.05; }
+
+/* Karte „Als Nächstes“: das nächste eigene Event in Gold, Schrift und Knöpfe in --on-accent */
+.ea-next { background: var(--accent); color: var(--on-accent); border-radius: var(--radius); padding: var(--sp-5); margin-bottom: var(--sp-4); }
+.ea-next p { margin: 0; }
+.ea-next-kicker { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; }
+.ea-next-when { margin-top: var(--sp-3) !important; font-size: var(--fs-lg); font-weight: 900; text-transform: uppercase; line-height: 1; }
+.ea-next-time { font-size: 72px; font-weight: 900; line-height: .95; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ea-next-name { margin: var(--sp-2) 0 0; font-size: var(--fs-md); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; color: inherit; }
+.ea-next-facts { margin: var(--sp-4) 0 0; display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); }
+.ea-next-facts dt { font-family: var(--f-mono); font-size: var(--fs-xs); text-transform: uppercase; padding-top: 2px; }
+.ea-next-facts dd { margin: 0; overflow-wrap: anywhere; }
+.ea-next-actions { margin-top: var(--sp-5); display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.ea-next .ea-next-btn { background: var(--on-accent); color: var(--accent); border-color: var(--on-accent); min-height: var(--min-touch); text-transform: uppercase; }
+.ea-next .ea-next-btn:hover { filter: none; opacity: .88; }
+.ea-next .ea-week-done { color: var(--on-accent); }
+.ea-next a:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 3px; box-shadow: none; }
+@media (min-width: 800px) {
+  .home-hero { margin: 0 0 var(--sp-6); padding: var(--sp-9) var(--sp-7) var(--sp-7); min-height: 440px; border-radius: var(--radius);
+    background-size: 50% auto; background-position: right 30%; }
+  .home-hero::before { border-radius: var(--radius);
+    background: linear-gradient(90deg, rgb(var(--hero-shade)) 0%, rgb(var(--hero-shade)) 50%, rgba(var(--hero-shade),0) 68%); }
+  .home-hero .page-hello-title { font-size: clamp(40px, 5vw, 72px); }
+  .home-band { margin: 0 0 var(--sp-6); padding: var(--sp-6); border-radius: var(--radius); }
+}

@@ -95,9 +95,9 @@ test('eventsForUser: Events der Woche mit Kunde, Ort, Team und Getränken (ohne 
   assert.equal(feier.customer, 'Erika Beispiel');
   assert.deepEqual(feier.location, { name: 'Schloss Beispiel', address: 'Am Park 3, 82000 Musterdorf' });
   assert.deepEqual(feier.crew, [
-    { name: 'Max Beispiel', start: '2026-12-12T15:30:00.000Z', end: '2026-12-13T00:15:00.000Z' },
-    { name: 'Lisa Muster', start: '2026-12-13T14:00:00.000Z', end: '2026-12-13T22:00:00.000Z' },
-  ], 'ohne Angabe zum App-Konto');
+    { name: 'Max Beispiel', start: '2026-12-12T15:30:00.000Z', end: '2026-12-13T00:15:00.000Z', self: true },
+    { name: 'Lisa Muster', start: '2026-12-13T14:00:00.000Z', end: '2026-12-13T22:00:00.000Z', self: false },
+  ], 'ohne Angabe zum App-Konto, die eigene Person markiert');
   assert.deepEqual(feier.material, ['Cocktails']);
   const hochzeit = r.week.find(e => e.projectId === '14');
   assert.equal(hochzeit.customer, null);
