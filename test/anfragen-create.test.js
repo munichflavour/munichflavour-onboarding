@@ -450,3 +450,24 @@ test('neuer Firmenkunde ohne Ansprechpartner: 400, nichts in Rentman', async () 
     assert.equal(fr.count('POST', '/contacts/100/contactpersons'), 1);
   } finally { fr.restore(); }
 });
+
+test('neuer Kunde bekommt die Kundenadresse, auch wenn der Ort ein anderer ist', async () => {
+  const fr = fakeRentman();
+  try {
+    const id = insert();
+    const kunde = { neu: { ...neuKunde.neu, adresse: { strasse: 'Leopoldstraße', hausnummer: '5', plz: '80802', ort: 'München' } } };
+    const r = await anlegen(id, basis({ kunde, ort: { art: 'neu', name: 'Schloss Beispiel', strasse: 'Am Park', hausnummer: '3', plz: '82000', ort: 'Musterdorf' } }));
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const [k, o] = fr.calls.filter(c => c.method === 'POST' && c.path === '/contacts');
+    assert.equal(k.body.name, 'Erika Muster');
+    assert.equal(k.body.visit_street, 'Leopoldstraße'); assert.equal(k.body.invoice_city, 'München');
+    assert.equal(o.body.name, 'Schloss Beispiel'); assert.equal(o.body.visit_street, 'Am Park');
+    assert.equal(fr.calls.find(x => x.path === '/projects/500/:setLocation').body.location, 101);
+  } finally { fr.restore(); }
+});
+
+test('Kundenadresse muss ein Objekt sein', async () => {
+  const id = insert();
+  const r = await anlegen(id, basis({ kunde: { neu: { ...neuKunde.neu, adresse: 'Leopoldstraße 5' } } }));
+  assert.equal(r.status, 400);
+});

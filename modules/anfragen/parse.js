@@ -60,7 +60,7 @@ const LABELS = {
   'straße und hausnummer': 'strasseHausnr', 'strasse und hausnummer': 'strasseHausnr',
   'plz': 'plz',
   'ort': 'ort',
-  'veranstaltungsadresse': 'adresseFreitext',
+  'veranstaltungsadresse': 'adresseFreitext', 'veranstaltungsort': 'veranstaltungsort',
   'bar': 'bars',
   'getränke': 'getraenke', 'getraenke': 'getraenke',
   'branding': 'branding',
@@ -81,7 +81,7 @@ function splitMulti(v) {
 function normalize(fields) {
   const out = {
     name: '', email: '', telefon: '', datumText: '', uhrzeit: '', gaeste: null, anlass: '',
-    strasseHausnr: '', plz: '', ort: '', adresseFreitext: '', bars: [], getraenke: [],
+    strasseHausnr: '', plz: '', ort: '', adresseFreitext: '', veranstaltungsort: '', bars: [], getraenke: [],
     branding: '', nachricht: '', aufmerksamDurch: '', sprache: '', weitere: [],
   };
   for (const f of Array.isArray(fields) ? fields : []) {
@@ -165,9 +165,63 @@ function splitFirmaPerson(name) {
 
 // Text für die Projektnotiz in Rentman, im Aufbau der Vorlagen-Notiz. Rentman lässt Notizen über die API
 // nicht schreiben, der Admin kopiert den Text. Leere Angaben entfallen, die Überschriften bleiben.
-function noteText(n) {
-  const ort = n.strasseHausnr ? [n.strasseHausnr, [n.plz, n.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+// Veranstaltungsort (Freitext, freiwillig): Die Adressfelder des Formulars sind die Kundenadresse. Leer oder
+// „gleich wie Adresse“ heißt: Die Veranstaltung ist an der Kundenadresse.
+const SAME_RE = [
+  /^(=|dito|ditto|identisch|gleich|selbe|dieselbe|s\.?\s*o\.?|siehe oben|wie oben|adresse oben|same\b.*)$/,
+  /\b(gleich|selb|dieselb|identisch)\w*\b.*\b(adresse|anschrift|ort|oben)\b/,
+  /\b(siehe|s\.|wie)\s*(oben|adresse|anschrift|angegeben|kundenadresse|rechnungsadresse|firmenadresse)\b/,
+  /\bbei (uns|mir)\b/, /\bzu ?hause\b|\bdaheim\b/,
+  /firmengel[äa]nde|\bunser(e|em|er)? (büro|firma|räume|office|haus|garten)\b/,
+];
+function sameAsAddress(text) {
+  const t = String(text || '').toLowerCase().replace(/\s+/g, ' ').replace(/^[\s.,;:!]+|[\s,;:!]+$/g, '').trim();
+  if (!t || t.length > 40 || /\d/.test(t)) return false;   // eine echte Adresse hat Ziffern
+  return SAME_RE.some(re => re.test(t));
+}
+
+// „Schloss Beispiel, Am Park 3, 82000 Musterdorf“ oder wie im Platzhalter der Website „Location, Straße, Ort“
+// -> Name, Straße, Hausnummer, PLZ, Ort. Was sich nicht sicher zuordnen lässt, bleibt im Namen.
+const STREET_WORD = /(stra(ß|ss)e|str\.|weg|platz|allee|gasse|ring|damm|ufer|steig|anger|markt|berg|park|hof|chaussee|zeile|bogen|feld|graben|steg|winkel|leite|pfad)\b/i;
+function looksLikeStreet(part, first) {
+  if (!/^\D+\s\d+\s*[a-zA-Z]?$/.test(part)) return false;
+  return !first || STREET_WORD.test(part);   // „Halle 7, Messe …“ ist keine Straße
+}
+function parseLocationText(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  const leer = { name: t, strasse: '', hausnummer: '', plz: '', ort: '' };
+  const m = t.match(/^(.*?)[\s,]*\b(\d{5})\s+([^,\d][^,]*)$/);
+  if (m) {
+    const teile = m[1].split(',').map(x => x.trim()).filter(Boolean);
+    let strasse = { strasse: '', hausnummer: '' };
+    if (teile.length && /\d/.test(teile[teile.length - 1])) strasse = splitStreet(teile.pop());
+    return { name: teile.join(', '), strasse: strasse.strasse, hausnummer: strasse.hausnummer, plz: m[2], ort: m[3].trim() };
+  }
+  const teile = t.split(',').map(x => x.trim()).filter(Boolean);
+  // ohne PLZ: Straße mit Hausnummer als vorletzter Teil, danach der Ort
+  if (teile.length >= 2 && !/\d/.test(teile[teile.length - 1]) && looksLikeStreet(teile[teile.length - 2], teile.length === 2)) {
+    const ort = teile.pop();
+    const strasse = splitStreet(teile.pop());
+    return { name: teile.join(', '), strasse: strasse.strasse, hausnummer: strasse.hausnummer, plz: '', ort };
+  }
+  return leer;
+}
+
+function customerAddress(n) {
+  return n.strasseHausnr ? [n.strasseHausnr, [n.plz, n.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')
     : n.adresseFreitext || [n.plz, n.ort].filter(Boolean).join(' ');
+}
+
+function eventLocation(n) {
+  const text = String(n.veranstaltungsort || '').trim();
+  if (text && !sameAsAddress(text)) return { art: 'eigener', text, ...parseLocationText(text) };
+  return { art: customerAddress(n) ? 'kunde' : 'keiner', text };
+}
+
+function noteText(n) {
+  const kundeAdresse = customerAddress(n);
+  const loc = eventLocation(n);
+  const ort = loc.art === 'eigener' ? loc.text : kundeAdresse;
   const hinweise = [
     n.bars.length ? `Bar: ${n.bars.join(', ')}` : '',
     n.getraenke.length ? `Getränke: ${n.getraenke.join(', ')}` : '',
@@ -179,8 +233,9 @@ function noteText(n) {
   return [
     teil('Personenanzahl ca.', [n.gaeste != null ? String(n.gaeste) : '']),
     teil('Event', [n.anlass, [n.datumText, n.uhrzeit].filter(Boolean).join(', '), ort]),
+    loc.art === 'eigener' && kundeAdresse ? teil('Kunde', [kundeAdresse]) : null,
     teil('Hinweise', hinweise),
-  ].join('\n\n');
+  ].filter(x => x != null).join('\n\n');
 }
 
 function splitPersonName(name) {
@@ -229,5 +284,5 @@ function suggestTemplate({ bars, getraenke, gaeste } = {}, templates) {
 
 module.exports = {
   parseNetlifyPayload, normalize, parseDateRange, splitStreet, guessKind,
-  splitPersonName, splitFirmaPerson, noteText, suggestProjectName, suggestTemplate, BAR_TEMPLATES,
+  splitPersonName, splitFirmaPerson, noteText, suggestProjectName, sameAsAddress, parseLocationText, eventLocation, suggestTemplate, BAR_TEMPLATES,
 };

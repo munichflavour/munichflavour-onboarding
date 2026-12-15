@@ -134,7 +134,8 @@ function mount(app, db, { requireAdmin }) {
       statusVon: von ? (von.full_name || von.username) : null,
       vorschlag: { projektname: parse.suggestProjectName(kundeName, n.anlass), art, vorname: person.vorname, nachname: person.nachname,
         firma: fp ? fp.firma : '', apVorname: ap.vorname, apNachname: ap.nachname,
-        start, end, strasse: street.strasse, hausnummer: street.hausnummer, plz: n.plz, ort: n.ort, vorlageId },
+        start, end, strasse: street.strasse, hausnummer: street.hausnummer, plz: n.plz, ort: n.ort, vorlageId,
+        veranstaltungsort: parse.eventLocation(n) },
     });
   });
 
@@ -148,9 +149,13 @@ function mount(app, db, { requireAdmin }) {
   router.get('/:id(\\d+)/orte', async (req, res) => {
     const row = load(req, res); if (!row) return;
     const n = parse.normalize(parseJson(row.felder, []));
-    const street = n.strasseHausnr ? parse.splitStreet(n.strasseHausnr).strasse : n.adresseFreitext;
+    // Verglichen wird mit dem Veranstaltungsort; ohne eigenen Ort mit der Kundenadresse.
+    const loc = parse.eventLocation(n);
+    const street = loc.art === 'eigener' ? loc.strasse
+      : n.strasseHausnr ? parse.splitStreet(n.strasseHausnr).strasse : n.adresseFreitext;
+    const postalcode = loc.art === 'eigener' ? loc.plz : n.plz;
     try {
-      res.json(await rentman.findLocations({ street, postalcode: n.plz, query: String(req.query.q || '').slice(0, 100) }));
+      res.json(await rentman.findLocations({ street, postalcode, query: String(req.query.q || '').slice(0, 100) }));
     } catch (err) { rentmanFail(res, err); }
   });
 

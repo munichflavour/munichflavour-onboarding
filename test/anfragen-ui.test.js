@@ -270,18 +270,102 @@ test('vorhandener Ort über die Suche', async () => {
 
 const ortGewaehlt = page => page.locator('#rmForm input[name="ort"]:checked').getAttribute('value');
 
-test('Ort-Vorschlag: bekannte Adresse wählt den vorhandenen Ort', async () => {
-  contacts = [{ id: 90, displayname: 'Eventhalle Poing', type: 'company', visit_street: 'Hauptstraße', visit_number: '11b', visit_postalcode: '85586', visit_city: 'Poing' }];
+// Seit Dezember 2026: Die Adressfelder sind die Kundenadresse, der Freitext „Veranstaltungsort“ ist freiwillig.
+const mitOrt = (text, adresse) => [...BEISPIEL.filter(x => !adresse || !['Straße und Hausnummer', 'PLZ', 'Ort'].includes(x.label)),
+  ...(adresse || []), f('Veranstaltungsort', text)];
+const zeile = (page, dt) => page.locator('#detail .anf-row', { has: page.locator('dt', { hasText: new RegExp(`^${dt}$`) }) }).locator('dd').innerText();
+
+test('Ort-Vorschlag: ohne Veranstaltungsort ist die Kundenadresse der Ort', async () => {
   const id = insert();
   const { context, page } = await openDetail(390, id);
   await waitForm(page);
+  await page.waitForSelector('#ortVorschlag');
+  assert.equal(await ortGewaehlt(page), 'kunde');
+  assert.match(await page.locator('#ortVorschlag').innerText(), /Adresse des Kunden/);
+  assert.match(await zeile(page, 'Ort'), /An der Kundenadresse/);
+  assert.match(await zeile(page, 'Adresse'), /Hauptstr\. 11b/);
+  assert.match(await page.locator('#rmForm').innerText(), /bekommt die Adresse aus der Anfrage/);
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  const kunde = writes().filter(c => c.path === '/contacts');
+  assert.equal(kunde.length, 1);
+  assert.equal(kunde[0].body.visit_street, 'Hauptstr.'); assert.equal(kunde[0].body.visit_postalcode, '85586');
+  assert.equal(writes().find(c => /:setLocation$/.test(c.path)).body.location, writes().find(c => /:setClient$/.test(c.path)).body.client);
+  await context.close();
+});
+
+test('Ort-Vorschlag: „gleich wie Adresse“ ist die Kundenadresse', async () => {
+  const id = insert({ felder: mitOrt('gleich wie Adresse') });
+  const { context, page } = await openDetail(1280, id);
+  await waitForm(page);
+  await page.waitForSelector('#ortVorschlag');
+  assert.equal(await ortGewaehlt(page), 'kunde');
+  assert.match(await zeile(page, 'Ort'), /An der Kundenadresse \(„gleich wie Adresse“\)/);
+  await context.close();
+});
+
+test('Ort-Vorschlag: bekannter Veranstaltungsort wählt den vorhandenen Ort, Kunde bekommt seine Adresse', async () => {
+  contacts = [{ id: 90, displayname: 'Eventhalle Poing', type: 'company', visit_street: 'Hauptstraße', visit_number: '11b', visit_postalcode: '85586', visit_city: 'Poing' }];
+  const id = insert({ felder: mitOrt('Eventhalle Poing, Hauptstraße 11b, 85586 Poing',
+    [f('Straße und Hausnummer', 'Musterweg 2'), f('PLZ', '80331'), f('Ort', 'München')]) });
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.waitForSelector('#ortVorschlag');
   assert.equal(await ortGewaehlt(page), 'vorhanden');
   assert.equal(await page.locator('#rmForm input[name="ortId"]:checked').getAttribute('value'), '90');
   assert.match(await page.locator('#ortVorschlag').innerText(), /Eventhalle Poing/);
+  assert.match(await zeile(page, 'Ort'), /Eventhalle Poing, Hauptstraße 11b/);
   await page.click('#anlegenBtn');
   await page.waitForSelector('#rmResult');
   assert.equal(writes().find(c => /:setLocation$/.test(c.path)).body.location, 90);
-  assert.equal(writes().filter(c => c.path === '/contacts').length, 1);   // nur der Kunde
+  const kunde = writes().filter(c => c.path === '/contacts');
+  assert.equal(kunde.length, 1);
+  assert.equal(kunde[0].body.visit_street, 'Musterweg'); assert.equal(kunde[0].body.visit_city, 'München');
+  await context.close();
+});
+
+test('Ort-Vorschlag: neuer Veranstaltungsort mit Name und Adresse vorbelegt', async () => {
+  const id = insert({ felder: mitOrt('Schloss Beispiel, Am Park 3, 82000 Musterdorf') });
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.waitForSelector('#ortVorschlag');
+  assert.equal(await ortGewaehlt(page), 'neu');
+  assert.equal(await page.inputValue('#ortName'), 'Schloss Beispiel');
+  assert.equal(await page.inputValue('#ortStrasse'), 'Am Park');
+  assert.equal(await page.inputValue('#ortHausnummer'), '3');
+  assert.equal(await page.inputValue('#ortPlz'), '82000');
+  assert.equal(await page.inputValue('#ortOrt'), 'Musterdorf');
+  assert.match(await page.locator('#ortVorschlag').innerText(), /noch nicht/);
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  const [kunde, ort] = writes().filter(c => c.path === '/contacts');
+  assert.equal(kunde.body.visit_street, 'Hauptstr.');
+  assert.equal(ort.body.name, 'Schloss Beispiel'); assert.equal(ort.body.visit_street, 'Am Park');
+  await context.close();
+});
+
+test('Ort-Vorschlag: Veranstaltungsort nur als Name findet den Ort in Rentman', async () => {
+  contacts = [{ id: 91, displayname: 'Biergarten am See', type: 'company', visit_street: 'Seeweg', visit_number: '1', visit_postalcode: '82001', visit_city: 'Seedorf' },
+    { id: 92, displayname: 'Biergarten am See Nord', type: 'company' }];
+  const id = insert({ felder: mitOrt('Biergarten am See') });
+  const { context, page } = await openDetail(1280, id);
+  await waitForm(page);
+  await page.waitForSelector('#ortVorschlag');
+  assert.equal(await ortGewaehlt(page), 'vorhanden');
+  assert.equal(await page.locator('#rmForm input[name="ortId"]:checked').getAttribute('value'), '91');
+  await context.close();
+});
+
+test('Ort-Vorschlag: unbekannter Name legt neuen Ort an, Suche vorbelegt', async () => {
+  const id = insert({ felder: mitOrt('Villa Sonnenschein') });
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.waitForSelector('#ortVorschlag');
+  assert.equal(await ortGewaehlt(page), 'neu');
+  assert.equal(await page.inputValue('#ortName'), 'Villa Sonnenschein');
+  assert.equal(await page.inputValue('#ortStrasse'), '');
+  await page.check('#rmForm input[name="ort"][value="vorhanden"]');
+  assert.equal(await page.inputValue('#ortSuche'), 'Villa Sonnenschein');
   await context.close();
 });
 
@@ -292,16 +376,6 @@ test('Ort-Vorschlag: ohne Adresse Keiner', async () => {
   await waitForm(page);
   assert.equal(await ortGewaehlt(page), 'keiner');
   assert.match(await page.locator('#ortVorschlag').innerText(), /keine Adresse/);
-  await context.close();
-});
-
-test('Ort-Vorschlag: unbekannte Adresse legt neuen Ort an, Name vorbelegt', async () => {
-  const id = insert();
-  const { context, page } = await openDetail(390, id);
-  await waitForm(page);
-  assert.equal(await ortGewaehlt(page), 'neu');
-  assert.equal(await page.inputValue('#ortName'), 'Hauptstr. 11b, Poing');
-  assert.match(await page.locator('#ortVorschlag').innerText(), /noch nicht/);
   await context.close();
 });
 
@@ -322,8 +396,8 @@ test('Ort-Vorschlag: eigene Wahl bleibt, auch wenn sich der Kunde ändert', asyn
   const id = insert();
   const { context, page } = await openDetail(390, id);
   await waitForm(page);
-  assert.equal(await ortGewaehlt(page), 'neu');
   await page.waitForSelector('#ortVorschlag');
+  assert.equal(await ortGewaehlt(page), 'kunde');
   await page.check('#rmForm input[name="ort"][value="keiner"]');
   await page.check('#rmForm input[name="art"][value="company"]');
   assert.equal(await ortGewaehlt(page), 'keiner');
