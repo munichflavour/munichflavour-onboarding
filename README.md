@@ -67,48 +67,14 @@ Konto noch nicht angelegt), darf das jeder Admin, sonst ließe sich der Inhaber 
 | `TRUST_PROXY=1` | Setzen, wenn die App hinter einem Reverse Proxy (nginx, Heroku, Render, …) mit HTTPS-Terminierung läuft, sonst erkennt Express HTTPS-Anfragen nicht korrekt und alle teilen sich die Anmeldesperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein. |
 | `ANFRAGEN_WEBHOOK_SECRET` | Geheimnis (JWS, HS256), mit dem Netlify die Website-Anfragen an `/api/anfragen/eingang` signiert. Pflicht für die Anfragen; ohne Wert antwortet der Eingang mit 503. Muss in Netlify identisch eingetragen sein. Einrichtung: [`docs/anfragen-einrichtung.md`](docs/anfragen-einrichtung.md). |
 | `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, dessen Anfragen angenommen werden (Standard `anfrage`). Andere Formulare werden ignoriert. |
-| `PORTAL_ENTWICKLER` | Benutzername des Entwickler-Admins (mehrere mit Komma). Kein Geheimnis. Nur dieses Admin-Konto sieht „Projekte (Test)“, also die neuen Bereiche der Rentman-Ablösung im Schattenbetrieb. Ohne Wert sieht sie niemand. Siehe Abschnitt „Rentman-Ablösung“ unten. |
+| `PORTAL_ENTWICKLER` | Benutzername des Inhaber-Kontos (mehrere mit Komma). Kein Geheimnis. Der Inhaber sieht immer alle Programme und verwaltet als Einziger Admin-Konten. Ohne Wert darf jeder Admin Admin-Konten verwalten. |
 
-## Rentman-Ablösung im Schattenbetrieb (nur Entwickler-Admin)
+## Rentman-Ablösung
 
-Rentman wird Schritt für Schritt nachgebaut und an einem Stichtag abgelöst (Konzept:
-[`docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md`](docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md)).
-Bis dahin ist alles Neue unsichtbar: Mitarbeiter und der Büro-Admin sehen und bekommen nichts davon.
-
-1. Im **Portal-Dienst** unter **Variables**: `PORTAL_ENTWICKLER` = Benutzername des Admin-Kontos, das entwickelt.
-2. Dieses Konto sieht auf der Admin-Startseite die Kachel **Projekte (Test)** (`/betrieb/`). Alle anderen bekommen dort
-   „nicht gefunden“, als gäbe es die Seite nicht.
-3. Auf der Seite:
-   - **Zugang:** je Konto „Neue Bereiche sehen“ (bekommt im Schattenbetrieb Nachrichten aus den neuen Bereichen) und
-     „Testkonto“ (Mitarbeiterkonto zum Ausprobieren, zählt später nirgends mit). Für ein Konto, das kein Testkonto ist,
-     fragt die Seite vor dem Freischalten nach.
-   - **Probe-Nachricht senden:** prüft am Handy, dass nur Konten mit Zugang etwas bekommen. Unter dem Knopf steht, an
-     wen sie geht.
-   - **Bestandsaufnahme Rentman:** liest (nur lesend, braucht `RENTMAN_API`), welche Listen und Felder gefüllt sind. Der
-     Bericht ist ohne Namen und Beträge gedacht: Werte nur bei wenigen freigegebenen Feldern, freie Texte erst ab drei
-     gleichen Einträgen, längere Ziffernfolgen ersetzt, Nummern nur als Muster. Trotzdem vor dem Weitergeben kurz
-     durchlesen. „Als Text kopieren“ für die Besprechung. Antwortet Rentman nicht, bricht der Lauf mit einer Meldung
-     ab und der letzte Bericht bleibt stehen.
-4. Nichts davon liegt offen: In `public/` (für jeden ladbar) steht weder Name noch Adresse des Bereichs, die Kachel
-   kommt nur für den Entwickler vom Server, und die Seite wird im Browser nicht gespeichert (`Cache-Control: no-store`).
-
-**Phase 1: Kunden, Orte und Lager** (Entwurf
-[`docs/superpowers/specs/2026-12-13-betrieb-phase-1-design.md`](docs/superpowers/specs/2026-12-13-betrieb-phase-1-design.md)):
-
-- **Import und Abgleich** (`/betrieb/abgleich.html`): „Jetzt importieren“ liest Steuerklassen, Ordner, Artikel, Sets,
-  Lagerbewegungen, Kontakte, Ansprechpartner und Projekte aus Rentman (nur lesend, braucht `RENTMAN_API`). Der Import
-  läuft außerdem jede Nacht zwischen 3 und 6 Uhr. Ein Lauf schreibt alles in einem Schritt; bricht Rentman ab, bleibt
-  der alte Stand. Liefert Rentman eine Liste leer, obwohl die App Daten daraus hat, bricht der Lauf ebenfalls ab.
-  Firmen kommen vollständig, Privatkontakte und Ansprechpartner nur mit einem Projekt (Kunde oder Ort) in den letzten
-  3 Jahren; wer herausfällt, wird beim nächsten Lauf gelöscht. Darunter: Abgleich der Anzahlen je Liste („erklärt“ oder
-  „ungeklärt“), „Stichprobe prüfen“ (10 zufällige Datensätze je Liste frisch aus Rentman, Feld für Feld), die letzten
-  Läufe und das Testprotokoll zum Abhaken.
-- **Lager**, **Kunden** und **Orte**: alles aus Rentman nur zum Ansehen. Je Gruppe stellst du ein, ob Verkaufsartikel
-  Verbrauch oder Leistung sind. Testartikel, Testkunden und Testorte lassen sich frei anlegen, ändern und löschen;
-  der Import fasst sie nie an, und sie zählen im Abgleich nicht mit. Unter Kunden stehen „Mögliche Doppelte“ (gleicher
-  Name, gleiche E-Mail oder gleiche USt-IdNr.); zusammengeführt wird in Rentman.
-- Optional im Portal-Dienst: `RENTMAN_WEB_URL` = Adresse eurer Rentman-Oberfläche (zum Beispiel
-  `https://firma.rentman.net`). Dann haben Artikel und Kontakte den Link „In Rentman öffnen“. Kein Geheimnis.
+Der erste Versuch, Rentman im Portal nachzubauen („Projekte (Test)“, `/betrieb/`), ist entfernt. Rentman wird stattdessen
+durch den eigenständigen **Eventplaner** abgelöst. Die Tabellen `bt_*` und die Spalte `users.is_test` bleiben in einer
+bestehenden Datenbank unberührt liegen, das Portal liest und schreibt sie nicht mehr. `RENTMAN_WEB_URL` wird nicht mehr
+gebraucht.
 
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)
 

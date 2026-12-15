@@ -10,7 +10,7 @@ let editingEmpId = null;
 function icon(name, size) { return svgIcon(name, size, 'style="vertical-align:middle;flex-shrink:0;"'); }
 
 // Programme, die im Admin-Bereich zur Auswahl stehen. Ein weiteres Programm = eine Zeile mehr. group sagt, in welchem
-// Bereich der Startseite die Kachel steht (events oder controlling); Kacheln vom Server ohne group kommen zu Controlling.
+// Bereich der Startseite die Kachel steht (events oder controlling).
 const PROGRAMS = [
   { key: 'anfragen', group: 'events', icon: 'inbox', title: 'Anfragen', text: 'Anfragen von der Website prüfen und als Rentman-Projekt anlegen', href: '/anfragen/' },
   { key: 'catering', group: 'events', icon: 'receipt', title: 'Catering-Kalkulator', text: 'Bestellmengen und Einkaufslisten für Speisen im Glas berechnen', href: '/catering/' },
@@ -1096,11 +1096,6 @@ function setGreeting(fullName) {
   if (window.MFThemeMenu) MFThemeMenu.sync(r.data.theme);
   myPrograms = Array.isArray(r.data.programs) ? r.data.programs : [];
   manageAdmins = !!r.data.manageAdmins;
-  // Zusätzliche Programme nennt der Server je Konto (Titel und Adresse stehen bewusst nicht in dieser Datei).
-  if (Array.isArray(r.data.extraPrograms) && r.data.extraPrograms.length) {
-    PROGRAMS.push(...r.data.extraPrograms);
-    renderPrograms();
-  }
   setGreeting(r.data.full_name);
   document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();

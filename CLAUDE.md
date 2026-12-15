@@ -26,7 +26,6 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 | Catering-Kalkulator | `modules/catering/` | im Portal-Dienst | `/catering/`, `/api/catering/*` |
 | Anfragen (Website-Formular, Rentman-Projekte) | `modules/anfragen/` | im Portal-Dienst, nur Admins mit Freigabe | `/anfragen/`, `/api/anfragen/*` |
 | Eventabschluss (Abschlusslisten aus Rentman-Crew) | `modules/eventabschluss/` | im Portal-Dienst | `/eventabschluss.html?id=…`, `/api/eventabschluss/*`, `/api/admin/eventabschluss*` |
-| Rentman-Ablösung im Schattenbetrieb („Projekte (Test)“) | `modules/betrieb/` | im Portal-Dienst, nur für den Entwickler-Admin, für alle anderen 404 | `/betrieb/`, `/api/betrieb/*` |
 | Kartengenerator (Python) | `tools/cocktailkarte/` | eigener Railway-Dienst, nur intern erreichbar | `/karten/` (Proxy in `server.js`) |
 | Buchhaltung | eigenes Repository `munichflavour/munichflavour-buchhaltung` | eigener Railway-Dienst, nur intern erreichbar | `/buchhaltung/` (Proxy `modules/buchhaltung/proxy.js`) |
 
@@ -55,7 +54,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Zeile mit Projektnummer, Status, Zeitraum, Kunde, Ort mit Anschrift (öffnet Google Maps), Team samt Zeiten und „ohne App-Konto“ sowie
   den Namen der gebuchten Getränkegruppen ohne Artikel und ohne Pauschalen wie „Auftragspauschale“; Daten aus `bt_*` werden dafür nicht genutzt), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
   Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`) und
-  „Controlling“ (Buchhaltung, Finanzen und die Kacheln aus `extraPrograms`, `#controllingList`; ohne freigegebenes Programm
+  „Controlling“ (Buchhaltung und Finanzen, `#controllingList`; ohne freigegebenes Programm
   ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.
   Eventabschlüsse und die Team-Bereiche öffnen Unterseiten (`showTab`); jede Unterseite hat oben „‹ Start“,
   und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die große Überschrift der Startseite (`#homeTitle`) zeigt, wie viel ansteht: „1 Sache wartet auf dich“, „N Dinge warten auf dich“, „Alles erledigt“ oder bei Ladefehlern ohne andere Punkte „Nicht alles geladen“ (Fehlerpunkte zählen nicht mit). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 1 Tag nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
@@ -105,66 +104,13 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit, solange die Person kein App-Konto hat (`crewList`). Zur
   Fehlersuche ohne Oberfläche: `GET /api/admin/eventabschluss/material` (erkannte Gruppen) und `/diagnose` (Rentman-Felder).
-- **Rentman-Ablösung** (`modules/betrieb/`, Konzept `docs/superpowers/specs/2026-12-13-rentman-abloesung-design.md`, Plan Phase 0
-  `docs/superpowers/plans/2026-12-13-betrieb-phase-0.md`): Rentman wird im Hintergrund nachgebaut und Anfang Januar 2028 an einem
-  Stichtag abgelöst. Bis dahin **Schattenbetrieb**: Mitarbeiter und der Büro-Admin dürfen nichts davon sehen oder bekommen, in Rentman
-  wird nur gelesen. **Entwickler-Admin** = Admin, dessen Benutzername in `PORTAL_ENTWICKLER` steht (`isDeveloper` in `access.js`; die
-  Rolle bleibt `admin`; `/api/me` liefert nur ihm `extraPrograms`, also die Kachel, alle anderen bekommen kein zusätzliches Feld).
-  **In `public/` darf weder Name noch Adresse des Bereichs stehen** (jeder lädt diese Dateien ohne Anmeldung; Test „keine
-  öffentliche Datei verrät den Bereich“). Alle Seiten und Routen des Moduls hängen an einem Router, der für alle anderen
-  mit `next('router')` aussteigt: dieselbe 404 wie für eine Adresse, die es nicht gibt (Test `test/betrieb-api.test.js`); neue Routen
-  immer in diesen Router. Alles daraus trägt `Cache-Control: no-store`; `public/sw.js` speichert solche Antworten nie
-  (`storable`), der Pfad selbst steht dort nicht. Die Sperre „neues Passwort fällig“ (`checkSessionUser`) gilt für `/betrieb` nur
-  beim Entwickler, sonst verriete sie den Bereich. Tabellen `bt_meta` (Schlüssel `modus`: `schatten` oder `live`, `bestand`: letzter Bericht) und `bt_access`
-  (Zugang im Schattenbetrieb, der Entwickler hat ihn immer), Spalte `users.is_test` (Testkonto, nur Mitarbeiter, nie über den Namen
-  erkannt; zählt in den neuen Bereichen nirgends mit). **Nachrichten aus den neuen Bereichen gehen nur über `createSender` in
-  `send.js`**: im Schattenbetrieb bekommen nur Konten mit Zugang etwas. Seite `/betrieb/` (`modules/betrieb/web/`, Kachel
-  „Projekte (Test)“ nur für den Entwickler): Zugang und Testkonto schalten, Probe-Nachricht, Bestandsaufnahme der Rentman-Daten
-  (`bestand.js`: Füllgrad je Feld; Werte nur für freigegebene Felder in `ENDPOINTS` und erst ab 3 gleichen Einträgen (`minCount`),
-  längere Ziffernfolgen ersetzt, Nummern nur als Muster, Zeiträume bei Personenlisten nur für Anlage und Änderung, Zusatzfelder
-  `custom.*` einzeln ohne Werte. Die Freigaben stehen zur Kontrolle noch einmal im Test. Antwortet Rentman nicht, bricht der
-  Lauf ab und der letzte Bericht bleibt). Vor dem Freischalten eines Kontos, das kein Testkonto ist, fragt die Seite nach.
-  **Phase 1 (Kunden, Orte, Lager**, Entwurf `docs/superpowers/specs/2026-12-13-betrieb-phase-1-design.md`, Plan
-  `docs/superpowers/plans/2026-12-13-betrieb-phase-1.md`): Tabellen `bt_steuerklassen`, `bt_ordner`, `bt_artikel`, `bt_set_inhalt`,
-  `bt_kontakte`, `bt_ansprechpartner`, `bt_art_regeln`, `bt_import_laeufe` (`MIGRATIONS[1]`, gemeinsame Spalten `rentman_id`,
-  `herkunft` `rentman|app`, `test`, `verschwunden_am`, `pruefwert`). Import in `import/`: Teile `lager` und `kontakte` holen erst alles
-  (`fetchAll`, nur GET, seitenweise) und schreiben dann in **einer** Transaktion (`runImport`, jeder Lauf im Protokoll ohne Namen);
-  leere Liste bei vorhandenen Daten bricht mit `LEER` ab; nur `herkunft = 'rentman'` wird angefasst, Fehlendes bekommt
-  `verschwunden_am`. 3-Jahres-Regel in `einteilen.js` (Projektende, bei fehlendem oder zu frühem Ende die Anlage; jeder Status zählt):
-  Firmen immer, Privatkontakte und Ansprechpartner nur mit Projekt in 3 Jahren, sonst gelöscht (bei Firmen nur die Ansprechpartner).
-  Ohne Projekt: Ort, wenn im Rentman-Ordner der Orte (`ORTE_ORDNER` aus `modules/anfragen/create.js`), sonst Kunde. Bestand = Summe
-  der Lagerbewegungen. `importer.starten()` (Knopf) und `importer.nachts()` (3 bis 6 Uhr Berlin, `istFaellig` in `import/nachts.js`,
-  Start im Hauptblock von `server.js`). Importierte Datensätze sind über die API schreibgeschützt (409); Testdatensätze
-  (`herkunft = 'app'`, `test = 1`) frei änderbar und in keinem Abgleich. Seiten `lager.html`, `kontakte.html?liste=kunden|orte`,
-  `abgleich.html` (Abgleich der Anzahlen, Stichprobe, Testprotokoll in `bt_meta.testprotokoll_1`). In Tests ersetzen
-  `app.locals.betriebRentmanGet` und `app.locals.betriebImportPause` Rentman und die Pause; erfundene Daten in
-  `test/betrieb-fake-rentman.js`. Optional `RENTMAN_WEB_URL` für „In Rentman öffnen“.
-  **Phase 2a (Projekte und Material**, Entwurf `docs/superpowers/specs/2026-12-14-betrieb-phase-2a-design.md`, Plan
-  `docs/superpowers/plans/2026-12-14-betrieb-phase-2a.md`): Tabellen `bt_status`, `bt_projektarten`, `bt_projekte`, `bt_projekt_gruppen`,
-  `bt_projekt_material` (Set-Inhalte über `eltern_id`), `bt_anzahl` (`MIGRATIONS[2]`; `bt_art_regeln` kennt zusätzlich `miete`, nur je
-  Artikel). Import-Teil `projekte` nach `lager` und `kontakte`: Projekte nach der 3-Jahres-Regel (`projektDatum`), Status aus dem ersten
-  Unterprojekt, Material je Projekt; vergangene unveränderte Projekte (Ende vor 14 Tagen) überspringt der Lauf, in der Nacht auf Sonntag
-  und mit „Alles neu lesen“ (`starten({ voll: true })`) wird alles gelesen. Fehler mitten im Material bricht den ganzen Lauf ab.
-  `projekte.js`: Liste, Detail mit Zeitplan (Aufbau, Service, Abbau aus Planungs- und Nutzungszeitraum, Anzeige immer Münchner Zeit),
-  Testprojekte (anlegen, als Testprojekt kopieren mit `kopie_von`, ändern, Gruppen und Material, Sets bringen ihren Inhalt mit;
-  Kunde und Ort per Suche, findet sie nichts Passendes, legt der Dialog den Kontakt gleich als Testeintrag an, ebenso einen
-  Ansprechpartner: `POST /api/betrieb/kontakte/:id/ansprechpartner`, Testperson auch an importierten Kontakten, der Import lässt sie stehen).
-  `belegung.js`: belegt wird auf die genaue Uhrzeit vom Beginn des Aufbaus bis zum Ende des Abbaus (Ende exklusiv) von Projekten mit Status
-  Bestätigt, Gepackt, Am Veranstaltungsort oder Retour; Option und optionale Positionen sind vorgemerkt („knapp“). Anzahl im Lager: in der App
-  eingetragen (`PUT /api/betrieb/artikel/:id/anzahl`) vor der Rentman-Menge; Mietmaterial ohne Anzahl steht im Lager unter „Ohne Anzahl“.
-  Testprojekte zählen nie in den echten Überbuchungen, nur in ihrer eigenen Ansicht (eine Kopie ersetzt dort ihr Original). Seiten
-  `projekte.html`, `projekt.html?id=`, `ueberbuchungen.html` (nächste 12 Monate). Abgleich zusätzlich mit Status, Projektarten, Projekten,
-  Materialpositionen, „Hinweise gefüllt“, Liste „Auffällig“ (Datum vor 2022 oder mehr als 2 Jahre voraus, mehrere Unterprojekte, fehlender
-  Kunde oder Ort, kommendes Mietmaterial ohne Anzahl) und Stichprobe von Projekten samt Positionen; Testprotokoll 2a in
-  `bt_meta.testprotokoll_2a` (`/api/betrieb/testprotokoll/2a`). Uhr in Tests über `app.locals.betriebJetzt`.
-  **Projektseite** (Entwurf `docs/superpowers/specs/2026-12-15-betrieb-projektseite-design.md`): Kopf mit Status und Herkunft
-  („Angelegt von … am …“ bzw. „Aus Rentman übernommen, zuletzt abgeglichen am …“), „Was fehlt noch“ (`offenePunkte` in `projekte.js`:
-  Überbuchung zuerst, dann Kunde, Ort, Zeitplan, Material, Positionen ohne Menge, knapp; leer „Alles da“), links Zeitplan, Eckdaten,
-  „Kunde und Ort“ (Anschrift öffnet Google Maps), rechts Material. Nur oberste Positionen sind Leistungen und zeigen den Stückpreis
-  („je 7,00 €“, `preisCent`), Set-Inhalte stehen unter „Was eingepackt wird (N)“ ohne Preis; „Menge fehlt“ bei Menge 0 (nicht bei
-  Inhalt eines Sets mit Menge 0). Verlauf je Testprojekt in `bt_projekt_verlauf` (`MIGRATIONS[3]`, mit Name aus dem Konto,
-  `schreibeVerlauf`; jede ändernde Funktion bekommt `wer`; gleiche Werte schreiben nichts). `bt_projekt_material.zugemietet` und
-  `lieferant` sind für die Zumietung in 2c vorgesehen und haben noch keine Oberfläche.
+- **Inhaber** = Admin, dessen Benutzername in `PORTAL_ENTWICKLER` steht (`isDeveloper` in `lib/inhaber.js`, die Rolle bleibt
+  `admin`): sieht alle Programme, verwaltet Admin-Konten, bekommt die Rechnungs-Meldungen des Eventabschlusses.
+- **Rentman-Ablösung:** Der erste Nachbau im Portal (`modules/betrieb/`, Kachel „Projekte (Test)“, `/betrieb/`) ist entfernt
+  (Test `test/ohne-projekte-test.test.js`). Rentman wird durch das eigenständige Programm **Eventplaner** abgelöst
+  (klickbare Demo als eigenes Projekt `eventplaner-demo`, Design in `DESIGN.md` Teil C). In bestehenden Datenbanken liegen die
+  Tabellen `bt_*` und die Spalte `users.is_test` noch, das Portal nutzt sie nicht mehr. Entwürfe und Pläne unter
+  `docs/superpowers/` mit „betrieb“ im Namen sind nur noch Verlauf.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.

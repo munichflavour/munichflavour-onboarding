@@ -12,6 +12,7 @@ const { spawn } = require('child_process');
 const webpush = require('web-push');
 const contentDisposition = require('content-disposition');
 const { repairName } = require('./lib/dateiname');
+const inhaber = require('./lib/inhaber');
 
 const app = express();
 
@@ -310,10 +311,7 @@ function checkSessionUser(req, res, next) {
   if (user.must_change_password || req.session.weakPassword) {
     // Kleinschreibung: Express unterscheidet bei Adressen keine Groß- und Kleinschreibung, die Sperre also auch nicht.
     const p = req.originalUrl.split('?')[0].toLowerCase();
-    // /betrieb (Rentman-Ablösung) zählt nur für den Entwickler-Admin dazu: Alle anderen bekommen dort weiter unten
-    // dieselbe 404 wie für eine Adresse, die es nicht gibt, auch solange ihr neues Passwort fällig ist.
-    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen)(\/|$)/.test(p)
-      || (/^\/betrieb(\/|$)/.test(p) && betriebAccess.isDeveloper(db, req.session.userId));
+    const guarded = p.startsWith('/api/') || /^\/(buchhaltung|karten|catering|anfragen)(\/|$)/.test(p);
     if (guarded && !MUST_CHANGE_ALLOWED.has(p) && !p.startsWith('/api/invite/')) {
       // Seitenaufrufe (nicht die APIs der Programme) landen auf der Seite zum Passwort ändern.
       if (req.method === 'GET' && !p.includes('/api/')) return res.redirect(MUST_CHANGE_PAGE);
@@ -421,7 +419,7 @@ const programsOf = userId => db.prepare('SELECT program FROM user_programs WHERE
 const ADMIN_PROGRAMS = { anfragen: 'Anfragen', catering: 'Catering-Kalkulator', karten: 'Kartengenerator', buchhaltung: 'Buchhaltung', finanzen: 'Finanzen' };
 function adminProgramsOf(userId) {
   const all = Object.keys(ADMIN_PROGRAMS);
-  if (betriebAccess.isDeveloper(db, userId)) return all;
+  if (inhaber.isDeveloper(db, userId)) return all;
   const row = db.prepare("SELECT admin_programs FROM users WHERE id = ? AND role = 'admin'").get(userId);
   if (!row) return [];
   if (row.admin_programs === null) return all;
@@ -433,8 +431,8 @@ const adminMayUse = (userId, program) => adminProgramsOf(userId).includes(progra
 // Admin-Konten verwaltet nur der Inhaber. Gibt es noch kein Inhaber-Konto (Variable leer oder Konto noch nicht angelegt),
 // darf es jeder Admin, sonst ließe sich der Inhaber selbst nie anlegen.
 function canManageAdmins(userId) {
-  if (betriebAccess.isDeveloper(db, userId)) return true;
-  const names = betriebAccess.developerNames();
+  if (inhaber.isDeveloper(db, userId)) return true;
+  const names = inhaber.developerNames();
   const present = names.length && db.prepare(`SELECT 1 FROM users WHERE role = 'admin' AND username IN (${names.map(() => '?').join(',')})`).get(...names);
   return !present;
 }
@@ -565,11 +563,6 @@ const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
   },
 });
 
-// ===== RENTMAN-ABLÖSUNG (modules/betrieb: Schattenbetrieb, nur für den Entwickler-Admin aus PORTAL_ENTWICKLER) =====
-const betrieb = require('./modules/betrieb');
-const betriebAccess = require('./modules/betrieb/access');
-const betriebModul = betrieb.mount(app, db, { sendPushToUser: (...args) => sendPushToUser(...args) });
-
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
 // Nur Adressen der Push-Dienste von Chrome/Android, Firefox, Windows und Apple; so kann niemand eine eigene
@@ -652,12 +645,9 @@ app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok:
 app.get('/api/me', requireAuth, (req, res) => {
   const me = db.prepare('SELECT id, username, full_name, role, theme, must_change_password FROM users WHERE id = ?').get(req.session.userId);
   const { must_change_password: mustChange, ...rest } = me || {};
-  const extraPrograms = betrieb.programsFor(db, req.session.userId);
   res.json({ ...rest, mustChangePassword: !!mustChange || !!req.session.weakPassword, weakPassword: !!req.session.weakPassword,
     programs: me && me.role === 'admin' ? adminProgramsOf(me.id) : programsOf(req.session.userId),
-    manageAdmins: !!me && me.role === 'admin' && canManageAdmins(me.id),
-    // Zusätzliche Kacheln nur für Konten, die sie sehen dürfen (modules/betrieb); alle anderen bekommen das Feld nicht.
-    ...(extraPrograms.length ? { extraPrograms } : {}) });
+    manageAdmins: !!me && me.role === 'admin' && canManageAdmins(me.id) });
 });
 // Eigene Darstellung. Der Browser legt sie zusätzlich ins Cookie mf_theme (public/js/theme.js), das alle
 // Programme unter dieser Adresse lesen.
@@ -702,7 +692,7 @@ app.get('/api/admin/employees', requireAdmin, (req, res) => {
   const manage = canManageAdmins(req.session.userId);
   res.json(rows.map(u => ({ ...u, self: u.id === req.session.userId, password_set: !!u.password_set,
     must_change_password: !!u.must_change_password, programs: u.role === 'employee' ? programsOf(u.id) : adminProgramsOf(u.id),
-    ...(manage && u.role === 'admin' ? { owner: betriebAccess.isDeveloper(db, u.id) } : {}) })));
+    ...(manage && u.role === 'admin' ? { owner: inhaber.isDeveloper(db, u.id) } : {}) })));
 });
 // Mitarbeiter aus :id (id, full_name). Gibt es ihn nicht, antwortet die Funktion mit 404 und liefert null.
 function employeeOr404(req, res) {
@@ -724,7 +714,7 @@ app.put('/api/admin/employees/:id/programs', requireAdmin, (req, res) => {
   const { programs } = req.body || {};
   if (user.role === 'admin') {
     if (!canManageAdmins(req.session.userId)) return res.status(403).json({ error: ADMINS_NUR_INHABER });
-    if (betriebAccess.isDeveloper(db, user.id)) return res.status(400).json({ error: 'Der Inhaber sieht immer alle Programme.' });
+    if (inhaber.isDeveloper(db, user.id)) return res.status(400).json({ error: 'Der Inhaber sieht immer alle Programme.' });
     if (!validAdminPrograms(programs)) return res.status(400).json({ error: 'Unbekanntes Programm' });
     db.prepare('UPDATE users SET admin_programs = ? WHERE id = ?').run(JSON.stringify(programs), user.id);
     return res.json({ ok: true, programs: adminProgramsOf(user.id) });
@@ -851,7 +841,6 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM announcement_reads WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM user_programs WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM invites WHERE user_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM bt_access WHERE user_id = ?').run(req.params.id);
   db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -1149,8 +1138,6 @@ if (require.main === module) {
   if (process.env.RENTMAN_API) eventabschluss.sync.start();
   // Erinnerungen zum Eventabschluss (Push am Eventende und bei überfälligen Listen), alle 5 Minuten.
   if (process.env.RENTMAN_API) eventabschluss.reminders.start();
-  // Rentman-Ablösung: nächtlicher Import (nur lesend) zwischen 3 und 6 Uhr Berliner Zeit
-  if (process.env.RENTMAN_API) betriebModul.importer.nachts();
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
   if (process.env.BUCHHALTUNG_URL && process.env.BUCHHALTUNG_TOKEN) {
     const { createAuslagenPoller } = require('./modules/buchhaltung/auslagenPush');

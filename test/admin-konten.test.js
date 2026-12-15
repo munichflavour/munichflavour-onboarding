@@ -75,12 +75,10 @@ test('anderen Admin löschen: Konto und Zugänge weg, seine Sitzung endet', asyn
   const id = P.addUser('carl.admin', 'carl-passwort-1', 'admin', 'Carl Admin');
   const carl = P.client(); await carl.login('carl.admin', 'carl-passwort-1');
   P.db.prepare('INSERT INTO invites (user_id, token_hash, expires_at) VALUES (?, ?, datetime(\'now\', \'+1 day\'))').run(id, 'x'.repeat(64));
-  P.db.prepare('INSERT INTO bt_access (user_id) VALUES (?)').run(id);
   const r = await chef.call('DELETE', `/api/admin/employees/${id}`);
   assert.equal(r.status, 200, r.text);
   assert.equal(roleOf('carl.admin'), undefined);
   assert.equal(P.db.prepare('SELECT COUNT(*) c FROM invites WHERE user_id = ?').get(id).c, 0);
-  assert.equal(P.db.prepare('SELECT COUNT(*) c FROM bt_access WHERE user_id = ?').get(id).c, 0);
   assert.equal((await carl.call('GET', '/api/me')).status, 401, 'Sitzung endet');
 });
 
