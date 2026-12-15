@@ -254,11 +254,14 @@ function nextDayEvents(events, nowMs) {
   const upcoming = events.filter(ev => Date.parse(ev.end) > nowMs);
   const day = upcoming.map(firstDay).filter(Boolean).sort()[0];
   if (!day) return null;
-  const onDay = ev => shiftsOf(ev).filter(x => berlinDay(x.start) === day
-    || (day === today && Date.parse(x.start) <= nowMs && Date.parse(x.end) > nowMs));
+  // Nur Schichten, die noch nicht vorbei sind: an dem Tag beginnend oder (heute) gerade laufend
+  const onDay = ev => shiftsOf(ev).filter(x => Date.parse(x.end) > nowMs
+    && (berlinDay(x.start) === day || (day === today && Date.parse(x.start) <= nowMs)));
   const list = upcoming.map(ev => ({ ev, shifts: onDay(ev) })).filter(x => x.shifts.length)
     .map(x => ({ ...x, start: x.shifts.map(s => s.start).sort()[0], end: x.shifts.map(s => s.end).sort().slice(-1)[0],
       days: [...new Set(shiftsOf(x.ev).map(s => berlinDay(s.start)))].sort() }))
+    // Läuft schon seit dem Vortag (Nachtschicht): „seit gestern“ statt einer Startzeit, die nach heute Abend aussieht
+    .map(x => ({ ...x, since: berlinDay(x.start) < day }))
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const [y, m, d] = today.split('-').map(Number);
   const tomorrow = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
@@ -290,7 +293,7 @@ function renderWeekNext(next) {
   if (next.list.length === 1) {
     const x = next.list[0], ev = x.ev;
     box.innerHTML = `<article class="ea-next"><p class="ea-next-kicker">Als Nächstes</p>
-      <p class="ea-next-when">${escHtml(next.label)}</p><p class="ea-next-time">${escHtml(berlinParts(x.start).hm)}</p>
+      <p class="ea-next-when">${x.since ? 'Läuft seit gestern' : escHtml(next.label)}</p><p class="ea-next-time">${escHtml(berlinParts(x.start).hm)}</p>
       <h3 class="ea-next-name">${escHtml(ev.name)}</h3>${nextMulti(x, day)}
       <p class="ea-next-meta">Projekt ${escHtml(ev.number || '')}${ev.status ? ', ' + escHtml(ev.status) : ''}</p>
       <dl class="ea-next-facts"><dt>Ort</dt><dd>${place(ev, '<br>')}</dd>
@@ -304,7 +307,7 @@ function renderWeekNext(next) {
   box.innerHTML = `<div class="ea-next-group"><p class="ea-next-kicker">Als Nächstes</p>
     <p class="ea-next-when">${escHtml(next.label)}</p><p class="ea-next-count">${next.list.length} Events</p>
     ${next.list.map(x => { const ev = x.ev; return `<article class="ea-next ea-next-tile">
-      <div class="ea-next-evhead"><span class="ea-next-evtime">${escHtml(berlinParts(x.start).hm)}</span><span class="ea-next-evspan">bis ${escHtml(berlinParts(x.end).hm)}</span></div>
+      <div class="ea-next-evhead"><span class="ea-next-evtime">${escHtml(berlinParts(x.start).hm)}</span><span class="ea-next-evspan">${x.since ? 'seit gestern, ' : ''}bis ${escHtml(berlinParts(x.end).hm)}</span></div>
       <h3 class="ea-next-name">${escHtml(ev.name)}</h3>${nextMulti(x, day)}
       <p class="ea-next-meta">Projekt ${escHtml(ev.number || '')}${ev.customer ? ', ' + escHtml(ev.customer) : ''}</p>
       <dl class="ea-next-facts"><dt>Ort</dt><dd>${place(ev, ', ')}</dd><dt>Team</dt><dd>${nextTeam(x)}</dd>

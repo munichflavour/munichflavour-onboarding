@@ -147,3 +147,33 @@ test('Ein Event: große goldene Karte; mehrtägig und heute laufend mit „Tag 2
     assert.deepEqual(await page.locator('#weekList .week-name').allInnerTexts(), ['Firmenfeier Probe']);
   } finally { await context.close(); }
 });
+
+// Feste Uhrzeit über nextDayEvents(events, nowMs) direkt im Browser (Winterzeit: Berlin = UTC + 1)
+test('Vorbei ist vorbei: beendete Schicht von heute zählt nicht; Nachtschicht seit gestern als „seit gestern“', async () => {
+  const { context, page } = await open(await parallelPortal(), 'dark', 390);
+  try {
+    const r = await page.evaluate(() => {
+      const now = Date.parse('2030-01-15T14:00:00Z'); // 15:00 in Berlin
+      const ev = (id, shifts) => ({ projectId: id, name: id, start: shifts[0][0], end: shifts[shifts.length - 1][1],
+        shifts: shifts.map(([start, end]) => ({ name: 'P', start, end, hasAccount: true })) });
+      const a = nextDayEvents([
+        ev('A', [['2030-01-15T07:00:00Z', '2030-01-15T09:00:00Z'], ['2030-01-16T07:00:00Z', '2030-01-16T09:00:00Z']]),
+        ev('C', [['2030-01-15T13:00:00Z', '2030-01-15T17:00:00Z']]),
+        ev('D', [['2030-01-15T07:00:00Z', '2030-01-15T09:00:00Z'], ['2030-01-15T17:00:00Z', '2030-01-15T21:00:00Z']]),
+      ], now);
+      const night = nextDayEvents([ev('N', [['2030-01-14T19:00:00Z', '2030-01-15T01:00:00Z']])], Date.parse('2030-01-15T00:00:00Z'));
+      return { label: a.label, ids: a.list.map(x => x.ev.projectId), dStart: a.list.find(x => x.ev.projectId === 'D').start,
+        nightLabel: night.label, nightSince: night.list[0].since };
+    });
+    assert.equal(r.label, 'Heute');
+    assert.deepEqual(r.ids, ['C', 'D'], 'A ist heute vorbei und kommt erst morgen dran');
+    assert.equal(r.dStart, '2030-01-15T17:00:00Z', 'Startzeit der nächsten, nicht der beendeten Schicht');
+    assert.equal(r.nightLabel, 'Heute');
+    assert.equal(r.nightSince, true);
+    // Karte zeigt „seit gestern“ statt einer Startzeit, die nach heute Abend aussieht
+    await page.evaluate(() => renderWeekNext(nextDayEvents([{ projectId: 'N', name: 'Nachtbar Probe', number: '1', status: 'Bestätigt',
+      start: '2030-01-14T19:00:00Z', end: '2030-01-15T01:00:00Z', crew: [], material: [],
+      shifts: [{ name: 'P', start: '2030-01-14T19:00:00Z', end: '2030-01-15T01:00:00Z', hasAccount: true }] }], Date.parse('2030-01-15T00:00:00Z'))));
+    assert.match(await page.locator('#weekNext .ea-next').innerText(), /seit gestern/i);
+  } finally { await context.close(); }
+});
