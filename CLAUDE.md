@@ -132,7 +132,12 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (klickbare Demo als eigenes Projekt `eventplaner-demo`, Design in `DESIGN.md` Teil C). Die Tabellen `bt_*` des alten Nachbaus und die
   Spalte `users.is_test` löscht `lib/altlasten.js` beim Start (Test `test/altlasten-betrieb.test.js`). Entwürfe und Pläne unter
   `docs/superpowers/` mit „betrieb“ im Namen sind nur noch Verlauf.
-- Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
+- Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). Erzwingen lässt sich Push nicht (das Handy
+  fragt jede Person selbst). Mitarbeiter sehen auf der Startseite `#pushHint`, bis Push an ist, ohne Wegtippen
+  (`showPushHint`, `PUSH_HINT_TEXT` in `employee.js`): aus mit „Einschalten“, blockiert mit Weg über die Einstellungen des Handys,
+  iPhone im Browser (kein `PushManager`) mit „Zum Home-Bildschirm“, sonst „Dieser Browser kann keine Benachrichtigungen“.
+  `GET /api/admin/employees` liefert `push` (Abo vorhanden); die Mitarbeiterliste zeigt unter der Anmeldung „Benachrichtigungen an/aus“,
+  die Admin-Startseite „N Mitarbeiter ohne Benachrichtigungen“ für Mitarbeiter, die sich schon angemeldet haben (Test `test/push-pflicht.test.js`). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.
 
@@ -156,8 +161,9 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Instrument Serif kursiv nur für die Begrüßung „Servus, <Vorname>.“). Startseiten haben oben `.page-head` mit
   `.page-hello`, `.page-title` und `.page-meta`. Die Mitarbeiter-Startseite hat mehr Leben ohne neue Farben: Fotokopf mit
   weißer Schrift (`--hero-ink`, `--hero-meta`, Verlauf aus `--hero-shade`), Band in umgekehrter Fläche (`.home-band` setzt die
-  Variablen des anderen Modus) und die Karte „Als Nächstes“ in Gold (`--accent`, Schrift und Knopf `--on-accent`). Die Admin-Startseite nutzt dasselbe: Fotokopf (`.page-head.home-hero`),
-  Band für Events, Team und Controlling (zweite `.home-col.home-band`), Symbole der Schnellaktionen in goldenen Kreisen.
+  Variablen des anderen Modus) und die Karte „Als Nächstes“ in Gold (`--accent`, Schrift und Knopf `--on-accent`). Die Admin-Startseite nutzt Fotokopf (`.page-head.home-hero`) und
+  Symbole der Schnellaktionen in goldenen Kreisen, aber kein Band: Events, Team und Controlling (zweite `.home-col`) stehen in der
+  Fläche der gewählten Ansicht, im Dunkeln dunkel, im Hellen hell (Test `test/admin-start-farbe-ui.test.js`).
 - Farben nur über Variablen in `public/css/style.css`, keine festen Farbwerte in Seiten. Dunkel: `--bg #0d0d0d`,
   `--surface #161615`, `--surface-2 #21201e`, Linien `--border-strong #7a766f`. Hell (`:root[data-theme="light"]`):
   `--bg #f2f1ee`, `--surface #fff`, `--surface-2 #e6e4df`. `--white` und `--black` bedeuten Vordergrund und

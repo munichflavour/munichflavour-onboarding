@@ -202,6 +202,10 @@ function renderAttention() {
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
   if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
     sub: namesText(inactive), action: "showTab('employees')" });
+  // Benachrichtigungen lassen sich nicht erzwingen: zeigen, wer sie noch nicht an hat (nur wer die App schon nutzt)
+  const noPush = emps.filter(e => e.role === 'employee' && e.last_login_at && e.push === false).map(e => e.full_name);
+  if (noPush.length) items.push({ icon: 'bellOff', title: `${noPush.length} Mitarbeiter ohne Benachrichtigungen`,
+    sub: `${namesText(noPush)}. Bitte auf dem Handy die Glocke einschalten lassen.`, action: "showTab('employees')" });
   if (homeData.employees && !emps.some(e => e.role === 'employee')) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
@@ -500,7 +504,8 @@ async function loadEmployees() {
       </div>
       <div class="emp-cell" data-col="overtime"><span class="emp-label">Überstunden</span><span class="emp-value${hasOvertime && !isAdmin ? '' : ' emp-muted'}">${overtimeText}</span></div>
       <div class="emp-cell" data-col="programs"><span class="emp-label">Programme</span><span class="emp-value">${programs.length ? programs.map(t => `<span class="emp-chip">${escHtml(t)}</span>`).join('') : '<span class="emp-muted">Keine</span>'}</span></div>
-      <div class="emp-cell" data-col="login"><span class="emp-label">Anmeldung</span><span class="emp-value emp-${login.tone}">${login.text}</span></div>
+      <div class="emp-cell" data-col="login"><span class="emp-label">Anmeldung</span><span class="emp-stack"><span class="emp-value emp-${login.tone}">${login.text}</span>${emp.last_login_at
+        ? `<span class="emp-value emp-push${emp.push || isAdmin ? '' : ' emp-push-off'}">Benachrichtigungen ${emp.push ? 'an' : 'aus'}</span>` : ''}</span></div>
       <div class="emp-actions">
         ${isAdmin ? '' : `<button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" aria-label="Überstunden: ${who}" onclick="openOvertimeModal(${emp.id},${name},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>`}
         ${mayEdit ? `<button class="btn btn-secondary btn-sm" title="Bearbeiten" aria-label="Bearbeiten: ${who}" onclick="openEditEmpModal(${emp.id},${name})">${icon('edit',16)}</button>` : ''}

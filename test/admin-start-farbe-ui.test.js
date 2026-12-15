@@ -1,5 +1,5 @@
 'use strict';
-// Admin-Startseite mit mehr Leben: Fotokopf, Band in umgekehrter Fläche, goldene Schnellaktionen und „Als Nächstes“:
+// Admin-Startseite mit mehr Leben: Fotokopf, goldene Schnellaktionen und „Als Nächstes“:
 // ein Event als große goldene Karte, mehrere am selben Tag als einzelne goldene Kacheln, mehrtägige mit „Tag X von N“.
 // Nur Testpersonen und erfundene Daten.
 const { test, after } = require('node:test');
@@ -107,7 +107,11 @@ for (const [theme, groupBg] of [['dark', 'rgb(13, 13, 13)'], ['light', 'rgba(0, 
       assert.match(await head.evaluate(el => getComputedStyle(el).backgroundImage), /start-bar\.jpg/);
       assert.equal(await page.locator('#helloLine').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
       assert.equal(await page.locator('#homeTitle').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
-      assert.equal(await page.locator('#view-home > .home-col').nth(1).evaluate(el => el.classList.contains('home-band')), true);
+      // Events, Team und Controlling in der Fläche der gewählten Ansicht (kein umgekehrtes Band)
+      const col = page.locator('#view-home > .home-col').nth(1);
+      assert.equal(await col.evaluate(el => el.classList.contains('home-band')), false);
+      assert.equal(await col.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+      assert.equal(await page.locator('#eventsTitle').evaluate(el => getComputedStyle(el).color), theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(13, 13, 13)');
       assert.deepEqual(await page.locator('.quick-btn span').allTextContents(), ['Belege scannen', 'Ankündigung schreiben'],
         'Mitarbeiter anlegen gehört nicht zu den Schnellaktionen');
       assert.equal(await page.locator('.quick-btn svg').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(243, 188, 102)');

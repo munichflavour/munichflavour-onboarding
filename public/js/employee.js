@@ -571,9 +571,18 @@ function initOfflineBanner() {
 }
 
 // ===== BENACHRICHTIGUNGEN =====
-// Glocke in der Kopfzeile mit einem Schalter für dieses Gerät, dazu ein einzeiliger Hinweis
-// auf der Startseite, solange nichts eingeschaltet ist (7 Tage ausblendbar).
-const PUSH_HINT_DISMISS_KEY = 'pushReminderDismissedUntil';
+// Glocke in der Kopfzeile mit einem Schalter für dieses Gerät, dazu ein Hinweis auf der Startseite,
+// der bleibt, bis Benachrichtigungen an sind (nicht ausblendbar). Erzwingen lässt sich Push nicht:
+// Ist es blockiert oder geht es in diesem Browser nicht, sagt der Hinweis, was zu tun ist.
+const PUSH_HINT_TEXT = {
+  off: 'Benachrichtigungen sind aus. Schalte sie ein, damit du Events, Abschlusslisten und Ankündigungen sofort mitbekommst.',
+  denied: 'Benachrichtigungen sind blockiert. Erlaube sie in den Einstellungen deines Handys für Munich Flavour (bzw. für deinen Browser) und lade die Seite danach neu.',
+  ios: 'Auf dem iPhone kommen Benachrichtigungen nur, wenn Munich Flavour auf dem Home-Bildschirm liegt: in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“, und die App von dort öffnen (Anleitung Punkt 02).',
+  iosOld: 'Dein iPhone kann noch keine Benachrichtigungen. Aktualisiere iOS in den Einstellungen unter Allgemein › Softwareupdate und öffne Munich Flavour danach neu.',
+  unsupported: 'Dieser Browser kann keine Benachrichtigungen empfangen. Öffne Munich Flavour am Handy in Chrome oder Safari, damit du Neues sofort mitbekommst.',
+};
+const isIosDevice = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 // Gehört das Browser-Abo zum aktuellen Schlüssel des Servers? Nach neuen Schlüsseln kämen sonst keine Mitteilungen an.
@@ -606,7 +615,10 @@ function renderPushState(on) {
 }
 
 async function initPush() {
-  if (!pushSupported()) return; // z. B. iOS ohne "Zum Home-Bildschirm": Glocke würde nur verwirren
+  if (!pushSupported()) { // z. B. iOS ohne "Zum Home-Bildschirm": keine Glocke, nur der Hinweis, wie es geht
+    showPushHint(isIosDevice() ? (isStandalone() ? 'iosOld' : 'ios') : 'unsupported');
+    return;
+  }
   document.getElementById('pushMenu').classList.remove('hidden');
   try {
     const sub = await currentSubscription();
@@ -615,6 +627,7 @@ async function initPush() {
     renderPushState(!!(saved && saved.ok));
   } catch (e) {
     document.getElementById('pushMenu').classList.add('hidden');
+    showPushHint('off'); // Hinweis bleibt, auch wenn der Abgleich gerade scheitert
   }
   document.addEventListener('click', e => {
     if (!document.getElementById('pushMenu').contains(e.target)) closePushPanel();
@@ -663,17 +676,18 @@ async function toggleOwnPush(wantOn) {
   }
 }
 
-function updatePushHint(on) {
+function showPushHint(state) {
   const hint = document.getElementById('pushHint');
-  let dismissed = false;
-  try { dismissed = Date.now() < Number(localStorage.getItem(PUSH_HINT_DISMISS_KEY) || 0); } catch (e) {}
-  hint.classList.toggle('hidden', on || dismissed || Notification.permission === 'denied');
+  if (!hint) return;
+  hint.classList.toggle('hidden', state === 'on');
+  if (state === 'on') return;
+  document.getElementById('pushHintText').textContent = PUSH_HINT_TEXT[state];
+  document.getElementById('pushHintBtn').classList.toggle('hidden', state !== 'off');
+}
+function updatePushHint(on) {
+  showPushHint(on ? 'on' : Notification.permission === 'denied' ? 'denied' : 'off');
 }
 async function enablePushFromHint() { await toggleOwnPush(true); }
-function dismissPushHint() {
-  document.getElementById('pushHint').classList.add('hidden');
-  try { localStorage.setItem(PUSH_HINT_DISMISS_KEY, String(Date.now() + NEW_THRESHOLD_MS)); } catch (e) {}
-}
 
 // Abmelden beendet auch die Mitteilungen auf diesem Gerät (Abo beim Server löschen und im Browser kündigen).
 async function endPushOnThisDevice() {
