@@ -117,10 +117,9 @@ async function refreshMaterial(db, fetchMaterial, nowMs, log) {
   }
 }
 
-// Kunde und Ort anstehender Events (für „Nächste 7 Tage“ der Admin-Startseite). Gelesen wird ein Kontakt, wenn der Verweis
-// neu ist oder das letzte vollständige Lesen über 6 Stunden her ist; jeder Kontakt höchstens einmal je Lauf. Ein Fehler lässt
-// den alten Stand stehen, der nächste Lauf versucht es wieder.
-const CONTACT_MAX = 30, CONTACT_AGE_MS = 6 * 3600 * 1000;
+// Kunde und Ort anstehender Events (für „Nächste 7 Tage“ und „Deine Events“). Gelesen wird in jedem Lauf (alle 15 Minuten),
+// jeder Kontakt höchstens einmal je Lauf. Ein Fehler lässt den alten Stand stehen, der nächste Lauf versucht es wieder.
+const CONTACT_MAX = 30;
 async function refreshContacts(db, fetchContact, nowMs, log) {
   const list = db.prepare(`SELECT project_id, customer_id, location_id, customer_seen, location_seen, contacts_at FROM ea_events
     WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0 AND last_end >= ? AND first_start <= ?
@@ -138,17 +137,16 @@ async function refreshContacts(db, fetchContact, nowMs, log) {
   const saveLocation = db.prepare('UPDATE ea_events SET location_name = ?, location_address = ?, location_seen = ? WHERE project_id = ?');
   const done = db.prepare('UPDATE ea_events SET contacts_at = ? WHERE project_id = ?');
   for (const ev of list) {
-    const stale = !ev.contacts_at || nowMs - Date.parse(ev.contacts_at) >= CONTACT_AGE_MS;
     let ok = true;
-    if (ev.customer_id && (stale || ev.customer_seen !== ev.customer_id)) {
+    if (ev.customer_id) {
       const r = await read(ev.customer_id);
       if (r.ok) saveCustomer.run(r.c ? r.c.name : null, ev.customer_id, ev.project_id); else ok = false;
     }
-    if (ev.location_id && (stale || ev.location_seen !== ev.location_id)) {
+    if (ev.location_id) {
       const r = await read(ev.location_id);
       if (r.ok) saveLocation.run(r.c ? r.c.name : null, r.c ? r.c.address : null, ev.location_id, ev.project_id); else ok = false;
     }
-    if (ok && stale) done.run(new Date(nowMs).toISOString(), ev.project_id);
+    if (ok) done.run(new Date(nowMs).toISOString(), ev.project_id);
   }
 }
 
