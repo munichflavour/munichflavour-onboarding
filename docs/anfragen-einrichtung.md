@@ -64,3 +64,17 @@ Diese Punkte lassen sich erst mit echten Daten bestätigen:
       (sonst `ANFRAGEN_FORM_NAME` anpassen oder die Zuordnung der Felder korrigieren).
 - [ ] Der Link zum angelegten Projekt in Rentman öffnet das richtige Projekt (Format des Links).
 - [ ] Ein Test-Projekt in Rentman anlegen, prüfen und danach in Rentman von Hand löschen. Das Portal löscht dort nie.
+
+## Adresse und Veranstaltungsort im Formular
+
+- Die Felder **Straße und Hausnummer**, **PLZ** und **Ort** sind die **Kundenadresse**. Ein neuer Kunde bekommt sie in
+  Rentman als Besuchs-, Post- und Rechnungsadresse.
+- Das freiwillige Freitextfeld **Veranstaltungsort** (Bezeichnung im Formular genau „Veranstaltungsort“) sagt, wo
+  gefeiert wird. Ist es leer oder steht dort etwas wie „gleich wie Adresse“, „selbe Adresse“, „siehe oben“ oder
+  „bei uns“, ist die Veranstaltung an der Kundenadresse (Vorschlag „Wie Kunde“; `sameAsAddress` in
+  `modules/anfragen/parse.js`).
+- Sonst wird der Text zum Vorschlag für den Ort: Steht eine PLZ darin („Schloss Beispiel, Am Park 3, 82000 Musterdorf“),
+  werden Name, Straße, Hausnummer, PLZ und Stadt herausgelesen (`parseLocationText`) und Rentman wird nach der Adresse
+  durchsucht; ohne PLZ nach genau diesem Namen. Gibt es den Ort schon, ist „Vorhandener Ort“ vorgewählt, sonst
+  „Neuer Ort“ mit den gelesenen Angaben. Die Notiz fürs Projekt nennt den Veranstaltungsort beim Event und die
+  Kundenadresse darunter unter „Kunde“.

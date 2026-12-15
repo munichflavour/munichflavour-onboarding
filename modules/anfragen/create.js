@@ -41,6 +41,7 @@ function validate(input) {
   if (k.id != null) { if (!posInt(k.id)) return 'Bitte einen Kunden wählen oder anlegen.'; }
   else if (!k.neu || typeof k.neu !== 'object' || !text(k.neu.name)) return 'Bitte einen Namen für den neuen Kunden eingeben.';
   else if (k.neu.type != null && !['company', 'private'].includes(k.neu.type)) return 'Bitte Firma oder Privatperson wählen.';
+  else if (k.neu.adresse != null && (typeof k.neu.adresse !== 'object' || Array.isArray(k.neu.adresse))) return 'Die Adresse des Kunden ist ungültig.';
   const a = input.ansprechpartner;
   if (k.id == null && (k.neu.type || 'company') === 'company' && a == null) return 'Bitte einen Ansprechpartner für den Firmenkunden eingeben.';
   if (a != null) {
@@ -151,7 +152,9 @@ async function runCreate(db, id, input, userId, rw) {
       if (kunde.id != null) return Number(kunde.id);
       const n = kunde.neu;
       return rw.createContact({ type: n.type || 'company', name: text(n.name), firstname: opt(n.firstname), surname: opt(n.surname),
-        email: opt(n.email), phone: opt(n.phone), folder: KUNDEN_ORDNER, visit: ort.art === 'kunde' ? visitOf(ort) : undefined });
+        email: opt(n.email), phone: opt(n.phone), folder: KUNDEN_ORDNER,
+        // Die Adresse aus der Anfrage ist die Kundenadresse (ältere Oberfläche: nur bei Ort „Wie Kunde“).
+        visit: n.adresse ? visitOf(n.adresse) : ort.art === 'kunde' ? visitOf(ort) : undefined });
     });
     const ap = input.ansprechpartner;
     if (ap) {

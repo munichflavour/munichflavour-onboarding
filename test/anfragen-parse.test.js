@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {
   parseNetlifyPayload, normalize, parseDateRange, splitStreet, guessKind,
   splitPersonName, suggestProjectName, suggestTemplate, splitFirmaPerson, noteText,
+  sameAsAddress, parseLocationText, eventLocation,
 } = require('../modules/anfragen/parse');
 
 function beispiel(extra = []) {
@@ -214,4 +215,65 @@ test('normalize: Gästezahl mit Tausenderpunkt', () => {
   assert.equal(g('150-200'), 150);
   assert.equal(g('ca. 80'), 80);
   assert.equal(g('12.000'), 12000);
+});
+
+// Neues freiwilliges Feld „Veranstaltungsort“ (Dezember 2026): Die Adressfelder sind die Kundenadresse.
+test('normalize: Veranstaltungsort als eigenes Feld', () => {
+  const n = normalize([{ label: 'Veranstaltungsort', value: 'Schloss Beispiel, Am Park 3, 82000 Musterdorf' }]);
+  assert.equal(n.veranstaltungsort, 'Schloss Beispiel, Am Park 3, 82000 Musterdorf');
+  assert.deepEqual(n.weitere, []);
+  assert.equal(normalize([{ label: 'Veranstaltungsort', value: '' }]).veranstaltungsort, '');
+});
+
+test('sameAsAddress: „gleich wie Adresse“ und ähnliche Angaben', () => {
+  for (const t of ['gleich wie Adresse', 'Gleiche Adresse', 'selbe Adresse', 'Dieselbe Adresse', 'siehe oben', 'wie oben', 's.o.',
+    'Siehe Adresse', 'wie angegeben', 'wie Kundenadresse', 'identisch', 'Adresse oben', 'bei uns', 'Bei mir zu Hause', 'zuhause',
+    'bei uns im Büro', 'Firmengelände', 'gleiche Adresse wie oben', 'Gleiche Adresse wie oben.', 'unser Büro', 'Same as above', '=', 'dito', 'ditto', 's. Adresse', 'gleich']) {
+    assert.equal(sameAsAddress(t), true, t);
+  }
+  for (const t of ['', 'Schloss Beispiel', 'Gleich neben dem Bahnhof Musterdorf 5', 'Am Park 3, 82000 Musterdorf', 'Biergarten am See', 'Messe']) {
+    assert.equal(sameAsAddress(t), false, t);
+  }
+});
+
+test('parseLocationText: Name, Straße und PLZ aus dem Freitext', () => {
+  assert.deepEqual(parseLocationText('Schloss Beispiel, Am Park 3, 82000 Musterdorf'),
+    { name: 'Schloss Beispiel', strasse: 'Am Park', hausnummer: '3', plz: '82000', ort: 'Musterdorf' });
+  assert.deepEqual(parseLocationText('Am Park 3a 82000 Musterdorf'),
+    { name: '', strasse: 'Am Park', hausnummer: '3a', plz: '82000', ort: 'Musterdorf' });
+  assert.deepEqual(parseLocationText('Biergarten am See'), { name: 'Biergarten am See', strasse: '', hausnummer: '', plz: '', ort: '' });
+  assert.deepEqual(parseLocationText('Halle 7, Messe Musterstadt'), { name: 'Halle 7, Messe Musterstadt', strasse: '', hausnummer: '', plz: '', ort: '' });
+  // wie der Platzhalter der Website: „Location, Straße, Ort“ ohne PLZ
+  assert.deepEqual(parseLocationText('Schloss Beispiel, Am Park 3, Musterdorf'),
+    { name: 'Schloss Beispiel', strasse: 'Am Park', hausnummer: '3', plz: '', ort: 'Musterdorf' });
+  assert.deepEqual(parseLocationText('Musterweg 12, Musterdorf'), { name: '', strasse: 'Musterweg', hausnummer: '12', plz: '', ort: 'Musterdorf' });
+  assert.deepEqual(parseLocationText('Villa Sonnenschein, Musterdorf'), { name: 'Villa Sonnenschein, Musterdorf', strasse: '', hausnummer: '', plz: '', ort: '' });
+});
+
+test('eventLocation: leer oder „gleich“ ist die Kundenadresse, sonst der Freitext', () => {
+  const adr = [{ label: 'Straße und Hausnummer', value: 'Musterstraße 12' }, { label: 'PLZ', value: '80331' }, { label: 'Ort', value: 'München' }];
+  assert.deepEqual(eventLocation(normalize(adr)), { art: 'kunde', text: '' });
+  assert.deepEqual(eventLocation(normalize([...adr, { label: 'Veranstaltungsort', value: 'selbe Adresse' }])), { art: 'kunde', text: 'selbe Adresse' });
+  assert.deepEqual(eventLocation(normalize([...adr, { label: 'Veranstaltungsort', value: 'Schloss Beispiel, Am Park 3, 82000 Musterdorf' }])),
+    { art: 'eigener', text: 'Schloss Beispiel, Am Park 3, 82000 Musterdorf', name: 'Schloss Beispiel', strasse: 'Am Park', hausnummer: '3', plz: '82000', ort: 'Musterdorf' });
+  assert.deepEqual(eventLocation(normalize([])), { art: 'keiner', text: '' });
+  assert.deepEqual(eventLocation(normalize([{ label: 'Veranstaltungsort', value: 'wie oben' }])), { art: 'keiner', text: 'wie oben' });
+  assert.equal(eventLocation(normalize([{ label: 'Veranstaltungsadresse', value: 'Am Messesee 1' }])).art, 'kunde');
+});
+
+test('noteText: eigener Veranstaltungsort steht beim Event, die Kundenadresse unter Kunde', () => {
+  const n = normalize([
+    { label: 'Anlass', value: 'Sommerfest' }, { label: 'Datum', value: '12.06.2027' },
+    { label: 'Straße und Hausnummer', value: 'Musterstraße 12' }, { label: 'PLZ', value: '80331' }, { label: 'Ort', value: 'München' },
+    { label: 'Veranstaltungsort', value: 'Schloss Beispiel' },
+  ]);
+  assert.equal(noteText(n), [
+    'Personenanzahl ca.', '',
+    'Event', 'Sommerfest', '12.06.2027', 'Schloss Beispiel', '',
+    'Kunde', 'Musterstraße 12, 80331 München', '',
+    'Hinweise',
+  ].join('\n'));
+  const gleich = normalize([{ label: 'Straße und Hausnummer', value: 'Musterstraße 12' }, { label: 'Veranstaltungsort', value: 'gleich wie Adresse' }]);
+  assert.match(noteText(gleich), /^Event\nMusterstraße 12$/m);
+  assert.doesNotMatch(noteText(gleich), /Kunde/);
 });

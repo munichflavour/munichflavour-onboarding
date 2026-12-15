@@ -230,13 +230,16 @@
 
   function initForm(d) {
     var v = d.vorschlag;
+    var loc = v.veranstaltungsort || {};
+    var eigen = loc.art === 'eigener';   // eigener Veranstaltungsort: Felder für „Neuer Ort“ und die Suche daraus
     return {
       projektname: v.projektname || '', start: v.start || '', vorlageId: v.vorlageId ? String(v.vorlageId) : '',
       kunde: null, art: v.art === 'company' ? 'company' : 'private', kName: v.firma || d.normalisiert.name || '',
       kVorname: v.vorname || '', kNachname: v.nachname || '', kEmail: d.normalisiert.email || '', kTelefon: d.normalisiert.telefon || '',
       ap: '', apVorname: v.apVorname || '', apNachname: v.apNachname || '',
-      ort: 'keiner', ortId: '', ortSuche: '', ortName: '', ortStrasse: v.strasse || '', ortHausnummer: v.hausnummer || '',
-      ortPlz: v.plz || '', ortOrt: v.ort || '', ortManuell: false, unsicher: '', unsicherId: '',
+      ort: 'keiner', ortId: '', ortSuche: eigen ? (loc.name || loc.text || '') : '', ortName: '',
+      ortStrasse: (eigen ? loc.strasse : v.strasse) || '', ortHausnummer: (eigen ? loc.hausnummer : v.hausnummer) || '',
+      ortPlz: (eigen ? loc.plz : v.plz) || '', ortOrt: (eigen ? loc.ort : v.ort) || '', ortManuell: false, unsicher: '', unsicherId: '',
     };
   }
 
@@ -261,6 +264,13 @@
       })) : null, extra);
   }
 
+  function ortText(loc) {
+    loc = loc || {};
+    if (loc.art === 'eigener') return loc.text;
+    if (loc.art === 'kunde') return 'An der Kundenadresse' + (loc.text ? ' („' + loc.text + '“)' : '');
+    return loc.text || '';
+  }
+
   function infoColumn(d) {
     var n = d.normalisiert;
     var adresse = [n.strasseHausnr, [n.plz, n.ort].filter(Boolean).join(' '), n.adresseFreitext].filter(Boolean).join('\n');
@@ -270,10 +280,11 @@
     var mail = n.email ? h('a', { text: n.email, attrs: { href: 'mailto:' + n.email } }) : '';
     var tel = n.telefon ? h('a', { text: n.telefon, attrs: { href: 'tel:' + n.telefon.replace(/[^\d+]/g, '') } }) : '';
     var secs = [
-      section('Veranstaltung', [['Datum', n.datumText], ['Uhrzeit', n.uhrzeit], ['Gäste', n.gaeste], ['Anlass', n.anlass], ['Adresse', adresse]]),
+      section('Veranstaltung', [['Datum', n.datumText], ['Uhrzeit', n.uhrzeit], ['Gäste', n.gaeste], ['Anlass', n.anlass],
+        ['Ort', ortText(d.vorschlag.veranstaltungsort)]]),
       section('Wünsche', [['Bar', bar], ['Getränke', n.getraenke.join(', ')], ['Branding', n.branding]]),
       section('Nachricht des Kunden', null, h('p', { class: 'anf-msg', text: dash(n.nachricht) })),
-      section('Kunde', [['Name', n.name], ['Firma oder privat', d.vorschlag.art === 'company' ? 'Firma' : 'Privat'], ['E-Mail', mail],
+      section('Kunde', [['Name', n.name], ['Firma oder privat', d.vorschlag.art === 'company' ? 'Firma' : 'Privat'], ['Adresse', adresse], ['E-Mail', mail],
         ['Telefon', tel], ['Sprache', n.sprache], ['Aufmerksam durch', n.aufmerksamDurch]]),
     ];
     if (n.weitere.length) secs.push(section('Weitere Angaben', n.weitere.map(function (w) { return [w.label || 'Ohne Bezeichnung', w.value]; })));
@@ -527,7 +538,7 @@
         add(sub, h('div', { class: 'anf-two' }, field('Vorname', 'apVorname', 'apVorname'), field('Nachname', 'apNachname', 'apNachname')));
         add(sub, h('div', { class: 'anf-help', text: 'Pflicht bei Firmen. Bekommt E-Mail und Telefon aus der Anfrage.' }));
       }
-      if (F.ort === 'kunde') add(sub, h('div', { class: 'anf-help', text: 'Der neue Kunde bekommt die Adresse aus der Anfrage als Besuchs-, Post- und Rechnungsadresse.' }));
+      if (kundenAdresse()) add(sub, h('div', { class: 'anf-help', text: 'Der neue Kunde bekommt die Adresse aus der Anfrage als Besuchs-, Post- und Rechnungsadresse.' }));
       add(fs, sub);
     }
     return fs;
@@ -634,12 +645,20 @@
     if (hint) hint.textContent = S.busy ? '' : m;
   }
 
+  // Die Adressfelder der Anfrage sind die Kundenadresse.
+  function kundenAdresse() {
+    var v = S.d.vorschlag;
+    var a = { strasse: v.strasse || '', hausnummer: v.hausnummer || '', plz: v.plz || '', ort: v.ort || '' };
+    return a.strasse || a.hausnummer || a.plz || a.ort ? a : null;
+  }
+
   function body() {
     var F = S.form, n = S.d.normalisiert, v = S.d.vorschlag, a = S.d.anfrage;
     var t = function (s) { return String(s || '').trim(); };
     var b = { projektname: t(F.projektname), start: F.start, vorlageId: Number(F.vorlageId), ansprechpartner: null };
     if (F.kunde === 'neu') {
       b.kunde = { neu: { type: F.art, name: t(F.kName), email: t(F.kEmail), phone: t(F.kTelefon) } };
+      if (kundenAdresse()) b.kunde.neu.adresse = kundenAdresse();
       if (F.art === 'private') { b.kunde.neu.firstname = t(F.kVorname); b.kunde.neu.surname = t(F.kNachname); }
       if (F.art === 'company') {
         b.ansprechpartner = { neu: { firstname: t(F.apVorname), lastname: t(F.apNachname), email: t(F.kEmail), phone: t(F.kTelefon) } };
@@ -751,23 +770,27 @@
       renderPanel();
     });
   }
-  // Vorschlag für den Ort aus der Adresse der Anfrage. Gilt, bis jemand selbst einen Ort wählt.
+  // Vorschlag für den Ort aus dem Veranstaltungsort der Anfrage (leer oder „gleich wie Adresse“: an der Kundenadresse).
+  // Gilt, bis jemand selbst einen Ort wählt.
   function ortVorschlag() {
-    var v = S.d.vorschlag, n = S.d.normalisiert, F = S.form;
-    var strasse = [v.strasse, v.hausnummer].filter(Boolean).join(' ').trim();
-    if (!strasse && !v.plz && !n.adresseFreitext) return { art: 'keiner', grund: 'In der Anfrage steht keine Adresse. Den Ort setzt ihr später in Rentman.' };
+    var loc = S.d.vorschlag.veranstaltungsort || {};
+    if (loc.art === 'keiner') return { art: 'keiner', grund: 'In der Anfrage steht keine Adresse. Den Ort setzt ihr später in Rentman.' };
+    if (loc.art === 'kunde') {
+      return { art: 'kunde', grund: loc.text ? 'Laut Anfrage („' + loc.text + '“) ist die Veranstaltung an der Adresse des Kunden.'
+        : 'Kein eigener Veranstaltungsort angegeben: Die Veranstaltung ist an der Adresse des Kunden.' };
+    }
     if (S.orteAuto == null || S.orteAuto === 'laedt') return null;
-    if (S.orteAuto === 'fehler') return { art: 'keiner', grund: 'Die Suche nach der Adresse in Rentman hat nicht geklappt. Bitte selbst wählen.' };
-    if (F.kunde && F.kunde !== 'neu' && S.orteAuto.some(function (o) { return String(o.id) === F.kunde; })) {
-      return { art: 'kunde', grund: 'Die Veranstaltung ist an der Adresse des Kunden.' };
+    if (S.orteAuto === 'fehler') return { art: 'keiner', grund: 'Die Suche nach dem Veranstaltungsort in Rentman hat nicht geklappt. Bitte selbst wählen.' };
+    // mit PLZ hat der Server nach der Adresse gesucht, sonst nach dem Namen: dann zählt nur der genau gleiche Name
+    var name = String(loc.name || loc.text || '');
+    var treffer = loc.plz ? S.orteAuto : S.orteAuto.filter(function (o) { return lower(o.name) === lower(name); });
+    if (treffer.length) {
+      var o = treffer[0];
+      return { art: 'vorhanden', id: String(o.id), grund: 'Den Veranstaltungsort gibt es in Rentman schon als „' + (o.name || ('Kontakt ' + o.id)) + '“.' };
     }
-    if (S.orteAuto.length) {
-      var o = S.orteAuto[0];
-      return { art: 'vorhanden', id: String(o.id), grund: 'Diese Adresse gibt es in Rentman schon als „' + (o.name || ('Kontakt ' + o.id)) + '“.' };
-    }
-    var name = strasse ? [strasse, v.ort || v.plz].filter(Boolean).join(', ') : n.adresseFreitext;
-    return { art: 'neu', name: String(name || '').slice(0, 200),
-      grund: 'Diese Adresse gibt es in Rentman noch nicht. Trag als Name am besten den Namen der Location ein.' };
+    if (!name && loc.strasse) name = [[loc.strasse, loc.hausnummer].filter(Boolean).join(' '), loc.ort].filter(Boolean).join(', ');
+    return { art: 'neu', name: name.slice(0, 200),
+      grund: 'Den Veranstaltungsort „' + loc.text + '“ gibt es in Rentman noch nicht. Prüf den Namen, oder such unter „Vorhandener Ort“ danach.' };
   }
   function applyOrtVorschlag() {
     var F = S.form;
@@ -783,11 +806,13 @@
     F.ort = s.art;
   }
   function loadOrteAuto() {
-    var id = S.id, v = S.d.vorschlag;
+    var id = S.id, loc = S.d.vorschlag.veranstaltungsort || {};
     S.ortGrund = null;
-    if (!v.strasse || !v.plz) { S.orteAuto = []; renderPanel(); return; }   // ohne Straße und PLZ kein Adressvergleich
+    if (loc.art !== 'eigener') { S.orteAuto = []; renderPanel(); return; }   // an der Kundenadresse: nichts zu suchen
+    // mit Straße und PLZ vergleicht der Server die Adresse, sonst wird nach dem Namen gesucht
+    var q = loc.strasse && loc.plz ? '' : String(loc.name || loc.text || '').slice(0, 100);
     S.orteAuto = 'laedt';
-    api('GET', API + '/' + id + '/orte').then(function (r) {
+    api('GET', API + '/' + id + '/orte' + (q ? '?q=' + encodeURIComponent(q) : '')).then(function (r) {
       if (S.id !== id) return;
       S.orteAuto = r.ok && Array.isArray(r.data) ? r.data : 'fehler';
       renderPanel();

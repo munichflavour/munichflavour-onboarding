@@ -288,3 +288,33 @@ test('Testanfrage löschen: aus Listen, Zähler und Woche raus; Detail 404; komm
   assert.equal((await emp.call('POST', `/api/anfragen/${echt}/loeschen`)).status, 403);
   assert.equal((await admin.call('POST', '/api/anfragen/99999/loeschen')).status, 404);
 });
+
+test('Detail: Veranstaltungsort im Vorschlag, Kundenadresse bleibt die Adresse', async () => {
+  const restore = stubRentman(() => ({ data: [] }));
+  try {
+    const adr = [f('Name', 'Erika Muster'), f('Straße und Hausnummer', 'Leopoldstraße 5'), f('PLZ', '80802'), f('Ort', 'München')];
+    const eigen = insert({ felder: [...adr, f('Veranstaltungsort', 'Schloss Beispiel, Am Park 3, 82000 Musterdorf')] });
+    const r = await admin.call('GET', `/api/anfragen/${eigen}`);
+    const v = r.json.vorschlag;
+    assert.equal(v.strasse, 'Leopoldstraße'); assert.equal(v.plz, '80802');
+    assert.deepEqual(v.veranstaltungsort, { art: 'eigener', text: 'Schloss Beispiel, Am Park 3, 82000 Musterdorf',
+      name: 'Schloss Beispiel', strasse: 'Am Park', hausnummer: '3', plz: '82000', ort: 'Musterdorf' });
+    assert.match(r.json.notiz, /Schloss Beispiel/);
+    const gleich = insert({ felder: [...adr, f('Veranstaltungsort', 'selbe Adresse')] });
+    assert.deepEqual((await admin.call('GET', `/api/anfragen/${gleich}`)).json.vorschlag.veranstaltungsort, { art: 'kunde', text: 'selbe Adresse' });
+  } finally { restore(); }
+});
+
+test('Ortssuche vergleicht mit der Adresse des Veranstaltungsorts, nicht mit der Kundenadresse', async () => {
+  const restore = stubRentman(u => (u.pathname === '/contacts' ? { data: [
+    { id: 61, displayname: 'Kunde selbst', type: 'private', visit_street: 'Leopoldstraße', visit_number: '5', visit_postalcode: '80802', visit_city: 'München' },
+    { id: 62, displayname: 'Schloss Beispiel', type: 'company', visit_street: 'Am Park', visit_number: '3', visit_postalcode: '82000', visit_city: 'Musterdorf' },
+  ] } : { data: [] }));
+  try {
+    const adr = [f('Name', 'Erika Muster'), f('Straße und Hausnummer', 'Leopoldstraße 5'), f('PLZ', '80802'), f('Ort', 'München')];
+    const eigen = insert({ felder: [...adr, f('Veranstaltungsort', 'Schloss Beispiel, Am Park 3, 82000 Musterdorf')] });
+    assert.deepEqual((await admin.call('GET', `/api/anfragen/${eigen}/orte`)).json.map(o => o.id), [62]);
+    const gleich = insert({ felder: adr });
+    assert.deepEqual((await admin.call('GET', `/api/anfragen/${gleich}/orte`)).json.map(o => o.id), [61]);
+  } finally { restore(); }
+});

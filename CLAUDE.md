@@ -104,6 +104,10 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit, solange die Person kein App-Konto hat (`crewList`). Zur
   Fehlersuche ohne Oberfläche: `GET /api/admin/eventabschluss/material` (erkannte Gruppen) und `/diagnose` (Rentman-Felder).
+- **Anfragen** (`modules/anfragen/`): Die Adressfelder des Website-Formulars sind die Kundenadresse (ein neuer Kunde bekommt
+  sie immer, `kunde.neu.adresse`), das freiwillige Freitextfeld „Veranstaltungsort“ ist der Ort; leer oder „gleich wie
+  Adresse“ und Ähnliches heißt an der Kundenadresse (`eventLocation`, `sameAsAddress`, `parseLocationText` in `parse.js`,
+  Vorschlag in `ortVorschlag` der Oberfläche, Einzelheiten in `docs/anfragen-einrichtung.md`).
 - **Inhaber** = Admin, dessen Benutzername in `PORTAL_ENTWICKLER` steht (`isDeveloper` in `lib/inhaber.js`, die Rolle bleibt
   `admin`): sieht alle Programme, verwaltet Admin-Konten, bekommt die Rechnungs-Meldungen des Eventabschlusses.
 - **Rentman-Ablösung:** Der erste Nachbau im Portal (`modules/betrieb/`, Kachel „Projekte (Test)“, `/betrieb/`) ist entfernt
