@@ -186,18 +186,21 @@ test('Nächste 7 Tage: kommende Events als Zeilen, Tippen zeigt Zeitraum, Team u
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
   const page = await context.newPage();
-  const week = { events: [{ projectId: '501', number: '2001', name: 'Sommerfest Test', status: 'Bestätigt',
+  // Das laufende Event steht in der Karte „Als Nächstes“, das spätere als Zeile
+  const now = Date.now(), running = { projectId: '500', number: '2000', name: 'Laufend Test', status: 'Bestätigt', customer: null, location: null,
+    start: new Date(now - 3600000).toISOString(), end: new Date(now + 3600000).toISOString(), crew: [], shifts: [], material: [] };
+  const week = { events: [running, { projectId: '501', number: '2001', name: 'Sommerfest Test', status: 'Bestätigt',
     customer: 'Kunde Test GmbH', location: { name: 'Halle Test', address: 'Musterweg 3, 80331 München' },
-    start: '2026-12-16T15:00:00Z', end: '2026-12-16T22:30:00Z',
-    crew: [{ name: 'Testperson Eins', start: '2026-12-16T14:00:00Z', end: '2026-12-16T23:00:00Z', hasAccount: true },
-      { name: 'Testperson Zwei', start: '2026-12-16T14:00:00Z', end: '2026-12-16T23:00:00Z', hasAccount: false }],
+    start: '2030-12-18T15:00:00Z', end: '2030-12-18T22:30:00Z',
+    crew: [{ name: 'Testperson Eins', start: '2030-12-18T14:00:00Z', end: '2030-12-18T23:00:00Z', hasAccount: true },
+      { name: 'Testperson Zwei', start: '2030-12-18T14:00:00Z', end: '2030-12-18T23:00:00Z', hasAccount: false }],
     material: ['Getränke', 'Hot Drinks'] }] };
   await page.route('**/api/admin/eventabschluss/woche', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) }));
   try {
     await page.goto(portal.base + '/admin.html');
     const row = page.locator('#weekList details').first();
     await row.waitFor();
-    assert.match(await row.locator('summary').innerText(), /Mi 16\.12\.[\s\S]*16:00[\s\S]*Sommerfest Test/);
+    assert.match(await row.locator('summary').innerText(), /Mi 18\.12\.[\s\S]*16:00[\s\S]*Sommerfest Test/);
     assert.equal(await row.locator('.week-detail').isVisible(), false);
     await row.locator('summary').click();
     const detail = await row.locator('.week-detail').innerText();
@@ -212,6 +215,11 @@ test('Nächste 7 Tage: kommende Events als Zeilen, Tippen zeigt Zeitraum, Team u
     assert.match(detail, /GETRÄNKE\s+Getränke\s+Hot Drinks/i);
     assert.doesNotMatch(detail, /Bier|undefined/);
 
+    assert.match(await page.locator('#weekNext .ea-next').innerText(), /Laufend Test/);
+    assert.equal(await page.locator('#weekList details').count(), 1, 'Event aus der Karte nicht noch einmal als Zeile');
+    await page.route('**/api/admin/eventabschluss/woche', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ events: [running] }) }));
+    await page.reload();
+    await page.getByText('Keine weiteren Events in den nächsten 7 Tagen.').waitFor();
     await page.route('**/api/admin/eventabschluss/woche', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"events":[]}' }));
     await page.reload();
     await page.getByText('Keine Events in den nächsten 7 Tagen.').waitFor();

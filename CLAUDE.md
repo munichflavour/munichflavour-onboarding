@@ -52,7 +52,12 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Aufmerksamkeit“, darunter die Schnellaktionen und „Nächste 7 Tage“ (bestätigte, nicht abgesagte Events, die bis Ende des 7. Tages
   beginnen und noch nicht vorbei sind, aus `GET /api/admin/eventabschluss/woche`, `weekForAdmin` in `logic.js`; je Event eine aufklappbare
   Zeile mit Projektnummer, Status, Zeitraum, Kunde, Ort mit Anschrift (öffnet Google Maps), Team samt Zeiten und „ohne App-Konto“ sowie
-  den Namen der gebuchten Getränkegruppen ohne Artikel und ohne Pauschalen wie „Auftragspauschale“), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
+  den Namen der gebuchten Getränkegruppen ohne Artikel und ohne Pauschalen wie „Auftragspauschale“; darüber in `#weekNext` „Als Nächstes“ für den
+  ersten Tag mit einer noch nicht beendeten Schicht (`nextDayEvents`, `renderWeekNext`, Schichten je Event aus `shifts` von `weekForAdmin`):
+  ein Event als große goldene Karte mit Projekt und Status, Ort, Team, Kunde, Getränke, Ende und „Route öffnen“, mehrere am selben Tag als
+  einzelne goldene Kacheln (`.ea-next-group`, `.ea-next-tile`: Zeit von bis, Projekt und Kunde, Ort, Team, Getränke; im Dunkeln auf schwarzer
+  Fläche, im Hellen direkt auf der Seite); mehrtägige Events mit „Tag X von N“, Zeiten und Team nur des Tages; Events aus der Karte fehlen in
+  der Liste, Test `test/admin-start-farbe-ui.test.js`), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
   Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`) und
   „Controlling“ (Buchhaltung und Finanzen, `#controllingList`; ohne freigegebenes Programm
   ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.
@@ -151,7 +156,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Instrument Serif kursiv nur für die Begrüßung „Servus, <Vorname>.“). Startseiten haben oben `.page-head` mit
   `.page-hello`, `.page-title` und `.page-meta`. Die Mitarbeiter-Startseite hat mehr Leben ohne neue Farben: Fotokopf mit
   weißer Schrift (`--hero-ink`, `--hero-meta`, Verlauf aus `--hero-shade`), Band in umgekehrter Fläche (`.home-band` setzt die
-  Variablen des anderen Modus) und die Karte „Als Nächstes“ in Gold (`--accent`, Schrift und Knopf `--on-accent`).
+  Variablen des anderen Modus) und die Karte „Als Nächstes“ in Gold (`--accent`, Schrift und Knopf `--on-accent`). Die Admin-Startseite nutzt dasselbe: Fotokopf (`.page-head.home-hero`),
+  Band für Events, Team und Controlling (zweite `.home-col.home-band`), Symbole der Schnellaktionen in goldenen Kreisen.
 - Farben nur über Variablen in `public/css/style.css`, keine festen Farbwerte in Seiten. Dunkel: `--bg #0d0d0d`,
   `--surface #161615`, `--surface-2 #21201e`, Linien `--border-strong #7a766f`. Hell (`:root[data-theme="light"]`):
   `--bg #f2f1ee`, `--surface #fff`, `--surface-2 #e6e4df`. `--white` und `--black` bedeuten Vordergrund und

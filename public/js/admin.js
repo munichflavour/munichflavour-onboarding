@@ -241,15 +241,93 @@ function timeSpan(start, end, withDays = true) {
   const a = berlinParts(start), b = berlinParts(end);
   return !withDays || a.day === b.day ? `${a.hm} bis ${b.hm}` : `${a.day} ${a.hm} bis ${b.day} ${b.hm}`;
 }
+// „Als Nächstes“: der erste Tag mit einer noch nicht beendeten Schicht (eine laufende zählt für heute). Je Event nur die
+// Schichten dieses Tages, damit mehrtägige Events Zeiten und Team des Tages zeigen. Ohne Schichten gilt das ganze Event.
+const BERLIN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' });
+const berlinDay = t => BERLIN_DAY.format(new Date(t));
+function nextDayEvents(events, nowMs) {
+  const today = berlinDay(nowMs);
+  const shiftsOf = ev => (Array.isArray(ev.shifts) && ev.shifts.length ? ev.shifts : [{ start: ev.start, end: ev.end }])
+    .filter(x => x.start && x.end);
+  const firstDay = ev => shiftsOf(ev).filter(x => Date.parse(x.end) > nowMs).map(x => berlinDay(x.start))
+    .map(d => (d < today ? today : d)).sort()[0];
+  const upcoming = events.filter(ev => Date.parse(ev.end) > nowMs);
+  const day = upcoming.map(firstDay).filter(Boolean).sort()[0];
+  if (!day) return null;
+  const onDay = ev => shiftsOf(ev).filter(x => berlinDay(x.start) === day
+    || (day === today && Date.parse(x.start) <= nowMs && Date.parse(x.end) > nowMs));
+  const list = upcoming.map(ev => ({ ev, shifts: onDay(ev) })).filter(x => x.shifts.length)
+    .map(x => ({ ...x, start: x.shifts.map(s => s.start).sort()[0], end: x.shifts.map(s => s.end).sort().slice(-1)[0],
+      days: [...new Set(shiftsOf(x.ev).map(s => berlinDay(s.start)))].sort() }))
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const [y, m, d] = today.split('-').map(Number);
+  const tomorrow = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  const label = day === today ? 'Heute' : day === tomorrow ? 'Morgen' : berlinParts(list[0].start).day;
+  return { day, label, list };
+}
+function nextTeam(x) {
+  const names = [...new Set(x.shifts.filter(s => s.name).map(s => s.name))];
+  if (!names.length) return 'Noch niemand eingeplant';
+  const without = [...new Set(x.shifts.filter(s => s.name && !s.hasAccount).map(s => s.name))];
+  return `${names.length} ${names.length === 1 ? 'Person' : 'Personen'}${x.days.length > 1 ? ' an dem Tag' : ''}: ${escHtml(names.join(', '))}${
+    without.length ? `<br><span class="ea-next-noacc">${without.length} ohne App-Konto: ${escHtml(without.join(', '))}</span>` : ''}`;
+}
+function nextMulti(x, day) {
+  if (x.days.length < 2) return '';
+  const n = x.days.filter(d => d <= day).length;
+  return `<p class="ea-next-multi">Tag ${n} von ${x.days.length}, ${escHtml(berlinParts(x.ev.start).day)} bis ${escHtml(berlinParts(x.ev.end).day)}</p>`;
+}
+const mapsUrl = address => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+const drinksText = ev => ev.material === null || ev.material === undefined ? 'Noch nicht aus Rentman gelesen'
+  : ev.material.length ? escHtml(ev.material.join(', ')) : 'Keine Getränke gebucht';
+function renderWeekNext(next) {
+  const box = document.getElementById('weekNext');
+  if (!next) { box.innerHTML = ''; return; }
+  const day = next.day;
+  const place = (ev, sep) => ev.location ? [ev.location.name, ev.location.address].filter(Boolean).map(escHtml).join(sep) : 'Noch nicht bekannt';
+  const route = (ev, cls) => ev.location && ev.location.address
+    ? `<a class="btn ${cls} ea-next-btn" href="${escHtml(mapsUrl(ev.location.address))}" target="_blank" rel="noopener">Route öffnen</a>` : '';
+  if (next.list.length === 1) {
+    const x = next.list[0], ev = x.ev;
+    box.innerHTML = `<article class="ea-next"><p class="ea-next-kicker">Als Nächstes</p>
+      <p class="ea-next-when">${escHtml(next.label)}</p><p class="ea-next-time">${escHtml(berlinParts(x.start).hm)}</p>
+      <h3 class="ea-next-name">${escHtml(ev.name)}</h3>${nextMulti(x, day)}
+      <p class="ea-next-meta">Projekt ${escHtml(ev.number || '')}${ev.status ? ', ' + escHtml(ev.status) : ''}</p>
+      <dl class="ea-next-facts"><dt>Ort</dt><dd>${place(ev, '<br>')}</dd>
+        <dt>Team</dt><dd>${nextTeam(x)}</dd>
+        ${ev.customer ? `<dt>Kunde</dt><dd>${escHtml(ev.customer)}</dd>` : ''}
+        <dt>Getränke</dt><dd>${drinksText(ev)}</dd>
+        <dt>Ende</dt><dd>${escHtml(berlinParts(x.end).hm)} Uhr${x.days.length > 1 ? ' (an dem Tag)' : ''}</dd></dl>
+      ${route(ev, '') ? `<div class="ea-next-actions">${route(ev, '')}</div>` : ''}</article>`;
+    return;
+  }
+  box.innerHTML = `<div class="ea-next-group"><p class="ea-next-kicker">Als Nächstes</p>
+    <p class="ea-next-when">${escHtml(next.label)}</p><p class="ea-next-count">${next.list.length} Events</p>
+    ${next.list.map(x => { const ev = x.ev; return `<article class="ea-next ea-next-tile">
+      <div class="ea-next-evhead"><span class="ea-next-evtime">${escHtml(berlinParts(x.start).hm)}</span><span class="ea-next-evspan">bis ${escHtml(berlinParts(x.end).hm)}</span></div>
+      <h3 class="ea-next-name">${escHtml(ev.name)}</h3>${nextMulti(x, day)}
+      <p class="ea-next-meta">Projekt ${escHtml(ev.number || '')}${ev.customer ? ', ' + escHtml(ev.customer) : ''}</p>
+      <dl class="ea-next-facts"><dt>Ort</dt><dd>${place(ev, ', ')}</dd><dt>Team</dt><dd>${nextTeam(x)}</dd>
+        <dt>Getränke</dt><dd>${drinksText(ev)}</dd></dl>
+      ${route(ev, 'btn-sm')}</article>`; }).join('')}</div>`;
+}
 async function loadWeek() {
   const box = document.getElementById('weekList');
   const r = await apiFetch('/api/admin/eventabschluss/woche');
   if (!r?.ok || !Array.isArray(r.data?.events)) {
+    renderWeekNext(null);
     box.innerHTML = '<p class="week-empty">Events der nächsten 7 Tage nicht geladen.</p>';
     return;
   }
-  const events = r.data.events;
-  if (!events.length) { box.innerHTML = '<p class="week-empty">Keine Events in den nächsten 7 Tagen.</p>'; return; }
+  const next = nextDayEvents(r.data.events, Date.now());
+  renderWeekNext(next);
+  // Was in der Karte steht, fehlt in der Liste
+  const shown = new Set(next ? next.list.map(x => x.ev.projectId) : []);
+  const events = r.data.events.filter(ev => !shown.has(ev.projectId));
+  if (!events.length) {
+    box.innerHTML = `<p class="week-empty">${shown.size ? 'Keine weiteren Events in den nächsten 7 Tagen.' : 'Keine Events in den nächsten 7 Tagen.'}</p>`;
+    return;
+  }
   box.innerHTML = events.map(ev => {
     const s = berlinParts(ev.start);
     const crew = ev.crew.length ? `<ul>${ev.crew.map(c => `<li>${escHtml(c.name)} <span class="week-time">${escHtml(timeSpan(c.start, c.end, false))}</span>${
@@ -264,7 +342,7 @@ async function loadWeek() {
         <dt>Zeitraum</dt><dd>${escHtml(timeSpan(ev.start, ev.end))}</dd>
         ${ev.customer ? `<dt>Kunde</dt><dd>${escHtml(ev.customer)}</dd>` : ''}
         ${ev.location ? `<dt>Ort</dt><dd>${ev.location.name ? `<span class="week-place">${escHtml(ev.location.name)}</span>` : ''}${ev.location.address
-          ? `<a class="week-addr" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location.address)}" target="_blank" rel="noopener">${escHtml(ev.location.address)}</a>` : ''}</dd>` : ''}
+          ? `<a class="week-addr" href="${escHtml(mapsUrl(ev.location.address))}" target="_blank" rel="noopener">${escHtml(ev.location.address)}</a>` : ''}</dd>` : ''}
         <dt>Team</dt><dd>${crew}</dd>
         <dt>Getränke</dt><dd>${mat}</dd>
       </dl></div></details>`;

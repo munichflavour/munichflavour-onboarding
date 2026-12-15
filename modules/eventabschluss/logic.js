@@ -387,8 +387,13 @@ function weekForAdmin(db, nowMs) {
     AND first_start IS NOT NULL AND last_end > ? ORDER BY first_start`).all(new Date(nowMs).toISOString());
   return rows.filter(ev => berlin(ev.first_start).day <= last).map(ev => {
     const info = eventInfo(db, ev);
+    // Jede Schicht einzeln: Die Karte „Als Nächstes“ zeigt bei mehrtägigen Events nur Zeiten und Team des Tages.
+    const shifts = db.prepare(`SELECT COALESCE(c.name, 'Unbekannt') name, a.start, a.end,
+        EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) hasAccount
+      FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ? ORDER BY a.start, c.name`).all(ev.project_id);
     return { projectId: ev.project_id, number: ev.number, name: ev.name, status: ev.status_name,
-      start: ev.first_start, end: ev.last_end, ...info, crew: info.crew.map(({ crewId, ...c }) => c) };
+      start: ev.first_start, end: ev.last_end, ...info, crew: info.crew.map(({ crewId, ...c }) => c),
+      shifts: shifts.map(x => ({ name: x.name, start: x.start, end: x.end, hasAccount: x.hasAccount === 1 })) };
   });
 }
 

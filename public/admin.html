@@ -155,7 +155,12 @@
       font:inherit;font-size:var(--fs-sm);font-weight:800;text-transform:uppercase;letter-spacing:.02em;line-height:1.15;
       cursor:pointer;text-align:left; }
     .quick-btn:hover { background:var(--surface-2); border-color: var(--border-strong); }
-    .quick-btn svg { width:24px; height:24px; }
+    .quick-btn svg { width:24px; height:24px; box-sizing:content-box; padding:10px; border-radius:50%; background:var(--accent); color:var(--on-accent); }
+    /* Fotokopf wie auf der Mitarbeiter-Startseite; steht ein Hinweis darüber, nicht nach oben ziehen */
+    #view-home > .page-head.home-hero { margin-bottom: var(--sp-6); }
+    #offlineBanner:not(.hidden) ~ #view-home > .home-hero, #weakPasswordBanner:not(.hidden) ~ #view-home > .home-hero { margin-top: 0; }
+    .home-hero .page-hello { color: var(--hero-ink); font-size: clamp(40px, 5vw, 72px); }
+    .home-hero .page-title { color: var(--hero-ink); font-size: var(--fs-xl); }
     /* Nächste 7 Tage: eine Zeile je Event, Tippen klappt Zeitraum, Team und Getränke auf */
     #weekList { border-top: 2px solid var(--text); }
     .week-row { border-bottom: 1px solid var(--border); }
@@ -257,7 +262,7 @@
 
     <!-- START: was gerade zu tun ist, Schnellaktionen, dann die Bereiche Events, Team und Controlling -->
     <div id="view-home">
-      <div class="page-head">
+      <div class="page-head home-hero">
         <p class="page-hello" id="helloLine">Servus.</p>
         <h2 class="page-title" id="homeTitle">Was ansteht</h2>
         <p class="page-meta" id="todayLine"></p>
@@ -274,11 +279,12 @@
       </section>
       <section class="home-block" aria-labelledby="weekTitle">
         <h2 class="section-title" id="weekTitle">Nächste 7 Tage</h2>
+        <div id="weekNext"></div>
         <div id="weekList"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
       </section>
     </div>
-    <!-- Rechts (große Bildschirme): Bereiche Events, Team und Controlling -->
-    <div class="home-col">
+    <!-- Rechts (große Bildschirme): Bereiche Events, Team und Controlling, im Band in umgekehrter Fläche -->
+    <div class="home-col home-band">
       <section class="home-block" aria-labelledby="eventsTitle">
         <h2 class="section-title" id="eventsTitle">Events</h2>
         <nav id="eventsList" class="prog-grid" aria-labelledby="eventsTitle">
