@@ -254,6 +254,10 @@ function seedEvents(app, db) {
     { name: 'Cocktails und Longdrinks', kind: 'gesamt', items: [] }, { name: 'Smoothies', kind: 'gesamt', items: [] },
     { name: 'Getränke', kind: 'flaschen', items: ['Bier', 'Radler', 'Spezi', 'Wasser', 'Weißwein', 'Prosecco'] },
     { name: 'Kaffee', kind: 'pauschal', items: [] }] }));
+  // Ort und Getränke für die goldene Karte „Als Nächstes“
+  db.prepare(`UPDATE ea_events SET customer_name = 'Tech Campus Demohausen', location_name = 'Tech Campus, Innenhof',
+    location_address = 'Beispielweg 5, 80000 München', material = ? WHERE project_id = 'p2'`).run(JSON.stringify({ groups: [
+    { name: 'Heißgetränke', kind: 'gesamt', items: [] }, { name: 'Glühwein', kind: 'gesamt', items: [] }] }));
   // Kunde, Ort und Getränke für die aufgeklappte Zeile unter „Deine Events“
   db.prepare(`UPDATE ea_events SET customer_name = 'Eventhaus Nordlicht GmbH', location_name = 'Eventhaus Nordlicht',
     location_address = 'Musterstraße 12, 80000 München', material = ? WHERE project_id = 'p3'`).run(JSON.stringify({ groups: [
@@ -382,7 +386,7 @@ function portalPages(base, ids) {
         act: async (p) => { await p.locator('#pushMenuBtn').click(); await p.waitForTimeout(400); } },
       { name: 'a-events-offen', el: '#eaOpenSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#eaOpenList .ea-open') },
       { name: 'a-events-woche', el: '#eaWeekSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#eaWeekList details.week-row'),
-        act: async (p) => { await p.locator('#eaWeekList details.week-row summary', { hasText: 'Weihnachtsfeier' }).click(); await p.waitForTimeout(200); } },
+        act: async (p) => { await p.evaluate(() => { for (const h of document.querySelectorAll('header')) h.style.position = 'static'; }); await p.locator('#eaWeekList details.week-row summary', { hasText: 'Weihnachtsfeier' }).click(); await p.waitForTimeout(200); } },
       { name: 'a-abschluss', el: 'section[aria-labelledby="s1"]', url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#n-g-cocktails-und-longdrinks'),
         act: async (p) => { await p.evaluate(() => { for (const h of document.querySelectorAll('header')) h.style.position = 'static'; }); await p.fill('#n-g-cocktails-und-longdrinks', '160'); await p.fill('#n-g-smoothies', '40'); await p.fill('#n-f-bier', '24'); await p.fill('#n-f-spezi', '18'); for (const k of ['#n-f-radler', '#n-f-wasser', '#n-f-weisswein', '#n-f-prosecco']) await p.fill(k, '0'); await p.fill('#ol-0', 'Club Mate'); await p.fill('#oq-0', '6 Flaschen'); await p.evaluate(() => document.activeElement.blur()); } },
       { name: 'a-abschluss-zeit', el: 'section[aria-labelledby="s2"]', url: `${base}/eventabschluss.html?id=p1`, ready: (p) => waitText(p, '#timeList .ea-time'),

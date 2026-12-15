@@ -61,15 +61,19 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; „N Belege zu prüfen“ aus `/buchhaltung/api/pruefen/count` (Prüfliste der Buchhaltung), führt zu `/buchhaltung/#pruefen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen unter den Hinweisen (Belege scannen für alle Admins, auch ohne Freigabe Buchhaltung, Ankündigung
   schreiben, Mitarbeiter anlegen); alle Hinweise und Push-Mitteilungen aus einem Programm (Buchhaltung, Anfragen) bekommen nur Admins mit dessen Freigabe (`mayUse` in `admin.js`, `sendPushToAdmins(…, program)`, Test in `test/admin-programme-ui.test.js`), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`) und Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen` (dieselbe App).
-- Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Überschrift ist der Gruß „Servus, <Vorname>.“
+- Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Oben ein Fotokopf (`#homeHead.home-hero`, Bild
+  `assets/start-bar.jpg`, auch in `APP_SHELL` von `sw.js`; am Handy randlos, ab 800 px abgerundete Fläche mit Foto rechts), darin der Gruß „Servus, <Vorname>.“
   (`.page-hello-title`), darunter wie beim Admin, wie viel ansteht (`#homeStatus`: „1 Sache wartet auf dich“, „N Dinge warten auf dich“,
   „Alles erledigt“ oder bei Ladefehlern ohne offene Punkte „Nicht alles geladen“; `renderStatus`, `todoCounts`) und das Datum
   (Tests `test/mitarbeiter-start-ui.test.js`, `test/mitarbeiter-start-events-ui.test.js`). Dann „Zu erledigen“ (`#todoSection`, nur wenn
   etwas ansteht: Pflicht-Ankündigungen und ausfüllbare Abschlusslisten, schon vor dem geplanten Ende mit „geplantes Ende HH:MM“, gold, ab 1 Tag
-  nach dem Event rot mit „überfällig“, `overdue` aus `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage als aufklappbare Zeile `details.week-row`: deine Zeit,
+  nach dem Event rot mit „überfällig“, `overdue` aus `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage; das erste als goldene Karte „Als Nächstes“ in `#eaNext`, `eaNextCard`:
+  Tag, große Startzeit, Name, Ort mit Anschrift, Team ohne die Person selbst („Nur du“), Kunde, Getränke, Ende, „Route öffnen“ nur mit
+  Anschrift und der Abschluss-Hinweis; die übrigen als aufklappbare Zeile `details.week-row`: deine Zeit,
   Zeitraum des Events, Kunde, Ort mit Anschrift und Google Maps, Team mit Zeiten, Namen der gebuchten Getränkegruppen; ohne
   Projektnummer, Status und „ohne App-Konto“; Daten aus `eventInfo` in `logic.js`, gemeinsam mit `weekForAdmin`). Danach (`#restCol`)
-  Ankündigungen, Kacheln (Belege scannen, Überstunden mit aufklappbarem Verlauf), „Für dich freigeschaltete Programme“, Codes, Neues,
+  in einem Band in umgekehrter Fläche (`.home-band`: im Dunkeln creme, im Hellen schwarz, Test `test/mitarbeiter-start-farbe-ui.test.js`)
+  Ankündigungen und Kacheln (Belege scannen, Überstunden mit aufklappbarem Verlauf), „Für dich freigeschaltete Programme“, Codes, Neues,
   Suche und Ablage. Ab 1100 px stehen „Zu erledigen“ und „Deine Events“ links (`#annTop`), der Rest rechts; ist links nichts
   (`layoutHome` blendet `#annTop` aus), Kacheln links und Dokumente rechts.
 - Ankündigungen können Anhänge haben (Tabelle `announcement_attachments`): hochgeladene Dateien in
@@ -145,12 +149,14 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   mit Gold `#f3bc66` als einzigem Akzent, viel Weißraum, große Überschriften in Versalien. Schriften liegen selbst
   gehostet in `public/fonts/` (Archivo für alles, Space Mono für Feldbeschriftungen, Daten und Metazeilen,
   Instrument Serif kursiv nur für die Begrüßung „Servus, <Vorname>.“). Startseiten haben oben `.page-head` mit
-  `.page-hello`, `.page-title` und `.page-meta`.
+  `.page-hello`, `.page-title` und `.page-meta`. Die Mitarbeiter-Startseite hat mehr Leben ohne neue Farben: Fotokopf mit
+  weißer Schrift (`--hero-ink`, `--hero-meta`, Verlauf aus `--hero-shade`), Band in umgekehrter Fläche (`.home-band` setzt die
+  Variablen des anderen Modus) und die Karte „Als Nächstes“ in Gold (`--accent`, Schrift und Knopf `--on-accent`).
 - Farben nur über Variablen in `public/css/style.css`, keine festen Farbwerte in Seiten. Dunkel: `--bg #0d0d0d`,
   `--surface #161615`, `--surface-2 #21201e`, Linien `--border-strong #7a766f`. Hell (`:root[data-theme="light"]`):
   `--bg #f2f1ee`, `--surface #fff`, `--surface-2 #e6e4df`. `--white` und `--black` bedeuten Vordergrund und
   Hintergrund und tauschen im hellen Modus (Hauptknöpfe sind also im Dunkeln weiß, im Hellen schwarz). Für Text auf
-  farbigem Grund `--on-color`, auf Gold `--on-accent`. Gold ist im Hellen nie Schrift: dort `--accent-text`
+  farbigem Grund `--on-color`, auf Gold `--on-accent`. Gold ist im Hellen nie Schrift auf hellem Grund (auf schwarzem Knopf wie „Route öffnen“ ja): dort `--accent-text`
   (dunkles Gold) und Flächen `--accent-soft`. **Statusfarben** nur wo Handlungsbedarf besteht oder etwas erledigt ist
   (`--st-open` rot: fehlt oder überfällig, `--st-todo` gold: zu tun, `--st-done` grün: erledigt, `--st-none` grau: ohne Vorgang,
   je mit `-soft`, eigene Stufen für Hell): Leiste links (`.st-row-*`), Schild mit Symbol und Text (`statusChip(kind, text)` in
