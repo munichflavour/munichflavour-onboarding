@@ -40,7 +40,8 @@ window.BT = (function () {
   const tagVon = iso => new Date(iso).toLocaleDateString('de-DE', { timeZone: TZ });
   const spanne = (von, bis) => `${zeitpunkt(von)} bis ${tagVon(von) === tagVon(bis) ? new Date(bis).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) : zeitpunkt(bis)}`;
 
-  // Einfacher Dialog mit Fokus auf dem ersten Feld, Escape und Klick daneben schließen.
+  // Einfacher Dialog mit Fokus auf dem ersten Feld. Escape schließt. Ein Klick daneben schließt nur Dialoge ohne Eingabefelder,
+// damit ein halb ausgefülltes Formular nicht verloren geht.
   function openDialog(el) {
     el.classList.remove('hidden');
     const first = el.querySelector('input, select, textarea, button');
@@ -52,7 +53,7 @@ window.BT = (function () {
     document.querySelectorAll('.modal-overlay:not(.hidden)').forEach(closeDialog);
   });
   document.addEventListener('click', (e) => {
-    if (e.target.classList && e.target.classList.contains('modal-overlay')) closeDialog(e.target);
+    if (e.target.classList && e.target.classList.contains('modal-overlay') && !e.target.querySelector('input, select, textarea')) closeDialog(e.target);
     const closer = e.target.closest && e.target.closest('[data-close]');
     if (closer) closeDialog(closer.closest('.modal-overlay'));
   });
