@@ -384,6 +384,8 @@ function portalPages(base, ids) {
         act: async (p) => { await p.locator('#themeMenuBtn').click(); await waitText(p, '#themePanel:not(.hidden)'); } },
       { name: 'a-glocke', viewportOnly: true, url: `${base}/employee.html`, ready: (p) => waitText(p, '#pushMenuBtn'),
         act: async (p) => { await p.locator('#pushMenuBtn').click(); await p.waitForTimeout(400); } },
+      { name: 'a-push-hinweis', el: '#pushHint', url: `${base}/employee.html`, ready: (p) => waitText(p, '#pushMenuBtn'),
+        act: async (p) => { await p.evaluate(() => showPushHint('off')); await waitText(p, '#pushHint:not(.hidden)'); } },
       { name: 'a-events-offen', el: '#eaOpenSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#eaOpenList .ea-open') },
       { name: 'a-events-woche', el: '#eaWeekSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#eaWeekList details.week-row'),
         act: async (p) => { await p.evaluate(() => { for (const h of document.querySelectorAll('header')) h.style.position = 'static'; }); await p.locator('#eaWeekList details.week-row summary', { hasText: 'Weihnachtsfeier' }).click(); await p.waitForTimeout(200); } },

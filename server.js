@@ -690,13 +690,14 @@ app.get('/api/admin/employees', requireAdmin, (req, res) => {
   const rows = db.prepare(`
     SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, u.password_set, u.must_change_password,
       u.role, u.rentman_crew_id, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
-      (SELECT MAX(i.expires_at) FROM invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > datetime('now')) AS invite_expires_at
+      (SELECT MAX(i.expires_at) FROM invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > datetime('now')) AS invite_expires_at,
+      EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id) AS push
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
     WHERE u.role IN ('admin', 'employee') ORDER BY u.role = 'employee', u.full_name ASC
   `).all();
   // owner (Inhaber-Konto, lässt sich nicht einschränken) sieht nur, wer Admin-Konten verwaltet.
   const manage = canManageAdmins(req.session.userId);
-  res.json(rows.map(u => ({ ...u, self: u.id === req.session.userId, password_set: !!u.password_set,
+  res.json(rows.map(u => ({ ...u, self: u.id === req.session.userId, password_set: !!u.password_set, push: !!u.push,
     must_change_password: !!u.must_change_password, programs: u.role === 'employee' ? programsOf(u.id) : adminProgramsOf(u.id),
     ...(manage && u.role === 'admin' ? { owner: inhaber.isDeveloper(db, u.id) } : {}) })));
 });

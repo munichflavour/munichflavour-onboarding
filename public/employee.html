@@ -173,13 +173,16 @@
     .list-row-title.has-new .row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .row-new { flex-shrink: 0; font-family: var(--f-mono); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); border-radius: var(--radius-pill); padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
 
+    /* Bleibt, bis Benachrichtigungen an sind: gold wie alles, was zu tun ist; Knopf unter dem Text */
     .push-hint {
-      display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
-      padding: 8px 6px 8px 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius);
-      font-size: var(--fs-sm); color: var(--text-secondary);
+      display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; margin-bottom: 20px;
+      padding: 12px 14px; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: var(--radius);
+      font-size: var(--fs-sm); color: var(--text);
     }
-    .push-hint-text { flex: 1; min-width: 0; }
-    .push-hint .btn { flex-shrink: 0; }
+    .push-hint > .ico { flex-shrink: 0; margin-top: 2px; }
+    .push-hint-text { flex: 1 1 0; min-width: 0; }
+    .push-hint .btn { flex-shrink: 0; margin-left: 30px; }
+    @media (max-width: 699px) { .push-hint-text { flex-basis: calc(100% - 40px); } }
     .row-desc { font-size: 12px; color: var(--text-secondary); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .copied { color: var(--green) !important; border-color: var(--green) !important; }
     .empty-state { text-align: center; padding: 36px 20px; color: var(--text-tertiary); }
@@ -253,9 +256,8 @@
     <div id="homeView">
       <div id="pushHint" class="push-hint hidden">
         <span class="ico" data-icon="bell"></span>
-        <span class="push-hint-text">Benachrichtigungen einschalten, damit du neue Infos sofort mitbekommst.</span>
-        <button class="btn btn-primary btn-sm" type="button" onclick="enablePushFromHint()">Einschalten</button>
-        <button class="search-clear" type="button" aria-label="Hinweis ausblenden" onclick="dismissPushHint()"><span class="ico" data-icon="x"></span></button>
+        <span class="push-hint-text" id="pushHintText">Benachrichtigungen sind aus. Schalte sie ein, damit du Events, Abschlusslisten und Ankündigungen sofort mitbekommst.</span>
+        <button class="btn btn-primary btn-sm" type="button" id="pushHintBtn" onclick="enablePushFromHint()">Einschalten</button>
       </div>
       <!-- Band in umgekehrter Fläche (im Dunkeln creme, im Hellen schwarz): Ankündigungen und Schnellzugriff -->
       <div class="home-band">

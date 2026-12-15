@@ -420,6 +420,9 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 .emp-value { min-width: 0; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
 .emp-muted { color: var(--text-tertiary); }
 .emp-danger { color: var(--danger-text); }
+/* Zweite Zeile unter der Anmeldung: Benachrichtigungen an oder aus (aus = zu tun, gold) */
+.emp-stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.emp-push-off { color: var(--accent-text); }
 .emp-chip { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1.4; padding: 2px 10px; border-radius: 999px;
   background: transparent; border: 1px solid var(--border-strong); color: var(--text); white-space: nowrap; }
 .emp-head { display: none; }
@@ -865,4 +868,3 @@ a.att:hover { border-color: var(--border-strong); }
   .home-band { margin: 0 0 var(--sp-6); padding: var(--sp-6); border-radius: var(--radius); }
   :root:not([data-theme="light"]) .ea-next-group { margin: 0 0 var(--sp-4); padding: var(--sp-5); border-radius: var(--radius); }
 }
-@media (min-width: 1100px) { #view-home > .home-col.home-band { margin: 0; } }
