@@ -108,6 +108,8 @@ for (const [theme, groupBg] of [['dark', 'rgb(13, 13, 13)'], ['light', 'rgba(0, 
       assert.equal(await page.locator('#helloLine').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
       assert.equal(await page.locator('#homeTitle').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
       assert.equal(await page.locator('#view-home > .home-col').nth(1).evaluate(el => el.classList.contains('home-band')), true);
+      assert.deepEqual(await page.locator('.quick-btn span').allTextContents(), ['Belege scannen', 'Ankündigung schreiben'],
+        'Mitarbeiter anlegen gehört nicht zu den Schnellaktionen');
       assert.equal(await page.locator('.quick-btn svg').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(243, 188, 102)');
       assert.equal(await page.locator('.ea-next-group').evaluate(el => getComputedStyle(el).backgroundColor), groupBg,
         'im Dunkeln schwarze Fläche, im Hellen keine');
