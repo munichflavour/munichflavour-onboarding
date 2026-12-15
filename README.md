@@ -72,8 +72,8 @@ Konto noch nicht angelegt), darf das jeder Admin, sonst ließe sich der Inhaber 
 ## Rentman-Ablösung
 
 Der erste Versuch, Rentman im Portal nachzubauen („Projekte (Test)“, `/betrieb/`), ist entfernt. Rentman wird stattdessen
-durch den eigenständigen **Eventplaner** abgelöst. Die Tabellen `bt_*` und die Spalte `users.is_test` bleiben in einer
-bestehenden Datenbank unberührt liegen, das Portal liest und schreibt sie nicht mehr. `RENTMAN_WEB_URL` wird nicht mehr
+durch den eigenständigen **Eventplaner** abgelöst. Seine Tabellen `bt_*` und die Spalte `users.is_test` löscht das Portal
+beim nächsten Start einmalig aus der Datenbank. `RENTMAN_WEB_URL` wird nicht mehr
 gebraucht.
 
 ## Kartengenerator im Portal (Admins und freigegebene Mitarbeiter)

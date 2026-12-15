@@ -52,7 +52,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Aufmerksamkeit“, darunter die Schnellaktionen und „Nächste 7 Tage“ (bestätigte, nicht abgesagte Events, die bis Ende des 7. Tages
   beginnen und noch nicht vorbei sind, aus `GET /api/admin/eventabschluss/woche`, `weekForAdmin` in `logic.js`; je Event eine aufklappbare
   Zeile mit Projektnummer, Status, Zeitraum, Kunde, Ort mit Anschrift (öffnet Google Maps), Team samt Zeiten und „ohne App-Konto“ sowie
-  den Namen der gebuchten Getränkegruppen ohne Artikel und ohne Pauschalen wie „Auftragspauschale“; Daten aus `bt_*` werden dafür nicht genutzt), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
+  den Namen der gebuchten Getränkegruppen ohne Artikel und ohne Pauschalen wie „Auftragspauschale“), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
   Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`) und
   „Controlling“ (Buchhaltung und Finanzen, `#controllingList`; ohne freigegebenes Programm
   ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.
@@ -108,8 +108,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `admin`): sieht alle Programme, verwaltet Admin-Konten, bekommt die Rechnungs-Meldungen des Eventabschlusses.
 - **Rentman-Ablösung:** Der erste Nachbau im Portal (`modules/betrieb/`, Kachel „Projekte (Test)“, `/betrieb/`) ist entfernt
   (Test `test/ohne-projekte-test.test.js`). Rentman wird durch das eigenständige Programm **Eventplaner** abgelöst
-  (klickbare Demo als eigenes Projekt `eventplaner-demo`, Design in `DESIGN.md` Teil C). In bestehenden Datenbanken liegen die
-  Tabellen `bt_*` und die Spalte `users.is_test` noch, das Portal nutzt sie nicht mehr. Entwürfe und Pläne unter
+  (klickbare Demo als eigenes Projekt `eventplaner-demo`, Design in `DESIGN.md` Teil C). Die Tabellen `bt_*` des alten Nachbaus und die
+  Spalte `users.is_test` löscht `lib/altlasten.js` beim Start (Test `test/altlasten-betrieb.test.js`). Entwürfe und Pläne unter
   `docs/superpowers/` mit „betrieb“ im Namen sind nur noch Verlauf.
 - Push-Benachrichtigungen über web-push (VAPID-Schlüssel in der Datenbank). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab

@@ -13,6 +13,7 @@ const webpush = require('web-push');
 const contentDisposition = require('content-disposition');
 const { repairName } = require('./lib/dateiname');
 const inhaber = require('./lib/inhaber');
+const { entferneBetriebAltlasten } = require('./lib/altlasten');
 
 const app = express();
 
@@ -149,6 +150,11 @@ ensureColumn('users', 'admin_programs', 'admin_programs TEXT');
   const hadColumn = db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'must_change_password');
   ensureColumn('users', 'must_change_password', 'must_change_password INTEGER NOT NULL DEFAULT 0');
   if (!hadColumn) db.prepare("UPDATE users SET must_change_password = 1 WHERE role = 'employee' AND password_set = 1").run();
+}
+// Reste von „Projekte (Test)“ (Tabellen bt_*, Spalte users.is_test) einmalig löschen, siehe lib/altlasten.js.
+{
+  const weg = entferneBetriebAltlasten(db);
+  if (weg.tabellen || weg.spalte) console.log(`Altlasten „Projekte (Test)“ gelöscht: ${weg.tabellen} Tabellen${weg.spalte ? ', Spalte users.is_test' : ''}`);
 }
 // Einladungslinks: einmal nutzbar, 7 Tage gültig. Gespeichert wird nur der SHA-256 des Tokens.
 db.exec(`CREATE TABLE IF NOT EXISTS invites (
