@@ -63,6 +63,31 @@ test('eventsForUser: Woche von heute bis heute plus 7 Tage, nur eigene, sortiert
   assert.deepEqual(none, { linked: false, open: [], week: [] });
 });
 
+test('eventsForUser: Events der Woche mit Kunde, Ort, Team und Getränken (ohne Interna), offene mit überfällig', () => {
+  const db = setup();
+  db.prepare(`UPDATE ea_events SET customer_name = 'Erika Beispiel', location_name = 'Schloss Beispiel',
+    location_address = 'Am Park 3, 82000 Musterdorf', material = ? WHERE project_id = '12'`)
+    .run(JSON.stringify({ groups: [{ name: 'Cocktails', kind: 'drink', items: [] }, { name: 'Auftragspauschale', kind: 'flat', items: [] }] }));
+  const r = L.eventsForUser(db, 1, Date.parse('2026-12-12T08:00:00Z'));
+  const feier = r.week.find(e => e.projectId === '12');
+  assert.equal(feier.customer, 'Erika Beispiel');
+  assert.deepEqual(feier.location, { name: 'Schloss Beispiel', address: 'Am Park 3, 82000 Musterdorf' });
+  assert.deepEqual(feier.crew, [
+    { name: 'Max Beispiel', start: '2026-12-12T15:30:00.000Z', end: '2026-12-13T00:15:00.000Z' },
+    { name: 'Lisa Muster', start: '2026-12-13T14:00:00.000Z', end: '2026-12-13T22:00:00.000Z' },
+  ], 'ohne Angabe zum App-Konto');
+  assert.deepEqual(feier.material, ['Cocktails']);
+  const hochzeit = r.week.find(e => e.projectId === '14');
+  assert.equal(hochzeit.customer, null);
+  assert.equal(hochzeit.location, null);
+  assert.equal(hochzeit.material, null, 'noch nicht aus Rentman gelesen');
+  // Offen ab Ende, überfällig 1 Tag danach
+  let open = L.eventsForUser(db, 2, Date.parse('2026-12-13T22:30:00Z')).open;
+  assert.equal(open[0].overdue, false);
+  open = L.eventsForUser(db, 2, Date.parse('2026-12-14T22:30:00Z')).open;
+  assert.equal(open[0].overdue, true);
+});
+
 test('eventForUser: nur für Eingeteilte, mit allen Einteilungen', () => {
   const db = setup();
   const now = Date.parse('2026-12-13T23:00:00Z');

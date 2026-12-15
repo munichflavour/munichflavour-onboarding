@@ -1,7 +1,8 @@
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-// Startseite für Mitarbeiter. Reihenfolge nach Nutzen: Suche, was bestätigt werden muss,
-// Schnellzugriff (Beleg, Überstunden, Codes), was neu ist, Ankündigungen, Ablage.
+// Startseite für Mitarbeiter. Oben der Gruß mit der Zahl, wie viel ansteht, dann „Zu erledigen“ (Pflicht-Ankündigungen,
+// offene Abschlusslisten) und „Deine Events“ zum Aufklappen; danach Ankündigungen, Schnellzugriff, Codes, Neues,
+// Suche und Ablage.
 
 const NEW_LIST_LIMIT = 3;
 const ANN_LIST_LIMIT = 2;
@@ -49,35 +50,92 @@ async function init() {
 function updateView() {
   const atHome = !currentFolderId && !searchActive;
   document.getElementById('homeView').classList.toggle('hidden', !atHome);
-  document.getElementById('annTop').classList.toggle('hidden', !atHome);
+  document.getElementById('homeHead').classList.toggle('hidden', !atHome);
+  layoutHome();
   document.getElementById('browserView').classList.toggle('hidden', searchActive);
   document.getElementById('searchView').classList.toggle('hidden', !searchActive);
   document.getElementById('docsTitle').classList.toggle('hidden', !!currentFolderId);
 }
+// Die linke Spalte („Zu erledigen“, „Deine Events“) steht nur auf der Startseite und nur, wenn sie etwas zeigt.
+// Ist sie leer, nutzt die rechte Seite die ganze Breite (ab 1100 px Schnellzugriff links, Dokumente rechts).
+function layoutHome() {
+  const atHome = !currentFolderId && !searchActive;
+  const top = document.getElementById('annTop');
+  const filled = [...top.children].some(el => !el.classList.contains('hidden'));
+  top.classList.toggle('hidden', !atHome || !filled);
+}
+
+// ===== WAS ANSTEHT: Zahl unter dem Gruß =====
+// undefined = noch nicht geladen, null = Laden fehlgeschlagen, sonst Anzahl offener Punkte.
+const todoCounts = { must: undefined, ea: undefined };
+function renderStatus() {
+  const el = document.getElementById('homeStatus');
+  const vals = Object.values(todoCounts);
+  if (vals.includes(undefined)) return;   // erst alles geladen, sonst blitzt „Alles erledigt“ kurz auf
+  const n = vals.reduce((a, v) => a + (v || 0), 0);
+  const failed = vals.includes(null);
+  el.textContent = n === 1 ? '1 Sache wartet auf dich' : n > 1 ? `${n} Dinge warten auf dich`
+    : failed ? 'Nicht alles geladen' : 'Alles erledigt';
+  const todo = document.getElementById('todoSection');
+  todo.classList.toggle('hidden', !n);
+  layoutHome();
+}
 
 // ===== EVENTS UND ABSCHLUSSLISTE (Einteilung aus Rentman) =====
 const eaLink = id => `/eventabschluss.html?id=${encodeURIComponent(id)}`;
+// Zeitraum in deutscher Zeit; über mehrere Tage mit Tag, sonst nur Uhrzeiten.
+function eaSpan(start, end, withDays = true) {
+  if (!start || !end) return '';
+  const same = eaIsoDay(start) === eaIsoDay(end);
+  return !withDays || same ? `${eaTime(start)} bis ${eaTime(end)}` : `${eaDay(start)} ${eaTime(start)} bis ${eaDay(end)} ${eaTime(end)}`;
+}
+// „Heute“ und „Morgen“ statt Datum, sonst „Sa 12.12.“
+function eaWhen(iso) {
+  const day = eaIsoDay(iso);
+  const today = eaIsoDay(new Date().toISOString());
+  const tomorrow = eaIsoDay(new Date(Date.now() + 86400000).toISOString());
+  return day === today ? 'Heute' : day === tomorrow ? 'Morgen' : eaDay(iso);
+}
+function eaWeekItem(e, openIds) {
+  const done = e.report && e.report.status !== 'offen';
+  const action = done ? `<span class="ea-week-done">Abschlussliste von ${escHtml(e.report.byName || 'jemandem')} ausgefüllt</span>`
+    : e.fillable && !openIds.has(e.projectId) ? `<a class="btn btn-secondary btn-sm" href="${eaLink(e.projectId)}">Abschlussliste ausfüllen</a>` : '';
+  const crew = (e.crew || []).length ? `<ul>${e.crew.map(c => `<li>${escHtml(c.name)} <span class="week-time">${escHtml(eaSpan(c.start, c.end, false))}</span></li>`).join('')}</ul>`
+    : '<span class="week-unknown">Noch niemand eingeplant</span>';
+  const mat = e.material === null || e.material === undefined ? '<span class="week-unknown">Noch nicht bekannt</span>'
+    : e.material.length ? `<ul>${e.material.map(g => `<li>${escHtml(g)}</li>`).join('')}</ul>` : 'Keine Getränke gebucht';
+  const loc = e.location;
+  return `<div class="ea-week-item"><details class="week-row">
+    <summary><span class="week-when">${escHtml(eaWhen(e.myStart))}<br>${escHtml(eaTime(e.myStart))}</span><span class="week-name">${escHtml(e.name)}</span></summary>
+    <div class="week-detail"><dl>
+      <dt>Deine Zeit</dt><dd>${escHtml(eaSpan(e.myStart, e.myEnd))}</dd>
+      <dt>Event</dt><dd>${escHtml(eaSpan(e.start, e.end))}</dd>
+      ${e.customer ? `<dt>Kunde</dt><dd>${escHtml(e.customer)}</dd>` : ''}
+      ${loc ? `<dt>Ort</dt><dd>${loc.name ? `<span class="week-place">${escHtml(loc.name)}</span>` : ''}${loc.address
+        ? `<a class="week-addr" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.address)}" target="_blank" rel="noopener">${escHtml(loc.address)}</a>` : ''}</dd>` : ''}
+      <dt>Team</dt><dd>${crew}</dd>
+      <dt>Getränke</dt><dd>${mat}</dd>
+    </dl></div></details>${action ? `<div class="ea-week-action">${action}</div>` : ''}</div>`;
+}
 async function loadEvents() {
   const data = await apiFetch('/api/eventabschluss/mine');
-  // Ohne Rentman-Zuordnung (oder offline) bleiben beide Bereiche weg.
+  // Ohne Rentman-Zuordnung bleiben beide Bereiche weg; offline zählt das als „nicht geladen“.
   const linked = !!(data && data.linked);
   const open = linked ? data.open : [];
+  todoCounts.ea = data ? open.length : null;
   document.getElementById('eaOpenSection').classList.toggle('hidden', !open.length);
-  document.getElementById('eaOpenList').innerHTML = open.map(e => `<div class="ea-open">
-    <div class="ea-open-info"><div class="ea-open-title">${escHtml(e.name)}</div>
-      <div class="ea-open-sub">${escHtml(eaDay(e.start))}${e.number ? ', Rentman ' + escHtml(e.number) : ''}</div></div>
+  document.getElementById('eaOpenList').innerHTML = open.map(e => `<div class="ea-open${e.overdue ? ' ea-open-urgent' : ''}">
+    <div class="ea-open-info"><div class="ea-open-title">Abschlussliste: ${escHtml(e.name)}</div>
+      <div class="ea-open-sub">${escHtml(eaDay(e.start))}</div>
+      ${statusChip(e.overdue ? 'open' : 'todo', e.overdue ? 'überfällig' : 'offen')}</div>
     <a class="btn btn-accent btn-sm" href="${eaLink(e.projectId)}">Jetzt ausfüllen</a></div>`).join('');
   document.getElementById('eaWeekSection').classList.toggle('hidden', !linked);
-  if (!linked) return;
-  const openIds = new Set(open.map(e => e.projectId));
-  document.getElementById('eaWeekList').innerHTML = data.week.length ? data.week.map(e => {
-    const done = e.report && e.report.status !== 'offen';
-    const action = done ? `<span class="ea-week-done">Abschlussliste von ${escHtml(e.report.byName || 'jemandem')} ausgefüllt</span>`
-      : e.fillable && !openIds.has(e.projectId) ? `<a class="btn btn-secondary btn-sm" href="${eaLink(e.projectId)}">Abschlussliste ausfüllen</a>` : '';
-    return `<div class="ea-week-row"><span class="ea-week-day">${escHtml(eaDay(e.myStart))}</span>
-      <span class="ea-week-name">${escHtml(e.name)}</span>
-      <span class="ea-week-time">${eaTime(e.myStart)} bis ${eaTime(e.myEnd)}${eaIsoDay(e.myEnd) !== eaIsoDay(e.myStart) ? ' (' + escHtml(eaDay(e.myEnd)) + ')' : ''}</span>${action}</div>`;
-  }).join('') : '<p class="ea-empty">Diese Woche bist du für kein Event eingeplant.</p>';
+  if (linked) {
+    const openIds = new Set(open.map(e => e.projectId));
+    document.getElementById('eaWeekList').innerHTML = data.week.length ? data.week.map(e => eaWeekItem(e, openIds)).join('')
+      : '<p class="ea-empty">Diese Woche bist du für kein Event eingeplant.</p>';
+  }
+  renderStatus();
 }
 
 // ===== ÜBERSTUNDEN =====
@@ -407,7 +465,10 @@ function emptyState(iconName, text) {
 async function loadAnnouncements() {
   let res;
   // Scheitert das Laden, steht ein Hinweis da, damit Pflicht-Ankündigungen nicht still fehlen.
-  const failed = show => document.getElementById('annError').classList.toggle('hidden', !show);
+  const failed = show => {
+    document.getElementById('annError').classList.toggle('hidden', !show);
+    if (show) { todoCounts.must = null; renderStatus(); }
+  };
   try { res = await fetch('/api/announcements'); } catch (err) { failed(true); return; }
   if (res.status === 401) { window.location.href = '/login.html'; return; }
   if (!res.ok) { failed(true); return; }
@@ -425,10 +486,10 @@ function renderAnnouncements() {
   const open = allAnnouncements.filter(a => a.requires_confirmation && !a.confirmed);
   const rest = allAnnouncements.filter(a => !(a.requires_confirmation && !a.confirmed));
 
-  const mustSection = document.getElementById('mustSection');
-  mustSection.classList.toggle('hidden', !open.length);
+  document.getElementById('mustSection').classList.toggle('hidden', !open.length);
+  todoCounts.must = open.length;
   document.getElementById('mustList').innerHTML = open.map(a => `<div class="must-card">
-    <div class="must-kicker">${formatDate(a.created_at)}</div>
+    <div class="must-kicker">Bitte lesen und bestätigen, ${formatDate(a.created_at)}</div>
     <div class="must-title">${escHtml(a.title)}</div>
     ${a.body ? `<div class="must-body">${escHtml(a.body)}</div>` : ''}
     ${attachmentLinks(a.attachments)}
@@ -447,6 +508,7 @@ function renderAnnouncements() {
   const more = document.getElementById('announcementsMore');
   more.classList.toggle('hidden', rest.length <= ANN_LIST_LIMIT);
   more.textContent = announcementsExpanded ? 'Weniger' : `Alle ${rest.length} anzeigen`;
+  renderStatus();
 }
 function toggleAnnouncements() { announcementsExpanded = !announcementsExpanded; renderAnnouncements(); }
 

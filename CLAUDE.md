@@ -62,9 +62,16 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   schreiben, Mitarbeiter anlegen); alle Hinweise und Push-Mitteilungen aus einem Programm (Buchhaltung, Anfragen) bekommen nur Admins mit dessen Freigabe (`mayUse` in `admin.js`, `sendPushToAdmins(…, program)`, Test in `test/admin-programme-ui.test.js`), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`) und Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen` (dieselbe App).
 - Mitarbeiter-Startseite (`public/employee.html`, `public/js/employee.js`): Überschrift ist der Gruß „Servus, <Vorname>.“
-  (`.page-hello-title`), darunter das Datum (Test `test/mitarbeiter-start-ui.test.js`); dann ganz oben
-  Pflicht-Ankündigungen, „Abschlussliste offen“ (Eventabschluss) und Ankündigungen, dann „Deine Events“ (eingeplante Events der nächsten 7 Tage), Suche, Kacheln (Belege scannen, Überstunden
-  mit aufklappbarem Verlauf), Bereich „Für dich freigeschaltete Programme“ (z. B. Kartengenerator), Codes, Neues, Ablage.
+  (`.page-hello-title`), darunter wie beim Admin, wie viel ansteht (`#homeStatus`: „1 Sache wartet auf dich“, „N Dinge warten auf dich“,
+  „Alles erledigt“ oder bei Ladefehlern ohne offene Punkte „Nicht alles geladen“; `renderStatus`, `todoCounts`) und das Datum
+  (Tests `test/mitarbeiter-start-ui.test.js`, `test/mitarbeiter-start-events-ui.test.js`). Dann „Zu erledigen“ (`#todoSection`, nur wenn
+  etwas ansteht: Pflicht-Ankündigungen und offene Abschlusslisten, gold, ab 1 Tag nach dem Event rot mit „überfällig“, `overdue` aus
+  `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage als aufklappbare Zeile `details.week-row`: deine Zeit,
+  Zeitraum des Events, Kunde, Ort mit Anschrift und Google Maps, Team mit Zeiten, Namen der gebuchten Getränkegruppen; ohne
+  Projektnummer, Status und „ohne App-Konto“; Daten aus `eventInfo` in `logic.js`, gemeinsam mit `weekForAdmin`). Danach (`#restCol`)
+  Ankündigungen, Kacheln (Belege scannen, Überstunden mit aufklappbarem Verlauf), „Für dich freigeschaltete Programme“, Codes, Neues,
+  Suche und Ablage. Ab 1100 px stehen „Zu erledigen“ und „Deine Events“ links (`#annTop`), der Rest rechts; ist links nichts
+  (`layoutHome` blendet `#annTop` aus), Kacheln links und Dokumente rechts.
 - Ankündigungen können Anhänge haben (Tabelle `announcement_attachments`): hochgeladene Dateien in
   `db/uploads/announcements` (werden mit der Ankündigung gelöscht, öffnen über `view.html?att=ID`) oder
   Verweise auf vorhandene Dokumente (`view.html?id=ID`, fallen weg, wenn das Dokument gelöscht wird).

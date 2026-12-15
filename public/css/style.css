@@ -766,11 +766,15 @@ a.att:hover { border-color: var(--border-strong); }
   }
   #view-announcements > .card-header, #view-codes > .card-header, #view-announcements > .back-home, #view-codes > .back-home { grid-column: 1 / -1; }
   #view-announcements > .card, #view-codes > .card { position: sticky; top: 96px; margin-bottom: 0; }
-  /* Mitarbeiter-Start: Ankündigungen und Suche oben, darunter Schnellzugriff links und Dokumente rechts */
-  main:has(> #homeView) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
-  main:has(> #homeView) > * { grid-column: 1 / -1; }
-  main:has(> #homeView) > #homeView:not(.hidden) { grid-column: 1; }
-  main:has(> #homeView:not(.hidden)) > #browserView { grid-column: 2; }
+  /* Mitarbeiter-Start: Gruß oben, links „Zu erledigen“ und „Deine Events“, rechts Ankündigungen, Schnellzugriff, Suche
+     und Dokumente. Ist links nichts (#annTop.hidden), stehen Schnellzugriff links und Dokumente rechts. */
+  main:has(> #restCol) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
+  main:has(> #restCol) > * { grid-column: 1 / -1; }
+  main:has(> #annTop:not(.hidden)) > #annTop { grid-column: 1; }
+  main:has(> #annTop:not(.hidden)) > #restCol { grid-column: 2; }
+  main:has(> #annTop.hidden) > #restCol:has(> #homeView:not(.hidden)) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
+  main:has(> #annTop.hidden) > #restCol:has(> #homeView:not(.hidden)) > #docsCol { grid-column: 2; }
 }
 @media (min-width: 1700px) {
   main { max-width: 1440px; }
