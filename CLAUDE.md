@@ -65,8 +65,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (`.page-hello-title`), darunter wie beim Admin, wie viel ansteht (`#homeStatus`: „1 Sache wartet auf dich“, „N Dinge warten auf dich“,
   „Alles erledigt“ oder bei Ladefehlern ohne offene Punkte „Nicht alles geladen“; `renderStatus`, `todoCounts`) und das Datum
   (Tests `test/mitarbeiter-start-ui.test.js`, `test/mitarbeiter-start-events-ui.test.js`). Dann „Zu erledigen“ (`#todoSection`, nur wenn
-  etwas ansteht: Pflicht-Ankündigungen und offene Abschlusslisten, gold, ab 1 Tag nach dem Event rot mit „überfällig“, `overdue` aus
-  `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage als aufklappbare Zeile `details.week-row`: deine Zeit,
+  etwas ansteht: Pflicht-Ankündigungen und ausfüllbare Abschlusslisten, schon vor dem geplanten Ende mit „geplantes Ende HH:MM“, gold, ab 1 Tag
+  nach dem Event rot mit „überfällig“, `overdue` aus `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage als aufklappbare Zeile `details.week-row`: deine Zeit,
   Zeitraum des Events, Kunde, Ort mit Anschrift und Google Maps, Team mit Zeiten, Namen der gebuchten Getränkegruppen; ohne
   Projektnummer, Status und „ohne App-Konto“; Daten aus `eventInfo` in `logic.js`, gemeinsam mit `weekForAdmin`). Danach (`#restCol`)
   Ankündigungen, Kacheln (Belege scannen, Überstunden mit aufklappbarem Verlauf), „Für dich freigeschaltete Programme“, Codes, Neues,
@@ -82,7 +82,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   ersten Abgleichs, ältere Events zählen nicht) und Spalte `users.rentman_crew_id`. Zuordnung Rentman-Person zu Konto
   nur automatisch bei eindeutig gleichem Namen (eine Zuordnung von Hand gibt es nicht mehr; frühere wurden einmalig
   aufgelöst, Schlüssel `hand_aufgeloest` in `ea_meta`). Ausfüllen ab Beginn am letzten
-  Event-Tag, offen ab Ende, überfällig 1 Tag nach Ende. Die erste Abgabe schließt die Liste für alle (409 für spätere);
+  Event-Tag (erste Einteilung an dem Tag, an dem die zuletzt endende Einteilung beginnt, `fillFrom` in `logic.js`), für Mitarbeiter
+  ab dann unter „Zu erledigen“ (Events enden manchmal früher), für den Admin offen ab Ende, überfällig 1 Tag nach Ende. Die erste Abgabe schließt die Liste für alle (409 für spätere);
   danach ändert nur der Admin (Bearbeiten, Wieder öffnen, Ohne Liste schließen mit Grund, jeweils im Verlauf). Meldungen (alle Pushes über `send` in `index.js`, in Tests
   `app.locals.eventabschlussPush(to, title, body, url)`): bei Eingang nur an den Inhaber „<Event>: Die Rechnung kann gestellt
   werden.“ mit Link `/admin.html#eventabschluss=<id>` (`sendPushToOwner`, Inhaber wie `canManageAdmins`); „N Rechnungen stellen“

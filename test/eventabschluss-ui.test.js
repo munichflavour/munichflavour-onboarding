@@ -73,13 +73,14 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   await page.goto(portal.base + '/employee.html');
   const open = page.locator('#eaOpenSection');
   await open.getByText('Firmenfeier Test').waitFor();
-  assert.equal(await open.locator('.ea-open').evaluate(el => getComputedStyle(el).borderLeftWidth), '4px');
+  assert.equal(await open.locator('.ea-open').first().evaluate(el => getComputedStyle(el).borderLeftWidth), '4px');
+  await open.locator('.ea-open', { hasText: 'Sommerfest Test' }).getByText(/geplantes Ende \d\d:\d\d/).waitFor();
   const week = page.locator('#eaWeekList');
   await week.getByText('Sommerfest Test').waitFor();
-  assert.equal(await week.getByRole('link', { name: 'Abschlussliste ausfüllen' }).count(), 1, 'nur das laufende Event, das offene steht oben');
+  assert.equal(await week.getByRole('link', { name: 'Abschlussliste ausfüllen' }).count(), 0, 'beide stehen schon oben unter Zu erledigen');
   assert.ok(await noOverflow(page));
 
-  await open.getByRole('link', { name: 'Jetzt ausfüllen' }).click();
+  await open.locator('.ea-open', { hasText: 'Firmenfeier Test' }).getByRole('link', { name: 'Jetzt ausfüllen' }).click();
   await page.getByRole('heading', { name: 'Firmenfeier Test' }).waitFor();
   const C = '#n-g-cocktails-und-longdrinks';
   assert.equal(await page.locator(C).getAttribute('inputmode'), 'numeric');
@@ -135,7 +136,8 @@ test('Startseite, Formular mit Entwurf, Abschicken; zweite Person sieht „Schon
   await page.waitForURL(/employee\.html$/);
   await page.getByRole('heading', { level: 2, name: 'Servus, Max.' }).waitFor();
   await page.waitForLoadState('networkidle');
-  assert.equal(await page.locator('#eaOpenSection').isHidden(), true);
+  await page.locator('#eaOpenSection').getByText('Sommerfest Test').waitFor();
+  assert.equal(await page.locator('#eaOpenSection').getByText('Firmenfeier Test').count(), 0, 'abgeschickte Liste ist weg');
   assert.equal(await page.evaluate(() => localStorage.getItem('ea-entwurf-12')), null);
   const saved = JSON.parse(portal.db.prepare("SELECT data FROM ea_reports WHERE project_id = '12'").get().data);
   assert.deepEqual(saved.counts.map(c => [c.label, c.n]), [['Cocktails und Longdrinks', 160], ['Bier', 24]]);
