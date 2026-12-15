@@ -104,7 +104,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha usw.) eine Gesamtzahl je Gruppe, Kaffee/Hot Drinks/Tee und alles mit
   „Pauschale“ im Namen (Gruppe, Block oder Artikel, `PAUSCHAL`) pauschal ohne Zählfeld; nichts erkannt ergibt die Standardfelder. Kunde und Ort: `sync.js` übernimmt die Verweise `customer`/`location` aus `/projects` (`ea_events.customer_id`/`location_id`, Migration 6)
   und liest für anstehende Events Name und Anschrift über `/contacts/:id` (`refreshContacts`, `normalizeContact`/`fetchContact` in
-  `rentmanCrew.js`): bei neuem Verweis sofort, sonst alle 6 Stunden, jeder Kontakt einmal je Lauf, Fehler lassen den alten Stand stehen.
+  `rentmanCrew.js`): in jedem Lauf (alle 15 Minuten), jeder Kontakt einmal je Lauf, Fehler lassen den alten Stand stehen.
   Gespeichertes Material trägt die Version `MATERIAL_V`; ältere wird einmal neu gelesen, auch wenn die Liste schon ausfüllbar ist. Jedes Zählfeld, die Zeiten und Besonderheiten sind Pflicht (0 erlaubt),
   sonst lässt sich die Liste nicht abschicken (Prüfung in `validateReport` und im Formular). „Sonstige Getränke“ (Getränk und Menge) gibt es immer, mit einer Zeile und „Weiteres Getränk hinzufügen“; das frühere Feld
   „Diverse Getränke“ steht nur noch in alten Listen. In der Auftragszeit stehen die Namen aus der Planung, die Zeiten sind
