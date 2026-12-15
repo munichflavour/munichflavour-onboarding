@@ -224,3 +224,22 @@ input#anzahlFeld { width: 96px; min-height: 40px; padding: 6px 10px; font-family
   .bt-ueber { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); column-gap: var(--sp-6); align-items: start; }
   .bt-ueber-projekte { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* Projektseite: Herkunft, „Was fehlt noch“, Stückpreis, Set-Inhalt, Verlauf (Entwurf 2026-12-15-betrieb-projektseite) */
+.bt-herkunft { margin: var(--sp-2) 0 0; }
+.bt-offen { margin: var(--sp-5) 0 var(--sp-7); }
+.bt-offen .section-title { margin-bottom: var(--sp-3); }
+.bt-offen-liste { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.bt-pos-preis { display: inline-block; margin-left: var(--sp-2); font-family: var(--f-mono); font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.bt-set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.bt-set-label { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .04em; color: var(--text-tertiary); margin-top: 2px; }
+.bt-verlauf { margin-top: var(--sp-8); border-top: 1px solid var(--border); padding-top: var(--sp-4); }
+.bt-verlauf > summary { cursor: pointer; list-style: none; min-height: var(--min-touch); display: flex; align-items: center; }
+.bt-verlauf > summary::-webkit-details-marker { display: none; }
+.bt-verlauf > summary .section-title { margin: 0; }
+.bt-verlauf > summary::after { content: '+'; margin-left: var(--sp-3); font-size: 22px; color: var(--text-secondary); }
+.bt-verlauf[open] > summary::after { content: '\2212'; }
+.bt-verlauf-liste { margin: var(--sp-3) 0 0; padding: 0; list-style: none; }
+.bt-verlauf-zeile { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+@media (min-width: 700px) { .bt-verlauf-zeile { flex-direction: row; justify-content: space-between; gap: var(--sp-4); } .bt-verlauf-zeile .bt-hint { flex-shrink: 0; } }
+.bt-maps { overflow-wrap: anywhere; }
