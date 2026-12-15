@@ -387,7 +387,7 @@ function portalPages(base, ids) {
         act: async (p) => { for (const el of await p.locator('[data-count]').all()) await el.fill('0'); for (const i of [0, 1]) { await p.fill(`#ta-${i}`, '16:30'); await p.fill(`#tl-${i}`, '00:30'); } await p.getByLabel('Nein').check(); await p.locator('#submitBtn').click(); await waitText(p, '#confirmModal:not(.hidden)'); } },
       { name: 'a-scan', url: `${base}/buchhaltung/scan`, ready: (p) => waitText(p, '#uploads li') },
       { name: 'a-scan-bezahlt', viewportOnly: true, url: `${base}/buchhaltung/scan`, ready: (p) => waitText(p, '#uploads li'),
-        act: async (p) => { await p.evaluate(() => document.getElementById('paid-dialog').showModal()); await p.waitForTimeout(300); } },
+        act: async (p) => { await p.evaluate(() => document.getElementById('paid-dialog').showModal()); await p.fill('#paid-note', 'Eis für die Hochzeit am Samstag'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(300); } },
       { name: 'a-scan-vorschau', viewportOnly: true, url: `${base}/buchhaltung/scan`, ready: (p) => waitText(p, '#uploads li'),
         act: async (p) => { const fc = p.waitForEvent('filechooser'); await p.locator('#scan-start').click(); await (await fc).setFiles(path.join(__dirname, 'beleg-foto.jpg')); await p.waitForTimeout(5000); } },
       { name: 'a-ueberstunden', union: ['#quickTiles', '#overtimePanel'], url: `${base}/employee.html`, ready: (p) => waitText(p, '#overtimeTile:not(.hidden)'),
