@@ -225,7 +225,7 @@
     <div id="offlineBanner" class="offline-banner hidden">Offline: Dokumente, die du schon geöffnet hast, kannst du weiter lesen.</div>
 
     <!-- Kopf: Gruß, wie viel ansteht, Datum (nur auf der Startseite) -->
-    <div id="homeHead" class="page-head">
+    <div id="homeHead" class="page-head home-hero">
       <h2 class="page-hello page-hello-title" id="helloLine">Servus.</h2>
       <p class="home-status" id="homeStatus"></p>
       <p class="page-meta" id="todayLine"></p>
@@ -256,6 +256,8 @@
         <button class="btn btn-primary btn-sm" type="button" onclick="enablePushFromHint()">Einschalten</button>
         <button class="search-clear" type="button" aria-label="Hinweis ausblenden" onclick="dismissPushHint()"><span class="ico" data-icon="x"></span></button>
       </div>
+      <!-- Band in umgekehrter Fläche (im Dunkeln creme, im Hellen schwarz): Ankündigungen und Schnellzugriff -->
+      <div class="home-band">
       <section id="announcementsSection" class="block hidden" aria-labelledby="annTitle">
         <h2 class="block-title"><span id="annTitle">Ankündigungen</span><button class="link hidden" id="announcementsMore" type="button" onclick="toggleAnnouncements()"></button></h2>
         <div class="ann-list" id="announcementsList"></div>
@@ -277,6 +279,7 @@
           </div>
         </div>
       </section>
+      </div>
 
       <section id="programsSection" class="block hidden" aria-labelledby="programsTitle">
         <h2 class="block-title" id="programsTitle">Für dich freigeschaltete Programme</h2>
