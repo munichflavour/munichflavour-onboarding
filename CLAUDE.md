@@ -13,6 +13,9 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
 - Ein **Merge nach `main` veröffentlicht sofort live** (Railway). Nach einer fertigen Änderung **einmal** fragen,
   ob veröffentlicht werden soll. Nach der Bestätigung ohne weitere Rückfrage den Pull Request erstellen und
   zusammenführen. Ohne diese Bestätigung nichts zusammenführen.
+- **Ausnahme einfache Änderungen:** Kleine, klar umrissene Korrekturen (Fehler beheben, Texte, Kleinigkeiten an der
+  Oberfläche) ohne Datenmigration und ohne neue Funktion nach grünen Tests **sofort** veröffentlichen, ohne zu fragen.
+  Größere Funktionen, Änderungen an Daten oder Rechten weiter einmal fragen.
 - Am Ende kurz sagen, was sich für Mitarbeiter oder Admin ändert, nicht nur was im Code passiert ist.
 
 ## Aufbau
