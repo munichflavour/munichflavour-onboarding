@@ -318,3 +318,64 @@ test('Kopie überlebt das Löschen des Originals', async () => {
   assert.equal((await dev.call('PUT', `/api/betrieb/projekte/${kopie}`, { name: 'Kopie bleibt', ...ZEITEN })).status, 200);
   assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_projekt_material WHERE projekt_id = ?').get(kopie).n, 1);
 });
+
+test('Verlauf: anlegen, ändern, Material, Kopie, Löschen', async () => {
+  const id = await neuesProjekt({ name: 'Alt' });
+  let d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.deepEqual(d.verlauf.map(v => v.text), ['Testprojekt angelegt']);
+  assert.equal(d.verlauf[0].wer, 'Entwickler Konto');
+  assert.ok(d.verlauf[0].wann);
+  assert.equal(d.angelegt.wer, 'Entwickler Konto');
+  assert.equal(d.importiertAm, null);
+
+  const body = { name: 'Neu', ...ZEITEN, gaeste: 80 };
+  assert.equal((await dev.call('PUT', `/api/betrieb/projekte/${id}`, body)).status, 200);
+  assert.equal((await dev.call('PUT', `/api/betrieb/projekte/${id}`, body)).status, 200); // ohne Änderung: kein Eintrag
+  d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.deepEqual(d.verlauf.map(v => v.text), ['Name: Alt → Neu', 'Gäste: leer → 80', 'Testprojekt angelegt']);
+
+  await dev.call('PUT', `/api/betrieb/projekte/${id}`, { ...body, serviceBis: '2027-03-01T22:30:00.000Z', hinweise: 'Bitte klingeln' });
+  d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.deepEqual(d.verlauf.slice(0, 2).map(v => v.text), ['Ende Service: 01.03.2027 23:00 → 01.03.2027 23:30', 'Hinweise geändert']);
+
+  const gid = (await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'Bar' })).json.id;
+  await dev.call('PUT', `/api/betrieb/projekt-gruppen/${gid}`, { name: 'Theke' });
+  const mid = (await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(104), menge: 2 })).json.id;
+  await dev.call('PUT', `/api/betrieb/projekt-material/${mid}`, { menge: 3 });
+  await dev.call('DELETE', `/api/betrieb/projekt-material/${mid}`);
+  await dev.call('DELETE', `/api/betrieb/projekt-gruppen/${gid}`);
+  const name = P.db.prepare('SELECT name FROM bt_artikel WHERE id = ?').get(aid(104)).name;
+  d = (await dev.call('GET', `/api/betrieb/projekte/${id}`)).json;
+  assert.deepEqual(d.verlauf.slice(0, 6).map(v => v.text), [
+    'Gruppe „Theke“ gelöscht', `${name} entfernt`, `Menge ${name}: 2 → 3`, `${name} hinzugefügt (Menge 2)`,
+    'Gruppe „Bar“ in „Theke“ umbenannt', 'Gruppe „Bar“ hinzugefügt']);
+  assert.ok(!JSON.stringify(d.verlauf).includes('€'));
+
+  const kopie = (await dev.call('POST', `/api/betrieb/projekte/${id}/kopie`)).json.id;
+  const k = (await dev.call('GET', `/api/betrieb/projekte/${kopie}`)).json;
+  assert.deepEqual(k.verlauf.map(v => v.text), ['Als Kopie von „Neu“ angelegt']);
+  const orig = (await dev.call('POST', `/api/betrieb/projekte/${pid(1)}/kopie`)).json.id;
+  assert.deepEqual((await dev.call('GET', `/api/betrieb/projekte/${orig}`)).json.verlauf.map(v => v.text), ['Als Kopie von Nr. 1001 angelegt']);
+
+  for (const x of [id, kopie, orig]) {
+    await dev.call('DELETE', `/api/betrieb/projekte/${x}`);
+    assert.equal(P.db.prepare('SELECT COUNT(*) n FROM bt_projekt_verlauf WHERE projekt_id = ?').get(x).n, 0);
+  }
+  const imp = (await dev.call('GET', `/api/betrieb/projekte/${pid(1)}`)).json;
+  assert.deepEqual(imp.verlauf, []);
+  assert.equal(imp.angelegt, null);
+  assert.ok(imp.importiertAm);
+});
+
+test('Zumietung ist vorgesehen und wird mitkopiert', async () => {
+  const cols = P.db.prepare('PRAGMA table_info(bt_projekt_material)').all().map(c => c.name);
+  assert.ok(cols.includes('zugemietet') && cols.includes('lieferant'));
+  const id = await neuesProjekt();
+  const gid = (await dev.call('POST', `/api/betrieb/projekte/${id}/gruppen`, { name: 'Bar' })).json.id;
+  const mid = (await dev.call('POST', `/api/betrieb/projekt-gruppen/${gid}/material`, { artikelId: aid(100), menge: 1 })).json.id;
+  P.db.prepare("UPDATE bt_projekt_material SET zugemietet = 1, lieferant = 'Verleih Beispiel' WHERE id = ?").run(mid);
+  const kopie = (await dev.call('POST', `/api/betrieb/projekte/${id}/kopie`)).json.id;
+  const z = P.db.prepare('SELECT zugemietet, lieferant FROM bt_projekt_material WHERE projekt_id = ?').get(kopie);
+  assert.deepEqual({ ...z }, { zugemietet: 1, lieferant: 'Verleih Beispiel' });
+  for (const x of [id, kopie]) await dev.call('DELETE', `/api/betrieb/projekte/${x}`);
+});

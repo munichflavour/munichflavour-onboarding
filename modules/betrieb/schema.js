@@ -228,6 +228,21 @@ const MIGRATIONS = [
   DROP TABLE bt_art_regeln;
   ALTER TABLE bt_art_regeln_neu RENAME TO bt_art_regeln;
   `,
+  // Projektseite (Entwurf docs/superpowers/specs/2026-12-15-betrieb-projektseite-design.md): Verlauf der Testprojekte
+  // mit festgehaltenem Namen; Zumietung (Kennzeichen und Lieferant) für Phase 2c vorgesehen.
+  `
+  CREATE TABLE bt_projekt_verlauf (
+    id INTEGER PRIMARY KEY,
+    projekt_id INTEGER NOT NULL,
+    wann TEXT NOT NULL,
+    user_id INTEGER,
+    wer TEXT,
+    text TEXT NOT NULL
+  );
+  CREATE INDEX bt_projekt_verlauf_projekt ON bt_projekt_verlauf(projekt_id);
+  ALTER TABLE bt_projekt_material ADD COLUMN zugemietet INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bt_projekt_material ADD COLUMN lieferant TEXT;
+  `,
 ];
 
 function migrate(db) {
