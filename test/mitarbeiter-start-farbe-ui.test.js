@@ -26,19 +26,27 @@ before(async () => {
   browser = await chromium.launch();
   portal.addUser('nora', 'pw-nora-123456', 'employee', 'Nora Probe');
   portal.addUser('olli', 'pw-olli-123456', 'employee', 'Olli Probe');
+  portal.addUser('lea', 'pw-lea-1234567', 'employee', 'lea  probe');   // Schreibweise anders als in Rentman
   portal.db.prepare("INSERT INTO announcements (title, body) VALUES ('Teamessen Probe', 'Bitte zusagen.')").run();
   applySync(portal.db, {
-    crew: [{ id: '61', name: 'Nora Probe', email: null }, { id: '62', name: 'Paul Probe', email: null }, { id: '63', name: 'Olli Probe', email: null }],
+    crew: [{ id: '61', name: 'Nora Probe', email: null }, { id: '62', name: 'Paul Probe', email: null }, { id: '63', name: 'Olli Probe', email: null },
+      { id: '64', name: 'Lea Probe', email: null }],
     projects: [
       { id: '71', number: '5001', name: 'Gartenparty Probe', statusName: 'Bestätigt' },
       { id: '72', number: '5002', name: 'Jubiläum Probe', statusName: 'Bestätigt' },
       { id: '73', number: '5003', name: 'Vereinsfeier Probe', statusName: 'Bestätigt' },
+      { id: '74', number: '5004', name: 'Nachtparty Probe', statusName: 'Bestätigt' },
+      { id: '75', number: '5005', name: 'Abendbar Probe', statusName: 'Bestätigt' },
     ],
     assignments: [
       { projectId: '71', crewId: '61', start: berlin(1, 16), end: berlin(1, 23) },
       { projectId: '71', crewId: '62', start: berlin(1, 15), end: berlin(1, 23) },
       { projectId: '72', crewId: '61', start: berlin(3, 18), end: berlin(3, 22) },
       { projectId: '73', crewId: '63', start: berlin(1, 10), end: berlin(1, 14) },
+      // Lea: ein Event ist eben vorbei (über Mitternacht möglich), das nächste beginnt in 3 Stunden
+      { projectId: '74', crewId: '64', start: new Date(Date.now() - 5 * 3600000).toISOString(), end: new Date(Date.now() - 3600000).toISOString() },
+      { projectId: '75', crewId: '64', start: new Date(Date.now() + 3 * 3600000).toISOString(), end: new Date(Date.now() + 8 * 3600000).toISOString() },
+      { projectId: '75', crewId: '62', start: new Date(Date.now() + 3 * 3600000).toISOString(), end: new Date(Date.now() + 8 * 3600000).toISOString() },
     ],
   }, Date.now());
   setMeta(portal.db, 'ab', '2000-01-01');
@@ -75,7 +83,7 @@ for (const [theme, band] of [['dark', 'rgb(242, 241, 238)'], ['light', 'rgb(13, 
     assert.equal(await b.locator('#announcementsSection').count(), 1);
     assert.equal(await b.locator('#quickTiles').count(), 1);
     assert.equal(await b.evaluate(el => getComputedStyle(el).backgroundColor), band);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein Überlauf bei 390 px');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'kein Überlauf bei 390 px');
     await context.close();
   });
 }
@@ -108,7 +116,7 @@ for (const theme of ['dark', 'light']) {
     await rows.first().locator('summary').click();
     await rows.first().locator('.week-detail dt', { hasText: /^Deine Zeit$/ }).waitFor();
     assert.equal(await page.locator('#eaWeekSection .ea-empty').count(), 0);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein Überlauf bei 390 px');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'kein Überlauf bei 390 px');
     await context.close();
   });
 }
@@ -126,5 +134,18 @@ test('Karte ohne Anschrift: kein „Route öffnen“, „Nur du“, Getränke no
   assert.equal(await card.getByRole('link', { name: 'Route öffnen' }).count(), 0);
   assert.equal(await page.locator('#eaWeekList details.week-row').count(), 0);
   assert.equal(await page.locator('#eaWeekSection .ea-empty').count(), 0);
+  await context.close();
+});
+
+test('Karte zeigt das nächste noch nicht beendete Event und nie die Person selbst im Team', async () => {
+  const { context, page } = await pageFor('lea', 'pw-lea-1234567', 'dark');
+  await page.goto(portal.base + '/employee.html');
+  const card = page.locator('#eaWeekSection .ea-next');
+  await card.waitFor();
+  const text = await card.innerText();
+  assert.match(text, /Abendbar Probe/);
+  assert.doesNotMatch(text, /Nachtparty Probe/, 'ein vorbeies Event ist nicht „Als Nächstes“');
+  assert.match(text, /Mit Paul Probe/);
+  assert.doesNotMatch(text, /Lea Probe/i, 'eigener Name fehlt auch bei anderer Schreibweise');
   await context.close();
 });

@@ -138,7 +138,9 @@ function eventsForUser(db, userId, nowMs) {
     if (berlin(r.my_end).day >= today && berlin(r.my_start).day <= last) {
       // Für Mitarbeiter ohne Interna: kein Hinweis, wer ein App-Konto hat.
       const info = eventInfo(db, r);
-      week.push({ ...st, myStart: r.my_start, myEnd: r.my_end, ...info, crew: info.crew.map(({ hasAccount, ...c }) => c) });
+      // self markiert die eigene Person, damit die Startseite sie im Team weglassen kann.
+      week.push({ ...st, myStart: r.my_start, myEnd: r.my_end, ...info,
+        crew: info.crew.map(({ hasAccount, crewId: id, ...c }) => ({ ...c, self: id === crewId })) });
     }
   }
   return { linked: true, open: [...open.values()].sort((a, b) => a.end.localeCompare(b.end)), week };
@@ -359,7 +361,7 @@ function summaryText({ data, snapshot, byName, at }) {
 // Infos zu einem Event für die Startseiten: Kunde, Ort, Team (je Person erste bis letzte Einteilung) und die Namen der
 // gebuchten Getränkegruppen, soweit schon aus Rentman gelesen. hasAccount nur für Admins.
 function eventInfo(db, ev) {
-  const crew = db.prepare(`SELECT COALESCE(c.name, 'Unbekannt') name, MIN(a.start) start, MAX(a.end) end,
+  const crew = db.prepare(`SELECT a.crew_id crewId, COALESCE(c.name, 'Unbekannt') name, MIN(a.start) start, MAX(a.end) end,
       EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) hasAccount
     FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ?
     GROUP BY a.crew_id ORDER BY MIN(a.start), c.name`).all(ev.project_id);
@@ -372,7 +374,7 @@ function eventInfo(db, ev) {
   return {
     customer: ev.customer_name || null,
     location: ev.location_name || ev.location_address ? { name: ev.location_name || null, address: ev.location_address || null } : null,
-    crew: crew.map(c => ({ name: c.name, start: c.start, end: c.end, hasAccount: c.hasAccount === 1 })),
+    crew: crew.map(c => ({ name: c.name, start: c.start, end: c.end, hasAccount: c.hasAccount === 1, crewId: c.crewId })),
     material,
   };
 }
@@ -383,11 +385,11 @@ function weekForAdmin(db, nowMs) {
   const last = addDays(berlin(nowMs).day, 7);
   const rows = db.prepare(`SELECT * FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
     AND first_start IS NOT NULL AND last_end > ? ORDER BY first_start`).all(new Date(nowMs).toISOString());
-  return rows.filter(ev => berlin(ev.first_start).day <= last).map(ev => ({
-    projectId: ev.project_id, number: ev.number, name: ev.name, status: ev.status_name,
-    start: ev.first_start, end: ev.last_end,
-    ...eventInfo(db, ev),
-  }));
+  return rows.filter(ev => berlin(ev.first_start).day <= last).map(ev => {
+    const info = eventInfo(db, ev);
+    return { projectId: ev.project_id, number: ev.number, name: ev.name, status: ev.status_name,
+      start: ev.first_start, end: ev.last_end, ...info, crew: info.crew.map(({ crewId, ...c }) => c) };
+  });
 }
 
 module.exports = {

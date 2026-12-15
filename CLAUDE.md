@@ -67,8 +67,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   „Alles erledigt“ oder bei Ladefehlern ohne offene Punkte „Nicht alles geladen“; `renderStatus`, `todoCounts`) und das Datum
   (Tests `test/mitarbeiter-start-ui.test.js`, `test/mitarbeiter-start-events-ui.test.js`). Dann „Zu erledigen“ (`#todoSection`, nur wenn
   etwas ansteht: Pflicht-Ankündigungen und ausfüllbare Abschlusslisten, schon vor dem geplanten Ende mit „geplantes Ende HH:MM“, gold, ab 1 Tag
-  nach dem Event rot mit „überfällig“, `overdue` aus `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage; das erste als goldene Karte „Als Nächstes“ in `#eaNext`, `eaNextCard`:
-  Tag, große Startzeit, Name, Ort mit Anschrift, Team ohne die Person selbst („Nur du“), Kunde, Getränke, Ende, „Route öffnen“ nur mit
+  nach dem Event rot mit „überfällig“, `overdue` aus `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage; das erste noch nicht beendete als goldene Karte „Als Nächstes“ in `#eaNext`, `eaNextCard`:
+  Tag, große Startzeit, Name, Ort mit Anschrift, Team ohne die Person selbst (`self` aus `eventsForUser`, „Nur du“), Kunde, Getränke, Ende, „Route öffnen“ nur mit
   Anschrift und der Abschluss-Hinweis; die übrigen als aufklappbare Zeile `details.week-row`: deine Zeit,
   Zeitraum des Events, Kunde, Ort mit Anschrift und Google Maps, Team mit Zeiten, Namen der gebuchten Getränkegruppen; ohne
   Projektnummer, Status und „ohne App-Konto“; Daten aus `eventInfo` in `logic.js`, gemeinsam mit `weekForAdmin`). Danach (`#restCol`)

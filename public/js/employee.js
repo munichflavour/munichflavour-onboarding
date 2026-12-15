@@ -11,7 +11,6 @@ let allFolders = [], allDocuments = [], allAnnouncements = [];
 let currentFolderId = null; // null = oberste Ebene
 let searchTimeout = null;
 let searchActive = false;
-let myName = '';            // eigener Name, damit die Karte „Als Nächstes“ nur die anderen im Team nennt
 let newExpanded = false, announcementsExpanded = false;
 
 // ===== ICONS (aus icons.js, gleiche Strichstärke wie im Admin-Bereich) =====
@@ -32,7 +31,6 @@ async function init() {
   if (signedOut) return;   // Weiterleitung zur Anmeldung läuft: nichts mehr laden (sonst legt der Speicher neu an)
   if (me && me.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (me) document.getElementById('headerSub').textContent = me.full_name;
-  if (me) myName = String(me.full_name || '').trim();
   if (me) {
     const first = String(me.full_name || '').trim().split(/\s+/)[0];
     document.getElementById('helloLine').textContent = first ? `Servus, ${first}.` : 'Servus.';
@@ -43,6 +41,8 @@ async function init() {
   renderProgramTiles(me ? me.programs || [] : []);
   // Ordner aus der Adresse übernehmen (z. B. nach "Zurück" aus der Dokumentansicht).
   currentFolderId = folderFromHash();
+  // Mit Ordner in der Adresse den Fotokopf gar nicht erst zeigen (sonst springt die Seite nach dem Laden).
+  if (currentFolderId !== null) ['homeHead', 'homeView'].forEach(id => document.getElementById(id).classList.add('hidden'));
   await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents()]);
   initPush();
   initOfflineBanner();
@@ -108,7 +108,8 @@ const eaMaps = address => `https://www.google.com/maps/search/?api=1&query=${enc
 // Goldene Karte „Als Nächstes“: das nächste eigene Event groß mit Zeit, Ort, Team, Kunde, Getränken und Route.
 function eaNextCard(e, openIds) {
   const loc = e.location || {};
-  const others = [...new Set((e.crew || []).map(c => c.name).filter(n => n && n !== myName))];
+  // Die eigene Person markiert der Server (self), unabhängig von der Schreibweise des Namens.
+  const others = [...new Set((e.crew || []).filter(c => !c.self).map(c => c.name).filter(Boolean))];
   const mat = e.material === null || e.material === undefined ? 'Noch nicht bekannt'
     : e.material.length ? e.material.join(', ') : 'Keine Getränke gebucht';
   const action = eaAction(e, openIds, 'ea-next-btn');
@@ -162,10 +163,12 @@ async function loadEvents() {
   document.getElementById('eaWeekSection').classList.toggle('hidden', !linked);
   if (linked) {
     const openIds = new Set(open.map(e => e.projectId));
-    // Das nächste Event als goldene Karte, die übrigen der Woche als Zeilen darunter
-    const [next, ...rest] = data.week;
+    // Das nächste noch nicht beendete Event als goldene Karte (nach einem Event über Mitternacht steht das vorbeie
+    // noch in der Woche), alle anderen der Woche als Zeilen darunter.
+    const next = data.week.find(e => Date.parse(e.myEnd) > Date.now());
+    const rest = data.week.filter(e => e !== next);
     document.getElementById('eaNext').innerHTML = next ? eaNextCard(next, openIds) : '';
-    document.getElementById('eaWeekList').innerHTML = next ? rest.map(e => eaWeekItem(e, openIds)).join('')
+    document.getElementById('eaWeekList').innerHTML = data.week.length ? rest.map(e => eaWeekItem(e, openIds)).join('')
       : '<p class="ea-empty">Diese Woche bist du für kein Event eingeplant.</p>';
   }
   renderStatus();
