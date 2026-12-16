@@ -56,9 +56,9 @@ Verworfen:
 3. **Pflichtdokumente:** Personalfragebogen für alle. Hygienebelehrung und Immatrikulationsbescheinigung nach den Regeln
    unten. Kein Arbeitsvertrag.
 4. **Hygienebelehrung:**
-   - Bestehende Mitarbeiter (Konto vor dem Start der Funktion angelegt): kein Hinweis, solange kein Datum eingetragen
+   - Bestehende Mitarbeiter (vor dem Start angelegt oder als „Schon länger dabei“ angelegt): kein Hinweis, solange kein Datum eingetragen
      ist. Der Inhaber lädt ihre Belehrungen nach und trägt das Datum ein.
-   - Neue Mitarbeiter (Konto ab Start der Funktion): müssen **sofort** erinnert werden. Solange keine Belehrung mit
+   - Neue Mitarbeiter (als „Neu im Team“ angelegt): müssen **sofort** erinnert werden. Solange keine Belehrung mit
      Datum in der Akte ist, steht bei ihnen unter „Zu erledigen“ „Hygienebelehrung machen und hochladen“, und sie
      bekommen bei der ersten Anmeldung bzw. sobald Push an ist eine Push-Mitteilung.
    - Sobald ein Datum eingetragen ist (bei allen): 2 Jahre danach ist die nächste Belehrung fällig. Die Person selbst
@@ -93,8 +93,9 @@ Vom Mitarbeiter hochgeladene Dokumente sind „neu“, bis ein Admin sie in der 
 
 ## Fristen und Hinweise (Regeln)
 
-„Start der Funktion“ = Zeitpunkt der ersten Migration, gespeichert in den Einstellungen. Ein Mitarbeiter ist „neu“,
-wenn sein Konto danach angelegt wurde.
+Wer „neu“ ist, entscheidet der Admin beim Anlegen (Entscheidung des Inhabers): Pflichtauswahl „Neu im Team“ oder
+„Schon länger dabei“ im Formular „Mitarbeiter anlegen“ (Spalte `is_new`). Konten von vor dem Start der Funktion gelten
+als „Schon länger dabei“. In der Akte kann ein Admin mit Freigabe Personal die Angabe nachträglich ändern.
 
 | Regel | Wann | Wer wird erinnert |
 |---|---|---|
