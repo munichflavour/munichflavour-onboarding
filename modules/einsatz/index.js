@@ -15,6 +15,7 @@ const PILOT_DAYS = 90;
 // Freigeschaltet: Mitarbeiterkonto, nicht ausgeschieden, Programm „einsatz“. Admins nie (Entscheidung des Inhabers).
 const { isPilot, pilotUsers } = require('./pilot');
 const { notifyAssignments } = require('./notify');
+const C = require('./cancel');
 
 function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => false } = {}) {
   migrate(db);
@@ -28,13 +29,15 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
     return Promise.resolve().then(fn).catch(err => console.error('Einsatz: Push fehlgeschlagen', err.message));
   };
 
+  const crewOf = userId => db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(userId)?.c || null;
+
   // Für /api/eventabschluss/mine und die Erinnerungen des Eventabschlusses.
   const hooks = {
     mineOptions(userId) {
       if (!isPilot(db, userId)) return null;
-      return { days: PILOT_DAYS, hide: new Set() };
+      return { days: PILOT_DAYS, hide: C.hiddenProjects(db, userId), extra: C.mineExtra(db, userId, crewOf(userId)) };
     },
-    cancelled() { return false; },
+    cancelled(projectId, userId) { return C.isCancelled(db, projectId, userId); },
   };
 
   // Rentman-Zugang; in Tests ersetzt app.locals.einsatzRentman einzelne Aufrufe.
@@ -84,7 +87,6 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
   // Schreiben nach Rentman nie gleichzeitig (Lauf und Antwort): sonst könnte ein Eintrag doppelt angelegt werden.
   let chain = Promise.resolve();
   const serial = fn => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
-  const crewOf = userId => db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(userId)?.c || null;
   const pilotOnly = (req, res, next) => (isPilot(db, req.session.userId) ? next()
     : res.status(403).json({ error: 'Einsätze in der App sind für dich noch nicht freigeschaltet.' }));
 
@@ -155,6 +157,9 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
     res.json({ ok: true, anfrage: card(db.prepare('SELECT * FROM ei_invitations WHERE id = ?').get(inv.id), userId) });
   });
 
+  C.mountCancel(app, db, { requireAuth, requireAdmin, pilotOnly, crewOf, now, send,
+    write: ids => serial(() => writeAvail(db, rentman(), now(), ids)).catch(err => console.error('Einsatz: Schreiben fehlgeschlagen', err.message)) });
+
   // Neue Anfragen an Testpersonen melden (einmal je Einladung, nie beim allerersten Lauf, nicht wenn schon in Rentman beantwortet).
   async function pushNew(ids, t) {
     for (const id of ids) {
@@ -185,6 +190,7 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
       await readInvitations(t);
       await serial(() => writeAvail(db, rentman(), t)).catch(err => console.error('Einsatz: Schreiben fehlgeschlagen', err.message));
       await notifyAssignments(db, t, send).catch(err => console.error('Einsatz: Pushes zur Einteilung fehlgeschlagen', err.message));
+      C.markCleared(db, t);
       return {};
     },
     start() {
