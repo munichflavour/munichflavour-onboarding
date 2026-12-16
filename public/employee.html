@@ -240,6 +240,7 @@
         <h2 class="block-title" id="todoTitle">Zu erledigen</h2>
         <div id="mustSection" class="hidden"><div id="mustList"></div></div>
         <div id="eaOpenSection" class="hidden"><div id="eaOpenList"></div></div>
+        <div id="personalTodo"></div>
       </section>
       <p id="annError" class="ann-error hidden" role="alert">Ankündigungen konnten nicht geladen werden. Bitte später die Seite neu laden.</p>
 
@@ -271,6 +272,10 @@
           <a class="tile" href="/buchhaltung/scan">
             <span class="icon-badge"><span class="ico" data-icon="scan"></span></span>
             <span><span class="tile-title">Belege scannen</span><span class="tile-sub" style="display:block;">Mit der Kamera oder als Datei</span></span>
+          </a>
+          <a class="tile" href="/unterlagen.html">
+            <span class="icon-badge"><span class="ico" data-icon="idCard"></span></span>
+            <span><span class="tile-title">Meine Unterlagen</span><span class="tile-sub" style="display:block;">Personalfragebogen, Belehrungen, Führerschein</span></span>
           </a>
           <button class="tile hidden" id="overtimeTile" type="button" aria-expanded="false" aria-controls="overtimePanel" onclick="toggleOvertime()">
             <span class="icon-badge"><span class="ico" data-icon="clock"></span></span>
