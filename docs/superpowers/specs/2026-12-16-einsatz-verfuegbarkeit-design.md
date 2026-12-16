@@ -57,7 +57,8 @@ Folgen des Umwegs, vom Inhaber angenommen:
 - Mitarbeiter bekommen Verfügbarkeitsanfragen per Push und beantworten sie in der App mit „Ich kann“ oder „Ich kann
   nicht“, auf Wunsch mit kurzer Notiz. Die Antwort steht danach im Rentman-Personalplaner.
 - Mitarbeiter bekommen einen Push, wenn sie eingeteilt, umgeplant oder ausgetragen werden.
-- „Deine Events“ zeigt alle kommenden Einsätze (nicht nur 7 Tage) mit Funktion und Bemerkung für die Crew.
+- „Deine Events“ zeigt alle Einsätze der nächsten 3 Monate (nicht nur 7 Tage) mit Funktion und Bemerkung für die Crew.
+- Bei mehrtägigen Anfragen antwortet man je Tag (Inhaber: „Je Tag antworten“).
 - Das Büro sieht in der App je Anfrage, wer kann, wer nicht und wer noch nicht geantwortet hat (auch Antworten, die
   jemand noch in Rentman gegeben hat).
 - **Erst ein Test mit einer Person:** Alles Neue sieht nur, wer freigeschaltet ist. Alle anderen merken nichts.
@@ -83,11 +84,16 @@ Folgen des Umwegs, vom Inhaber angenommen:
 3. **Mitarbeiter** sieht unter „Zu erledigen“ eine Karte je offener Anfrage: Projekt, Datum und Zeit, Ort (wenn bekannt),
    Funktion (wenn gesetzt), Frist, Nachricht des Büros (`remark`). Knöpfe „Ich kann“ und „Ich kann nicht“, Feld „Notiz
    (freiwillig)“. Nach der Antwort bleibt die Karte bis zur Frist sichtbar, zeigt die Antwort und „Ändern“.
-4. **App** schreibt die Antwort sofort als Verfügbarkeit in Rentman: Zeitraum der Einladung, Status B oder N, Bemerkung
+   **Mehrtägig:** Dauert die Anfrage länger als 24 Stunden, zeigt die Karte je Kalendertag (Zeit Europe/Berlin) eine
+   Zeile mit Tag, Zeit von bis und den beiden Knöpfen; dazu „Ich kann alle Tage“ als Abkürzung. Ein Stück, das nach
+   Mitternacht bis 6 Uhr endet, gehört zum Vortag (Nachtschicht ist kein eigener Tag). Bis 24 Stunden gibt es eine
+   Antwort für alles. Erledigt ist die Karte erst, wenn jeder Tag beantwortet ist.
+4. **App** schreibt die Antwort sofort als Verfügbarkeit in Rentman, je beantwortetem Tag ein eigener Eintrag: Zeitraum der Einladung an diesem Tag, Status B oder N, Bemerkung
    „Über die Munich-Flavour-App“ plus Notiz. Eine geänderte Antwort ändert denselben Eintrag (`PUT`). Klappt das
    Schreiben nicht, merkt die App es sich, versucht es alle 5 Minuten erneut, und das Büro sieht „nicht übertragen“.
 5. **Büro** teilt in Rentman ein.
-6. **App** gleicht wie heute alle 15 Minuten die Einteilung ab. Für freigeschaltete Personen und bestätigte, noch nicht
+6. **App** gleicht wie heute alle 15 Minuten die Einteilung ab, für die Einteilung aber **3 Monate im Voraus** statt
+   14 Tage (Inhaber); Kunde, Ort und Getränke werden weiter nur für die nächsten 14 Tage gelesen. Für freigeschaltete Personen und bestätigte, noch nicht
    begonnene Events: Push „Du bist eingeteilt: <Projekt>, <Tag> <Datum>, <Funktion>, <von> bis <bis> Uhr“, bei
    geänderter Zeit „Zeit geändert“, bei Austragen „Du bist nicht mehr eingeteilt“. Je Änderung genau ein Push.
 7. **Mitarbeiter** sieht den Einsatz unter „Deine Events“ mit allem wie heute (Ort, Team, Kunde, Getränke) plus Funktion
@@ -97,6 +103,8 @@ Folgen des Umwegs, vom Inhaber angenommen:
 
 - Neuer Schalter je Mitarbeiter in der Mitarbeiterbearbeitung: **„Einsätze in der App (Test)“**. Gespeichert wie die
   freigegebenen Programme (`user_programs`, Schlüssel `einsatz`), aber ohne Kachel.
+- Der Schalter gibt es nur für Mitarbeiterkonten (Inhaber: Test mit einem Mitarbeiter). Admins, die selbst auf Events
+  arbeiten, nutzen bis auf Weiteres die Rentman-App.
 - Nur mit Schalter: Anfrage-Karten, die drei neuen Pushes, die längere Event-Liste mit Funktion und Bemerkung.
 - Ohne Schalter bleibt alles wie heute. Die Admin-Übersicht (Abschnitt 7) zeigt Antworten aller Personen, weil sie die
   Rentman-Antworten mitliest; sie stört niemanden.
@@ -108,7 +116,7 @@ Folgen des Umwegs, vom Inhaber angenommen:
 
 - Unterseite im Admin-Bereich unter Events (neben Eventabschlüsse), nur für Admins.
 - Je Projekt mit offenen oder kürzlich abgelaufenen Anfragen eine Zeile: Projekt, Zeitraum, Frist, Zähler „N können,
-  N nicht, N offen“. Aufgeklappt je Person: Antwort (aus der App oder aus Rentman), Notiz, wann, und bei App-Antworten
+  N nicht, N offen“. Aufgeklappt je Person: Antwort (aus der App oder aus Rentman; bei mehrtägigen Anfragen je Tag, Zähler je Tag), Notiz, wann, und bei App-Antworten
   „in Rentman eingetragen“ oder rot „nicht übertragen“ mit „Erneut versuchen“.
 - Personen ohne App-Konto stehen mit Hinweis „ohne App-Konto, antwortet in Rentman“.
 - Auf der Admin-Startseite unter „Braucht deine Aufmerksamkeit“ nur bei Übertragungsfehlern: „N Antworten nicht an
@@ -119,7 +127,7 @@ Folgen des Umwegs, vom Inhaber angenommen:
 Eigene Tabellen im Modul (Vorschlag, Name im Code `einsatz`):
 - `ei_invitations`: Rentman-Einladung (id, crew_id, project_id über Funktion, function_id, start, end, expiration,
   remark, rentman_accepted, rentman_responded_at, seen_at, gone). Gelesen werden nur Einladungen der Art „availability“.
-- `ei_answers`: Antwort aus der App (invitation_id, user_id, answer yes/no, note, answered_at, availability_id aus Rentman,
+- `ei_answers`: Antwort aus der App, eine Zeile je Einladung und Tag (invitation_id, user_id, day, slot_start, slot_end, answer yes/no, note, answered_at, availability_id aus Rentman,
   sync_state ok/pending/error, last_error ohne Schlüssel, tries).
 - `ei_notified`: welche Push schon raus ist (Einladung neu; Einteilung neu/geändert/entfernt mit Fingerabdruck aus
   Projekt, Person, Beginn, Ende), damit nie doppelt gepusht wird und nach einem Neustart nichts nachkommt.
