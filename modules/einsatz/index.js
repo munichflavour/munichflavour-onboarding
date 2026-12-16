@@ -13,12 +13,8 @@ const NOTE_MAX = 300;
 const PILOT_DAYS = 90;
 
 // Freigeschaltet: Mitarbeiterkonto, nicht ausgeschieden, Programm „einsatz“. Admins nie (Entscheidung des Inhabers).
-function isPilot(db, userId) {
-  return !!db.prepare(`SELECT 1 FROM users u JOIN user_programs p ON p.user_id = u.id AND p.program = 'einsatz'
-    WHERE u.id = ? AND u.role = 'employee' AND u.left_at IS NULL`).get(userId);
-}
-const pilotUsers = db => db.prepare(`SELECT u.id, u.full_name name, u.rentman_crew_id crewId FROM users u
-  JOIN user_programs p ON p.user_id = u.id AND p.program = 'einsatz' WHERE u.role = 'employee' AND u.left_at IS NULL ORDER BY u.id`).all();
+const { isPilot, pilotUsers } = require('./pilot');
+const { notifyAssignments } = require('./notify');
 
 function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => false } = {}) {
   migrate(db);
@@ -188,6 +184,7 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
       const t = now();
       await readInvitations(t);
       await serial(() => writeAvail(db, rentman(), t)).catch(err => console.error('Einsatz: Schreiben fehlgeschlagen', err.message));
+      await notifyAssignments(db, t, send).catch(err => console.error('Einsatz: Pushes zur Einteilung fehlgeschlagen', err.message));
       return {};
     },
     start() {
