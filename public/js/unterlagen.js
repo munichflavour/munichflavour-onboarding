@@ -105,7 +105,7 @@ function license(p) {
   return `<dl class="mu-facts">
     <dt>Klassen</dt><dd>${classes.length ? escHtml(classes.join(', ')) : '<span class="mu-missing">keine hinterlegt</span>'}${p.license_other ? `<br>${escHtml(p.license_other)}` : ''}</dd>
     ${p.license_valid_until ? `<dt>Gültig bis</dt><dd>${de(p.license_valid_until)}</dd>` : ''}
-  </dl>${classes.length ? '<p class="mu-note">Wer fährt, zeigt den Führerschein alle 6 Monate kurz der Geschäftsführung.</p>' : ''}`;
+  </dl>`;
 }
 
 function syncForm() {

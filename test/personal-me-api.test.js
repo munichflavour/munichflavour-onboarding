@@ -39,7 +39,7 @@ test('eigene Akte ohne Notizen und ohne interne Prüfung, mit Lohn und Hinweisen
   assert.equal('license_checked_at' in r.json.profile, false);
   assert.equal(r.json.currentWage.cents, 1500);
   const codes = r.json.hints.map(h => h.code).sort();
-  assert.deepEqual(codes, ['fragebogen', 'hygiene_fehlt'], 'Führerscheinprüfung sieht nur der Admin');
+  assert.deepEqual(codes, ['hygiene_fehlt'], 'Personalfragebogen und Führerscheinprüfung sieht nur der Admin');
   assert.ok(r.json.hints.every(h => h.text));
 });
 

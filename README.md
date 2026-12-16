@@ -197,7 +197,7 @@ PDF oder Foto, je höchstens 50 MB). Code in `modules/personal/`.
 - **Neu im Team:** Beim Anlegen eines Mitarbeiters ist die Angabe „Neu im Team“ oder „Schon länger dabei“ Pflicht.
   Konten von vor dem Start der Funktion gelten als „Schon länger dabei“.
 - **Fristen und Hinweise** (`modules/personal/rules.js`):
-  - Personalfragebogen fehlt: immer, für alle aktiven Mitarbeiter.
+  - Personalfragebogen fehlt: immer, für alle aktiven Mitarbeiter (nur Admins, Mitarbeiter bekommen keine Meldung).
   - Hygienebelehrung fehlt: nur bei neuen Mitarbeitern, sofort. Erneuern 2 Jahre nach dem Datum der Belehrung,
     30 Tage vorher „bald fällig“.
   - Immatrikulationsbescheinigung: für neue Werkstudenten sofort (auch beim späteren Wechsel zu Werkstudent),

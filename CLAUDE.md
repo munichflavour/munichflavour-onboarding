@@ -128,7 +128,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `db/uploads/personal/` (nie `uploadsDir`), abrufbar nur über die eigenen Routen. Admin-Routen `/api/admin/personal`
   (Liste, `/count`, `/:id`, `/:id/profile`, `/:id/wages[/:wid]`, `/:id/docs[/:did]`, `/:id/docs/:did/file`) mit
   `adminMayUse(…, 'personal')`; Mitarbeiter `/api/me/unterlagen` (GET, POST Upload, `/:did/file`), ohne Notizen,
-  `license_checked_at` und `werk_new`. Fristen und Hinweise in `rules.js` (`hintsFor`, `MINDESTLOHN`; Hygienebelehrung
+  `license_checked_at` und `werk_new`. Fristen und Hinweise in `rules.js` (`hintsFor`, `MINDESTLOHN`; Personalfragebogen und Führerschein nur für Admins; Hygienebelehrung
   fehlt nur bei `is_new`, erneuern nach 2 Jahren; Immatrikulation für neue Werkstudenten; Führerschein Ablauf und
   Prüfung alle 6 Monate; Mindestlohn), Push-Erinnerungen in `reminders.js` alle 6 Stunden, je Frist einmal
   (`personal_push`, nur bei Zustellung gemerkt). Seiten: Admin ohne eigene Kachel: die Mitarbeiterliste (`renderEmployees`,
