@@ -128,7 +128,10 @@ Eigene Tabellen im Modul (Vorschlag, Name im Code `einsatz`):
 
 Rentman-Zugang: Schreibaufrufe nur über einen eigenen kleinen Zugang mit fester Liste erlaubter Pfade
 (`POST /crew/{id}/crewavailability`, `PUT /crewavailability/{id}`, `DELETE /crewavailability/{id}` nur für Einträge, deren
-id in `ei_answers` steht). Kein automatisches Wiederholen eines POST nach unsicherer Antwort (Gefahr doppelter Einträge):
+id in `ei_answers` steht). **Löschen (Entscheidung des Bauenden):** Verschwindet eine Einladung in Rentman vor ihrem
+Beginn (zurückgezogen, Projekt abgesagt oder gelöscht), löscht die App ihren eigenen Eintrag, damit kein altes
+„verfügbar“ oder „nicht verfügbar“ im Personalplaner stehen bleibt. Vergangene Einträge bleiben. Ein „Antwort
+zurücknehmen“ gibt es nicht, nur Umstellen zwischen „Ich kann“ und „Ich kann nicht“ (`PUT`). Kein automatisches Wiederholen eines POST nach unsicherer Antwort (Gefahr doppelter Einträge):
 dann erst lesen, ob der Eintrag schon da ist.
 
 ## 9. Schritt 0: Prüfung mit dem echten Schlüssel (vor allem anderen)
