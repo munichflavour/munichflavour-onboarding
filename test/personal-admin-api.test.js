@@ -51,7 +51,7 @@ test('Liste zeigt aktive Mitarbeiter mit Hinweisen, keine Admins', async () => {
 test('Angaben speichern und lesen; ungültige Werte werden abgelehnt', async () => {
   const ok = await inhaber.call('PUT', `/api/admin/personal/${maId}/profile`, {
     birth_date: '2000-05-04', street: 'Beispielstraße 1', zip: '80331', city: 'München', phone: '0151 000000',
-    employment: 'werkstudent', clothing_size: 'M', notes: 'Nur intern', license_classes: ['B', 'BE'], license_valid_until: '',
+    employment: 'werkstudent', clothing_size: 'M', notes: 'Nur intern', license_has: true, license_classes: ['B', 'BE'], license_valid_until: '2030-01-01', license_checked_at: '2026-01-01',
   });
   assert.equal(ok.status, 200, ok.text);
   const akte = (await inhaber.call('GET', `/api/admin/personal/${maId}`)).json;
@@ -59,13 +59,34 @@ test('Angaben speichern und lesen; ungültige Werte werden abgelehnt', async () 
   assert.equal(akte.profile.city, 'München');
   assert.equal(akte.profile.notes, 'Nur intern');
   assert.deepEqual(akte.profile.license_classes, ['B', 'BE']);
-  assert.equal(akte.profile.license_valid_until, null);
-  assert.ok(akte.hints.some(h => h.code === 'fs_pruefen'));
+  assert.equal(akte.profile.license_has, true);
+  assert.equal('license_valid_until' in akte.profile, false, 'kein Ablaufdatum mehr');
+  assert.equal('license_checked_at' in akte.profile, false, 'keine Prüfung mehr');
+  assert.ok(!akte.hints.some(h => /^fs_/.test(h.code)));
   assert.ok(akte.log.some(l => /Angaben geändert/.test(l.text) && l.by_name === 'Inhaber Beispiel'));
-  for (const bad of [{ birth_date: '04.05.2000' }, { employment: 'chef' }, { license_classes: ['X'] }, { is_new: 'ja' }]) {
+  for (const bad of [{ birth_date: '04.05.2000' }, { employment: 'chef' }, { license_classes: ['X'] }, { is_new: 'ja' }, { license_has: 'ja' }]) {
     assert.equal((await inhaber.call('PUT', `/api/admin/personal/${maId}/profile`, bad)).status, 400, JSON.stringify(bad));
   }
   assert.equal((await inhaber.call('GET', '/api/admin/personal/99999')).status, 404);
+});
+
+test('Führerschein: Nein leert die Klassen, ohne Angabe gilt vorhandene Klasse als Ja', async () => {
+  assert.equal((await inhaber.call('PUT', `/api/admin/personal/${maId}/profile`, { license_has: false, license_classes: ['B'], license_other: 'L17' })).status, 200);
+  let p = (await inhaber.call('GET', `/api/admin/personal/${maId}`)).json.profile;
+  assert.equal(p.license_has, false);
+  assert.deepEqual(p.license_classes, []);
+  assert.equal(p.license_other, null);
+  assert.equal((await inhaber.call('PUT', `/api/admin/personal/${maId}/profile`, { license_has: null })).status, 200);
+  assert.equal((await inhaber.call('GET', `/api/admin/personal/${maId}`)).json.profile.license_has, null);
+  // Alter Stand: Klassen eingetragen, aber noch kein Ja/Nein gespeichert.
+  P.db.prepare(`UPDATE personal_profiles SET license_has = NULL, license_classes = '["C1"]' WHERE user_id = ?`).run(maId);
+  p = (await inhaber.call('GET', `/api/admin/personal/${maId}`)).json.profile;
+  assert.equal(p.license_has, true);
+});
+
+test('Führerschein-Kopie lässt sich nicht mehr hochladen', async () => {
+  const list = (await inhaber.call('GET', '/api/admin/personal')).json;
+  assert.equal('fuehrerschein' in list.kinds, false);
 });
 
 test('Neu im Team lässt sich in der Akte ändern', async () => {

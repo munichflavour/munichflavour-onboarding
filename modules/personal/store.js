@@ -19,7 +19,7 @@ const TEXT_FIELDS = {
   license_other: ['Führerschein', 200], notes: ['Notizen', 5000],
 };
 const DATE_FIELDS = {
-  birth_date: 'Geburtsdatum', entry_date: 'Eintritt', license_valid_until: 'Führerschein', license_checked_at: 'Führerscheinprüfung',
+  birth_date: 'Geburtsdatum', entry_date: 'Eintritt',
 };
 
 class Invalid extends Error {}
@@ -45,7 +45,15 @@ function createStore(db, uploadsDir) {
   const hints = (id, day, user = userRow(id)) => R.hintsFor({ user, profile: profileRow(id), docs: docsOf(id), wages: wagesOf(id) }, day);
 
   const publicDoc = ({ stored_name, ...d }) => ({ ...d, by_self: !!d.by_self, kindName: R.KINDS[d.kind] || d.kind });
-  const publicProfile = p => (p ? { ...p, werk_new: !!p.werk_new, license_classes: R.classesOf(p) } : null);
+  // Führerschein: nur Ja/Nein und Klassen. Ablaufdatum und Prüfung von früher bleiben in der Tabelle, werden aber nicht
+  // mehr gezeigt. Ohne gespeichertes Ja/Nein gilt eine eingetragene Klasse als Ja (Stand vor der Umstellung).
+  const hasLicense = p => (p.license_has === 1 ? true : p.license_has === 0 ? false
+    : (R.classesOf(p).length || p.license_other ? true : null));
+  const publicProfile = p => {
+    if (!p) return null;
+    const { license_valid_until, license_checked_at, ...rest } = p;
+    return { ...rest, werk_new: !!p.werk_new, license_has: hasLicense(p), license_classes: R.classesOf(p) };
+  };
 
   // Angaben aus dem Formular prüfen; nur übergebene Felder ändern sich. Liefert die Beschriftungen der geänderten Teile.
   function saveProfile(userId, body, byName) {
@@ -66,11 +74,17 @@ function createStore(db, uploadsDir) {
       if (next.employment === 'werkstudent' && before.employment && before.employment !== 'werkstudent') next.werk_new = 1;
       if (next.employment !== 'werkstudent') next.werk_new = 0;
     }
+    if (body.license_has !== undefined) {
+      if (body.license_has !== null && typeof body.license_has !== 'boolean') throw new Invalid('Führerschein: bitte Ja oder Nein wählen.');
+      next.license_has = body.license_has === null ? null : body.license_has ? 1 : 0;
+    }
     if (body.license_classes !== undefined) {
       const list = body.license_classes;
       if (!Array.isArray(list) || list.some(c => !LICENSE_CLASSES.includes(c))) throw new Invalid('Unbekannte Führerscheinklasse.');
       next.license_classes = JSON.stringify(LICENSE_CLASSES.filter(c => list.includes(c)));
     }
+    // Kein Führerschein: Klassen und Hinweis leeren.
+    if (next.license_has === 0) { next.license_classes = '[]'; next.license_other = null; }
     let isNew;
     if (body.is_new !== undefined) {
       if (typeof body.is_new !== 'boolean') throw new Invalid('Bitte wählen: Neu im Team oder Schon länger dabei.');
@@ -79,6 +93,7 @@ function createStore(db, uploadsDir) {
     const changed = new Set();
     for (const [k, v] of Object.entries(next)) {
       if ((before[k] ?? null) === v || k === 'werk_new') continue;
+      if (k === 'license_classes' && R.classesOf(before).join() === R.classesOf(next).join()) continue;
       changed.add(TEXT_FIELDS[k] ? TEXT_FIELDS[k][0] : DATE_FIELDS[k] || (k === 'employment' ? 'Beschäftigungsart' : 'Führerschein'));
     }
     db.transaction(() => {
@@ -126,9 +141,9 @@ function createStore(db, uploadsDir) {
 
   // Angaben zu einem Dokument: Art, Bezeichnung (Pflicht bei Sonstiges), Datum (Pflicht bei Hygiene), gültig bis
   // (Pflicht bei Immatrikulation).
-  function docFields(body) {
+  function docFields(body, kinds = R.UPLOAD_KINDS) {
     const kind = body.kind;
-    if (!Object.hasOwn(R.KINDS, kind)) throw new Invalid('Bitte die Art des Dokuments wählen.');
+    if (!Object.hasOwn(kinds, kind)) throw new Invalid('Bitte die Art des Dokuments wählen.');
     const title = String(body.title || '').trim();
     if (title.length > 200) throw new Invalid('Bezeichnung zu lang.');
     if (kind === 'sonstiges' && !title) throw new Invalid('Bitte eine Bezeichnung angeben.');
@@ -162,7 +177,8 @@ function createStore(db, uploadsDir) {
   function updateDoc(userId, docId, body, byName) {
     const d = db.prepare('SELECT * FROM personal_docs WHERE id = ? AND user_id = ?').get(docId, userId);
     if (!d) return false;
-    const f = docFields(body);
+    // Alte Führerschein-Kopien behalten ihre Art beim Ändern; neu wählen lässt sie sich nicht mehr.
+    const f = docFields(body, d.kind === 'fuehrerschein' ? R.KINDS : R.UPLOAD_KINDS);
     db.transaction(() => {
       db.prepare(`UPDATE personal_docs SET kind = @kind, title = @title, doc_date = @doc_date, valid_until = @valid_until,
         seen_at = COALESCE(seen_at, datetime('now')) WHERE id = @id`).run({ ...f, id: d.id });

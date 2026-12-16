@@ -11,7 +11,7 @@ const DOC_RULES = {
   fragebogen: { date: 'Datum', until: null },
   hygiene: { date: 'Datum der Belehrung', dateRequired: true, until: null },
   immatrikulation: { date: 'Ausgestellt am', until: 'Gültig bis', untilRequired: true },
-  fuehrerschein: { date: 'Datum', until: 'Gültig bis' },
+  fuehrerschein: { date: 'Datum', until: null },  // nur noch alte Kopien
   aufenthalt: { date: 'Ausgestellt am', until: 'Gültig bis' },
   sonstiges: { date: 'Datum', until: 'Gültig bis', title: true },
 };
@@ -131,17 +131,19 @@ function sectionWage() {
   </section>`;
 }
 
+// Führerschein: nur ob jemand einen hat und welche Klassen (Wunsch des Inhabers, ohne Ablauf und Prüfung).
 function sectionLicense(p) {
   const classes = p.license_classes || [];
+  const has = p.license_has;
   return `<section class="pa-section" id="secLicense"><h3>Führerschein</h3>
-    <div class="pa-classes" role="group" aria-label="Klassen">${LICENSE_CLASSES.map(c => `<label><input type="checkbox" value="${c}" ${classes.includes(c) ? 'checked' : ''}> ${c}</label>`).join('')}</div>
-    <div class="pa-fields">
-      ${field('license_other', 'Weitere Klassen oder Hinweis', p.license_other, { wide: true })}
-      ${field('license_valid_until', 'Gültig bis', p.license_valid_until, { type: 'date', wide: true })}
-      <div class="pa-checked wide">${field('license_checked_at', 'Zuletzt geprüft', p.license_checked_at, { type: 'date' })}
-        <button class="btn btn-secondary btn-sm" type="button" id="licenseToday">Heute geprüft</button></div>
+    <fieldset class="choice pa-has" aria-label="Führerschein vorhanden">
+      <label class="choice-row"><input type="radio" name="licenseHas" id="licenseYes" value="yes" ${has === true ? 'checked' : ''}><span class="choice-title">Hat einen Führerschein</span></label>
+      <label class="choice-row"><input type="radio" name="licenseHas" id="licenseNo" value="no" ${has === false ? 'checked' : ''}><span class="choice-title">Kein Führerschein</span></label>
+    </fieldset>
+    <div id="licenseDetails" ${has === true ? '' : 'hidden'}>
+      <div class="pa-classes" role="group" aria-label="Klassen">${LICENSE_CLASSES.map(c => `<label><input type="checkbox" value="${c}" ${classes.includes(c) ? 'checked' : ''}> ${c}</label>`).join('')}</div>
+      <div class="pa-fields">${field('license_other', 'Weitere Klassen oder Hinweis', p.license_other, { wide: true })}</div>
     </div>
-    <p class="pa-note">Wer fährt, braucht alle 6 Monate eine Sichtprüfung des Führerscheins.</p>
     <div id="licenseError"></div>
     <div class="pa-save"><button class="btn btn-primary" type="button" id="licenseSave">Führerschein speichern</button><span class="pa-ok" id="licenseOk" role="status"></span></div>
   </section>`;
@@ -177,7 +179,7 @@ function sectionDocs() {
 function docForm(prefix, d) {
   return `<div class="pa-fields">
     <div class="form-group wide"><label for="${prefix}Kind">Art</label><select id="${prefix}Kind" data-doc-kind="${prefix}">
-      <option value="">Bitte wählen</option>${Object.entries(akte.kinds).map(([k, n]) => `<option value="${k}" ${d.kind === k ? 'selected' : ''}>${escHtml(n)}</option>`).join('')}</select></div>
+      <option value="">Bitte wählen</option>${Object.entries(d.kind && !akte.kinds[d.kind] ? { ...akte.kinds, [d.kind]: d.kindName || d.kind } : akte.kinds).map(([k, n]) => `<option value="${k}" ${d.kind === k ? 'selected' : ''}>${escHtml(n)}</option>`).join('')}</select></div>
     <div class="form-group wide" id="${prefix}TitleGroup"><label for="${prefix}Title">Bezeichnung</label><input type="text" id="${prefix}Title" value="${val(d.title)}" autocomplete="off"></div>
     <div class="form-group" id="${prefix}DateGroup"><label for="${prefix}Date">Datum</label><input type="date" id="${prefix}Date" value="${val(d.doc_date)}"></div>
     <div class="form-group" id="${prefix}UntilGroup"><label for="${prefix}Until">Gültig bis</label><input type="date" id="${prefix}Until" value="${val(d.valid_until)}"></div>
@@ -221,9 +223,12 @@ function bindAkte() {
     body.is_new = document.querySelector('input[name="isNew"]:checked').value === 'yes';
     try { await sendJson(`${base()}/profile`, 'PUT', body); showError('dataError'); await reload(); $('dataOk').textContent = 'Gespeichert'; } catch (err) { if (err.status) showError('dataError', err); }
   }));
-  $('licenseToday').addEventListener('click', () => { $('f_license_checked_at').value = akte.today; });
+  document.querySelectorAll('#secLicense input[name="licenseHas"]').forEach(r => r.addEventListener('change', () => {
+    $('licenseDetails').hidden = !$('licenseYes').checked;
+  }));
   $('licenseSave').addEventListener('click', e => busy(e.currentTarget, async () => {
-    const body = { license_classes: [...document.querySelectorAll('#secLicense .pa-classes input:checked')].map(i => i.value) };
+    const has = $('licenseYes').checked ? true : $('licenseNo').checked ? false : null;
+    const body = { license_has: has, license_classes: has ? [...document.querySelectorAll('#secLicense .pa-classes input:checked')].map(i => i.value) : [] };
     document.querySelectorAll('#secLicense [data-key]').forEach(el => { body[el.dataset.key] = el.value; });
     try { await sendJson(`${base()}/profile`, 'PUT', body); showError('licenseError'); await reload(); $('licenseOk').textContent = 'Gespeichert'; } catch (err) { if (err.status) showError('licenseError', err); }
   }));

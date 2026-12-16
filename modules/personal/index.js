@@ -53,7 +53,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
     return { active, former };
   }
 
-  app.get('/api/admin/personal', guard, (req, res) => res.json({ ...listRows(), employments: EMPLOYMENTS, kinds: R.KINDS }));
+  app.get('/api/admin/personal', guard, (req, res) => res.json({ ...listRows(), employments: EMPLOYMENTS, kinds: R.UPLOAD_KINDS }));
   app.get('/api/admin/personal/count', guard, (req, res) => res.json({ count: listRows().active.filter(u => u.hints.length).length }));
 
   app.get('/api/admin/personal/:id', guard, (req, res) => {
@@ -69,7 +69,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
       docs: store.docsOf(u.id).map(store.publicDoc),
       hints: store.hints(u.id, day, u).map(hintOut),
       log: store.logOf(u.id),
-      employments: EMPLOYMENTS, kinds: R.KINDS, today: day,
+      employments: EMPLOYMENTS, kinds: R.UPLOAD_KINDS, today: day,
     });
   });
 
@@ -122,13 +122,13 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
     const id = req.session.userId;
     const day = today();
     const profile = store.publicProfile(store.profileRow(id));
-    if (profile) { delete profile.notes; delete profile.license_checked_at; delete profile.werk_new; }
+    if (profile) { delete profile.notes; delete profile.werk_new; }
     const wages = store.wagesOf(id).map(({ valid_from, cents }) => ({ valid_from, cents }));
     res.json({
       profile, wages, currentWage: R.currentWage(wages, day),
       docs: store.docsOf(id).map(store.publicDoc).map(({ seen_at, ...d }) => d),
       hints: store.hints(id, day).filter(h => h.forEmployee).map(h => ({ code: h.code, level: h.level, text: h.meText })),
-      employments: EMPLOYMENTS, kinds: R.KINDS, today: day,
+      employments: EMPLOYMENTS, kinds: R.UPLOAD_KINDS, today: day,
     });
   });
 

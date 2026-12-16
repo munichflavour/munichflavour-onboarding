@@ -20,7 +20,7 @@ const MIGRATIONS = [
     license_classes TEXT,                  -- JSON-Liste, z. B. ["B","BE"]
     license_other TEXT,
     license_valid_until TEXT,
-    license_checked_at TEXT,               -- zuletzt vom Admin geprüft
+    license_checked_at TEXT,               -- ungenutzt (frühere Führerscheinprüfung)
     updated_at TEXT
   );
   CREATE TABLE personal_wages (
@@ -64,6 +64,8 @@ const MIGRATIONS = [
   CREATE INDEX personal_docs_user ON personal_docs (user_id, kind);
   CREATE INDEX personal_log_user ON personal_log (user_id, id);
   `,
+  // Führerschein ja (1), nein (0) oder nicht angegeben (NULL). Ablauf und Prüfung entfallen (Spalten bleiben ungenutzt).
+  'ALTER TABLE personal_profiles ADD COLUMN license_has INTEGER',
 ];
 
 function migrate(db) {

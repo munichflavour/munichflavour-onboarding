@@ -139,7 +139,7 @@ async function loadPruefenCount() {
     return Number.isInteger(d.offen) ? d.offen : null;
   } catch { return null; }
 }
-// Personalakten mit offenen Punkten (fehlende oder fällige Unterlagen, Lohn, Führerschein). Fehler: null.
+// Personalakten mit offenen Punkten (fehlende oder fällige Unterlagen, Lohn). Fehler: null.
 async function loadPersonalCount() {
   try {
     const r = await fetch('/api/admin/personal/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -195,7 +195,7 @@ function renderAttention() {
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
   const pers = homeData.personal;
   if (pers > 0) items.push({ icon: 'idCard', title: `${pers} ${pers === 1 ? 'Personalakte' : 'Personalakten'} offen`,
-    sub: 'Fehlende oder fällige Unterlagen, Löhne oder Führerscheine.', action: 'openEmployees(true)' });
+    sub: 'Fehlende oder fällige Unterlagen oder Löhne.', action: 'openEmployees(true)' });
   const ea = homeData.eventabschluss;
   // Rentman-Abgleich: nur eine Meldung, wenn der letzte Lauf fehlgeschlagen ist. Tippen versucht es noch einmal.
   if (ea && ea.sync && ea.sync.ok === false) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: 'Rentman-Abgleich fehlgeschlagen',

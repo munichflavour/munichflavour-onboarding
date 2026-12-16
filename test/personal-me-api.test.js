@@ -29,7 +29,7 @@ const form = (fields, name = 'beleg.pdf', body = '%PDF-1.4 test') => {
 };
 
 test('eigene Akte ohne Notizen und ohne interne Prüfung, mit Lohn und Hinweisen für mich', async () => {
-  await inhaber.call('PUT', `/api/admin/personal/${maId}/profile`, { city: 'München', notes: 'Nur intern', license_classes: ['B'], license_checked_at: '2026-01-01' });
+  await inhaber.call('PUT', `/api/admin/personal/${maId}/profile`, { city: 'München', notes: 'Nur intern', license_has: true, license_classes: ['B'], license_checked_at: '2026-01-01', license_valid_until: '2030-01-01' });
   await inhaber.call('POST', `/api/admin/personal/${maId}/wages`, { valid_from: '2026-01-01', euro: '15,00' });
   const r = await ma.call('GET', '/api/me/unterlagen');
   assert.equal(r.status, 200, r.text);
@@ -37,6 +37,9 @@ test('eigene Akte ohne Notizen und ohne interne Prüfung, mit Lohn und Hinweisen
   assert.equal(r.json.profile.city, 'München');
   assert.equal('notes' in r.json.profile, false);
   assert.equal('license_checked_at' in r.json.profile, false);
+  assert.equal('license_valid_until' in r.json.profile, false);
+  assert.equal(r.json.profile.license_has, true);
+  assert.equal('fuehrerschein' in r.json.kinds, false, 'keine Führerschein-Kopie zum Hochladen');
   assert.equal(r.json.currentWage.cents, 1500);
   const codes = r.json.hints.map(h => h.code).sort();
   assert.deepEqual(codes, ['hygiene_fehlt'], 'Personalfragebogen und Führerscheinprüfung sieht nur der Admin');
