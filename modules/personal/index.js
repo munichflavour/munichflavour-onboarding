@@ -149,6 +149,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
   });
 
   const reminders = createReminders(db, { store, today, send });
+  app.locals.personalReminders = reminders;
   return { store, reminders };
 }
 

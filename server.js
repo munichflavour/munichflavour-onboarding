@@ -1208,6 +1208,8 @@ if (require.main === module) {
   if (process.env.RENTMAN_API) eventabschluss.sync.start();
   // Erinnerungen zum Eventabschluss (Push am Eventende und bei überfälligen Listen), alle 5 Minuten.
   if (process.env.RENTMAN_API) eventabschluss.reminders.start();
+  // Personalakte: Erinnerungen (Hygienebelehrung, Immatrikulation, Führerschein) alle 6 Stunden.
+  personal.reminders.start();
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
   if (process.env.BUCHHALTUNG_URL && process.env.BUCHHALTUNG_TOKEN) {
     const { createAuslagenPoller } = require('./modules/buchhaltung/auslagenPush');
