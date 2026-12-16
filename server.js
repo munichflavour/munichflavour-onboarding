@@ -22,7 +22,9 @@ const dbDir = process.env.PORTAL_DATA_DIR || path.join(__dirname, 'db');
 const uploadsDir = path.join(dbDir, 'uploads', 'documents');
 // Anhänge von Ankündigungen (hochgeladen direkt in der Ankündigung, werden mit ihr gelöscht)
 const annUploadsDir = path.join(dbDir, 'uploads', 'announcements');
-[dbDir, uploadsDir, annUploadsDir].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
+// Personalakte: eigene Ablage, nie in uploads/documents (modules/personal).
+const personalUploadsDir = path.join(dbDir, 'uploads', 'personal');
+[dbDir, uploadsDir, annUploadsDir, personalUploadsDir].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
 
 const db = new Database(path.join(dbDir, 'onboarding.db'));
 
@@ -156,6 +158,8 @@ ensureColumn('users', 'admin_programs', 'admin_programs TEXT');
   const weg = entferneBetriebAltlasten(db);
   if (weg.tabellen || weg.spalte) console.log(`Altlasten „Projekte (Test)“ gelöscht: ${weg.tabellen} Tabellen${weg.spalte ? ', Spalte users.is_test' : ''}`);
 }
+// Personalakte: Tabellen personal_* und Spalten users.is_new / users.left_at (modules/personal/schema.js).
+require('./modules/personal/schema').migrate(db);
 // Einladungslinks: einmal nutzbar, 7 Tage gültig. Gespeichert wird nur der SHA-256 des Tokens.
 db.exec(`CREATE TABLE IF NOT EXISTS invites (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -422,13 +426,16 @@ const PROGRAMS = { karten: 'Kartengenerator', catering: 'Catering-Kalkulator' };
 const programsOf = userId => db.prepare('SELECT program FROM user_programs WHERE user_id = ? ORDER BY program').all(userId).map(r => r.program);
 // Programme, die der Inhaber (Entwickler-Admin aus PORTAL_ENTWICKLER) anderen Admins einzeln freigibt. Der Inhaber
 // selbst sieht immer alles. Geprüft wird bei jedem Aufruf, damit ein Entzug sofort gilt.
-const ADMIN_PROGRAMS = { anfragen: 'Anfragen', catering: 'Catering-Kalkulator', karten: 'Kartengenerator', buchhaltung: 'Buchhaltung', finanzen: 'Finanzen' };
+const ADMIN_PROGRAMS = { anfragen: 'Anfragen', catering: 'Catering-Kalkulator', karten: 'Kartengenerator', buchhaltung: 'Buchhaltung', finanzen: 'Finanzen', personal: 'Personal' };
+// Personal (Personalakte) gibt es nur ausdrücklich: Admins mit NULL („alle“) bekommen es nicht automatisch. Ohne
+// Inhaber-Konto verwaltet jeder Admin die Admins (canManageAdmins) und sieht dann auch Personal.
+const NUR_AUSDRUECKLICH = ['personal'];
 function adminProgramsOf(userId) {
   const all = Object.keys(ADMIN_PROGRAMS);
   if (inhaber.isDeveloper(db, userId)) return all;
   const row = db.prepare("SELECT admin_programs FROM users WHERE id = ? AND role = 'admin'").get(userId);
   if (!row) return [];
-  if (row.admin_programs === null) return all;
+  if (row.admin_programs === null) return all.filter(k => !NUR_AUSDRUECKLICH.includes(k) || canManageAdmins(userId));
   let list = [];
   try { list = JSON.parse(row.admin_programs); } catch { /* kaputter Eintrag: nichts freigeben */ }
   return all.filter(k => Array.isArray(list) && list.includes(k));
