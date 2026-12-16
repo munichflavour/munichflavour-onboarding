@@ -162,7 +162,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (`showPushHint`, `PUSH_HINT_TEXT` in `employee.js`): aus mit „Einschalten“, blockiert mit Weg über die Einstellungen des Handys,
   iPhone im Browser (kein `PushManager`) mit „Zum Home-Bildschirm“, sonst „Dieser Browser kann keine Benachrichtigungen“.
   `GET /api/admin/employees` liefert `push` (Abo vorhanden); die Mitarbeiterliste zeigt unter der Anmeldung „Benachrichtigungen an/aus“,
-  die Admin-Startseite „N Mitarbeiter ohne Benachrichtigungen“ für Mitarbeiter, die sich schon angemeldet haben (Test `test/push-pflicht.test.js`). „Neue Auslage“ an Admins:
+  die Admin-Startseite „N Mitarbeiter ohne Benachrichtigungen“ für Mitarbeiter, die sich schon angemeldet haben, und „N Mitarbeiter noch nie angemeldet“ (ohne `last_login_at`, ohne Ehemalige; Test `test/push-pflicht.test.js`). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.
 

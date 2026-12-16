@@ -48,12 +48,19 @@ test('Buchhaltung nicht erreichbar: Hinweis statt „Alles erledigt“', async (
   assert.doesNotMatch(text, /Alles erledigt/);
 });
 
+// Eine Person, die die App nutzt: angemeldet und Benachrichtigungen an (sonst meldet die Startseite sie).
+const aktiv = id => {
+  portal.db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(id);
+  portal.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, 'k', 'a')").run(id, `https://fcm.googleapis.com/test-${id}`);
+};
+
 test('Alles geladen und nichts offen: „Alles erledigt“', async () => {
   const id = portal.addUser('test.eins', 'pw-eins-12345', 'employee', 'Testperson Eins');
+  aktiv(id);
   try {
     const text = await attention({ auslagen: { offen: 0, totalCents: 0 } });
     assert.match(text, /Alles erledigt/);
-  } finally { portal.db.prepare('DELETE FROM users WHERE id = ?').run(id); }
+  } finally { portal.db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(id); portal.db.prepare('DELETE FROM users WHERE id = ?').run(id); }
 });
 
 test('Leere Mitarbeiterliste: „Noch keine Mitarbeiter“; Liste nicht geladen: kein solcher Hinweis, keine Entwarnung', async () => {
@@ -150,6 +157,7 @@ test('Abschlusslisten: offen (gold) und überfällig (rot) getrennt auf der Star
 
 test('Überschrift der Startseite zeigt, wie viel ansteht; Fehler zählen nicht mit, ohne alles geladen keine Entwarnung', async () => {
   const id = portal.addUser('test.zwei', 'pw-zwei-12345', 'employee', 'Testperson Zwei');
+  aktiv(id);
   try {
     await attention({ auslagen: { offen: 0, totalCents: 0 } });
     assert.match(lastTitle, /^alles erledigt$/i);
@@ -159,7 +167,7 @@ test('Überschrift der Startseite zeigt, wie viel ansteht; Fehler zählen nicht 
     assert.match(lastTitle, /^2 Dinge warten auf dich$/i);
     await attention();   // Buchhaltung nicht erreichbar: nur ein Fehler, keine Entwarnung
     assert.match(lastTitle, /^nicht alles geladen$/i);
-  } finally { portal.db.prepare('DELETE FROM users WHERE id = ?').run(id); }
+  } finally { portal.db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(id); portal.db.prepare('DELETE FROM users WHERE id = ?').run(id); }
 });
 
 test('Neue Belege in der Prüfliste: „N Belege zu prüfen“, Klick öffnet Belege prüfen in der Buchhaltung', async () => {

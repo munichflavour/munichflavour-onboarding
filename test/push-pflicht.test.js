@@ -63,6 +63,21 @@ test('Admin: Startseite meldet Mitarbeiter ohne Benachrichtigungen, Liste zeigt 
   } finally { await context.close(); }
 });
 
+test('Admin: Startseite meldet Mitarbeiter, die sich noch nie angemeldet haben', async () => {
+  const { context, page } = await pageAs('chef', 'pw-chef-123456', { serviceWorkers: 'block' });
+  try {
+    await page.goto(portal.base + '/admin.html');
+    const item = page.locator('#attentionList .att-item', { hasText: 'noch nie angemeldet' });
+    await item.waitFor();
+    const text = await item.innerText();
+    assert.match(text, /1 Mitarbeiter noch nie angemeldet/);
+    assert.match(text, /Nina/);
+    assert.doesNotMatch(text, /Mia Mitpush|Olaf Ohnepush|Chef/, 'nur wer sich nie angemeldet hat, keine Admins');
+    await item.click();
+    await page.locator('.employee-row', { hasText: 'Nina' }).waitFor();
+  } finally { await context.close(); }
+});
+
 test('Mitarbeiter: Hinweis bleibt stehen, bis Benachrichtigungen an sind (kein Wegtippen)', async () => {
   const { context, page } = await pageAs('ohne', 'pw-ohne-123456');
   try {
