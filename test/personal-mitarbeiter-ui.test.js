@@ -37,8 +37,8 @@ test('Neuer Mitarbeiter: Hygienebelehrung unter Zu erledigen, hochladen, Punkt v
   await waitStatus(page);
   const todo = page.locator('#todoSection');
   assert.match(await todo.innerText(), /Hygienebelehrung machen und hochladen/);
-  assert.match(await todo.innerText(), /Personalfragebogen ausfüllen und hochladen/);
-  assert.match(await page.locator('#homeStatus').innerText(), /2 Dinge warten auf dich/i);
+  assert.doesNotMatch(await todo.innerText(), /Personalfragebogen/, 'Fragebogen ist Sache der Admins');
+  assert.match(await page.locator('#homeStatus').innerText(), /1 Sache wartet auf dich/i);
   assert.equal(await page.locator('#quickTiles a[href="/unterlagen.html"]').count(), 1);
 
   await page.locator('#quickTiles a[href="/unterlagen.html"]').click();
@@ -58,22 +58,26 @@ test('Neuer Mitarbeiter: Hygienebelehrung unter Zu erledigen, hochladen, Punkt v
   await page.goto(portal.base + '/employee.html');
   await waitStatus(page);
   assert.doesNotMatch(await page.locator('#todoSection').innerText(), /Hygienebelehrung/);
-  assert.match(await page.locator('#homeStatus').innerText(), /1 Sache wartet auf dich/i);
+  assert.match(await page.locator('#homeStatus').innerText(), /Alles erledigt/i);
   assert.deepEqual(errors, []);
   await context.close();
 });
 
 test('Bestandskraft: kein Hygiene-Punkt; Seite zeigt Angaben und Lohn, aber keine Notizen', async () => {
   const id = portal.addUser('alt.eins', 'alt-passwort-12', 'employee', 'Albert Alt');
-  portal.db.prepare("INSERT INTO personal_profiles (user_id, city, notes, employment) VALUES (?, 'Musterstadt', 'Interne Notiz Beispiel', 'minijob')").run(id);
+  portal.db.prepare(`INSERT INTO personal_profiles (user_id, city, notes, employment, license_classes) VALUES (?, 'Musterstadt', 'Interne Notiz Beispiel', 'minijob', '["B"]')`).run(id);
+  portal.db.prepare("INSERT INTO personal_docs (user_id, kind, stored_name) VALUES (?, 'fragebogen', 'fb.pdf')").run(id);
   portal.db.prepare("INSERT INTO personal_wages (user_id, valid_from, cents, by_name) VALUES (?, '2026-01-01', 1550, 'Admin')").run(id);
   const { context, page, errors } = await open('alt.eins', 'alt-passwort-12', '/employee.html', 'light');
   await waitStatus(page);
   assert.doesNotMatch(await page.locator('#todoSection').innerText(), /Hygienebelehrung/);
-  assert.match(await page.locator('#todoSection').innerText(), /Personalfragebogen/);
+  assert.doesNotMatch(await page.locator('#todoSection').innerText(), /Personalfragebogen/);
   await page.goto(portal.base + '/unterlagen.html');
   await page.waitForSelector('#meHints');
   const text = await page.locator('main').innerText();
+  assert.doesNotMatch(text, /Personalfragebogen ausfüllen/);
+  assert.match(text, /Klassen\s*B/i, 'Führerscheinklassen stehen weiter da');
+  assert.doesNotMatch(text, /alle 6 Monate|Führerschein noch nie geprüft|Führerscheinprüfung/, 'keine Meldung zur Führerscheinprüfung');
   assert.match(text, /Musterstadt/);
   assert.match(text, /15,50/);
   assert.match(text, /Minijob/);

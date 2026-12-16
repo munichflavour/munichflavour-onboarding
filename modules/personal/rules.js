@@ -58,7 +58,8 @@ function hintsFor({ user, profile, docs, wages }, day) {
     meText: opts.meText || null, dueKey: opts.dueKey || code });
 
   if (!list.some(d => d.kind === 'fragebogen')) {
-    add('fragebogen', 'open', 'Personalfragebogen fehlt', { meText: 'Personalfragebogen ausfüllen und hochladen', dueKey: 'fehlt' });
+    // Nur für Admins: Mitarbeiter bekommen dazu keine Meldung (Wunsch des Inhabers).
+    add('fragebogen', 'open', 'Personalfragebogen fehlt', { dueKey: 'fehlt' });
   }
 
   const hygiene = latest(list, 'hygiene', 'doc_date');

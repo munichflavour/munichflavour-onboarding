@@ -28,12 +28,12 @@ test('alles da und Bestandskraft ohne Hygienebelehrung: kein Hinweis', () => {
   assert.deepEqual(codes(base(), '2026-12-16'), []);
 });
 
-test('ohne Personalfragebogen: Hinweis für Admin und Mitarbeiter', () => {
+test('ohne Personalfragebogen: Hinweis nur für Admins, nicht für den Mitarbeiter', () => {
   const h = R.hintsFor(base({ docs: [] }), '2026-12-16');
   assert.deepEqual(h.map(x => x.code), ['fragebogen']);
   assert.equal(h[0].level, 'open');
-  assert.equal(h[0].forEmployee, true);
-  assert.ok(h[0].meText);
+  assert.equal(h[0].forEmployee, false);
+  assert.equal(h[0].meText, null);
 });
 
 test('neu im Team ohne Hygienebelehrung: sofort Hinweis', () => {
