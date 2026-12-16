@@ -14,6 +14,8 @@ test('gelöschte Mitarbeiter verlieren sofort den Zugang (Codes, Dokumente)', as
   const admin = P.client();
   await admin.login('chef', 'chefpass1');
   const id = (await admin.call('GET', '/api/admin/employees')).json.find(e => e.username === 'lisa').id;
+  // Mitarbeiter löscht man erst nach dem Austritt (Personalakte).
+  assert.equal((await admin.call('POST', `/api/admin/employees/${id}/leave`, { date: '2026-01-01' })).status, 200);
   assert.equal((await admin.call('DELETE', `/api/admin/employees/${id}`)).status, 200);
   assert.equal((await lisa.call('GET', '/api/access-codes')).status, 401);
   assert.equal((await lisa.call('GET', '/api/documents')).status, 401);

@@ -16,9 +16,13 @@ let portal, browser;
 before(async () => {
   portal = await startPortal();
   browser = await chromium.launch();
-  portal.addUser('anna', 'pw-anna-123456', 'employee', 'Anna Probe');
-  portal.addUser('bea', 'pw-bea-1234567', 'employee', 'Bea Leer');
-  portal.addUser('cara', 'pw-cara-123456', 'employee', 'Cara Probe');
+  const ids = [portal.addUser('anna', 'pw-anna-123456', 'employee', 'Anna Probe'),
+    portal.addUser('bea', 'pw-bea-1234567', 'employee', 'Bea Leer'),
+    portal.addUser('cara', 'pw-cara-123456', 'employee', 'Cara Probe')];
+  // Personalakte vollständig (Fragebogen da), damit hier nur Ankündigungen und Abschlusslisten zählen.
+  for (const id of ids) {
+    portal.db.prepare("INSERT INTO personal_docs (user_id, kind, stored_name, by_name) VALUES (?, 'fragebogen', 'test.pdf', 'Admin')").run(id);
+  }
   const now = Date.now();
   applySync(portal.db, {
     crew: [{ id: '21', name: 'Anna Probe', email: null }, { id: '22', name: 'Ben Probe', email: null }, { id: '23', name: 'Cara Probe', email: null }],

@@ -49,7 +49,7 @@ test('Inhaber schränkt einen Admin unter Bearbeiten ein; das eigene Konto hat k
   await row(page, 'Chef Beispiel').locator('button[aria-label^="Bearbeiten"]').click();
   assert.equal(await page.locator('#editAdminProgramsGroup').isVisible(), true);
   const keys = await page.locator('#editAdminPrograms input[data-program]').evaluateAll(xs => xs.map(x => [x.dataset.program, x.checked]));
-  assert.deepEqual(keys, [['anfragen', true], ['catering', true], ['karten', true], ['buchhaltung', true], ['finanzen', true]]);
+  assert.deepEqual(keys, [['anfragen', true], ['catering', true], ['karten', true], ['buchhaltung', true], ['finanzen', true], ['personal', false]]);
   for (const k of ['anfragen', 'catering', 'buchhaltung', 'finanzen']) {
     await page.locator(`#editAdminPrograms input[data-program="${k}"]`).evaluate(i => { i.checked = false; });
   }

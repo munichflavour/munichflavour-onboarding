@@ -149,7 +149,7 @@ function eventsForUser(db, userId, nowMs) {
 function crewList(db, projectId) {
   // Ausgeblendet zählt nur, solange die Person kein App-Konto hat; mit Konto steht sie wieder in der Auftragszeit.
   return db.prepare(`SELECT a.crew_id crewId, COALESCE(c.name, 'Unbekannt') name, a.start, a.end,
-      CASE WHEN COALESCE(c.ignored, 0) = 1 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) THEN 1 ELSE 0 END ignored
+      CASE WHEN COALESCE(c.ignored, 0) = 1 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id AND u.left_at IS NULL) THEN 1 ELSE 0 END ignored
     FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ? ORDER BY a.start, c.name`).all(projectId)
     .map(c => ({ ...c, ignored: c.ignored === 1 }));
 }
@@ -362,7 +362,7 @@ function summaryText({ data, snapshot, byName, at }) {
 // gebuchten Getränkegruppen, soweit schon aus Rentman gelesen. hasAccount nur für Admins.
 function eventInfo(db, ev) {
   const crew = db.prepare(`SELECT a.crew_id crewId, COALESCE(c.name, 'Unbekannt') name, MIN(a.start) start, MAX(a.end) end,
-      EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) hasAccount
+      EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id AND u.left_at IS NULL) hasAccount
     FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ?
     GROUP BY a.crew_id ORDER BY MIN(a.start), c.name`).all(ev.project_id);
   let material = null;
@@ -389,7 +389,7 @@ function weekForAdmin(db, nowMs) {
     const info = eventInfo(db, ev);
     // Jede Schicht einzeln: Die Karte „Als Nächstes“ zeigt bei mehrtägigen Events nur Zeiten und Team des Tages.
     const shifts = db.prepare(`SELECT COALESCE(c.name, 'Unbekannt') name, a.start, a.end,
-        EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id) hasAccount
+        EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = a.crew_id AND u.left_at IS NULL) hasAccount
       FROM ea_assignments a LEFT JOIN ea_crew c ON c.id = a.crew_id WHERE a.project_id = ? ORDER BY a.start, c.name`).all(ev.project_id);
     return { projectId: ev.project_id, number: ev.number, name: ev.name, status: ev.status_name,
       start: ev.first_start, end: ev.last_end, ...info, crew: info.crew.map(({ crewId, ...c }) => c),

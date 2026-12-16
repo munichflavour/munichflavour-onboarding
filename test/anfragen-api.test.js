@@ -77,7 +77,12 @@ test('Wochenzähler zählt Montag 00:00 Berliner Zeit mit, Sonntag davor nicht',
     insert({ eingang: '2026-12-08T09:00:00Z', status: 'abgelehnt' });
     const r = await admin.call('GET', '/api/anfragen?status=neu');
     assert.equal(r.json.woche, 2);
-  } finally { globalThis.Date = real; }
+  } finally {
+    globalThis.Date = real;
+    // Die Sitzung lief mit der gestellten Uhr ab dem 09.12.2026 sieben Tage; neu anmelden, damit die
+    // folgenden Tests nicht vom heutigen Datum abhängen.
+    await admin.login('chef', 'passwort-chef-1');
+  }
 });
 
 test('count liefert Zahl neuer Anfragen', async () => {

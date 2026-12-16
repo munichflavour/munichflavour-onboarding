@@ -241,7 +241,7 @@ main {
   margin-bottom: 16px;
 }
 
-label, legend {
+label, legend, .label-text {
   display: block;
   font-family: var(--f-mono);
   font-size: var(--fs-xs);
@@ -337,6 +337,13 @@ textarea { resize: vertical; min-height: 80px; }
 }
 
 .alert-error { background: var(--danger-soft); border-left: 4px solid var(--danger); color: var(--danger-text); }
+
+/* Datei wählen mit eigenem Knopf (statt der Beschriftung des Browsers): Feld unsichtbar, Knopf ist sein Label */
+.file-pick { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.file-pick input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.file-pick label.btn { margin: 0; font-family: var(--f-sans); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--text); }
+.file-pick input[type="file"]:focus-visible + label.btn { outline: 2px solid var(--text); outline-offset: 2px; }
+.file-pick-name { font-size: var(--fs-sm); color: var(--text-secondary); overflow-wrap: anywhere; min-width: 0; }
 
 /* Liste mit Linien statt Kasten: beginnt mit einer kräftigen Linie */
 .row-list { border-top: 2px solid var(--text); }

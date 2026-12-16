@@ -20,12 +20,14 @@ test.before(async () => {
 test.after(() => { webpush.sendNotification = realSend; return P.close(); });
 
 const ALLE = ['anfragen', 'buchhaltung', 'catering', 'finanzen', 'karten'];
+// Personal gibt es nur ausdrücklich (oder für den, der Admin-Konten verwaltet), siehe test/personal-rechte.test.js.
+const ALLE_MIT_PERSONAL = [...ALLE, 'personal'];
 const me = async c => (await c.call('GET', '/api/me')).json;
 
-test('ohne Inhaber-Konto verwaltet jeder Admin Admins, und Admins sehen alle fünf Programme', async () => {
+test('ohne Inhaber-Konto verwaltet jeder Admin Admins, und Admins sehen alle Programme', async () => {
   const m = await me(chef);
   assert.equal(m.manageAdmins, true);
-  assert.deepEqual([...m.programs].sort(), ALLE);
+  assert.deepEqual([...m.programs].sort(), ALLE_MIT_PERSONAL);
   const r = await chef.call('POST', '/api/admin/employees', { full_name: 'Inhaber Beispiel', username: 'inhaber', role: 'admin' });
   assert.equal(r.status, 200, r.text);
   inhaberId = r.json.id;
@@ -43,7 +45,7 @@ test('sobald es den Inhaber gibt, verwaltet nur er Admin-Konten', async () => {
   assert.equal((await chef.call('PUT', `/api/admin/employees/${inhaberId}`, { full_name: 'Anders' })).status, 403);
   assert.equal(P.db.prepare('SELECT full_name FROM users WHERE id = ?').get(inhaberId).full_name, 'Inhaber Beispiel');
   // Mitarbeiter verwaltet der Chef weiter, und den eigenen Namen ändert er selbst.
-  assert.equal((await chef.call('POST', '/api/admin/employees', { full_name: 'Mia Muster', username: 'mia.muster' })).status, 200);
+  assert.equal((await chef.call('POST', '/api/admin/employees', { full_name: 'Mia Muster', username: 'mia.muster', is_new: false })).status, 200);
   assert.equal((await chef.call('PUT', `/api/admin/employees/${chefId}`, { full_name: 'Chef Neu' })).status, 200);
 });
 
@@ -63,7 +65,7 @@ test('unbekannte Programme, der Inhaber selbst und Freigaben durch andere Admins
   assert.equal((await inhaber.call('PUT', `/api/admin/employees/${inhaberId}/programs`, { programs: ['karten'] })).status, 400);
   assert.equal((await chef.call('PUT', `/api/admin/employees/${chefId}/programs`, { programs: ALLE })).status, 403);
   assert.deepEqual([...(await me(chef)).programs].sort(), ['anfragen', 'karten']);
-  assert.deepEqual([...(await me(inhaber)).programs].sort(), ALLE, 'Inhaber sieht immer alles');
+  assert.deepEqual([...(await me(inhaber)).programs].sort(), ALLE_MIT_PERSONAL, 'Inhaber sieht immer alles');
 });
 
 test('gesperrte Programme sind auch über die Adresse zu: Catering, Anfragen, Kartengenerator', async () => {

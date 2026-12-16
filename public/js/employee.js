@@ -43,7 +43,7 @@ async function init() {
   currentFolderId = folderFromHash();
   // Mit Ordner in der Adresse den Fotokopf gar nicht erst zeigen (sonst springt die Seite nach dem Laden).
   if (currentFolderId !== null) ['homeHead', 'homeView'].forEach(id => document.getElementById(id).classList.add('hidden'));
-  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents()]);
+  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents(), loadPersonalTodo()]);
   initPush();
   initOfflineBanner();
 }
@@ -69,7 +69,7 @@ function layoutHome() {
 
 // ===== WAS ANSTEHT: Zahl unter dem Gruß =====
 // undefined = noch nicht geladen, null = Laden fehlgeschlagen, sonst Anzahl offener Punkte.
-const todoCounts = { must: undefined, ea: undefined };
+const todoCounts = { must: undefined, ea: undefined, personal: undefined };
 function renderStatus() {
   const el = document.getElementById('homeStatus');
   const vals = Object.values(todoCounts);
@@ -171,6 +171,18 @@ async function loadEvents() {
     document.getElementById('eaWeekList').innerHTML = data.week.length ? rest.map(e => eaWeekItem(e, openIds)).join('')
       : '<p class="ea-empty">Diese Woche bist du für kein Event eingeplant.</p>';
   }
+  renderStatus();
+}
+
+// ===== MEINE UNTERLAGEN: fehlende oder fällige Unterlagen unter „Zu erledigen“ (rot fehlt, gold bald) =====
+async function loadPersonalTodo() {
+  const data = await apiFetch('/api/me/unterlagen');
+  const hints = data && Array.isArray(data.hints) ? data.hints : null;
+  todoCounts.personal = hints ? hints.length : null;
+  document.getElementById('personalTodo').innerHTML = (hints || []).map(h => `<div class="ea-open${h.level === 'open' ? ' ea-open-urgent' : ''}">
+    <div class="ea-open-info"><div class="ea-open-title">${escHtml(h.text)}</div>
+      ${statusChip(h.level, h.level === 'open' ? 'fehlt' : 'bald fällig')}</div>
+    <a class="btn btn-accent btn-sm" href="/unterlagen.html">Hochladen</a></div>`).join('');
   renderStatus();
 }
 

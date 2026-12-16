@@ -19,7 +19,7 @@ test('Inhaber bekommt keine Kachel Projekte (Test) mehr, behält aber seine Rech
   const me = (await inhaber.call('GET', '/api/me')).json;
   assert.equal(me.extraPrograms, undefined);
   assert.equal(me.manageAdmins, true);
-  assert.deepEqual([...me.programs].sort(), ['anfragen', 'buchhaltung', 'catering', 'finanzen', 'karten']);
+  assert.deepEqual([...me.programs].sort(), ['anfragen', 'buchhaltung', 'catering', 'finanzen', 'karten', 'personal']);
 });
 
 test('Seiten und Routen des Bereichs gibt es auch für den Inhaber nicht mehr', async () => {
@@ -35,6 +35,7 @@ test('ein frisches Portal legt keine Tabellen des Bereichs mehr an', () => {
 
 test('Konto löschen klappt ohne die Tabellen des Bereichs', async () => {
   const id = P.addUser('erika.test', 'erika-passwort-1', 'employee', 'Erika Test');
+  assert.equal((await inhaber.call('POST', `/api/admin/employees/${id}/leave`, { date: '2026-01-01' })).status, 200);
   assert.equal((await inhaber.call('DELETE', `/api/admin/employees/${id}`)).status, 200);
 });
 

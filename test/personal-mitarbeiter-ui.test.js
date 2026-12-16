@@ -1,0 +1,83 @@
+'use strict';
+// „Meine Unterlagen“ für Mitarbeiter: Kachel, Punkte unter „Zu erledigen“, eigene Seite mit Angaben, Lohn und Hochladen.
+// Neue Mitarbeiter sehen die Hygienebelehrung, Bestandskräfte nicht. Nur erfundene Personen.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { startPortal } = require('./portal-helpers');
+
+let portal, browser;
+before(async () => {
+  portal = await startPortal();
+  browser = await chromium.launch();
+});
+after(async () => {
+  if (browser) await browser.close();
+  if (portal) await portal.close();
+});
+
+async function open(username, pw, path = '/employee.html', theme = 'dark') {
+  const c = portal.client();
+  assert.equal((await c.login(username, pw)).status, 200);
+  const [name, ...rest] = c.cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }, { name: 'mf_theme', value: theme, url: portal.base }]);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(portal.base + path);
+  return { context, page, errors };
+}
+const waitStatus = page => page.waitForFunction(() => document.getElementById('homeStatus').textContent.trim() !== '');
+
+test('Neuer Mitarbeiter: Hygienebelehrung unter Zu erledigen, hochladen, Punkt verschwindet', async () => {
+  const id = portal.addUser('neu.eins', 'neu-passwort-12', 'employee', 'Nora Neu');
+  portal.db.prepare('UPDATE users SET is_new = 1 WHERE id = ?').run(id);
+  const { context, page, errors } = await open('neu.eins', 'neu-passwort-12');
+  await waitStatus(page);
+  const todo = page.locator('#todoSection');
+  assert.match(await todo.innerText(), /Hygienebelehrung machen und hochladen/);
+  assert.match(await todo.innerText(), /Personalfragebogen ausfüllen und hochladen/);
+  assert.match(await page.locator('#homeStatus').innerText(), /2 Dinge warten auf dich/i);
+  assert.equal(await page.locator('#quickTiles a[href="/unterlagen.html"]').count(), 1);
+
+  await page.locator('#quickTiles a[href="/unterlagen.html"]').click();
+  await page.waitForSelector('#meHints');
+  assert.match(await page.locator('#meHints').innerText(), /Hygienebelehrung machen und hochladen/);
+  assert.match(await page.locator('body').innerText(), /Ändern kann nur die Geschäftsführung/);
+  await page.selectOption('#docKind', 'hygiene');
+  await page.setInputFiles('#docFile', { name: 'belehrung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+  await page.click('#docUpload');
+  assert.match(await page.locator('#docError').innerText(), /Datum/);
+  await page.fill('#docDate', '2026-12-01');
+  await page.click('#docUpload');
+  await page.waitForFunction(() => /Hygienebelehrung/.test(document.querySelector('#docList').textContent));
+  assert.doesNotMatch(await page.locator('#meHints').innerText(), /Hygienebelehrung/);
+  assert.equal(portal.db.prepare("SELECT COUNT(*) n FROM personal_docs WHERE user_id = ? AND kind = 'hygiene' AND by_self = 1").get(id).n, 1);
+
+  await page.goto(portal.base + '/employee.html');
+  await waitStatus(page);
+  assert.doesNotMatch(await page.locator('#todoSection').innerText(), /Hygienebelehrung/);
+  assert.match(await page.locator('#homeStatus').innerText(), /1 Sache wartet auf dich/i);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Bestandskraft: kein Hygiene-Punkt; Seite zeigt Angaben und Lohn, aber keine Notizen', async () => {
+  const id = portal.addUser('alt.eins', 'alt-passwort-12', 'employee', 'Albert Alt');
+  portal.db.prepare("INSERT INTO personal_profiles (user_id, city, notes, employment) VALUES (?, 'Musterstadt', 'Interne Notiz Beispiel', 'minijob')").run(id);
+  portal.db.prepare("INSERT INTO personal_wages (user_id, valid_from, cents, by_name) VALUES (?, '2026-01-01', 1550, 'Admin')").run(id);
+  const { context, page, errors } = await open('alt.eins', 'alt-passwort-12', '/employee.html', 'light');
+  await waitStatus(page);
+  assert.doesNotMatch(await page.locator('#todoSection').innerText(), /Hygienebelehrung/);
+  assert.match(await page.locator('#todoSection').innerText(), /Personalfragebogen/);
+  await page.goto(portal.base + '/unterlagen.html');
+  await page.waitForSelector('#meHints');
+  const text = await page.locator('main').innerText();
+  assert.match(text, /Musterstadt/);
+  assert.match(text, /15,50/);
+  assert.match(text, /Minijob/);
+  assert.doesNotMatch(text, /Interne Notiz/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

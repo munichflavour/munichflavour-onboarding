@@ -62,6 +62,8 @@ test('ungültige Eingaben und fehlende Rechte', async () => {
 test('Mitarbeiter löschen entfernt auch die Freigaben', async () => {
   const id = P.addUser('tom', 'tompass12');
   assert.equal((await setPrograms(['karten'], id)).status, 200);
+  // Mitarbeiter löscht man erst nach dem Austritt (Personalakte).
+  assert.equal((await admin.call('POST', `/api/admin/employees/${id}/leave`, { date: '2026-01-01' })).status, 200);
   assert.equal((await admin.call('DELETE', `/api/admin/employees/${id}`)).status, 200);
   assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM user_programs WHERE user_id = ?').get(id).n, 0);
 });

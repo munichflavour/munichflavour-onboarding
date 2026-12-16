@@ -60,7 +60,7 @@ test('Mitarbeiterliste zeigt, wann sich jemand zuletzt angemeldet hat', async ()
 
 test('Benutzername portal-system ist für das Portal selbst reserviert (S8)', async () => {
   for (const username of ['portal-system', 'Portal-System', ' PORTAL-SYSTEM ']) {
-    const r = await admin.call('POST', '/api/admin/employees', { username, full_name: 'Test System' });
+    const r = await admin.call('POST', '/api/admin/employees', { username, full_name: 'Test System', is_new: false });
     assert.equal(r.status, 409, username);
   }
 });

@@ -57,6 +57,8 @@ test('unbekannte Ankündigung bestätigen: 404, nichts gespeichert', async () =>
 
 test('Mitarbeiter löschen entfernt seine Lesemarken', async () => {
   assert.ok(reads(aId).length > 0);
+  // Mitarbeiter löscht man erst nach dem Austritt (Personalakte).
+  assert.equal((await admin.call('POST', `/api/admin/employees/${aId}/leave`, { date: '2026-01-01' })).status, 200);
   assert.equal((await admin.call('DELETE', `/api/admin/employees/${aId}`)).status, 200);
   assert.deepEqual(reads(aId), []);
   assert.ok(reads(bId).length > 0, 'Lesemarken anderer bleiben');
