@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>App einrichten: Munich Flavour</title>
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/logo.jpg">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="login-page setup-page">
+  <div class="login-card setup-card">
+    <div class="logo-wrap">
+      <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    </div>
+    <p id="pwDone" class="setup-done hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Dein Passwort ist gespeichert.</p>
+    <h2 id="title">App einrichten</h2>
+    <p class="login-sub" id="intro">Noch zwei Schritte, dann öffnest du die App mit einem Tipp auf das Symbol, wie jede andere App.</p>
+
+    <section class="setup-step" id="stepInstall">
+      <h3><span class="setup-num">1</span>App aufs Handy</h3>
+
+      <div id="setupIos" class="hidden">
+        <ol class="setup-list">
+          <li>Diese Seite muss in <strong>Safari</strong> offen sein. Bist du noch in WhatsApp oder einer anderen App, tippe auf <strong>Link kopieren</strong>, öffne Safari und füge den Link oben in die Adresszeile ein.
+            <button class="btn btn-secondary copy-link" type="button">Link kopieren</button></li>
+          <li>Auf <strong>Teilen</strong> tippen (Quadrat mit Pfeil nach oben). Siehst du es nicht, tippe zuerst auf die drei Punkte.</li>
+          <li><strong>Zum Home-Bildschirm</strong> wählen, dann <strong>Hinzufügen</strong>.</li>
+        </ol>
+        <figure class="setup-shot"><img src="/assets/einrichten-iphone.jpg" alt="Safari: Teilen, dann Zum Home-Bildschirm" width="390" height="844" loading="lazy"><figcaption>Teilen, dann „Zum Home-Bildschirm“</figcaption></figure>
+      </div>
+
+      <div id="setupAndroid" class="hidden">
+        <button id="installBtn" class="btn btn-primary btn-full hidden" type="button">App installieren</button>
+        <ol class="setup-list" id="androidSteps">
+          <li>Ist der Link in WhatsApp oder einer anderen App offen: oben rechts auf die <strong>drei Punkte</strong>, dann <strong>In Chrome öffnen</strong>.</li>
+          <li>In Chrome oben rechts auf die <strong>drei Punkte</strong> tippen.</li>
+          <li><strong>App installieren</strong> oder <strong>Zum Startbildschirm hinzufügen</strong> wählen.</li>
+        </ol>
+        <figure class="setup-shot" id="androidShot"><img src="/assets/einrichten-android.jpg" alt="Chrome: drei Punkte, dann App installieren" width="390" height="844" loading="lazy"><figcaption>Drei Punkte, dann „App installieren“</figcaption></figure>
+      </div>
+
+      <div id="setupDesktop" class="hidden">
+        <p>Die App ist fürs Handy gedacht. Öffne diese Seite am Handy, zum Beispiel indem du dir den Link selbst schickst.</p>
+        <p class="setup-url" id="setupUrl"></p>
+        <button class="btn btn-secondary copy-link" type="button">Link kopieren</button>
+      </div>
+    </section>
+
+    <section class="setup-step" id="stepLogin">
+      <h3><span class="setup-num">2</span>In der App anmelden</h3>
+      <p id="loginText"></p>
+      <p>Danach oben rechts auf die <strong>Glocke</strong> tippen und Benachrichtigungen erlauben, damit du nichts verpasst.</p>
+    </section>
+
+    <p class="setup-more">Alles Weitere steht in der Anleitung in der App unter Dokumente › Anleitungen.</p>
+    <a id="skipLink" class="btn btn-secondary btn-full" href="/login.html">Ohne App im Browser weiter</a>
+  </div>
+
+  <script src="/js/einrichten.js"></script>
+</body>
+</html>

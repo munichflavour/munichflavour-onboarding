@@ -47,6 +47,13 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   (Tabelle `user_programs`, Schlüssel `karten` und `catering`, Funktion `mayUseProgram` in `server.js`).
   Die Freigabe wird bei jedem Aufruf geprüft. Kein Programm hat ein eigenes Passwort mehr; allein Anmeldung und Freigabe
   entscheiden (Test `test/programme-ohne-passwort.test.js`, Fehlversuchs-Begrenzung des Logins in `lib/limiter.js`).
+- **Einladungslink mit Einrichtung:** „Neuer Zugang“ erzeugt `/passwort.html#<token>` und eine Nachricht, die die Einrichtung
+  ankündigt (`openInviteModal` in `admin.js`). Nach dem Passwort führt eine Einladung (nicht das Zurücksetzen) auf `public/einrichten.html`
+  + `js/einrichten.js`: je nach Gerät iPhone (in Safari öffnen, sonst „Link kopieren“; Teilen, Zum Home-Bildschirm), Android (Knopf
+  „App installieren“ über `beforeinstallprompt`, sonst drei Punkte) oder Computer (am Handy öffnen), dann „In der App anmelden“ mit
+  Benutzername (das iPhone teilt die Anmeldung nicht zwischen Safari und App) und Glocke. Die Seite braucht weder Token noch Anmeldung,
+  in der installierten App geht sie zur Anmeldung. Bilder `assets/einrichten-iphone.jpg`, `assets/einrichten-android.jpg` (aus den
+  Handy-Hinweisen der Anleitung). Test `test/einrichtung-ui.test.js`.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite zeigt oben (ab 1100 px links) „Braucht deine

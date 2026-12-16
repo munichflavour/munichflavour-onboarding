@@ -925,3 +925,26 @@ a.att:hover { border-color: var(--border-strong); }
   .ptr svg, .ptr-back { transition: none; }
   .ptr-loading svg { animation: none; }
 }
+
+/* Einrichtung nach dem Einladungslink (public/einrichten.html) */
+.setup-page { align-items: flex-start; }
+.setup-card .logo-wrap { margin-bottom: var(--sp-6); }
+.setup-done { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); font-weight: 700; color: var(--success-text); }
+.setup-done svg { width: 18px; height: 18px; flex-shrink: 0; }
+.setup-step { border-top: 1px solid var(--border); padding: var(--sp-5) 0; }
+.setup-step h3 { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-4); font-size: var(--fs-md); font-weight: 800; text-transform: uppercase; color: var(--text); }
+.setup-num {
+  width: 32px; height: 32px; border-radius: var(--radius-pill); flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--on-accent); font-family: var(--f-mono); font-size: var(--fs-sm); font-weight: 700;
+}
+.setup-step p { margin: 0 0 var(--sp-3); line-height: 1.55; color: var(--text-secondary); }
+.setup-step strong { color: var(--text); }
+.setup-list { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: var(--sp-3); line-height: 1.55; color: var(--text-secondary); }
+.setup-list .btn { display: flex; width: 100%; margin-top: var(--sp-2); }
+.setup-step #installBtn { margin: 0 0 var(--sp-4); }
+.setup-shot { margin: var(--sp-5) auto 0; max-width: 240px; }
+.setup-shot img { width: 100%; height: auto; display: block; border-radius: var(--radius); border: 1px solid var(--border); }
+.setup-shot figcaption { margin-top: var(--sp-2); font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); text-align: center; }
+.setup-url { font-family: var(--f-mono); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
+.setup-more { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--text-tertiary); }
