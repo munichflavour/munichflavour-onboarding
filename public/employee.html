@@ -69,6 +69,22 @@
     .home-status:empty { display: none; }
     @media (max-width: 600px) { .home-status { font-size: var(--fs-lg); } }
 
+    /* Neu in der App: ruhige Fläche ohne Gold (nichts zu tun), × blendet für diese Person aus */
+    .news-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-5); }
+    .news-card .block-title { margin-bottom: var(--sp-3); }
+    .news-close { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: -8px -8px -8px 0;
+      background: none; border: none; color: var(--text-secondary); cursor: pointer; border-radius: var(--radius); flex-shrink: 0; }
+    .news-close:hover { color: var(--text); background: var(--hover); }
+    .news-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .news-item { padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
+    .news-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .news-item-title { font-size: var(--fs-md); font-weight: 800; line-height: 1.2; color: var(--text); }
+    .news-item-text { font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.5; margin-top: 4px; }
+    .news-item-date { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .06em; color: var(--text-tertiary); margin-bottom: 4px; }
+    .news-item .btn { margin-top: var(--sp-3); }
+    .news-all { margin-bottom: var(--sp-7); }
+    #newsModal .modal { max-height: 85vh; overflow-y: auto; }
+
     /* Pflicht-Ankündigungen: das Einzige, das hervorsticht (goldene Kante oben) */
     .must-card { background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: var(--sp-5); margin-bottom: var(--sp-3); }
     .must-kicker { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); margin-bottom: var(--sp-2); }
@@ -236,6 +252,11 @@
 
     <!-- Links (ab 1100 px): was zu erledigen ist und die eigenen Events -->
     <div id="annTop">
+      <!-- Neu in der App: ungesehene Hinweise aus lib/neuigkeiten.js, × merkt es im Konto -->
+      <section id="newsCard" class="block news-card hidden" aria-labelledby="newsTitle">
+        <h2 class="block-title"><span id="newsTitle">Neu in der App</span><button class="news-close" id="newsDismiss" type="button" aria-label="Neuigkeiten ausblenden" title="Ausblenden" onclick="dismissNews()"><span class="ico" data-icon="x"></span></button></h2>
+        <div id="newsList"></div>
+      </section>
       <section id="todoSection" class="block hidden" aria-labelledby="todoTitle">
         <h2 class="block-title" id="todoTitle">Zu erledigen</h2>
         <div id="mustSection" class="hidden"><div id="mustList"></div></div>
@@ -305,12 +326,13 @@
         <div id="newList"></div>
       </section>
 
+      <p class="news-all"><button class="link" id="newsAllBtn" type="button" onclick="openNewsModal()">Was ist neu in der App</button></p>
     </div>
 
     <div id="docsCol">
     <div class="search-bar" role="search">
       <span class="ico" data-icon="search"></span>
-      <input type="search" id="searchInput" placeholder="Rezept, Anleitung, Gerät suchen" aria-label="Dokumente und Ordner suchen" oninput="onSearch(this.value)" autocomplete="off" enterkeyhint="search">
+      <input type="search" id="searchInput" placeholder="Rezept, Anleitung, Gerät suchen" aria-label="Dokumente und Ordner suchen" name="dokumentsuche" oninput="onSearch(this.value)" autocomplete="off" data-1p-ignore data-lpignore="true" enterkeyhint="search">
       <button class="search-clear hidden" id="searchClear" type="button" aria-label="Suche löschen" onclick="clearSearch(); document.getElementById('searchInput').focus();"><span class="ico" data-icon="x"></span></button>
     </div>
 
@@ -334,10 +356,21 @@
     </div>
   </main>
 
+  <!-- Verlauf „Was ist neu“ -->
+  <div id="newsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="newsModalTitle" onclick="if (event.target === this) closeNewsModal()">
+    <div class="modal">
+      <div class="modal-title" id="newsModalTitle">Was ist neu</div>
+      <div id="newsAllList"></div>
+      <div class="modal-actions"><button class="btn btn-secondary" style="flex:1" type="button" id="newsClose" onclick="closeNewsModal()">Schließen</button></div>
+    </div>
+  </div>
+
   <!-- Eigenes Passwort ändern -->
   <div id="passwordModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
     <div class="modal">
       <div class="modal-title" id="pwTitle">Passwort ändern</div>
+      <form id="pwForm" onsubmit="event.preventDefault(); saveOwnPassword()">
+      <input type="text" id="pwUser" name="username" autocomplete="username" readonly hidden>
       <div class="form-group"><label for="pwCurrent">Bisheriges Passwort</label><input type="password" id="pwCurrent" autocomplete="current-password"></div>
       <div class="form-group"><label for="pwNew">Neues Passwort (mindestens 10 Zeichen)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
       <div class="form-group"><label for="pwRepeat">Neues Passwort wiederholen</label><input type="password" id="pwRepeat" autocomplete="new-password"></div>
@@ -345,8 +378,9 @@
       <div id="pwError" class="alert alert-error hidden" role="alert"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" style="flex:1" type="button" onclick="closePasswordModal()">Abbrechen</button>
-        <button class="btn btn-primary" style="flex:1" type="button" id="pwSave" onclick="saveOwnPassword()">Speichern</button>
+        <button class="btn btn-primary" style="flex:1" type="submit" id="pwSave">Speichern</button>
       </div>
+      </form>
     </div>
   </div>
 

@@ -71,7 +71,10 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `assets/start-bar.jpg`, auch in `APP_SHELL` von `sw.js`; am Handy randlos, ab 800 px abgerundete Fläche mit Foto rechts), darin der Gruß „Servus, <Vorname>.“
   (`.page-hello-title`), darunter wie beim Admin, wie viel ansteht (`#homeStatus`: „1 Sache wartet auf dich“, „N Dinge warten auf dich“,
   „Alles erledigt“ oder bei Ladefehlern ohne offene Punkte „Nicht alles geladen“; `renderStatus`, `todoCounts`) und das Datum
-  (Tests `test/mitarbeiter-start-ui.test.js`, `test/mitarbeiter-start-events-ui.test.js`). Dann „Zu erledigen“ (`#todoSection`, nur wenn
+  (Tests `test/mitarbeiter-start-ui.test.js`, `test/mitarbeiter-start-events-ui.test.js`). Dann die Karte „Neu in der App“ (`#newsCard`, erstes Element in `#annTop`, nur mit
+  Ungesehenem, höchstens 3, neueste zuerst, zählt nicht zu `#homeStatus`; × merkt über `POST /api/me/neuigkeiten/gesehen` die größte
+  gezeigte id in `users.news_seen_id`, gilt auf allen Geräten; Einträge in `lib/neuigkeiten.js`, `GET /api/me/neuigkeiten` nur für
+  Mitarbeiter; Verlauf „Was ist neu in der App“ ganz unten in `#newsModal`; Tests `test/neuigkeiten-*.test.js`), dann „Zu erledigen“ (`#todoSection`, nur wenn
   etwas ansteht: Pflicht-Ankündigungen und ausfüllbare Abschlusslisten, schon vor dem geplanten Ende mit „geplantes Ende HH:MM“, gold, ab 1 Tag
   nach dem Event rot mit „überfällig“, `overdue` aus `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage; das erste noch nicht beendete als goldene Karte „Als Nächstes“ in `#eaNext`, `eaNextCard`:
   Tag, große Startzeit, Name, Ort mit Anschrift, Team ohne die Person selbst (`self` aus `eventsForUser`, „Nur du“), Kunde, Getränke, Ende, „Route öffnen“ nur mit
@@ -213,6 +216,10 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   und Skripte in `Anleitung Mitarbeiter/quelle/README.md`. Beim Serverstart ersetzt `modules/anleitung.js` die PDF
   in Dokumente › Anleitungen. Ohne Änderung an der Mitarbeiteransicht die PDF nicht neu bauen (sie würde sonst bei
   allen als „Neu“ erscheinen).
+
+- **Neu in der App:** Jede Änderung an der Mitarbeiteransicht, die Mitarbeiter bemerken sollen, bekommt einen Eintrag in
+  `lib/neuigkeiten.js` (nächsthöhere id, Datum der Veröffentlichung, kurz und aus Sicht der Mitarbeiter). Den Text vor dem
+  Veröffentlichen dem Inhaber im Chat zum Lesen zeigen, auch bei kleinen Änderungen, die sonst sofort veröffentlicht werden.
 
 - Tests: `npm test` (node:test, `test/*.test.js`). `test/portal-helpers.js` startet das echte Portal mit
   eigener Datenbank. Neue Server-Funktionen bekommen einen Test, der vorher fehlschlägt.

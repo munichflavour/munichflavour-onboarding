@@ -1303,6 +1303,7 @@ function setGreeting(fullName) {
   myPrograms = Array.isArray(r.data.programs) ? r.data.programs : [];
   manageAdmins = !!r.data.manageAdmins;
   setGreeting(r.data.full_name);
+  document.getElementById('pwUser').value = r.data.username || '';
   document.getElementById('weakPasswordBanner').classList.toggle('hidden', !r.data.weakPassword);
   initOfflineBanner();
   renderPushMenuBtn();

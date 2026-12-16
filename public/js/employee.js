@@ -31,6 +31,7 @@ async function init() {
   if (signedOut) return;   // Weiterleitung zur Anmeldung läuft: nichts mehr laden (sonst legt der Speicher neu an)
   if (me && me.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (me) document.getElementById('headerSub').textContent = me.full_name;
+  if (me) document.getElementById('pwUser').value = me.username || '';
   if (me) {
     const first = String(me.full_name || '').trim().split(/\s+/)[0];
     document.getElementById('helloLine').textContent = first ? `Servus, ${first}.` : 'Servus.';
@@ -43,7 +44,7 @@ async function init() {
   currentFolderId = folderFromHash();
   // Mit Ordner in der Adresse den Fotokopf gar nicht erst zeigen (sonst springt die Seite nach dem Laden).
   if (currentFolderId !== null) ['homeHead', 'homeView'].forEach(id => document.getElementById(id).classList.add('hidden'));
-  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents(), loadPersonalTodo()]);
+  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents(), loadPersonalTodo(), loadNews()]);
   initPush();
   initOfflineBanner();
 }
@@ -440,6 +441,8 @@ function folderPath(id) {
 // ===== SUCHE (Dateiname, Beschreibung, Ordnername) =====
 function onSearch(val) {
   clearTimeout(searchTimeout);
+  // Ohne Fokus hat nicht die Person getippt, sondern der Browser etwas eingetragen (z. B. den Benutzernamen): verwerfen.
+  if (val && document.activeElement !== document.getElementById('searchInput')) { clearSearch(); return; }
   if (!val.trim()) { clearSearch(); return; }
   document.getElementById('searchClear').classList.remove('hidden');
   searchTimeout = setTimeout(() => doSearch(val.trim()), 250);
@@ -741,6 +744,54 @@ function openPasswordModal() {
   document.body.style.overflow = 'hidden';
   document.getElementById('pwCurrent').focus();
 }
+// ===== NEU IN DER APP =====
+// Ungesehene Hinweise (höchstens 3, neueste zuerst) als Karte oben; × merkt die größte gezeigte id im Konto.
+// Kein offener Punkt: zählt nicht bei „N Dinge warten auf dich“. Fehler beim Laden: einfach keine Karte.
+const NEWS_MAX = 3;
+let newsAll = [];
+let newsShownUpTo = 0;
+const newsItem = (e, withDate) => `<div class="news-item">
+    ${withDate ? `<div class="news-item-date">${escHtml(e.date.split('-').reverse().join('.'))}</div>` : ''}
+    <div class="news-item-title">${escHtml(e.title)}</div>
+    <div class="news-item-text">${escHtml(e.text)}</div>
+    ${e.link ? `<a class="btn btn-secondary btn-sm" href="${escHtml(e.link)}">Ansehen</a>` : ''}
+  </div>`;
+async function loadNews() {
+  const data = await apiFetch('/api/me/neuigkeiten');
+  newsAll = data && Array.isArray(data.all) ? data.all : [];
+  renderNews(data && Array.isArray(data.unseen) ? data.unseen : []);
+}
+function renderNews(unseen) {
+  const shown = unseen.slice(0, NEWS_MAX);
+  newsShownUpTo = shown.reduce((m, e) => Math.max(m, e.id), 0);
+  document.getElementById('newsList').innerHTML = shown.map(e => newsItem(e, false)).join('');
+  document.getElementById('newsCard').classList.toggle('hidden', !shown.length);
+  layoutHome();
+}
+async function dismissNews() {
+  const upTo = newsShownUpTo;
+  renderNews([]);
+  // keepalive: kommt auch an, wenn die Seite gleich danach neu lädt oder geschlossen wird.
+  if (upTo) await apiFetch('/api/me/neuigkeiten/gesehen', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ upTo }) });
+}
+async function openNewsModal() {
+  if (!newsAll.length) await loadNews();
+  document.getElementById('newsAllList').innerHTML = newsAll.length ? newsAll.map(e => newsItem(e, true)).join('')
+    : '<p class="news-item-text">Gerade nicht geladen. Bitte später noch einmal versuchen.</p>';
+  document.getElementById('newsModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('newsClose').focus();
+}
+function closeNewsModal() {
+  if (document.getElementById('newsModal').classList.contains('hidden')) return;
+  document.getElementById('newsModal').classList.add('hidden');
+  document.body.style.overflow = '';
+  document.getElementById('newsAllBtn').focus();
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !document.getElementById('newsModal').classList.contains('hidden')) closeNewsModal();
+});
+
 function closePasswordModal() {
   document.getElementById('passwordModal').classList.add('hidden');
   document.body.style.overflow = '';
