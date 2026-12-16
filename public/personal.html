@@ -13,11 +13,6 @@
   <link rel="stylesheet" href="/css/style.css">
   <style>
     main { padding-top: var(--sp-5); }
-    .pa-tools { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); align-items: center; margin-bottom: var(--sp-4); }
-    .pa-tools input[type="search"] { flex: 1 1 260px; }
-    .pa-tools label.check-row { margin: 0; }
-    .person-row .list-row-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-    .person-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 50%; }
     .pa-empty { color: var(--text-secondary); padding: var(--sp-5) 0; }
     .pa-former { margin-top: var(--sp-7); }
     .pa-former > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--sp-2); min-height: var(--min-touch);
@@ -72,7 +67,6 @@
     @media (max-width: 420px) {
       .pa-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .pa-add .btn { grid-column: 1 / -1; }
-      .person-chips { max-width: 45%; }
     }
   </style>
 </head>

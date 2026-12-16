@@ -77,7 +77,7 @@ test('Startseite: Hinweise, Schnellaktionen, dann Events, Team und Controlling; 
     assert.deepEqual(heads.map(h => h.trim()), ['Braucht deine Aufmerksamkeit', 'Schnellaktionen', 'Nächste 7 Tage', 'Events', 'Team', 'Controlling']);
     const titles = sel => page.locator(`${sel} .prog-title`).allTextContents().then(t => t.map(x => x.trim()));
     assert.deepEqual(await titles('#eventsList'), ['Eventabschlüsse', 'Anfragen', 'Kartengenerator', 'Catering-Kalkulator']);
-    assert.deepEqual(await titles('#teamList'), ['Mitarbeiter', 'Personal', 'Codes', 'Ankündigungen', 'Dokumente']);
+    assert.deepEqual(await titles('#teamList'), ['Mitarbeiter', 'Codes', 'Ankündigungen', 'Dokumente']);
     assert.deepEqual(await titles('#controllingList'), ['Buchhaltung', 'Finanzen']);
     assert.equal(await page.locator('#recentDocs').count(), 0);
     assert.equal(await page.getByText('Zuletzt hochgeladen').count(), 0);

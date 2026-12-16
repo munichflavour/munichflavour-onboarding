@@ -302,7 +302,7 @@
       <section class="home-block" aria-labelledby="teamTitle">
         <h2 class="section-title" id="teamTitle">Team</h2>
         <nav id="teamList" class="prog-grid" aria-labelledby="teamTitle">
-          <button type="button" class="prog-card" id="nav-employees" onclick="showTab('employees')">
+          <button type="button" class="prog-card" id="nav-employees" onclick="openEmployees()">
             <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.6"/><path d="M15.5 14.3c2.6.4 4.5 2.5 4.5 5.7"/></svg></span>
             <span class="prog-info"><span class="prog-title">Mitarbeiter</span><span class="prog-text">Konten, Überstunden und freigegebene Programme</span></span>
             <span class="prog-arrow" aria-hidden="true">›</span>
@@ -360,6 +360,10 @@
           <button class="btn btn-secondary btn-sm" onclick="openPasswordModal()">Mein Passwort</button>
           <button class="btn btn-primary btn-sm" onclick="openNewEmpModal()">+ Neu</button>
         </div>
+      </div>
+      <div class="emp-tools">
+        <input type="search" id="empSearch" placeholder="Name suchen" aria-label="Name suchen" autocomplete="off" oninput="renderEmployees()">
+        <span id="empHintsWrap"></span>
       </div>
       <div class="row-list">
         <div id="empLoading" style="padding:40px;text-align:center;"><span class="spinner"></span></div>
