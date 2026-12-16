@@ -60,7 +60,7 @@ Folgen des Umwegs, vom Inhaber angenommen:
 - „Deine Events“ zeigt alle Einsätze der nächsten 3 Monate (nicht nur 7 Tage) mit Funktion und Bemerkung für die Crew.
 - Bei mehrtägigen Anfragen antwortet man je Tag (Inhaber: „Je Tag antworten“).
 - Eingeteilte Mitarbeiter können einen Einsatz mit Grund absagen; ein Admin bestätigt oder lehnt ab, danach plant das
-  Büro neu (Abschnitt 7a).
+  Büro neu (Abschnitt 6a).
 - Das Büro sieht in der App je Anfrage, wer kann, wer nicht und wer noch nicht geantwortet hat (auch Antworten, die
   jemand noch in Rentman gegeben hat).
 - **Erst ein Test mit einer Person:** Alles Neue sieht nur, wer freigeschaltet ist. Alle anderen merken nichts.
@@ -114,7 +114,7 @@ Folgen des Umwegs, vom Inhaber angenommen:
   Anleitung (neues Kapitel) und Hinweis an das Büro, keine Erinnerungen mehr zu setzen. Während des Tests keine
   Anleitung und kein Neuigkeiten-Eintrag (sonst sähen ihn alle).
 
-## 7a. Einsatz absagen (Wunsch des Inhabers)
+## 6a. Einsatz absagen (Wunsch des Inhabers)
 
 Rentman lässt die Einteilung über die Schnittstelle nicht ändern. Das Austragen und Neueinplanen macht deshalb das Büro in
 Rentman; die App sammelt die Absage, holt die Bestätigung ein und erinnert, bis Rentman passt.
