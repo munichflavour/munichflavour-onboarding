@@ -189,7 +189,7 @@ Stundenlohn mit Verlauf (gültig ab), Führerschein (Klassen, gültig bis, zulet
 PDF oder Foto, je höchstens 50 MB). Code in `modules/personal/`.
 
 - **Rechte:** Admins sehen die Personalakten (Team › Mitarbeiter: Spalte „Personalakte“ mit dem Stand der Akte, Suche, „Nur mit
-  Hinweisen“; der Name öffnet die Akte `/personal.html#<id>`) nur mit ausdrücklicher Freigabe
+  Hinweisen“; ein Tipp auf die Zeile öffnet die Akte `/personal.html#<id>`) nur mit ausdrücklicher Freigabe
   `personal`. Anders als bei den übrigen Programmen bekommt ein Admin ohne eigene Liste (alle Programme) Personal nicht
   automatisch; nur der Inhaber sieht es immer (ohne Inhaber-Konto jeder Admin). Mitarbeiter sehen unter **Meine Unterlagen** (`/unterlagen.html`) nur
   die eigene Akte ohne Notizen, laden selbst Dokumente hoch, ändern und löschen aber nichts. Bei jedem Upload bekommen

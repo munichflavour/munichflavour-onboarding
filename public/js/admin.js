@@ -552,7 +552,7 @@ function renderEmployees() {
     const name = escHtml(JSON.stringify(emp.full_name));
     const who = escHtml(emp.full_name);
     const akte = !isAdmin && personalById ? personalById[emp.id] : null;
-    return `<div class="employee-row" style="cursor:default;">
+    return `<div class="employee-row${akte ? ' emp-row-akte' : ''}"${akte ? ` data-akte="${emp.id}"` : ''}>
       <div class="emp-person">
         <div class="employee-avatar" aria-hidden="true">${escHtml(initials)}</div>
         <div class="employee-info">
@@ -579,15 +579,25 @@ function renderEmployees() {
 // Ehemalige (ausgeschieden): eingeklappt unter der Liste, nur Name und Datum. Wieder aktivieren darf jeder Admin,
 // endgültig löschen (samt Personalakte) nur der Inhaber.
 const deDate = iso => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
+// Mit Freigabe Personal öffnet ein Tipp irgendwo in der Zeile die Akte; Knöpfe und Links in der Zeile
+// tun weiter nur ihre eigene Sache, markierter Text bleibt markierbar. Der Name bleibt der Link für die Tastatur.
+document.addEventListener('click', e => {
+  const row = e.target.closest('.emp-row-akte');
+  if (!row || e.target.closest('a, button, input, label, select, textarea, summary')) return;
+  if (String(window.getSelection && window.getSelection() || '')) return;
+  location.href = '/personal.html#' + row.dataset.akte;
+});
+
 function renderFormer(list) {
   const box = document.getElementById('formerList');
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<details class="former"><summary class="section-title former-sum">Ehemalige (${list.length})</summary>
     <div class="row-list">${list.map(emp => {
       const name = escHtml(JSON.stringify(emp.full_name));
-      const nameHtml = personalById && personalById[emp.id]
+      const akte = personalById && personalById[emp.id];
+      const nameHtml = akte
         ? `<a class="employee-name emp-akte-link" href="/personal.html#${emp.id}">${escHtml(emp.full_name)}</a>` : `<div class="employee-name">${escHtml(emp.full_name)}</div>`;
-      return `<div class="list-row former-row"><div style="flex:1;min-width:0;">${nameHtml}
+      return `<div class="list-row former-row${akte ? ' emp-row-akte' : ''}"${akte ? ` data-akte="${emp.id}"` : ''}><div style="flex:1;min-width:0;">${nameHtml}
         <div class="employee-username">Ausgeschieden am ${escHtml(deDate(emp.left_at))}</div></div>
         <div class="emp-actions"><button class="btn btn-secondary btn-sm" onclick="reactivateEmployee(${emp.id})">Wieder aktivieren</button>
         ${manageAdmins ? `<button class="btn btn-danger btn-sm" aria-label="Endgültig löschen: ${escHtml(emp.full_name)}" onclick="deleteEmployee(${emp.id},${name})">Endgültig löschen</button>` : ''}</div></div>`;
