@@ -82,6 +82,11 @@ const MIGRATIONS = [
   ALTER TABLE ea_events ADD COLUMN location_seen TEXT;
   ALTER TABLE ea_events ADD COLUMN contacts_at TEXT;
   `,
+  // 7: Funktion und Bemerkung für die Crew je Einteilung (Einsätze in der App, modules/einsatz).
+  `
+  ALTER TABLE ea_assignments ADD COLUMN function_name TEXT;
+  ALTER TABLE ea_assignments ADD COLUMN crew_remark TEXT;
+  `,
 ];
 
 function migrate(db) {

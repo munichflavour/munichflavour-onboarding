@@ -39,7 +39,8 @@ test('normalizeRentman: Personen, Projekte mit Status, Einteilungen mit den pass
     { id: '8', name: 'Lisa Muster', email: null },
   ]);
   assert.deepEqual(out.projects, [{ id: '12', number: '1234', name: 'Firmenfeier Beispiel', statusName: 'Bestätigt', customerId: '5', locationId: '6' }]);
-  assert.deepEqual(out.assignments, [
+  // Funktion und Bemerkung prüft test/einsatz-abgleich.test.js
+  assert.deepEqual(out.assignments.map(({ functionName, remark, ...a }) => a), [
     // eigene Zeiten
     { projectId: '12', crewId: '7', start: '2026-12-12T15:30:00.000Z', end: '2026-12-13T00:00:00.000Z' },
     // ohne eigene Zeiten: die der Funktion

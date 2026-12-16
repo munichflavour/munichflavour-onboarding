@@ -120,17 +120,20 @@ function eventState(db, ev, nowMs) {
   };
 }
 
-function eventsForUser(db, userId, nowMs) {
+// days: wie weit „Deine Events“ reicht (7, für Einsätze in der App 90); hide: Projekte, die nicht mehr erscheinen
+// (bestätigte Absage, modules/einsatz).
+function eventsForUser(db, userId, nowMs, { days = 7, hide = new Set() } = {}) {
   const crewId = crewOf(db, userId);
   if (!crewId) return { linked: false, open: [], week: [] };
-  const rows = db.prepare(`SELECT e.*, a.start my_start, a.end my_end FROM ea_assignments a
+  const rows = db.prepare(`SELECT e.*, a.start my_start, a.end my_end, a.function_name my_fn, a.crew_remark my_remark FROM ea_assignments a
     JOIN ea_events e ON e.project_id = a.project_id
     WHERE a.crew_id = ? AND e.confirmed_seen = 1 ORDER BY a.start`).all(crewId);
   const today = berlin(nowMs).day;
-  const last = addDays(today, 7);
+  const last = addDays(today, days);
   const open = new Map();
   const week = [];
   for (const r of rows) {
+    if (hide.has(r.project_id)) continue;
     const st = eventState(db, r, nowMs);
     // Unter „Zu erledigen“ schon ab ausfüllbar, nicht erst ab dem geplanten Ende (Events enden manchmal früher).
     if (st.fillable && !open.has(st.projectId)) open.set(st.projectId, { ...st, overdue: Date.parse(st.end) + OVERDUE_MS < nowMs });
@@ -139,7 +142,7 @@ function eventsForUser(db, userId, nowMs) {
       // Für Mitarbeiter ohne Interna: kein Hinweis, wer ein App-Konto hat.
       const info = eventInfo(db, r);
       // self markiert die eigene Person, damit die Startseite sie im Team weglassen kann.
-      week.push({ ...st, myStart: r.my_start, myEnd: r.my_end, ...info,
+      week.push({ ...st, myStart: r.my_start, myEnd: r.my_end, fn: r.my_fn || null, remark: r.my_remark || null, ...info,
         crew: info.crew.map(({ hasAccount, crewId: id, ...c }) => ({ ...c, self: id === crewId })) });
     }
   }
