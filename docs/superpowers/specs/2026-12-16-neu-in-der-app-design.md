@@ -36,3 +36,14 @@ Mitarbeiter sollen kurz sehen, was sich in der App geändert hat, damit sie neue
 - Startseite `employee.html`/`employee.js`, Farben nur über Variablen, hell und dunkel, 390 px und Desktop.
 - Regel in CLAUDE.md: Jede Änderung an der Mitarbeiteransicht bekommt einen Eintrag, der Text geht vorher an den Inhaber.
 - Anleitung: Kapitel Startseite um die Karte ergänzen, PDF neu bauen.
+
+## Erste Einträge (vom Inhaber freigegeben, Reihenfolge in der Karte von oben)
+1. **Abschlussliste nach jedem Event**: „Nach dem Event füllt einer aus dem Team die Abschlussliste aus: Arbeitszeiten,
+   verbrauchte Getränke und Besonderheiten. Sie steht unter Zu erledigen, am Eventtag schon vor dem Ende. Wer sie zuerst
+   abschickt, erledigt sie für alle.“ Ohne „Ansehen“.
+2. **Meine Unterlagen**: „Deine Angaben, dein Lohn und deine Dokumente an einem Ort. Hygienebelehrung und Co. lädst du
+   selbst mit dem Handy hoch.“ „Ansehen“ führt zu `/unterlagen.html`.
+3. **Als Nächstes**: „Dein nächstes Event steht oben in Gold, mit Zeit, Ort, Team und Route.“ Ohne „Ansehen“.
+
+Ein Eintrag hat einen Titel und ein bis drei kurze Sätze. Die Karte ordnet nach `id` absteigend; die Abschlussliste
+bekommt deshalb die höchste der drei ersten ids.
