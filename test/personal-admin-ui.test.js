@@ -119,3 +119,17 @@ test('Seite Personal ohne Freigabe: Hinweis statt Daten', async () => {
   assert.equal(await page.locator('#personList .person-row').count(), 0);
   await context.close();
 });
+
+test('Verlauf der Akte zeigt deutsche Uhrzeit (gespeichert ist UTC)', async () => {
+  const erikaId = portal.db.prepare("SELECT id FROM users WHERE username = 'erika'").get().id;
+  portal.db.prepare("INSERT INTO personal_log (user_id, at, by_name, text) VALUES (?, '2026-12-01 23:30:00', 'Inhaber Beispiel', 'Testeintrag')").run(erikaId);
+  const [name, ...rest] = cookies.inhaber.split('=');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'Europe/Berlin' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  await page.goto(`${portal.base}/personal.html#${erikaId}`);
+  await page.waitForSelector('#akte .pa-log', { state: 'attached' });
+  const text = await page.locator('#akte .pa-log').textContent();
+  assert.match(text, /02\.12\.2026 00:30, Inhaber Beispiel/);
+  await context.close();
+});

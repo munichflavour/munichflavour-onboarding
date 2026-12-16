@@ -33,6 +33,13 @@ function denied() {
 }
 
 const de = day => (day ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : '');
+// Zeitpunkte aus SQLite (datetime('now')) sind UTC ohne Zone: als UTC lesen, in Ortszeit zeigen (TT.MM.JJJJ HH:MM).
+const deTime = at => {
+  const d = new Date(`${String(at).replace(' ', 'T')}Z`);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
 const euro = cents => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
 const val = v => escHtml(v == null ? '' : v);
 const worst = hints => (hints.some(h => h.level === 'open') ? 'open' : hints.length ? 'todo' : null);
@@ -235,7 +242,7 @@ function docValues(prefix) {
 function sectionLog() {
   if (!akte.log.length) return '';
   return `<section class="pa-section"><details class="pa-former"><summary>Verlauf (${akte.log.length})</summary><ul class="pa-log">
-    ${akte.log.map(l => `<li><div class="pa-line-sub">${escHtml(l.at ? `${de(l.at.slice(0, 10))} ${l.at.slice(11, 16)}` : '')}${l.by_name ? `, ${escHtml(l.by_name)}` : ''}</div>${escHtml(l.text)}</li>`).join('')}
+    ${akte.log.map(l => `<li><div class="pa-line-sub">${escHtml(l.at ? deTime(l.at) : '')}${l.by_name ? `, ${escHtml(l.by_name)}` : ''}</div>${escHtml(l.text)}</li>`).join('')}
   </ul></details></section>`;
 }
 

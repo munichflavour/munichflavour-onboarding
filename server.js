@@ -885,20 +885,21 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// Ausgeschieden (Personalakte): Konto gesperrt (Sitzungen enden, Push-Abos und offene Einladungen weg, keine Rentman-
-// Zuordnung mehr), die Akte bleibt. Jeder Admin darf das und das Wieder-Aktivieren.
+// Ausgeschieden (Personalakte): Konto gesperrt (Sitzungen enden, Push-Abos und offene Einladungen weg), die Akte bleibt.
+// Die Rentman-Zuordnung bleibt für vergangene Einsätze; für kommende zählt die Person als ohne App-Konto (eventabschluss). Jeder Admin darf das und das Wieder-Aktivieren.
+const { validDate: personalValidDate } = require('./modules/personal/store');
 const adminName = req => (db.prepare('SELECT full_name FROM users WHERE id = ?').get(req.session.userId) || {}).full_name || 'Admin';
 app.post('/api/admin/employees/:id/leave', requireAdmin, (req, res) => {
   const user = employeeOr404(req, res);
   if (!user) return;
   const date = req.body && req.body.date;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
-  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+  if (typeof date !== 'string' || !personalValidDate(date)) {
     return res.status(400).json({ error: 'Bitte das Datum des Austritts angeben.' });
   }
   if (date > today) return res.status(400).json({ error: 'Der Zugang endet sofort. Bitte erst am letzten Tag eintragen.' });
   db.transaction(() => {
-    db.prepare('UPDATE users SET left_at = ?, auth_version = auth_version + 1, rentman_crew_id = NULL WHERE id = ?').run(date, user.id);
+    db.prepare('UPDATE users SET left_at = ?, auth_version = auth_version + 1 WHERE id = ?').run(date, user.id);
     db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(user.id);
     db.prepare('DELETE FROM invites WHERE user_id = ? AND used_at IS NULL').run(user.id);
     personal.store.log(user.id, adminName(req), `Ausgeschieden zum ${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`);
@@ -1092,7 +1093,7 @@ app.post('/api/announcements/:id/confirm', requireAuth, (req, res) => {
 });
 // Admin-Ansicht mit Gelesen-/Bestätigt-Zahlen je Ankündigung.
 app.get('/api/admin/announcements', requireAdmin, (req, res) => {
-  const totalEmployees = db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'employee'`).get().n;
+  const totalEmployees = db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'employee' AND left_at IS NULL`).get().n;
   const rows = db.prepare('SELECT * FROM announcements ORDER BY created_at DESC, id DESC LIMIT 20').all();
   const countStmt = db.prepare(`
     SELECT COUNT(*) AS seen, COUNT(confirmed_at) AS confirmed
@@ -1102,7 +1103,7 @@ app.get('/api/admin/announcements', requireAdmin, (req, res) => {
   const missingStmt = db.prepare(`
     SELECT u.full_name FROM users u
     LEFT JOIN announcement_reads r ON r.user_id = u.id AND r.announcement_id = ?
-    WHERE u.role = 'employee' AND r.confirmed_at IS NULL
+    WHERE u.role = 'employee' AND u.left_at IS NULL AND r.confirmed_at IS NULL
   `);
   res.json(rows.map(a => ({
     ...a, totalEmployees, ...countStmt.get(a.id), attachments: attachmentsOf(a.id),

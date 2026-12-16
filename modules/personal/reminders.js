@@ -10,7 +10,8 @@ const forAdmins = h => h.code === 'fs_bald' || h.code === 'fs_abgelaufen' || (h.
 const INTERVAL_MS = 6 * 3600 * 1000;
 const FIRST_RUN_MS = 60 * 1000;
 
-const delivered = result => !(result && typeof result === 'object' && result.gesendet === 0);
+// Gemerkt wird nur, was wirklich ankam (Ergebnis { gesendet, fehler } von sendPush; Fehler ergeben undefined).
+const delivered = result => Boolean(result && result.gesendet > 0);
 
 function createReminders(db, { store, today, send }) {
   const sent = db.prepare('SELECT 1 FROM personal_push WHERE user_id = ? AND code = ? AND due_key = ?');

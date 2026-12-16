@@ -75,7 +75,7 @@ function applySync(db, data, nowMs) {
 // Ausgeschiedene (users.left_at, Personalakte) zählen nicht.
 function autoMatch(db) {
   const users = db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin') AND left_at IS NULL").all();
-  const taken = new Set(db.prepare('SELECT rentman_crew_id c FROM users WHERE rentman_crew_id IS NOT NULL').all().map(r => r.c));
+  const taken = new Set(db.prepare('SELECT rentman_crew_id c FROM users WHERE rentman_crew_id IS NOT NULL AND left_at IS NULL').all().map(r => r.c));
   const crew = db.prepare('SELECT id, name FROM ea_crew').all();
   const count = (list, key) => list.reduce((m, x) => m.set(key(x), (m.get(key(x)) || 0) + 1), new Map());
   const userNames = count(users, u => norm(u.full_name));

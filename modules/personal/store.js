@@ -1,6 +1,7 @@
 // Datenzugriff und Prüfungen der Personalakte, gemeinsam für Admin- und Mitarbeiter-Routen.
 const fs = require('fs');
 const path = require('path');
+const { repairName } = require('../../lib/dateiname');
 const crypto = require('crypto');
 const multer = require('multer');
 const R = require('./rules');
@@ -148,7 +149,7 @@ function createStore(db, uploadsDir) {
       return db.transaction(() => {
         const r = db.prepare(`INSERT INTO personal_docs (user_id, kind, title, doc_date, valid_until, stored_name, original_name, size, by_name, by_self)
           VALUES (@user_id, @kind, @title, @doc_date, @valid_until, @stored_name, @original_name, @size, @by_name, @by_self)`)
-          .run({ ...f, user_id: userId, stored_name: file.filename, original_name: file.originalname, size: file.size, by_name: byName, by_self: bySelf ? 1 : 0 });
+          .run({ ...f, user_id: userId, stored_name: file.filename, original_name: repairName(file.originalname), size: file.size, by_name: byName, by_self: bySelf ? 1 : 0 });
         log(userId, byName, `${f.title && f.kind === 'sonstiges' ? f.title : R.KINDS[f.kind]} hochgeladen${bySelf ? ' (selbst)' : ''}`);
         return Number(r.lastInsertRowid);
       })();
@@ -216,4 +217,4 @@ function createStore(db, uploadsDir) {
     addDoc, updateDoc, deleteDoc, docFile, deleteAll, receive, removeFile };
 }
 
-module.exports = { createStore, Invalid, EMPLOYMENTS, LICENSE_CLASSES, FILE_TYPES };
+module.exports = { createStore, Invalid, validDate, EMPLOYMENTS, LICENSE_CLASSES, FILE_TYPES };

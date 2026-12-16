@@ -100,11 +100,17 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
       return { projectId: r.project_id, status: r.status, name: snap.name || ev.name || 'Unbekannt', number: snap.number || ev.number || null,
         start: snap.start || ev.first_start || null, byName: r.by_name, at: r.at, reason: r.reason, invoiced: !!r.invoiced_at };
     });
+    // Ohne App-Konto: kein Konto verbunden, oder nur ein ausgeschiedenes und die Person ist noch für kommende Einsätze
+    // eingeplant (Rentman-Planung anpassen). Vergangene Einsätze von Ehemaligen lösen keinen Hinweis aus.
     const unmatched = db.prepare(`SELECT c.id crewId, c.name FROM ea_crew c
       WHERE EXISTS (SELECT 1 FROM ea_assignments a JOIN ea_events e ON e.project_id = a.project_id
         WHERE a.crew_id = c.id AND e.confirmed_seen = 1 AND a.end >= ? AND a.start <= ?)
-      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = c.id) AND c.ignored = 0
-      ORDER BY c.name`).all(new Date(t - WINDOW_BACK_MS).toISOString(), new Date(t + WINDOW_AHEAD_MS).toISOString());
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.rentman_crew_id = c.id AND (u.left_at IS NULL
+        OR NOT EXISTS (SELECT 1 FROM ea_assignments a2 JOIN ea_events e2 ON e2.project_id = a2.project_id
+          WHERE a2.crew_id = c.id AND e2.confirmed_seen = 1 AND a2.end >= ? AND a2.start <= ?)))
+      AND c.ignored = 0
+      ORDER BY c.name`).all(new Date(t - WINDOW_BACK_MS).toISOString(), new Date(t + WINDOW_AHEAD_MS).toISOString(),
+      new Date(t).toISOString(), new Date(t + WINDOW_AHEAD_MS).toISOString());
     const last = sync.last();
     const ignored = db.prepare('SELECT id crewId, name FROM ea_crew WHERE ignored = 1 ORDER BY name').all();
     // Eingegangen, aber noch keine Rechnung in Rentman gestellt: Hinweis auf der Admin-Startseite.
@@ -244,7 +250,7 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
       const events = db.prepare(`SELECT * FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
         AND last_end IS NOT NULL AND last_end <= ? AND last_end >= ?`).all(new Date(t).toISOString(), new Date(t - OVERDUE_MS - OVERDUE_PUSH_WINDOW_MS).toISOString());
       const crewUsers = db.prepare(`SELECT DISTINCT u.id FROM ea_assignments a JOIN users u ON u.rentman_crew_id = a.crew_id
-        WHERE a.project_id = ? ORDER BY u.id`);
+        WHERE a.project_id = ? AND u.left_at IS NULL ORDER BY u.id`);
       const sent = [];
       for (const ev of events) {
         if (!L.eventState(db, ev, t).isOpen) continue;

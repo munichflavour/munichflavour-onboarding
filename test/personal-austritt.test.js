@@ -38,7 +38,7 @@ test('aktive Mitarbeiter lassen sich nicht löschen, erst nach dem Austritt und 
   assert.match(r.json.error, /ausgeschieden/);
 });
 
-test('Austritt: laufende Sitzung endet, Anmeldung gesperrt, Push-Abos und Rentman-Zuordnung weg', async () => {
+test('Austritt: laufende Sitzung endet, Anmeldung gesperrt, Push-Abos weg, Rentman-Zuordnung bleibt für vergangene Einsätze', async () => {
   const ma = P.client();
   assert.equal((await ma.login('max', 'max-passwort-12')).status, 200);
   P.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://fcm.googleapis.com/x', 'k', 'a')").run(maId);
@@ -52,7 +52,7 @@ test('Austritt: laufende Sitzung endet, Anmeldung gesperrt, Push-Abos und Rentma
   assert.match(again.json.error, /beendet/);
   const u = P.db.prepare('SELECT left_at, rentman_crew_id FROM users WHERE id = ?').get(maId);
   assert.equal(u.left_at, '2026-11-30');
-  assert.equal(u.rentman_crew_id, null);
+  assert.equal(u.rentman_crew_id, 'c1');
   assert.equal(P.db.prepare('SELECT COUNT(*) n FROM push_subscriptions WHERE user_id = ?').get(maId).n, 0);
   assert.equal((await chef.call('POST', `/api/admin/employees/${maId}/reset`)).status, 409, 'kein neuer Zugang für Ehemalige');
   const list = (await chef.call('GET', '/api/admin/employees')).json;
@@ -61,6 +61,7 @@ test('Austritt: laufende Sitzung endet, Anmeldung gesperrt, Push-Abos und Rentma
 
 test('Rentman ordnet Ehemalige nicht automatisch zu', () => {
   P.db.prepare("INSERT OR REPLACE INTO ea_crew (id, name) VALUES ('c1', 'Max Muster')").run();
+  P.db.prepare('UPDATE users SET rentman_crew_id = NULL WHERE id = ?').run(maId);
   autoMatch(P.db);
   assert.equal(P.db.prepare('SELECT rentman_crew_id FROM users WHERE id = ?').get(maId).rentman_crew_id, null);
 });

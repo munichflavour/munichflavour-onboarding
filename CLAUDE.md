@@ -136,7 +136,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `js/unterlagen.js` (Kachel „Meine Unterlagen“, Punkte auch unter „Zu erledigen“ in `#personalTodo`), Dateiwahl als
   deutscher Knopf `.file-pick`. Admin-Startseite „N Personalakten offen“ aus `/api/admin/personal/count`.
   Mitarbeiter anlegen verlangt „Neu im Team“ oder „Schon länger dabei“. **Ausgeschieden statt Löschen:**
-  `POST /api/admin/employees/:id/leave` (Datum nicht in der Zukunft, meldet ab, Login 403) und `/reactivate`;
+  `POST /api/admin/employees/:id/leave` (Datum nicht in der Zukunft, meldet ab, Login 403; die Rentman-Zuordnung
+  bleibt, Ehemalige gelten nur für kommende Einsätze als ohne App-Konto und zählen bei Ankündigungen nicht) und `/reactivate`;
   endgültig löschen erst danach und nur der Inhaber (samt Akte). Uhr und Push in Tests über `app.locals.personalNow`,
   `personalPush`, `personalReminders`. Tests `test/personal-*.test.js`. Railway-Volume-Sicherung einschalten (README).
 - **Anfragen** (`modules/anfragen/`): Die Adressfelder des Website-Formulars sind die Kundenadresse (ein neuer Kunde bekommt
