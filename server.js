@@ -424,7 +424,8 @@ function requireAdmin(req, res, next) {
 }
 
 // Programme, die Admins einzelnen Mitarbeitern freigeben können (Schlüssel = Wert in user_programs).
-const PROGRAMS = { karten: 'Kartengenerator', catering: 'Catering-Kalkulator' };
+// einsatz: Einsätze in der App (Test), ohne Kachel (modules/einsatz).
+const PROGRAMS = { karten: 'Kartengenerator', catering: 'Catering-Kalkulator', einsatz: 'Einsätze in der App (Test)' };
 const programsOf = userId => db.prepare('SELECT program FROM user_programs WHERE user_id = ? ORDER BY program').all(userId).map(r => r.program);
 // Programme, die der Inhaber (Entwickler-Admin aus PORTAL_ENTWICKLER) anderen Admins einzeln freigibt. Der Inhaber
 // selbst sieht immer alles. Geprüft wird bei jedem Aufruf, damit ein Entzug sofort gilt.
@@ -569,11 +570,24 @@ app.use(['/anfragen', '/api/anfragen'], (req, res, next) => {
 require('./modules/anfragen').mount(app, db, { requireAdmin });
 
 // ===== EVENTABSCHLUSS (modules/eventabschluss: Abschlussliste nach dem Event, Einteilung aus Rentman) =====
+// Einsätze in der App (modules/einsatz) hängen sich in „Deine Events“ und die Erinnerungen ein; einsatz steht weiter unten.
+let einsatz = null;
 const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
   requireAuth, requireAdmin, isOwner: userId => canManageAdmins(userId),
+  mineOptions: userId => (einsatz ? einsatz.hooks.mineOptions(userId) : null),
+  skipReminder: (projectId, userId) => (einsatz ? einsatz.hooks.cancelled(projectId, userId) : false),
   push: {
     admins: (title, body, url) => sendPushToAdmins(title, body, url),
     owner: (title, body, url) => sendPushToOwner(title, body, url),
+    user: (userId, title, body, url) => sendPushToUser(userId, title, body, url),
+  },
+});
+
+// ===== EINSÄTZE IN DER APP (modules/einsatz: Verfügbarkeitsanfragen, Pushes zur Einteilung, Einsatz absagen) =====
+einsatz = require('./modules/einsatz').mount(app, db, {
+  requireAuth, requireAdmin, isOwner: userId => inhaber.isDeveloper(db, userId),
+  push: {
+    admins: (title, body, url) => sendPushToAdmins(title, body, url),
     user: (userId, title, body, url) => sendPushToUser(userId, title, body, url),
   },
 });
@@ -1228,6 +1242,8 @@ if (require.main === module) {
   if (process.env.RENTMAN_API) eventabschluss.sync.start();
   // Erinnerungen zum Eventabschluss (Push am Eventende und bei überfälligen Listen), alle 5 Minuten.
   if (process.env.RENTMAN_API) eventabschluss.reminders.start();
+  // Einsätze in der App: Einladungen lesen, Verfügbarkeiten schreiben, Pushes zur Einteilung, alle 5 Minuten.
+  if (process.env.RENTMAN_API) einsatz.jobs.start();
   // Personalakte: Erinnerungen (Hygienebelehrung, Immatrikulation, Führerschein) alle 6 Stunden.
   personal.reminders.start();
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.

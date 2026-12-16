@@ -478,6 +478,7 @@ function initOfflineBanner() {
 const EMPLOYEE_PROGRAMS = [
   { key: 'karten', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman erstellen. Zeigt alle anstehenden Rentman-Projekte.' },
   { key: 'catering', title: 'Catering-Kalkulator', text: 'Enthält Einkaufspreise und Kalkulationen. Das Catering-Passwort gilt weiterhin.' },
+  { key: 'einsatz', title: 'Einsätze in der App (Test)', text: 'Verfügbarkeitsanfragen, Einteilung und Absagen in der App statt in der Rentman-App. Erst nur für Testpersonen.' },
 ];
 let employeesById = {};
 let empData = [];          // Konten aus /api/admin/employees
