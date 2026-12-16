@@ -31,6 +31,7 @@ async function init() {
   if (signedOut) return;   // Weiterleitung zur Anmeldung läuft: nichts mehr laden (sonst legt der Speicher neu an)
   if (me && me.mustChangePassword) { location.replace('/neues-passwort.html'); return; }
   if (me) document.getElementById('headerSub').textContent = me.full_name;
+  if (me) document.getElementById('pwUser').value = me.username || '';
   if (me) {
     const first = String(me.full_name || '').trim().split(/\s+/)[0];
     document.getElementById('helloLine').textContent = first ? `Servus, ${first}.` : 'Servus.';
@@ -440,6 +441,8 @@ function folderPath(id) {
 // ===== SUCHE (Dateiname, Beschreibung, Ordnername) =====
 function onSearch(val) {
   clearTimeout(searchTimeout);
+  // Ohne Fokus hat nicht die Person getippt, sondern der Browser etwas eingetragen (z. B. den Benutzernamen): verwerfen.
+  if (val && document.activeElement !== document.getElementById('searchInput')) { clearSearch(); return; }
   if (!val.trim()) { clearSearch(); return; }
   document.getElementById('searchClear').classList.remove('hidden');
   searchTimeout = setTimeout(() => doSearch(val.trim()), 250);
