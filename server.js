@@ -303,7 +303,7 @@ const sessionMiddleware = session({
 // Jede Sitzung wird bei jeder Anfrage gegen die Datenbank geprüft: Ein gelöschter Benutzer oder ein
 // geändertes Passwort beendet bestehende Sitzungen sofort (nicht erst nach 7 Tagen). Die Rolle kommt
 // immer aus der Datenbank, nicht aus dem Stand beim Anmelden.
-const findSessionUser = db.prepare('SELECT role, auth_version, must_change_password FROM users WHERE id = ?');
+const findSessionUser = db.prepare('SELECT role, auth_version, must_change_password, left_at FROM users WHERE id = ?');
 // Solange ein neues Passwort fällig ist, bleiben nur die Konto-Funktionen erreichbar.
 // /api/login gehört dazu: Wer die Seite verlassen hat und sich erneut anmeldet, muss wieder hineinkommen.
 const MUST_CHANGE_ALLOWED = new Set(['/api/login', '/api/me', '/api/me/password', '/api/me/theme', '/api/logout']);
@@ -311,7 +311,7 @@ const MUST_CHANGE_PAGE = '/neues-passwort.html';
 function checkSessionUser(req, res, next) {
   if (!req.session || !req.session.userId) return next();
   const user = findSessionUser.get(req.session.userId);
-  if (!user || user.auth_version !== (req.session.authVersion || 0)) {
+  if (!user || user.left_at || user.auth_version !== (req.session.authVersion || 0)) {
     delete req.session.userId;
     delete req.session.role;
     return next();
@@ -649,6 +649,8 @@ app.post('/api/login', loginRateLimit, (req, res) => {
   }
   loginLimiter.clear(req);
   nameAttempts.delete(nameKey(username));
+  // Ausgeschieden (Personalakte): Konto gesperrt, die Akte bleibt.
+  if (user.left_at) return res.status(403).json({ error: 'Dein Zugang zur App ist beendet. Bei Fragen wende dich an die Geschäftsleitung.' });
   // Neue Sitzungs-ID beim Anmelden, damit eine vorher untergeschobene Sitzung nicht weiterlebt.
   req.session.regenerate(err => {
     if (err) return res.status(500).json({ error: 'Anmeldung fehlgeschlagen' });
@@ -705,7 +707,7 @@ app.put('/api/me/password', requireAuth, (req, res) => {
 app.get('/api/admin/employees', requireAdmin, (req, res) => {
   const rows = db.prepare(`
     SELECT u.id, u.username, u.full_name, u.created_at, u.last_login_at, u.password_set, u.must_change_password,
-      u.role, u.rentman_crew_id, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
+      u.role, u.rentman_crew_id, u.is_new, u.left_at, ob.hours AS overtime_hours, ob.updated_at AS overtime_updated_at,
       (SELECT MAX(i.expires_at) FROM invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > datetime('now')) AS invite_expires_at,
       EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id) AS push
     FROM users u LEFT JOIN overtime_balances ob ON ob.user_id = u.id
@@ -713,7 +715,7 @@ app.get('/api/admin/employees', requireAdmin, (req, res) => {
   `).all();
   // owner (Inhaber-Konto, lässt sich nicht einschränken) sieht nur, wer Admin-Konten verwaltet.
   const manage = canManageAdmins(req.session.userId);
-  res.json(rows.map(u => ({ ...u, self: u.id === req.session.userId, password_set: !!u.password_set, push: !!u.push,
+  res.json(rows.map(u => ({ ...u, self: u.id === req.session.userId, password_set: !!u.password_set, push: !!u.push, is_new: !!u.is_new,
     must_change_password: !!u.must_change_password, programs: u.role === 'employee' ? programsOf(u.id) : adminProgramsOf(u.id),
     ...(manage && u.role === 'admin' ? { owner: inhaber.isDeveloper(db, u.id) } : {}) })));
 });
@@ -760,14 +762,16 @@ app.post('/api/admin/employees', requireAdmin, (req, res) => {
   if (!username || !full_name) return res.status(400).json({ error: 'Name und Benutzername ausfüllen.' });
   if (role !== 'employee' && role !== 'admin') return res.status(400).json({ error: 'Unbekannte Kontoart' });
   if (role === 'admin' && !canManageAdmins(req.session.userId)) return res.status(403).json({ error: ADMINS_NUR_INHABER });
+  // Personalakte: Neue bekommen sofort den Hinweis zur Hygienebelehrung, Bestandskräfte nicht.
+  if (role === 'employee' && typeof req.body.is_new !== 'boolean') return res.status(400).json({ error: 'Bitte wählen: Neu im Team oder Schon länger dabei.' });
   const adminPrograms = role === 'admin' && req.body.programs !== undefined ? req.body.programs : null;
   if (adminPrograms !== null && !validAdminPrograms(adminPrograms)) return res.status(400).json({ error: 'Unbekanntes Programm' });
   if (db.prepare('SELECT id FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Benutzername vergeben' });
   // Unter diesem Namen fragt das Portal die Buchhaltung ab (modules/buchhaltung/auslagenPush.js), er bleibt reserviert.
   if (username.toLowerCase() === BUCHHALTUNG_SYSTEM_USER) return res.status(409).json({ error: 'Benutzername vergeben' });
   const id = db.transaction(() => {
-    const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set, admin_programs) VALUES (?, ?, ?, ?, 0, ?)`)
-      .run(username, unusablePasswordHash(), full_name, role, adminPrograms === null ? null : JSON.stringify(adminPrograms));
+    const result = db.prepare(`INSERT INTO users (username, password_hash, full_name, role, password_set, admin_programs, is_new) VALUES (?, ?, ?, ?, 0, ?, ?)`)
+      .run(username, unusablePasswordHash(), full_name, role, adminPrograms === null ? null : JSON.stringify(adminPrograms), role === 'employee' && req.body.is_new ? 1 : 0);
     return Number(result.lastInsertRowid);
   })();
   res.json({ id, invite: createInvite(id) });
@@ -790,6 +794,7 @@ app.post('/api/admin/employees/:id/reset', requireAdmin, (req, res) => {
   if (!user) return;
   if (user.id === req.session.userId) return res.status(400).json({ error: 'Dein eigenes Passwort änderst du unter „Mein Passwort“.' });
   if (user.role === 'admin' && !canManageAdmins(req.session.userId)) return res.status(403).json({ error: ADMINS_NUR_INHABER });
+  if (db.prepare('SELECT left_at FROM users WHERE id = ?').get(user.id).left_at) return res.status(409).json({ error: 'Ausgeschieden: erst wieder aktivieren.' });
   db.prepare('UPDATE users SET password_hash = ?, password_set = 0, auth_version = auth_version + 1 WHERE id = ?')
     .run(unusablePasswordHash(), user.id);
   db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(user.id);
@@ -858,13 +863,55 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
   if (!user) return;
   if (user.id === req.session.userId) return res.status(400).json({ error: 'Dein eigenes Konto kannst du nicht löschen.' });
   if (user.role === 'admin' && !canManageAdmins(req.session.userId)) return res.status(403).json({ error: ADMINS_NUR_INHABER });
-  db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM overtime_balances WHERE user_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM announcement_reads WHERE user_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM user_programs WHERE user_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM invites WHERE user_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
+  // Mitarbeiter: erst „Ausgeschieden“ (die Akte bleibt), endgültig löschen nur der Inhaber.
+  if (user.role === 'employee') {
+    if (!db.prepare('SELECT left_at FROM users WHERE id = ?').get(user.id).left_at) {
+      return res.status(409).json({ error: 'Erst als ausgeschieden markieren. Die Personalakte bleibt dann erhalten.' });
+    }
+    if (!canManageAdmins(req.session.userId)) return res.status(403).json({ error: 'Endgültig löschen darf nur der Inhaber.' });
+  }
+  let removeFiles = () => {};
+  db.transaction(() => {
+    if (user.role === 'employee') removeFiles = personal.store.deleteAll(user.id);
+    db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM overtime_balances WHERE user_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM announcement_reads WHERE user_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM user_programs WHERE user_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM invites WHERE user_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
+  })();
+  removeFiles();
+  res.json({ ok: true });
+});
+
+// Ausgeschieden (Personalakte): Konto gesperrt (Sitzungen enden, Push-Abos und offene Einladungen weg, keine Rentman-
+// Zuordnung mehr), die Akte bleibt. Jeder Admin darf das und das Wieder-Aktivieren.
+const adminName = req => (db.prepare('SELECT full_name FROM users WHERE id = ?').get(req.session.userId) || {}).full_name || 'Admin';
+app.post('/api/admin/employees/:id/leave', requireAdmin, (req, res) => {
+  const user = employeeOr404(req, res);
+  if (!user) return;
+  const date = req.body && req.body.date;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+    return res.status(400).json({ error: 'Bitte das Datum des Austritts angeben.' });
+  }
+  if (date > today) return res.status(400).json({ error: 'Der Zugang endet sofort. Bitte erst am letzten Tag eintragen.' });
+  db.transaction(() => {
+    db.prepare('UPDATE users SET left_at = ?, auth_version = auth_version + 1, rentman_crew_id = NULL WHERE id = ?').run(date, user.id);
+    db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(user.id);
+    db.prepare('DELETE FROM invites WHERE user_id = ? AND used_at IS NULL').run(user.id);
+    personal.store.log(user.id, adminName(req), `Ausgeschieden zum ${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`);
+  })();
+  res.json({ ok: true });
+});
+app.post('/api/admin/employees/:id/reactivate', requireAdmin, (req, res) => {
+  const user = employeeOr404(req, res);
+  if (!user) return;
+  db.transaction(() => {
+    db.prepare('UPDATE users SET left_at = NULL WHERE id = ?').run(user.id);
+    personal.store.log(user.id, adminName(req), 'Wieder aktiv');
+  })();
   res.json({ ok: true });
 });
 

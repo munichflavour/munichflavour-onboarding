@@ -100,6 +100,8 @@ function migrate(db) {
   if (cols.length && !cols.includes('rentman_crew_id')) db.exec('ALTER TABLE users ADD COLUMN rentman_crew_id TEXT');
   // 1 = der Admin hat die Zuordnung von Hand gesetzt (auch „Keine“); der Abgleich ändert sie dann nicht mehr.
   if (cols.length && !cols.includes('rentman_manual')) db.exec('ALTER TABLE users ADD COLUMN rentman_manual INTEGER NOT NULL DEFAULT 0');
+  // Ausgeschieden (Personalakte, modules/personal/schema.js): autoMatch übergeht diese Konten.
+  if (cols.length && !cols.includes('left_at')) db.exec('ALTER TABLE users ADD COLUMN left_at TEXT');
   // Die Zuordnung von Hand gibt es nicht mehr (Entscheidung des Inhabers): einmalig auflösen, danach ordnet der
   // Abgleich wieder nur über den gleichen Namen zu.
   if (cols.length && !getMeta(db, 'hand_aufgeloest')) {

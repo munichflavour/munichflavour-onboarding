@@ -27,7 +27,7 @@ test('Admin legt ein Admin-Konto an: Einladungslink, Rolle admin, nach dem Link 
 });
 
 test('ohne Rolle entsteht wie bisher ein Mitarbeiter, eine unbekannte Rolle wird abgelehnt', async () => {
-  assert.equal((await chef.call('POST', '/api/admin/employees', { full_name: 'Max Muster', username: 'max.muster' })).status, 200);
+  assert.equal((await chef.call('POST', '/api/admin/employees', { full_name: 'Max Muster', username: 'max.muster', is_new: false })).status, 200);
   assert.equal(roleOf('max.muster'), 'employee');
   const bad = await chef.call('POST', '/api/admin/employees', { full_name: 'Eva Falsch', username: 'eva.falsch', role: 'superuser' });
   assert.equal(bad.status, 400);

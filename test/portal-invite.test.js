@@ -15,7 +15,7 @@ test.after(() => P.close());
 const employee = async (username) => (await admin.call('GET', '/api/admin/employees')).json.find(e => e.username === username);
 
 test('neuer Mitarbeiter ohne Passwort bekommt einen Einladungslink, der einmal gilt und anmeldet', async () => {
-  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Lena Neu', username: 'lena' });
+  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Lena Neu', username: 'lena', is_new: false });
   assert.equal(res.status, 200);
   const { token, expiresAt } = res.json.invite;
   assert.match(token, /^[A-Za-z0-9_-]{30,}$/);
@@ -54,7 +54,7 @@ test('neuer Mitarbeiter ohne Passwort bekommt einen Einladungslink, der einmal g
 });
 
 test('abgelaufener oder unbekannter Link wird abgelehnt', async () => {
-  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Max Alt', username: 'max' });
+  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Max Alt', username: 'max', is_new: false });
   const { token } = res.json.invite;
   P.db.prepare("UPDATE invites SET expires_at = datetime('now', '-1 minute')").run();
   assert.equal((await P.client().call('POST', '/api/invite/info', { token })).status, 410);
@@ -165,18 +165,20 @@ test('Passwort zurücksetzen löscht die Push-Abos des Mitarbeiters, andere blei
 
 // Q16: Beim Löschen eines Mitarbeiters verschwinden auch seine Einladungen (benutzte und offene).
 test('Mitarbeiter löschen entfernt auch seine Einladungen', async () => {
-  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Testperson Weg', username: 'test.weg' });
+  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Testperson Weg', username: 'test.weg', is_new: false });
   const id = (await employee('test.weg')).id;
   assert.equal((await P.client().call('POST', '/api/invite/accept', { token: res.json.invite.token, password: 'TestWeg123456' })).status, 200);
   await admin.call('POST', `/api/admin/employees/${id}/reset`);
   assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM invites WHERE user_id = ?').get(id).n, 2);
+  // Mitarbeiter löscht man erst nach dem Austritt (Personalakte).
+  assert.equal((await admin.call('POST', `/api/admin/employees/${id}/leave`, { date: '2026-01-01' })).status, 200);
   assert.equal((await admin.call('DELETE', `/api/admin/employees/${id}`)).status, 200);
   assert.equal(P.db.prepare('SELECT COUNT(*) AS n FROM invites WHERE user_id = ?').get(id).n, 0);
 });
 
 // I2: Obergrenze auch beim Passwort aus dem Einladungslink; der Link bleibt danach gültig.
 test('Einladung annehmen: Passwort über 200 Zeichen wird abgelehnt, Link bleibt gültig', async () => {
-  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Test Lang', username: 'test.lang' });
+  const res = await admin.call('POST', '/api/admin/employees', { full_name: 'Test Lang', username: 'test.lang', is_new: false });
   const { token } = res.json.invite;
   const lang = await P.client().call('POST', '/api/invite/accept', { token, password: 'z'.repeat(201) });
   assert.equal(lang.status, 400);

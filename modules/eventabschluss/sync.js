@@ -72,8 +72,9 @@ function applySync(db, data, nowMs) {
 
 // Konten ohne Rentman-Person bekommen die mit genau gleichem Namen, wenn das auf beiden Seiten eindeutig ist.
 // Hat der Admin von Hand zugeordnet (auch „Keine“), bleibt es dabei.
+// Ausgeschiedene (users.left_at, Personalakte) zählen nicht.
 function autoMatch(db) {
-  const users = db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin')").all();
+  const users = db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin') AND left_at IS NULL").all();
   const taken = new Set(db.prepare('SELECT rentman_crew_id c FROM users WHERE rentman_crew_id IS NOT NULL').all().map(r => r.c));
   const crew = db.prepare('SELECT id, name FROM ea_crew').all();
   const count = (list, key) => list.reduce((m, x) => m.set(key(x), (m.get(key(x)) || 0) + 1), new Map());
@@ -81,7 +82,7 @@ function autoMatch(db) {
   const crewNames = count(crew, c => norm(c.name));
   const set = db.prepare('UPDATE users SET rentman_crew_id = ? WHERE id = ? AND rentman_crew_id IS NULL');
   let n = 0;
-  for (const u of db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin') AND rentman_crew_id IS NULL AND rentman_manual = 0").all()) {
+  for (const u of db.prepare("SELECT id, full_name FROM users WHERE role IN ('employee','admin') AND rentman_crew_id IS NULL AND rentman_manual = 0 AND left_at IS NULL").all()) {
     const key = norm(u.full_name);
     if (!key || userNames.get(key) !== 1 || crewNames.get(key) !== 1) continue;
     const c = crew.find(x => norm(x.name) === key);

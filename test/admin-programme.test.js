@@ -45,7 +45,7 @@ test('sobald es den Inhaber gibt, verwaltet nur er Admin-Konten', async () => {
   assert.equal((await chef.call('PUT', `/api/admin/employees/${inhaberId}`, { full_name: 'Anders' })).status, 403);
   assert.equal(P.db.prepare('SELECT full_name FROM users WHERE id = ?').get(inhaberId).full_name, 'Inhaber Beispiel');
   // Mitarbeiter verwaltet der Chef weiter, und den eigenen Namen ändert er selbst.
-  assert.equal((await chef.call('POST', '/api/admin/employees', { full_name: 'Mia Muster', username: 'mia.muster' })).status, 200);
+  assert.equal((await chef.call('POST', '/api/admin/employees', { full_name: 'Mia Muster', username: 'mia.muster', is_new: false })).status, 200);
   assert.equal((await chef.call('PUT', `/api/admin/employees/${chefId}`, { full_name: 'Chef Neu' })).status, 200);
 });
 
