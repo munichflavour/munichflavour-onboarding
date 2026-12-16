@@ -16,6 +16,7 @@ const PILOT_DAYS = 90;
 const { isPilot, pilotUsers } = require('./pilot');
 const { notifyAssignments } = require('./notify');
 const C = require('./cancel');
+const O = require('./overview');
 
 function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => false } = {}) {
   migrate(db);
@@ -159,6 +160,22 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
 
   C.mountCancel(app, db, { requireAuth, requireAdmin, pilotOnly, crewOf, now, send,
     write: ids => serial(() => writeAvail(db, rentman(), now(), ids)).catch(err => console.error('Einsatz: Schreiben fehlgeschlagen', err.message)) });
+
+  // ---- Admin: Übersicht „Verfügbarkeiten“ und Zähler für die Startseite ----
+  app.get('/api/admin/einsatz/uebersicht', requireAdmin, (req, res) => {
+    const t = now();
+    res.json({ projects: O.overview(db, t), cancellations: C.adminList(db, t), owner: !!isOwner(req.session.userId),
+      testpersonen: pilotUsers(db).length });
+  });
+  app.get('/api/admin/einsatz/count', requireAdmin, (req, res) => {
+    res.json({ ...C.counts(db, now()), writeErrors: O.writeErrors(db) });
+  });
+  // „Erneut versuchen“: alle hängenden Antworten noch einmal nach Rentman schreiben.
+  app.post('/api/admin/einsatz/retry', requireAdmin, async (req, res) => {
+    O.resetTries(db);
+    await serial(() => writeAvail(db, rentman(), now())).catch(err => console.error('Einsatz: Schreiben fehlgeschlagen', err.message));
+    res.json({ ok: true, writeErrors: O.writeErrors(db) });
+  });
 
   // Neue Anfragen an Testpersonen melden (einmal je Einladung, nie beim allerersten Lauf, nicht wenn schon in Rentman beantwortet).
   async function pushNew(ids, t) {

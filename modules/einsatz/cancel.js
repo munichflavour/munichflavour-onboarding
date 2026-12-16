@@ -75,6 +75,21 @@ function view(db, c, withAdmin) {
     suggestions: OPEN.includes(c.state) && !c.rentman_cleared_at ? suggestions(db, c.project_id) : [] };
 }
 
+// Für Admins: offene und noch nicht in Rentman erledigte, dazu Entschiedene der letzten 30 Tage; zurückgezogene nie.
+function adminList(db, nowMs) {
+  const since = new Date(nowMs - 30 * 24 * H).toISOString();
+  return db.prepare(`SELECT * FROM ei_cancellations WHERE state != 'zurueckgezogen'
+    AND (state = 'angefragt' OR (state = 'bestaetigt' AND rentman_cleared_at IS NULL) OR COALESCE(decided_at, created_at) >= ?)
+    ORDER BY start`).all(since).map(c => view(db, c, true));
+}
+
+// Zähler für die Admin-Startseite: zu entscheiden (dringend unter 72 Stunden vor Beginn), in Rentman auszutragen.
+function counts(db, nowMs) {
+  const open = db.prepare("SELECT start FROM ei_cancellations WHERE state = 'angefragt'").all();
+  return { decide: open.length, decideUrgent: open.filter(c => Date.parse(c.start) - nowMs < 72 * H).length,
+    clear: db.prepare("SELECT COUNT(*) n FROM ei_cancellations WHERE state = 'bestaetigt' AND rentman_cleared_at IS NULL").get().n };
+}
+
 function mountCancel(app, db, { requireAuth, requireAdmin, pilotOnly, crewOf, now, send, write }) {
   app.post('/api/einsatz/absage', requireAuth, pilotOnly, async (req, res) => {
     const userId = req.session.userId, t = now();
@@ -105,14 +120,7 @@ function mountCancel(app, db, { requireAuth, requireAdmin, pilotOnly, crewOf, no
     res.json({ ok: true });
   });
 
-  // Offene und noch nicht in Rentman erledigte zuerst, dazu Entschiedene der letzten 30 Tage.
-  app.get('/api/admin/einsatz/absagen', requireAdmin, (req, res) => {
-    const since = new Date(now() - 30 * 24 * H).toISOString();
-    const rows = db.prepare(`SELECT * FROM ei_cancellations WHERE state != 'zurueckgezogen'
-      AND (state = 'angefragt' OR (state = 'bestaetigt' AND rentman_cleared_at IS NULL) OR COALESCE(decided_at, created_at) >= ?)
-      ORDER BY start`).all(since);
-    res.json({ absagen: rows.map(c => view(db, c, true)) });
-  });
+  app.get('/api/admin/einsatz/absagen', requireAdmin, (req, res) => res.json({ absagen: adminList(db, now()) }));
 
   app.post('/api/admin/einsatz/absage/:id', requireAdmin, async (req, res) => {
     const body = req.body || {};
@@ -144,4 +152,4 @@ function mountCancel(app, db, { requireAuth, requireAdmin, pilotOnly, crewOf, no
   });
 }
 
-module.exports = { mountCancel, mineExtra, hiddenProjects, isCancelled, markCleared, CANCEL_BEFORE_MS };
+module.exports = { mountCancel, adminList, counts, mineExtra, hiddenProjects, isCancelled, markCleared, CANCEL_BEFORE_MS };
