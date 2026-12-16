@@ -138,8 +138,10 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
         let availId = old && old.avail_id;
         if (availId) {
           // „unsure“ bleibt: der Schreiber sieht erst nach, ob Rentman den Eintrag schon hat.
+          // Unveränderte Tage bleiben, wie sie sind (kein zweites Schreiben nach Rentman).
           db.prepare(`UPDATE ei_avail SET status = ?, remark = ?, tries = 0, updated_at = ?,
-            state = CASE WHEN state = 'unsure' THEN 'unsure' ELSE 'pending' END WHERE id = ?`).run(status, remark, at, availId);
+            state = CASE WHEN state = 'unsure' THEN 'unsure' ELSE 'pending' END
+            WHERE id = ? AND (status != ? OR remark != ? OR state IN ('deleted','delete'))`).run(status, remark, at, availId, status, remark);
         } else {
           availId = Number(db.prepare(`INSERT INTO ei_avail (crew_id, start, end, status, remark, state, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', ?)`)
             .run(inv.crew_id, d.start, d.end, status, remark, at).lastInsertRowid);
@@ -151,8 +153,12 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
       }
       // Die Notiz gilt für die ganze Anfrage.
       db.prepare('UPDATE ei_answers SET note = ? WHERE invitation_id = ? AND user_id = ?').run(note || null, inv.id, userId);
-      db.prepare('UPDATE ei_avail SET remark = ? WHERE id IN (SELECT avail_id FROM ei_answers WHERE invitation_id = ? AND user_id = ?) AND remark != ?')
-        .run(remark, inv.id, userId, remark);
+      const others = db.prepare('SELECT avail_id id FROM ei_answers WHERE invitation_id = ? AND user_id = ? AND avail_id IS NOT NULL').all(inv.id, userId);
+      for (const { id } of others) {
+        const ch = db.prepare(`UPDATE ei_avail SET remark = ?, tries = 0, updated_at = ?, state = CASE WHEN state = 'unsure' THEN 'unsure' ELSE 'pending' END
+          WHERE id = ? AND remark != ? AND state NOT IN ('delete','deleted')`).run(remark, at, id, remark).changes;
+        if (ch && !ids.includes(id)) ids.push(id);
+      }
     })();
     await serial(() => writeAvail(db, rentman(), t, ids)).catch(err => console.error('Einsatz: Schreiben fehlgeschlagen', err.message));
     res.json({ ok: true, anfrage: card(db.prepare('SELECT * FROM ei_invitations WHERE id = ?').get(inv.id), userId) });

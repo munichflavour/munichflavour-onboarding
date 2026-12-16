@@ -70,7 +70,7 @@ function layoutHome() {
 
 // ===== WAS ANSTEHT: Zahl unter dem Gruß =====
 // undefined = noch nicht geladen, null = Laden fehlgeschlagen, sonst Anzahl offener Punkte.
-const todoCounts = { must: undefined, ea: undefined, personal: undefined };
+const todoCounts = { must: undefined, ea: undefined, personal: undefined, einsatz: undefined };
 function renderStatus() {
   const el = document.getElementById('homeStatus');
   const vals = Object.values(todoCounts);
@@ -80,7 +80,8 @@ function renderStatus() {
   el.textContent = n === 1 ? '1 Sache wartet auf dich' : n > 1 ? `${n} Dinge warten auf dich`
     : failed ? 'Nicht alles geladen' : 'Alles erledigt';
   const todo = document.getElementById('todoSection');
-  todo.classList.toggle('hidden', !n);
+  // Gerade beantwortete Verfügbarkeitsanfragen bleiben sichtbar, auch wenn sonst nichts ansteht.
+  todo.classList.toggle('hidden', !n && !document.querySelector('#einsatzTodo .ei-ask'));
   layoutHome();
 }
 
@@ -121,6 +122,8 @@ function eaNextCard(e, openIds) {
     <h3 class="ea-next-name">${escHtml(e.name)}</h3>
     <dl class="ea-next-facts">
       ${loc.name || loc.address ? `<dt>Ort</dt><dd>${loc.name ? escHtml(loc.name) : ''}${loc.name && loc.address ? '<br>' : ''}${loc.address ? escHtml(loc.address) : ''}</dd>` : ''}
+      ${eiMine && e.fn ? `<dt>Funktion</dt><dd>${escHtml(e.fn)}</dd>` : ''}
+      ${eiMine && e.remark ? `<dt>Hinweis</dt><dd>${escHtml(e.remark)}</dd>` : ''}
       <dt>Team</dt><dd>${others.length ? `Mit ${escHtml(others.join(', '))}` : 'Nur du'}</dd>
       ${e.customer ? `<dt>Kunde</dt><dd>${escHtml(e.customer)}</dd>` : ''}
       <dt>Getränke</dt><dd>${escHtml(mat)}</dd>
@@ -128,26 +131,30 @@ function eaNextCard(e, openIds) {
     </dl>
     ${loc.address || action ? `<div class="ea-next-actions">${loc.address
       ? `<a class="btn ea-next-btn" href="${eaMaps(loc.address)}" target="_blank" rel="noopener">Route öffnen</a>` : ''}${action}</div>` : ''}
+    ${eiMine ? eiCancelBlock(e, 'ea-next-btn') : ''}
   </article>`;
 }
-function eaWeekItem(e, openIds) {
+function eaWeekItem(e, openIds, keepOpen) {
   const action = eaAction(e, openIds);
   const crew = (e.crew || []).length ? `<ul>${e.crew.map(c => `<li>${escHtml(c.name)} <span class="week-time">${escHtml(eaSpan(c.start, c.end, false))}</span></li>`).join('')}</ul>`
     : '<span class="week-unknown">Noch niemand eingeplant</span>';
   const mat = e.material === null || e.material === undefined ? '<span class="week-unknown">Noch nicht bekannt</span>'
     : e.material.length ? `<ul>${e.material.map(g => `<li>${escHtml(g)}</li>`).join('')}</ul>` : 'Keine Getränke gebucht';
   const loc = e.location;
-  return `<div class="ea-week-item"><details class="week-row">
+  const pid = escHtml(String(e.projectId));
+  return `<div class="ea-week-item"><details class="week-row" data-pid="${pid}"${keepOpen && keepOpen.has(String(e.projectId)) ? ' open' : ''}>
     <summary><span class="week-when">${escHtml(eaWhen(e.myStart))}<br>${escHtml(eaTime(e.myStart))}</span><span class="week-name">${escHtml(e.name)}</span></summary>
     <div class="week-detail"><dl>
       <dt>Deine Zeit</dt><dd>${escHtml(eaSpan(e.myStart, e.myEnd))}</dd>
+      ${eiMine && e.fn ? `<dt>Funktion</dt><dd>${escHtml(e.fn)}</dd>` : ''}
+      ${eiMine && e.remark ? `<dt>Hinweis</dt><dd>${escHtml(e.remark)}</dd>` : ''}
       <dt>Event</dt><dd>${escHtml(eaSpan(e.start, e.end))}</dd>
       ${e.customer ? `<dt>Kunde</dt><dd>${escHtml(e.customer)}</dd>` : ''}
       ${loc ? `<dt>Ort</dt><dd>${loc.name ? `<span class="week-place">${escHtml(loc.name)}</span>` : ''}${loc.address
         ? `<a class="week-addr" href="${eaMaps(loc.address)}" target="_blank" rel="noopener">${escHtml(loc.address)}</a>` : ''}</dd>` : ''}
       <dt>Team</dt><dd>${crew}</dd>
       <dt>Getränke</dt><dd>${mat}</dd>
-    </dl></div></details>${action ? `<div class="ea-week-action">${action}</div>` : ''}</div>`;
+    </dl>${eiMine ? eiCancelBlock(e) : ''}</div></details>${action ? `<div class="ea-week-action">${action}</div>` : ''}</div>`;
 }
 async function loadEvents() {
   const data = await apiFetch('/api/eventabschluss/mine');
@@ -155,6 +162,10 @@ async function loadEvents() {
   const linked = !!(data && data.linked);
   const open = linked ? data.open : [];
   todoCounts.ea = data ? open.length : null;
+  // Einsätze in der App (Testpersonen): Anfragen unter „Zu erledigen“, Events 3 Monate, Absagen. Sonst wie bisher.
+  eiMine = data && data.pilot ? { cancel: data.cancel || {}, cancelUntil: data.cancelUntil || {}, officePhone: data.officePhone || null } : null;
+  if (eiMine && linked) loadEinsatzAnfragen();
+  else { todoCounts.einsatz = 0; document.getElementById('einsatzTodo').innerHTML = ''; document.getElementById('einsatzDoneSection').classList.add('hidden'); }
   document.getElementById('eaOpenSection').classList.toggle('hidden', !open.length);
   document.getElementById('eaOpenList').innerHTML = open.map(e => `<div class="ea-open${e.overdue ? ' ea-open-urgent' : ''}">
     <div class="ea-open-info"><div class="ea-open-title">Abschlussliste: ${escHtml(e.name)}</div>
@@ -169,8 +180,10 @@ async function loadEvents() {
     const next = data.week.find(e => Date.parse(e.myEnd) > Date.now());
     const rest = data.week.filter(e => e !== next);
     document.getElementById('eaNext').innerHTML = next ? eaNextCard(next, openIds) : '';
-    document.getElementById('eaWeekList').innerHTML = data.week.length ? rest.map(e => eaWeekItem(e, openIds)).join('')
-      : '<p class="ea-empty">Diese Woche bist du für kein Event eingeplant.</p>';
+    // Aufgeklappte Zeilen bleiben nach dem Neuladen offen (z. B. nach einer Absage).
+    const keepOpen = new Set([...document.querySelectorAll('#eaWeekList details.week-row[open]')].map(d => d.dataset.pid));
+    document.getElementById('eaWeekList').innerHTML = data.week.length ? rest.map(e => eaWeekItem(e, openIds, keepOpen)).join('')
+      : `<p class="ea-empty">${eiMine ? 'In den nächsten 3 Monaten bist du für kein Event eingeplant.' : 'Diese Woche bist du für kein Event eingeplant.'}</p>`;
   }
   renderStatus();
 }

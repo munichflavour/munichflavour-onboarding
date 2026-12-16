@@ -89,6 +89,15 @@ test('Antworten je Tag: Verfügbarkeit B und N in Rentman, Umstellen ändert den
   assert.deepEqual(calls, [['update', '501', 'B']]);
 });
 
+test('Nur die Notiz ändern: auch nicht mitgeschickte Tage bekommen die neue Bemerkung', async () => {
+  calls.length = 0;
+  const r = await max.call('PUT', '/api/einsatz/anfragen/101', { answers: [{ day: '2027-06-05', answer: 'yes' }], note: 'Doch ganztags' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(calls.slice().sort(), [['update', '500', 'B'], ['update', '501', 'B']]);
+  const remarks = P.db.prepare("SELECT v.remark FROM ei_answers a JOIN ei_avail v ON v.id = a.avail_id WHERE a.invitation_id = '101' ORDER BY a.day").all().map(x => x.remark);
+  assert.deepEqual(remarks, ['Über die Munich-Flavour-App: Doch ganztags', 'Über die Munich-Flavour-App: Doch ganztags']);
+});
+
 test('Fehler beim Eintragen: bleibt sichtbar und der nächste Lauf versucht es erneut', async () => {
   calls.length = 0;
   failCreate = Object.assign(new Error('Rentman antwortet mit Fehler 403'), { status: 403 });
@@ -137,3 +146,4 @@ test('Abgelaufene Anfragen verschwinden, beantworten geht dann nicht mehr', asyn
     assert.equal((await max.call('PUT', '/api/einsatz/anfragen/102', { answers: [{ day: '2027-06-12', answer: 'no' }] })).status, 409);
   } finally { P.app.locals.einsatzNow = () => NOW; }
 });
+
