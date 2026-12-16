@@ -157,6 +157,10 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   sie immer, `kunde.neu.adresse`), das freiwillige Freitextfeld „Veranstaltungsort“ ist der Ort; leer oder „gleich wie
   Adresse“ und Ähnliches heißt an der Kundenadresse (`eventLocation`, `sameAsAddress`, `parseLocationText` in `parse.js`,
   Vorschlag in `ortVorschlag` der Oberfläche, Einzelheiten in `docs/anfragen-einrichtung.md`).
+  Die Liste folgt dem Stil der Admin-Startseite ohne Fotokopf: `.page-head` mit „Diese Woche: N Anfragen“ (`#woche`) und großem Titel
+  `#anfTitel` („N neue Anfragen“ aus `offen` der Liste, neu und in Arbeit, sonst „Alles erledigt“), Schnellaktion `#handBtn.anf-quick`
+  mit goldenem Plus, Reiter Neu/Erledigt und Zeilen mit Statusleiste, Symbol im Kreis und Schild (`ROW_ST`, `stChip`: gold neu oder in Arbeit,
+  grün in Rentman angelegt, grau abgelehnt). Test in `test/anfragen-ui.test.js`.
 - **Inhaber** = Admin, dessen Benutzername in `PORTAL_ENTWICKLER` steht (`isDeveloper` in `lib/inhaber.js`, die Rolle bleibt
   `admin`): sieht alle Programme, verwaltet Admin-Konten, bekommt die Rechnungs-Meldungen des Eventabschlusses.
 - **Rentman-Ablösung:** Der erste Nachbau im Portal (`modules/betrieb/`, Kachel „Projekte (Test)“, `/betrieb/`) ist entfernt

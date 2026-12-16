@@ -556,7 +556,7 @@ test('Liste: Reiter, Zähler, Ablehnen und Wieder öffnen', async () => {
     await page.waitForSelector('#list .list-row');
     const woche = (await (await realFetch(`${portal.base}/api/anfragen`, { headers: { cookie } })).json()).woche;
     assert.equal(await page.locator('#woche').textContent(), `Diese Woche: ${woche} ${woche === 1 ? 'Anfrage' : 'Anfragen'}`);
-    assert.equal(await page.locator('#handBtn').textContent(), 'Anfrage von Hand anlegen');
+    assert.ok((await page.locator('#handBtn').textContent()).startsWith('Anfrage von Hand anlegen'));
     const row = page.locator(`#list .list-row[href="#${id}"]`);
     assert.ok((await row.innerText()).includes('Firmenfeier'));
     assert.ok((await row.innerText()).includes('150 Gäste'));
@@ -575,10 +575,44 @@ test('Liste: Reiter, Zähler, Ablehnen und Wieder öffnen', async () => {
       await page.waitForSelector('#list');
       await page.click('.tab-btn[data-tab="erledigt"]');
       await page.waitForSelector(`#list .list-row[href="#${id}"]`);
-      assert.ok((await page.locator(`#list .list-row[href="#${id}"]`).innerText()).includes('Abgelehnt'));
+      assert.ok((await page.locator(`#list .list-row[href="#${id}"]`).textContent()).includes('Abgelehnt'));
     }
     await context.close();
   }
+});
+
+test('Liste im Stil der Startseite: Seitenkopf, Schnellaktion, Zeilen mit Status', async () => {
+  portal.db.exec('DELETE FROM anfragen');
+  const a = insert();
+  const b = insert({ quelle: 'hand' });
+  const c = insert({ status: 'angelegt' });
+  const d = insert({ status: 'abgelehnt' });
+  for (const width of WIDTHS) {
+    const { context, page, errors } = await open(width);
+    await page.waitForSelector('#list .list-row');
+    assert.equal(await page.locator('.page-head #woche.page-meta').textContent(), 'Diese Woche: 4 Anfragen');
+    assert.equal(await page.locator('.page-head h2.page-title#anfTitel').textContent(), '2 neue Anfragen');
+    // Schnellaktion mit goldenem Kreis und Unterzeile
+    assert.equal(await page.locator('#handBtn.anf-quick .anf-quick-title').textContent(), 'Anfrage von Hand anlegen');
+    assert.equal(await page.locator('#handBtn .anf-quick-sub').textContent(), 'Für Anfragen per Telefon oder E-Mail');
+    // Neue Zeilen gold mit Schild Neu, von Hand bleibt dabei
+    assert.ok(await page.locator(`#list .list-row.st-row-todo[href="#${a}"] .st-chip.st-todo`).count());
+    assert.equal((await page.locator(`#list .list-row[href="#${a}"] .st-chip`).textContent()), 'Neu');
+    assert.ok((await page.locator(`#list .list-row[href="#${b}"]`).innerText()).includes('von Hand'));
+    await page.click('.tab-btn[data-tab="erledigt"]');
+    await page.waitForSelector(`#list .list-row[href="#${c}"]`);
+    assert.equal(await page.locator('#anfTitel').textContent(), '2 neue Anfragen');
+    assert.equal(await page.locator(`#list .list-row.st-row-done[href="#${c}"] .st-chip.st-done`).textContent(), 'In Rentman angelegt');
+    assert.equal(await page.locator(`#list .list-row.st-row-none[href="#${d}"] .st-chip.st-none`).textContent(), 'Abgelehnt');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  portal.db.prepare("UPDATE anfragen SET status = 'angelegt' WHERE id IN (?, ?)").run(a, b);
+  const { context, page } = await open(390);
+  await page.waitForSelector('#list .anf-empty');
+  assert.equal(await page.locator('#anfTitel').textContent(), 'Alles erledigt');
+  await context.close();
+  portal.db.exec('DELETE FROM anfragen');
 });
 
 test('Anfrage von Hand anlegen', async () => {

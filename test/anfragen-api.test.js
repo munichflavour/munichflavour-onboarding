@@ -63,6 +63,9 @@ test('Liste neu und erledigt trennt richtig', async () => {
   assert.equal(first.quelle, 'netlify'); assert.equal(first.status, 'neu');
   const erl = await admin.call('GET', '/api/anfragen?status=erledigt');
   assert.deepEqual(erl.json.anfragen.map(x => x.id), [d, c]);
+  // offen zählt neu und in Arbeit, in beiden Reitern gleich (für den Seitenkopf)
+  assert.equal(neu.json.offen, 2);
+  assert.equal(erl.json.offen, 2);
 });
 
 test('Wochenzähler zählt Montag 00:00 Berliner Zeit mit, Sonntag davor nicht', async () => {
