@@ -185,6 +185,8 @@ Beim Schreiben einer Ankündigung lassen sich Dateien hochladen (bis 10 Stück, 
 
 Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF). Beim Start legt das Portal das PDF als „Munich Flavour Anleitung.pdf“ unter Dokumente, „Anleitungen“ ab (`modules/anleitung.js`). Ändert sich das PDF, ersetzt der nächste Start die Datei im Portal, setzt das Datum neu (Markierung „Neu“), ohne Push-Mitteilung. Nur das erste Ablegen meldet sich per Push. Löscht ein Admin die Anleitung im Portal, kommt sie erst mit der nächsten Fassung wieder.
 
+Genauso liegt die Rentman-Anleitung unter `Anleitung Rentman/` und kommt als „Rentman App Anleitung.pdf“ ins Portal, mit eigenem Stand. Beim ersten Ablegen ersetzt sie ein schon hochgeladenes Dokument, dessen Name „Rentman“ und „Anleitung“ oder „Einrichtung“ enthält (zum Beispiel „Kurzanleitung RENTMAN APP.pdf“): gleicher Ordner, neue Datei, Markierung „Neu“, ohne Push. Gibt es keins, landet sie unter „Anleitungen“ und meldet sich einmal per Push. Bauanleitung in `Anleitung Rentman/quelle/README.md`.
+
 ## Funktionen
 
 ### Mitarbeiter
@@ -242,7 +244,7 @@ PORT=8080 node server.js
 ├── seed.js                # Datenbank-Seed (erstes Admin-Konto, falls keins da ist, + Standardordner)
 ├── lib/                   # kleine Hilfen (z. B. dateiname.js)
 ├── modules/
-│   ├── anleitung.js       # legt die Mitarbeiter-Anleitung unter Dokumente ab
+│   ├── anleitung.js       # legt Mitarbeiter- und Rentman-Anleitung unter Dokumente ab
 │   ├── anfragen/          # Anfragen vom Website-Formular, Rentman-Projekte anlegen
 │   ├── buchhaltung/       # Proxy und Auslagen-Mitteilung für die Buchhaltung
 │   └── catering/          # Catering-Kalkulator (Server und Oberfläche in web/)
@@ -250,6 +252,7 @@ PORT=8080 node server.js
 ├── test/                  # npm test (node:test, Playwright)
 ├── assets/                # Logo (logo.jpg hier ablegen)
 ├── Anleitung Mitarbeiter/ # Mitarbeiter-Anleitung (HTML und PDF)
+├── Anleitung Rentman/    # Anleitung zur Rentman App (HTML und PDF)
 ├── downloads/             # Kartengenerator für Mac und Windows zum Herunterladen
 ├── db/                    # SQLite-Datenbank und Uploads (automatisch erstellt)
 ├── docs/                  # Anleitungen und Planung (Anfragen, Catering, Portal-Inhalte)

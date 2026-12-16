@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anleitung: Rentman App</title>
+<style>
+  @font-face { font-family: 'Archivo'; src: url(FONT:Archivo-400-900-normal.woff2) format('woff2'); font-weight: 400 900; font-style: normal; }
+  @font-face { font-family: 'Space Mono'; src: url(FONT:SpaceMono-400-normal.woff2) format('woff2'); font-weight: 400; }
+  @font-face { font-family: 'Space Mono'; src: url(FONT:SpaceMono-700-normal.woff2) format('woff2'); font-weight: 700; }
+  @font-face { font-family: 'Instrument Serif'; src: url(FONT:InstrumentSerif-400-italic.woff2) format('woff2'); font-weight: 400; font-style: italic; }
+
+  :root {
+    --ink: #0d0d0d; --paper: #ffffff; --soft: #f2f1ee; --line: #d9d6cf; --muted: #5c5a55;
+    --gold: #f3bc66; --gold-text: #8a5a12;
+    --sans: 'Archivo', Helvetica, Arial, sans-serif; --mono: 'Space Mono', ui-monospace, monospace; --serif: 'Instrument Serif', Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.6 var(--sans); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { font-family: var(--sans); text-transform: uppercase; line-height: 1.05; margin: 0; }
+  h2 { font-weight: 900; font-size: 36px; letter-spacing: -0.01em; }
+  h3 { font-weight: 800; font-size: 17px; letter-spacing: 0.01em; margin: 26px 0 10px; }
+  p { margin: 0 0 12px; }
+  strong { font-weight: 700; }
+  a { color: inherit; }
+  .meta { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+  /* Deckblatt */
+  header.cover { background: var(--ink); color: #fff; padding: 48px 0; }
+  .cover-inner { display: flex; flex-direction: column; gap: 56px; }
+  .brand { display: flex; align-items: center; gap: 16px; font-family: var(--mono); font-weight: 700; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; }
+  .brand img { width: 64px; height: 64px; }
+  .cover-hello { font-family: var(--serif); font-style: italic; font-size: 44px; line-height: 1; margin: 0 0 14px; color: var(--gold); }
+  .cover h1 { font-weight: 900; font-size: 64px; letter-spacing: -0.02em; line-height: 0.95; }
+  .cover-lead { font-size: 20px; line-height: 1.45; max-width: 26em; margin: 22px 0 0; color: #d9d6cf; }
+  .cover-foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 3px solid var(--gold); padding-top: 14px;
+    font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #d9d6cf; }
+
+  /* Inhalt */
+  nav.toc { padding: 48px 0 8px; }
+  nav.toc ol { list-style: none; margin: 24px 0 0; padding: 0; border-top: 3px solid var(--ink); }
+  nav.toc li { border-bottom: 1px solid var(--line); }
+  nav.toc a { display: flex; align-items: baseline; gap: 18px; padding: 13px 0; text-decoration: none; font-size: 17px; }
+  nav.toc .n { font-family: var(--mono); font-size: 13px; width: 3ch; color: var(--muted); flex: 0 0 auto; }
+  nav.toc .t { flex: 1; }
+  nav.toc li.top .t { font-weight: 800; }
+  nav.toc li.top .n { color: var(--gold-text); font-weight: 700; }
+  nav.toc .pg { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+  @media screen { nav.toc .pg { display: none; } }
+
+  main section { padding: 56px 0 8px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 3px solid var(--ink); padding-bottom: 12px; margin-bottom: 22px; }
+  .sec-head .num { font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--gold-text); flex: 0 0 auto; }
+
+  .split { display: grid; grid-template-columns: 1fr 240px; gap: 36px; align-items: start; }
+  .split.two { grid-template-columns: 1fr 1fr; }
+
+  ol.steps { list-style: none; counter-reset: s; margin: 0 0 14px; padding: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding: 9px 0 9px 44px; border-bottom: 1px solid var(--line); }
+  ol.steps li:last-child { border-bottom: 0; }
+  ol.steps li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 11px; font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--gold-text); }
+  ul.plain { margin: 0 0 14px; padding: 0; list-style: none; }
+  ul.plain li { position: relative; padding: 5px 0 5px 22px; }
+  ul.plain li::before { content: ""; position: absolute; left: 2px; top: 15px; width: 9px; height: 2px; background: var(--ink); }
+
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 4px; border: 1px solid #2a2927; }
+  figure.phone img { max-width: 240px; }
+  figcaption { font-family: var(--mono); font-size: 11.5px; line-height: 1.45; letter-spacing: 0.04em; color: var(--muted); margin-top: 8px; }
+  .stack img + img { margin-top: 10px; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 22px 0 6px; align-items: start; }
+
+  .why { font-size: 17px; line-height: 1.55; }
+  .why strong:first-child { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; display: block; color: var(--gold-text); margin-bottom: 2px; }
+
+  .lead { background: var(--ink); color: #fff; border-left: 6px solid var(--gold); padding: 18px 22px; margin: 0 0 24px; font-size: 17px; }
+  .lead strong { display: block; font-weight: 900; text-transform: uppercase; font-size: 20px; line-height: 1.15; margin-bottom: 4px; }
+  .box { border-left: 4px solid var(--gold); background: var(--soft); padding: 14px 18px; margin: 14px 0; }
+  .box.important { background: var(--ink); color: #fff; }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  .note { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 12px; }
+  .cta { display: inline-block; margin-top: 18px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; padding: 14px 22px; border-radius: 4px; }
+
+  footer { background: var(--ink); color: #d9d6cf; padding: 28px 0; margin-top: 56px; font-size: 14px; }
+  footer strong { color: #fff; }
+
+  @media (max-width: 700px) {
+    .cover h1 { font-size: 40px; }
+    h2 { font-size: 28px; }
+    .split, .split.two, .shots { grid-template-columns: 1fr; }
+    figure.phone img, .split figure img { max-width: 280px; }
+  }
+
+  @media print {
+    @page { size: A4; margin: 14mm 0 15mm; }
+    @page :first { margin: 0; }
+    body { font-size: 10.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .wrap { max-width: none; padding: 0 17mm; }
+    header.cover { height: 297mm; padding: 24mm 0 20mm; }
+    header.cover .wrap { height: 100%; padding: 0 20mm; }
+    .cover-inner { height: 100%; justify-content: space-between; }
+    .brand img { width: 84px; height: 84px; }
+    .cover h1 { font-size: 76px; }
+    .cover-hello { font-size: 56px; }
+    nav.toc { break-before: page; padding-top: 2mm; }
+    main section { break-before: page; padding-top: 2mm; }
+    h2 { font-size: 30px; }
+    .why, .lead { font-size: 11.5pt; }
+    .split { grid-template-columns: 1fr 58mm; gap: 9mm; }
+    .split.two { grid-template-columns: 1fr 1fr; }
+    figure img { max-height: 118mm; width: auto; max-width: 100%; }
+    figure.phone img { max-height: 98mm; }
+    .shots figure img { max-height: 96mm; }
+    figure, .box, .lead, ol.steps li, ul.plain li { break-inside: avoid; }
+    h2, h3, .sec-head { break-after: avoid; }
+    footer { display: none; }
+  }
+
+  /* Nur Rentman: vier Bilder nebeneinander für die Einrichtung */
+  .shots.four { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .shots figure img { max-width: 240px; }
+  .filters { margin: 6px 0 14px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .filters li { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .filters .v { font-family: var(--mono); font-size: 13px; font-weight: 700; flex: 0 0 auto; }
+  .filters .v.on { color: var(--gold-text); }
+  .filters .grp { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding-top: 12px; }
+  .shots.pair { grid-template-columns: repeat(2, minmax(0, 240px)); gap: 28px; }
+  @media (max-width: 700px) { .shots.pair { grid-template-columns: 1fr 1fr; gap: 16px; } .shots.four { grid-template-columns: 1fr 1fr; } }
+  @media print { .shots.pair { grid-template-columns: repeat(2, 62mm); gap: 10mm; } .shots.pair figure img { max-height: 120mm; } .shots.four { grid-template-columns: repeat(4, 1fr); gap: 5mm; } .shots.four figure img { max-height: 84mm; } }
+</style>
+</head>
+<body>
+
+<header class="cover">
+  <div class="wrap cover-inner">
+    <div class="brand"><img src="IMG:logo" alt="">Munich Flavour</div>
+    <div>
+      <p class="cover-hello">Servus.</p>
+      <h1>Die Rentman App</h1>
+      <p class="cover-lead">In Rentman planen wir unsere Events. In der App siehst du deine Einsätze, sagst zu Events zu, trägst ein, wann du kannst, und erfasst deine Stunden.</p>
+    </div>
+    <div class="cover-foot"><span>Stand Dezember 2026</span><span>munichflavour.rentmanapp.com</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<nav class="toc" aria-labelledby="toc-title">
+  <h2 id="toc-title">Inhalt</h2>
+  <p class="meta" style="margin-top:14px">Am wichtigsten sind die ersten drei Punkte.</p>
+  <ol>
+    <li class="top"><a href="#einrichten"><span class="n">01</span><span class="t">App einrichten</span><span class="pg" data-for="einrichten"></span></a></li>
+    <li class="top"><a href="#einladungen"><span class="n">02</span><span class="t">Einladungen zu Events</span><span class="pg" data-for="einladungen"></span></a></li>
+    <li class="top"><a href="#verfuegbarkeit"><span class="n">03</span><span class="t">Verfügbarkeit eintragen</span><span class="pg" data-for="verfuegbarkeit"></span></a></li>
+    <li><a href="#menue"><span class="n">04</span><span class="t">Das Menü</span><span class="pg" data-for="menue"></span></a></li>
+    <li><a href="#kalender"><span class="n">05</span><span class="t">Mein Kalender</span><span class="pg" data-for="kalender"></span></a></li>
+    <li><a href="#projekte"><span class="n">06</span><span class="t">Projekte und Filter</span><span class="pg" data-for="projekte"></span></a></li>
+    <li><a href="#stunden"><span class="n">07</span><span class="t">Stunden erfassen</span><span class="pg" data-for="stunden"></span></a></li>
+    <li><a href="#kurz"><span class="n"></span><span class="t">Das Wichtigste in Kürze</span><span class="pg" data-for="kurz"></span></a></li>
+  </ol>
+  <p class="note">Die Bilder stammen aus einer älteren Version der Rentman App, Namen und Adressen sind Beispiele. Je nach Handy und Version sieht es etwas anders aus.</p>
+</nav>
+
+<section id="einrichten">
+  <div class="sec-head"><span class="num">01</span><h2>App einrichten</h2></div>
+  <div class="lead"><strong>Einmal einrichten, dann bist du drin.</strong>Du brauchst dazu dein Handy und dein E-Mail-Postfach.</div>
+  <ol class="steps">
+    <li><strong>App laden:</strong> „Rentman mobile“ im App Store oder bei Google Play suchen und installieren.</li>
+    <li><strong>Account erstellen:</strong> In der App <strong>Create an account</strong> antippen. Namen, E-Mail-Adresse und ein Passwort deiner Wahl eintragen und <strong>Fortfahren</strong>. Wichtig: Nimm <strong>die E-Mail-Adresse, die du der Geschäftsführung gegeben hast</strong>. Nur unter dieser Adresse bist du bei uns eingetragen.</li>
+    <li><strong>E-Mail bestätigen:</strong> Rentman schickt dir eine E-Mail. Den Link darin antippen. Keine E-Mail da? Im Spam-Ordner nachsehen oder sie erneut schicken lassen.</li>
+    <li><strong>Workspace verknüpfen:</strong> Unter <strong>Meine Workspaces</strong> die Karte <strong>Munich Flavour</strong> antippen. Deine E-Mail-Adresse und dein Passwort eintragen und <strong>Workspace verknüpfen</strong> antippen. Im nächsten Fenster den Haken setzen und noch einmal <strong>Workspace verknüpfen</strong>.</li>
+    <li><strong>Anmelden:</strong> Zurück in der App mit E-Mail-Adresse und Passwort anmelden (<strong>Log in</strong>).</li>
+    <li><strong>App neu starten:</strong> Die App einmal ganz schließen und wieder öffnen. Jetzt siehst du deine Einsätze.</li>
+  </ol>
+  <div class="shots four">
+    <figure><img src="IMG:e000" alt="Rentman mobile im App Store"><figcaption>01 App laden</figcaption></figure>
+    <figure><img src="IMG:e001" alt="Anmeldeseite mit Create an account"><figcaption>02 Create an account</figcaption></figure>
+    <figure><img src="IMG:e002" alt="Benutzer registrieren"><figcaption>02 Name, E-Mail, Passwort</figcaption></figure>
+    <figure><img src="IMG:e004" alt="Verifiziere deine E-Mail-Adresse"><figcaption>03 Link in der E-Mail antippen</figcaption></figure>
+    <figure><img src="IMG:e003" alt="Meine Workspaces mit Munich Flavour"><figcaption>04 Karte Munich Flavour</figcaption></figure>
+    <figure><img src="IMG:e005" alt="Bestehenden Workspace verknüpfen"><figcaption>04 E-Mail und Passwort</figcaption></figure>
+    <figure><img src="IMG:e006" alt="Workspace verknüpfen bestätigen"><figcaption>04 Haken setzen, verknüpfen</figcaption></figure>
+    <figure><img src="IMG:e007" alt="Anmelden in der App"><figcaption>05 In der App anmelden</figcaption></figure>
+  </div>
+</section>
+
+<section id="einladungen">
+  <div class="sec-head"><span class="num">02</span><h2>Einladungen zu Events</h2></div>
+  <div class="lead"><strong>Wer zuerst zusagt, hat den Auftrag.</strong>Schau dir neue Einladungen deshalb möglichst bald an.</div>
+  <p class="why"><strong>Wofür?</strong> Kommende Events schreiben wir in Rentman aus. Du bekommst eine Einladung und entscheidest je nach Verfügbarkeit, ob du das Event übernehmen möchtest. Es gilt: first come, first serve.</p>
+  <h3>So geht's</h3>
+  <ol class="steps">
+    <li>Oben links das <strong>Menü</strong> öffnen und <strong>Einladungen</strong> antippen.</li>
+    <li>Die Einladung ansehen: Datum, Uhrzeit, Ort und deine Aufgabe.</li>
+    <li><strong>Zusagen</strong>, wenn du kannst, sonst <strong>absagen</strong>. Mit der Zusage bist du eingeteilt und das Event steht in deinem Kalender.</li>
+  </ol>
+  <div class="box"><p>Kannst du nach einer Zusage doch nicht? Sag bitte sofort der Geschäftsführung Bescheid, damit wir rechtzeitig Ersatz finden.</p></div>
+</section>
+
+<section id="verfuegbarkeit">
+  <div class="sec-head"><span class="num">03</span><h2>Verfügbarkeit eintragen</h2></div>
+  <p class="why"><strong>Wofür?</strong> Wenn du einträgst, wann du kannst, sehen wir das bei der Planung und laden dich passend ein.</p>
+  <h3>So geht's</h3>
+  <ol class="steps">
+    <li>In <strong>Mein Kalender</strong> unten rechts auf das blaue <strong>Plus</strong> tippen.</li>
+    <li><strong>Verfügbarkeit hinzufügen</strong> antippen.</li>
+    <li>Bei <strong>Von</strong> und <strong>Bis</strong> den Zeitraum wählen, bei Verfügbarkeit <strong>Verfügbar</strong>.</li>
+    <li>Oben rechts <strong>Speichern</strong>.</li>
+  </ol>
+  <p>Du kannst einen einzelnen Tag oder einen längeren Zeitraum eintragen. Für mehrere Zeiträume auf einmal: <strong>Mehrere Zeiten hinzufügen</strong>.</p>
+  <div class="shots pair">
+    <figure><img src="IMG:k005" alt="Plus und Verfügbarkeit hinzufügen"><figcaption>Plus, dann „Verfügbarkeit hinzufügen“</figcaption></figure>
+    <figure><img src="IMG:k007" alt="Verfügbarkeit mit Von, Bis und Speichern"><figcaption>Zeitraum wählen, speichern</figcaption></figure>
+  </div>
+</section>
+
+<section id="menue">
+  <div class="sec-head"><span class="num">04</span><h2>Das Menü</h2></div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wo?</strong> Oben links auf die <strong>drei Striche</strong> tippen. Dann öffnet sich das Menü mit allem, was du brauchst.</p>
+      <ul class="plain">
+        <li><strong>Mein Kalender:</strong> deine kommenden Einsätze.</li>
+        <li><strong>Einladungen:</strong> ausgeschriebene Events, zu denen du zu- oder absagen kannst.</li>
+        <li><strong>Benachrichtigungen:</strong> persönliche Nachrichten zu einzelnen Aufträgen.</li>
+        <li><strong>Projekte:</strong> alle Projekte, für die du eingeteilt bist.</li>
+        <li><strong>Stundenerfassung:</strong> deine Arbeitszeiten.</li>
+        <li>Ganz unten: <strong>Einstellungen</strong> und Abmelden.</li>
+      </ul>
+    </div>
+    <figure class="phone"><img src="IMG:k000" alt="Geöffnetes Menü der Rentman App"><figcaption>Das Menü</figcaption></figure>
+  </div>
+</section>
+
+<section id="kalender">
+  <div class="sec-head"><span class="num">05</span><h2>Mein Kalender</h2></div>
+  <p class="why"><strong>Wofür?</strong> Die Hauptansicht. Hier siehst du auf einen Blick deine kommenden Veranstaltungen.</p>
+  <div class="split two" style="margin-top:18px">
+    <div>
+      <ol class="steps">
+        <li>Einen Tag im Kalender antippen. Darunter stehen deine Einsätze mit Uhrzeit, Aufgabe und Kunde.</li>
+        <li>Für mehr Infos auf den Einsatz tippen.</li>
+        <li>Der <strong>Pfeil</strong> neben dem Veranstaltungsort startet die Navigation mit Google Maps oder Apple Karten.</li>
+        <li><strong>Zum Projekt</strong> öffnet den Projektordner mit genaueren Infos und dem <strong>Lieferschein</strong>.</li>
+      </ol>
+      <figure class="phone"><img src="IMG:k001" alt="Mein Kalender mit einem Einsatz"><figcaption>Kalender mit deinem Einsatz</figcaption></figure>
+    </div>
+    <figure class="phone"><img src="IMG:k003" alt="Einsatz mit Veranstaltungsort und Zum Projekt"><figcaption>Veranstaltungsort, Navigation und „Zum Projekt“</figcaption></figure>
+  </div>
+</section>
+
+<section id="projekte">
+  <div class="sec-head"><span class="num">06</span><h2>Projekte und Filter</h2></div>
+  <div class="split">
+    <div>
+      <p class="why"><strong>Wofür?</strong> Unter <strong>Projekte</strong> stehen alle Projekte und Events, für die du eingeteilt bist.</p>
+      <div class="box important"><p><strong>Keine Projekte zu sehen?</strong> Dann stimmt meist der Filter nicht. Oben auf das Filtersymbol tippen, so einstellen wie unten und mit dem Haken oben rechts bestätigen.</p></div>
+      <ul class="filters">
+        <li class="grp">Zeitraum</li>
+        <li><span>Zeitraum</span><span class="v">Kommende</span></li>
+        <li><span>Wie weit</span><span class="v">6 Monate</span></li>
+        <li class="grp">Optionen</li>
+        <li><span>Nur eigene Projekte</span><span class="v">aus</span></li>
+        <li><span>Stornierte Projekte anzeigen</span><span class="v">aus</span></li>
+        <li><span>Projekte in Option anzeigen</span><span class="v">aus</span></li>
+        <li class="grp">Welche Tage</li>
+        <li><span>Material raus</span><span class="v on">an</span></li>
+        <li><span>Material zurück</span><span class="v on">an</span></li>
+        <li><span>Personal benötigt</span><span class="v on">an</span></li>
+      </ul>
+    </div>
+    <figure class="phone"><img src="IMG:k004" alt="Filter der Projektliste"><figcaption>So muss der Filter eingestellt sein</figcaption></figure>
+  </div>
+</section>
+
+<section id="stunden">
+  <div class="sec-head"><span class="num">07</span><h2>Stunden erfassen</h2></div>
+  <p class="why"><strong>Wo?</strong> Im Menü auf <strong>Stundenerfassung</strong> tippen.</p>
+  <div class="split two">
+    <div>
+      <h3 style="margin-top:0">Live einstempeln</h3>
+      <p>Oben auf das <strong>Uhr-Symbol</strong> tippen, wenn du anfängst. So läuft die Zeit direkt mit.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Zeit nachtragen</h3>
+      <ol class="steps">
+        <li>Unten rechts auf das blaue <strong>Plus</strong> tippen.</li>
+        <li><strong>Von</strong> und <strong>Bis</strong> eintragen, dazu die Pause.</li>
+        <li>Im <strong>Kommentar</strong> angeben, um welche Veranstaltung es ging.</li>
+        <li>Oben rechts <strong>Speichern</strong>.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="shots pair">
+    <figure><img src="IMG:k008" alt="Stundenerfassung mit Uhr-Symbol und Plus"><figcaption>Uhr-Symbol oben, Plus unten</figcaption></figure>
+    <figure><img src="IMG:k009" alt="Stunden hinzufügen mit Kommentar"><figcaption>Zeit, Pause und Kommentar</figcaption></figure>
+  </div>
+</section>
+
+<section id="kurz">
+  <div class="sec-head"><span class="num">&nbsp;</span><h2>Das Wichtigste in Kürze</h2></div>
+  <ol class="steps">
+    <li><strong>Einmal einrichten</strong> mit der E-Mail-Adresse, die du der Geschäftsführung gegeben hast, und den Workspace Munich Flavour verknüpfen.</li>
+    <li><strong>Einladungen bald ansehen:</strong> Wer zuerst zusagt, hat den Auftrag.</li>
+    <li><strong>Verfügbarkeit eintragen:</strong> Plus im Kalender, dann „Verfügbarkeit hinzufügen“.</li>
+    <li><strong>Mein Kalender</strong> zeigt deine Einsätze. „Zum Projekt“ öffnet Infos und Lieferschein, der Pfeil startet die Navigation.</li>
+    <li><strong>Keine Projekte zu sehen?</strong> Filter prüfen.</li>
+    <li><strong>Stunden</strong> live mit dem Uhr-Symbol oder nachträglich mit dem Plus erfassen, im Kommentar das Event nennen.</li>
+    <li>Kannst du nach einer Zusage doch nicht, sofort der Geschäftsführung Bescheid geben.</li>
+  </ol>
+  <p style="margin-top:20px"><strong>Fragen zu Rentman?</strong> Einfach die Geschäftsführung ansprechen.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap"><strong>Munich Flavour</strong>. Fragen zu Rentman? Einfach die Geschäftsführung ansprechen.</div>
+</footer>
+
+</body>
+</html>

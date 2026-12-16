@@ -190,7 +190,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Anleitung `Anleitung Mitarbeiter/` (Text, Screenshots, Inhaltsverzeichnis) und legt die neue PDF ab. Bauanleitung
   und Skripte in `Anleitung Mitarbeiter/quelle/README.md`. Beim Serverstart ersetzt `modules/anleitung.js` die PDF
   in Dokumente › Anleitungen. Ohne Änderung an der Mitarbeiteransicht die PDF nicht neu bauen (sie würde sonst bei
-  allen als „Neu“ erscheinen).
+  allen als „Neu“ erscheinen). Die Rentman-Anleitung (`Anleitung Rentman/`) wird genauso gebaut und abgelegt;
+  ihre Screenshots zeigen Beispielnamen statt echter Personendaten, neue Screenshots vorher ebenso unkenntlich machen.
 
 - Tests: `npm test` (node:test, `test/*.test.js`). `test/portal-helpers.js` startet das echte Portal mit
   eigener Datenbank. Neue Server-Funktionen bekommen einen Test, der vorher fehlschlägt.

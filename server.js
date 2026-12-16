@@ -1135,12 +1135,19 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Munich Flavour läuft auf http://localhost:${PORT}`));
-  // Mitarbeiter-Anleitung aus dem Repository unter Dokumente, „Anleitungen“ ablegen bzw. ersetzen (modules/anleitung.js).
-  const { syncAnleitung } = require('./modules/anleitung');
-  syncAnleitung({
-    db, uploadsDir, src: path.join(__dirname, 'Anleitung Mitarbeiter', 'Munich_Flavour_Anleitung.pdf'),
-    send: (title, body) => sendPushToAllEmployees(title, body),
-  }).then((r) => console.log(`Anleitung: ${r}`)).catch((err) => console.error('Anleitung ablegen fehlgeschlagen:', err.message));
+  // Anleitungen aus dem Repository unter Dokumente, „Anleitungen“ ablegen bzw. ersetzen (modules/anleitung.js).
+  const { syncAnleitung, MITARBEITER, RENTMAN } = require('./modules/anleitung');
+  (async () => {
+    for (const [doc, datei] of [[MITARBEITER, ['Anleitung Mitarbeiter', 'Munich_Flavour_Anleitung.pdf']],
+      [RENTMAN, ['Anleitung Rentman', 'Munich_Flavour_Rentman_Anleitung.pdf']]]) {
+      try {
+        const r = await syncAnleitung({ db, uploadsDir, doc, src: path.join(__dirname, ...datei), send: (title, body) => sendPushToAllEmployees(title, body) });
+        console.log(`${doc.name}: ${r}`);
+      } catch (err) {
+        console.error(`${doc.name} ablegen fehlgeschlagen:`, err.message);
+      }
+    }
+  })();
   // Crew-Planung aus Rentman alle 15 Minuten abgleichen (modules/eventabschluss/sync.js), nur mit Rentman-Zugang.
   if (process.env.RENTMAN_API) eventabschluss.sync.start();
   // Erinnerungen zum Eventabschluss (Push am Eventende und bei überfälligen Listen), alle 5 Minuten.
