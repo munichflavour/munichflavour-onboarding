@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Personal: Munich Flavour</title>
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/logo.jpg">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    main { padding-top: var(--sp-5); }
+    .pa-tools { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); align-items: center; margin-bottom: var(--sp-4); }
+    .pa-tools input[type="search"] { flex: 1 1 260px; }
+    .pa-tools label.check-row { margin: 0; }
+    .person-row .list-row-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    .person-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 50%; }
+    .pa-empty { color: var(--text-secondary); padding: var(--sp-5) 0; }
+    .pa-former { margin-top: var(--sp-7); }
+    .pa-former > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--sp-2); min-height: var(--min-touch);
+      font-weight: 800; text-transform: uppercase; }
+    .pa-former > summary::-webkit-details-marker { display: none; }
+    .pa-former > summary::before { content: '›'; display: inline-block; width: .6em; font-weight: 400; transition: transform .15s; }
+    .pa-former[open] > summary::before { transform: rotate(90deg); }
+    @media (prefers-reduced-motion: reduce) { .pa-former > summary::before { transition: none; } }
+
+    .pa-back { display: inline-flex; align-items: center; min-height: var(--min-touch); color: var(--text); font-weight: 700; text-decoration: none; }
+    #akte h2.page-title { font-size: clamp(30px, 6vw, 48px); }
+    .pa-hints { display: grid; gap: var(--sp-2); margin-bottom: var(--sp-7); }
+    .pa-hint { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
+    .pa-grid { display: grid; gap: 0 var(--sp-8); }
+    @media (min-width: 1100px) { .pa-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+    .pa-section { margin-bottom: var(--sp-7); }
+    .pa-section > h3 { font-size: var(--fs-md); font-weight: 800; text-transform: uppercase; line-height: 1.15;
+      padding-bottom: var(--sp-3); margin-bottom: var(--sp-4); border-bottom: 2px solid var(--text); }
+    .pa-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sp-3); }
+    .pa-fields .wide { grid-column: 1 / -1; }
+    .pa-fields .form-group { min-width: 0; }
+    .pa-zip { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 var(--sp-3); }
+    .pa-save { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+    .pa-ok { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-secondary); }
+    .pa-big { font-size: var(--fs-xl); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+    .pa-note { color: var(--text-secondary); font-size: var(--fs-sm); margin: var(--sp-2) 0 var(--sp-4); }
+    .pa-line { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid var(--border); min-height: 56px; }
+    .pa-line-info { flex: 1; min-width: 0; }
+    .pa-line-title { font-weight: 700; overflow-wrap: anywhere; }
+    .pa-line-sub { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); margin-top: 2px; letter-spacing: .04em; }
+    .pa-line-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: flex-end; }
+    .pa-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; margin-top: var(--sp-4); }
+    .pa-add .form-group { margin: 0; min-width: 0; }
+    .pa-classes { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+    .pa-classes label { display: flex; align-items: center; gap: 8px; min-height: var(--min-touch); padding: 0 var(--sp-4); margin: 0;
+      border: 1.5px solid var(--border-strong); border-radius: var(--radius); cursor: pointer;
+      font-family: var(--f-sans); font-size: var(--fs-base); font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--text); }
+    .pa-classes label:has(input:checked) { border-color: var(--text); background: var(--surface-2); }
+    .pa-classes input { width: 20px; height: 20px; accent-color: var(--text); }
+    .pa-checked { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; margin-bottom: 16px; }
+    .pa-checked .form-group { margin: 0; }
+    .pa-checked .btn { min-height: var(--min-touch); }
+    .pa-section .row-list { border-top: 0; }
+    .pa-upload { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--border); }
+    .pa-upload input[type="file"] { width: 100%; font-family: var(--f-sans); font-size: var(--fs-sm); color: var(--text); padding: var(--sp-2) 0; }
+    .pa-edit { padding: var(--sp-4) var(--sp-2); border-bottom: 1px solid var(--border); background: var(--surface); }
+    .pa-log { list-style: none; padding: 0; margin: 0; }
+    .pa-log li { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+    .pa-log .pa-line-sub { margin: 0 0 2px; }
+    .pa-left { padding: var(--sp-4); border-left: 4px solid var(--border-strong); background: var(--surface-2); margin-bottom: var(--sp-6); }
+    .personal-denied { padding: var(--sp-7) 0; color: var(--text-secondary); }
+    @media (max-width: 420px) {
+      .pa-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .pa-add .btn { grid-column: 1 / -1; }
+      .person-chips { max-width: 45%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    <div class="header-title">
+      <h1>Munich Flavour</h1>
+      <div class="header-sub">Personal</div>
+    </div>
+    <a href="/zurueck" class="logout-btn portal-back" aria-label="Zum Portal" title="Zum Portal"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="logout-text">Zum Portal</span></a>
+  </header>
+
+  <main>
+    <div id="personalRoot"><div style="padding:32px;text-align:center;"><span class="spinner"></span></div></div>
+  </main>
+
+  <script src="/js/theme-menu.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/shared.js"></script>
+  <script src="/js/personal.js"></script>
+</body>
+</html>

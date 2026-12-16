@@ -20,7 +20,7 @@ after(async () => {
   if (portal) await portal.close();
 });
 
-async function attention({ auslagen, employees, payables, ea, pruefen } = {}) {
+async function attention({ auslagen, employees, payables, ea, pruefen, personal = { count: 0 } } = {}) {
   const [name, ...rest] = cookie.split('=');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
@@ -28,6 +28,8 @@ async function attention({ auslagen, employees, payables, ea, pruefen } = {}) {
   if (auslagen) await page.route('**/buchhaltung/api/auslagen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(auslagen) }));
   if (employees) await page.route('**/api/admin/employees', r => r.fulfill(employees));
   if (ea) await page.route('**/api/admin/eventabschluss', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ea) }));
+  // Personalakten haben eigene Tests (personal-admin-ui); hier zählt nur, was der Test vorgibt.
+  await page.route('**/api/admin/personal/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(personal) }));
   if (pruefen) await page.route('**/buchhaltung/api/pruefen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pruefen) }));
   if (payables) await page.route('**/buchhaltung/api/zu-bezahlen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payables) }));
   await page.goto(portal.base + '/admin.html');
@@ -75,7 +77,7 @@ test('Startseite: Hinweise, Schnellaktionen, dann Events, Team und Controlling; 
     assert.deepEqual(heads.map(h => h.trim()), ['Braucht deine Aufmerksamkeit', 'Schnellaktionen', 'Nächste 7 Tage', 'Events', 'Team', 'Controlling']);
     const titles = sel => page.locator(`${sel} .prog-title`).allTextContents().then(t => t.map(x => x.trim()));
     assert.deepEqual(await titles('#eventsList'), ['Eventabschlüsse', 'Anfragen', 'Kartengenerator', 'Catering-Kalkulator']);
-    assert.deepEqual(await titles('#teamList'), ['Mitarbeiter', 'Codes', 'Ankündigungen', 'Dokumente']);
+    assert.deepEqual(await titles('#teamList'), ['Mitarbeiter', 'Personal', 'Codes', 'Ankündigungen', 'Dokumente']);
     assert.deepEqual(await titles('#controllingList'), ['Buchhaltung', 'Finanzen']);
     assert.equal(await page.locator('#recentDocs').count(), 0);
     assert.equal(await page.getByText('Zuletzt hochgeladen').count(), 0);

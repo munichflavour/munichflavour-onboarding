@@ -136,6 +136,9 @@
     .home-block > .section-title, .home-block > .card-header { margin-bottom: var(--sp-4); }
     #view-home > .page-head { grid-column: 1 / -1; }
     .prog-grid { display:block; border-top: 2px solid var(--text); }
+    .former { margin-top: var(--sp-7); }
+    .former-sum { cursor: pointer; min-height: var(--min-touch); display: flex; align-items: center; }
+    .former-row { gap: var(--sp-3); flex-wrap: wrap; }
     #attentionList { border-top: 2px solid var(--text); }
     /* Offene Punkte: Balken links gold (zu tun) oder rot (überfällig, fehlt), mit Statusschild */
     .att-item { border-left: 4px solid var(--st-todo); padding-left: var(--sp-4);
@@ -304,6 +307,7 @@
             <span class="prog-info"><span class="prog-title">Mitarbeiter</span><span class="prog-text">Konten, Überstunden und freigegebene Programme</span></span>
             <span class="prog-arrow" aria-hidden="true">›</span>
           </button>
+          <div id="teamPrograms"></div>
           <button type="button" class="prog-card" id="nav-codes" onclick="showTab('codes')">
             <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l3 3"/><path d="M14 9l2 2"/></svg></span>
             <span class="prog-info"><span class="prog-title">Codes</span><span class="prog-text">WLAN, Türen und Tresor für das Team</span></span>
@@ -361,6 +365,7 @@
         <div id="empLoading" style="padding:40px;text-align:center;"><span class="spinner"></span></div>
         <div id="employeeList"></div>
       </div>
+      <div id="formerList"></div>
     </div>
 
     <!-- ANKÜNDIGUNGEN -->
@@ -432,6 +437,13 @@
         <label class="choice-row"><input type="radio" name="newRole" value="admin" onchange="toggleNewAdminPrograms()">
           <span><span class="choice-title">Admin</span><span class="choice-text">Sieht und verwaltet alles, auch Buchhaltung, Mitarbeiter und andere Admins.</span></span></label>
       </fieldset>
+      <fieldset class="form-group choice" id="newIsNewGroup">
+        <legend>Neu im Team?</legend>
+        <label class="choice-row"><input type="radio" name="newIsNew" value="yes">
+          <span><span class="choice-title">Neu im Team</span><span class="choice-text">Bekommt gleich den Hinweis, die Hygienebelehrung zu machen und hochzuladen.</span></span></label>
+        <label class="choice-row"><input type="radio" name="newIsNew" value="no">
+          <span><span class="choice-title">Schon länger dabei</span><span class="choice-text">Hat die Hygienebelehrung schon. Die Unterlagen trägst du unter Personal nach.</span></span></label>
+      </fieldset>
       <div class="form-group hidden" id="newAdminPrograms">
         <label>Programme</label>
         <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Der Admin sieht nur die eingeschalteten Programme. Dokumente, Mitarbeiter, Ankündigungen, Eventabschlüsse und Codes verwaltet er immer.</div>
@@ -442,6 +454,20 @@
       <div class="modal-actions">
         <button class="btn btn-secondary" style="flex:1" onclick="closeNewEmpModal()">Abbrechen</button>
         <button class="btn btn-primary" style="flex:1" onclick="createEmployee()">Anlegen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ausgeschieden -->
+  <div id="leaveModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
+    <div class="modal">
+      <div class="modal-title" id="leaveTitle">Ausgeschieden</div>
+      <p id="leaveText" style="color:var(--text-secondary);margin-bottom:var(--sp-4);"></p>
+      <div class="form-group"><label for="leaveDate">Letzter Arbeitstag</label><input type="date" id="leaveDate"></div>
+      <div id="leaveError" class="alert alert-error hidden"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" style="flex:1" type="button" onclick="closeLeaveModal()">Abbrechen</button>
+        <button class="btn btn-primary" style="flex:1" type="button" onclick="saveLeave()">Zugang beenden</button>
       </div>
     </div>
   </div>
