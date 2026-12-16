@@ -1,10 +1,12 @@
 // Einladungslink: /passwort.html#<token>. Der Mitarbeiter vergibt hier sein Passwort und ist danach angemeldet.
+// Bei einer Einladung geht es danach zur Einrichtung (einrichten.html), nach dem Zurücksetzen direkt in die App.
 (function () {
   var token = location.hash.slice(1);
   // Den Token nicht in der Adresszeile oder im Verlauf stehen lassen.
   if (token) history.replaceState(null, '', location.pathname);
 
   var $ = function (id) { return document.getElementById(id); };
+  var isReset = false;
   function fail(msg, gone) {
     $('error').textContent = msg;
     $('error').classList.remove('hidden');
@@ -24,11 +26,12 @@
 
   post('/api/invite/info', { token: token }).then(function (r) {
     if (!r.ok) return fail(r.data.error || 'Der Link konnte nicht geprüft werden.', r.status === 410);
+    isReset = !!r.data.reset;
     var first = r.data.fullName.split(' ')[0];
     $('title').textContent = r.data.reset ? 'Neues Passwort vergeben' : 'Willkommen, ' + first;
     $('intro').textContent = r.data.reset
       ? 'Dein Passwort wurde zurückgesetzt. Vergib jetzt ein neues.'
-      : 'Vergib dein Passwort für die App von Munich Flavour. Merk dir auch deinen Benutzernamen, du brauchst ihn bei jeder Anmeldung.';
+      : 'Vergib dein Passwort für die App von Munich Flavour. Merk dir auch deinen Benutzernamen, du brauchst ihn bei jeder Anmeldung. Danach zeigen wir dir, wie du die App aufs Handy legst.';
     $('username').value = r.data.username;
     $('pwForm').classList.remove('hidden');
     $('password').focus();
@@ -48,6 +51,10 @@
         btn.disabled = false;
         btn.textContent = 'Passwort speichern und anmelden';
         return fail(r.data.error || 'Das Passwort konnte nicht gespeichert werden.', r.status === 410);
+      }
+      if (!isReset) {
+        try { sessionStorage.setItem('mf-passwort-neu', '1'); } catch (e) { /* egal */ }
+        return location.replace('/einrichten.html');
       }
       location.replace(r.data.role === 'admin' ? '/admin.html' : '/employee.html');
     }).catch(function () {
