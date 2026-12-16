@@ -45,36 +45,19 @@ test('Mitarbeiterliste sagt, wer Benachrichtigungen an hat', async () => {
   assert.deepEqual([by.mit, by.ohne, by.nie], [true, false, false]);
 });
 
-test('Admin: Startseite meldet Mitarbeiter ohne Benachrichtigungen, Liste zeigt es je Person', async () => {
+test('Admin: Startseite ohne Hinweise zu Benachrichtigungen und Anmeldung, die Liste zeigt es je Person', async () => {
   const { context, page } = await pageAs('chef', 'pw-chef-123456', { serviceWorkers: 'block' });
   try {
     await page.goto(portal.base + '/admin.html');
-    const item = page.locator('#attentionList .att-item', { hasText: 'ohne Benachrichtigungen' });
-    await item.waitFor();
-    const text = await item.innerText();
-    assert.match(text, /1 Mitarbeiter ohne Benachrichtigungen/);
-    assert.match(text, /Olaf Ohnepush/);
-    assert.doesNotMatch(text, /Mia Mitpush|Nina/, 'wer sich nie angemeldet hat, zählt hier nicht');
-    await item.click();
-    const row = page.locator('.employee-row', { hasText: 'Olaf Ohnepush' });
-    await row.waitFor();
-    assert.match(await row.innerText(), /Benachrichtigungen aus/);
+    await page.waitForSelector('#homeTitle:not(:empty)');
+    await page.waitForFunction(() => !document.querySelector('#attentionList .spinner'));
+    const text = await page.locator('#attentionList').innerText();
+    assert.doesNotMatch(text, /ohne Benachrichtigungen|noch nie angemeldet/i);
+    await page.click('#nav-employees');
+    await page.locator('.employee-row', { hasText: 'Olaf Ohnepush' }).waitFor();
+    assert.match(await page.locator('.employee-row', { hasText: 'Olaf Ohnepush' }).innerText(), /Benachrichtigungen aus/);
     assert.match(await page.locator('.employee-row', { hasText: 'Mia Mitpush' }).innerText(), /Benachrichtigungen an/);
-  } finally { await context.close(); }
-});
-
-test('Admin: Startseite meldet Mitarbeiter, die sich noch nie angemeldet haben', async () => {
-  const { context, page } = await pageAs('chef', 'pw-chef-123456', { serviceWorkers: 'block' });
-  try {
-    await page.goto(portal.base + '/admin.html');
-    const item = page.locator('#attentionList .att-item', { hasText: 'noch nie angemeldet' });
-    await item.waitFor();
-    const text = await item.innerText();
-    assert.match(text, /1 Mitarbeiter noch nie angemeldet/);
-    assert.match(text, /Nina/);
-    assert.doesNotMatch(text, /Mia Mitpush|Olaf Ohnepush|Chef/, 'nur wer sich nie angemeldet hat, keine Admins');
-    await item.click();
-    await page.locator('.employee-row', { hasText: 'Nina' }).waitFor();
+    assert.match(await page.locator('.employee-row', { hasText: 'Nina' }).innerText(), /Noch nie angemeldet/);
   } finally { await context.close(); }
 });
 
