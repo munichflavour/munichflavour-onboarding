@@ -263,6 +263,8 @@ Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF).
 3. „Zum Home-Bildschirm" wählen
 4. „Hinzufügen" tippen
 
+In der installierten App lädt Runterziehen ganz oben die Seite neu (eigener Ersatz für das Ziehen in Safari, `public/js/pull-refresh.js`).
+
 ## App auf Android installieren
 
 1. Chrome öffnen und die App-URL aufrufen

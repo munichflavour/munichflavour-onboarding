@@ -905,3 +905,23 @@ a.att:hover { border-color: var(--border-strong); }
   .home-band { margin: 0 0 var(--sp-6); padding: var(--sp-6); border-radius: var(--radius); }
   :root:not([data-theme="light"]) .ea-next-group { margin: 0 0 var(--sp-4); padding: var(--sp-5); border-radius: var(--radius); }
 }
+
+/* Runterziehen zum Aktualisieren (nur installierte App, public/js/pull-refresh.js) */
+.ptr {
+  position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; z-index: 1000;
+  width: 40px; height: 40px; border-radius: var(--radius-pill);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface); color: var(--accent-text); border: 2px solid var(--accent);
+  box-shadow: var(--shadow-pop);
+  transform: translate(-50%, -40px); opacity: 0; pointer-events: none;
+}
+.ptr-ready, .ptr-loading { background: var(--accent); color: var(--on-accent); }
+.ptr svg { width: 20px; height: 20px; transition: transform 0.2s ease; }
+.ptr-ready svg { transform: rotate(180deg); }
+.ptr-back { transition: transform 0.2s ease, opacity 0.2s ease; }
+.ptr-loading svg { transform: none; animation: ptr-spin 0.8s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ptr svg, .ptr-back { transition: none; }
+  .ptr-loading svg { animation: none; }
+}

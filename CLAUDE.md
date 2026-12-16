@@ -199,6 +199,11 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   je mit `-soft`, eigene Stufen für Hell): Leiste links (`.st-row-*`), Schild mit Symbol und Text (`statusChip(kind, text)` in
   `shared.js`, `.st-chip`), roter Zähler `.st-count`. Nie Farbe allein, nie als Schmuck (Symbole der Bereiche auf der Startseite bleiben
   schwarz-weiß). Offene Punkte der Admin-Startseite: gold, überfällig oder Fehler rot (`urgent`, `.att-urgent`). Das weiße Logo wird im hellen Modus per Filter schwarz.
+- **Runterziehen zum Aktualisieren** (`public/js/pull-refresh.js`, nach `shared.js` in Mitarbeiter-, Admin-, Unterlagen-, Personal- und
+  Abschlusslisten-Seite): nur in der installierten App (`display-mode: standalone` oder `navigator.standalone`), in Safari bleibt das
+  eingebaute Ziehen. Ganz oben ziehen zeigt den goldenen Kreis `.ptr`, Loslassen ab der Schwelle lädt die ganze Seite neu. Gesperrt bei
+  offenem Fenster (`.modal-overlay`, `[role="dialog"]`) und Fokus in einem Feld; geänderte Textfelder außerhalb von Fenstern fragen vorher
+  nach (`data-pull-entwurf` am `<body>` schaltet das ab, die Abschlussliste sichert selbst). Test `test/pull-refresh-ui.test.js`.
 - Maße: `--radius 4px` (Pillen `--radius-pill`), `--min-touch 48px`, Abstände `--sp-1` bis `--sp-9`
   (4 bis 96 px), Schriftgrößen `--fs-xs` bis `--fs-display`. Listen mit Linien statt Kästen (`.row-list`,
   `.list-row`), kleine Löschknöpfe nur mit rotem Umriss.
