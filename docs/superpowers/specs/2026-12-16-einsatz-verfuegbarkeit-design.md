@@ -59,13 +59,15 @@ Folgen des Umwegs, vom Inhaber angenommen:
 - Mitarbeiter bekommen einen Push, wenn sie eingeteilt, umgeplant oder ausgetragen werden.
 - „Deine Events“ zeigt alle Einsätze der nächsten 3 Monate (nicht nur 7 Tage) mit Funktion und Bemerkung für die Crew.
 - Bei mehrtägigen Anfragen antwortet man je Tag (Inhaber: „Je Tag antworten“).
+- Eingeteilte Mitarbeiter können einen Einsatz mit Grund absagen; ein Admin bestätigt oder lehnt ab, danach plant das
+  Büro neu (Abschnitt 7a).
 - Das Büro sieht in der App je Anfrage, wer kann, wer nicht und wer noch nicht geantwortet hat (auch Antworten, die
   jemand noch in Rentman gegeben hat).
 - **Erst ein Test mit einer Person:** Alles Neue sieht nur, wer freigeschaltet ist. Alle anderen merken nichts.
 
 **Nicht-Ziele (Teil 1)**
 - Stundenerfassung (Teil 2).
-- Einteilen in der App, Einladungen aus der App verschicken, Reservierungen bestätigen.
+- Einteilen oder Austragen in der App (macht das Büro in Rentman), Einladungen aus der App verschicken, Reservierungen bestätigen.
 - Dateien aus Rentman-Projekten anzeigen (später, wenn gewünscht).
 - Eigene Abwesenheiten der Mitarbeiter ohne Anfrage („Urlaub vom … bis …“).
 
@@ -111,6 +113,34 @@ Folgen des Umwegs, vom Inhaber angenommen:
 - Später **„Für alle einschalten“** als eigener Schritt mit Rückfrage beim Inhaber: dann Eintrag in „Neu in der App“,
   Anleitung (neues Kapitel) und Hinweis an das Büro, keine Erinnerungen mehr zu setzen. Während des Tests keine
   Anleitung und kein Neuigkeiten-Eintrag (sonst sähen ihn alle).
+
+## 7a. Einsatz absagen (Wunsch des Inhabers)
+
+Rentman lässt die Einteilung über die Schnittstelle nicht ändern. Das Austragen und Neueinplanen macht deshalb das Büro in
+Rentman; die App sammelt die Absage, holt die Bestätigung ein und erinnert, bis Rentman passt.
+
+1. **Mitarbeiter** (nur mit Test-Schalter) tippt in „Deine Events“ bei einem Einsatz auf „Einsatz absagen“. Pflichtfeld
+   „Grund“ (mindestens ein paar Wörter), dann „Absage senden“. Geht nur **bis 48 Stunden vor Beginn** des Einsatzes
+   (Inhaber). Danach steht statt des Knopfs „Kurzfristig? Bitte ruf im Büro an.“ mit der Büronummer (als Einstellung
+   `BUERO_TELEFON`, nie im Code; ohne Einstellung ohne Nummer).
+2. Bis zur Entscheidung steht am Einsatz „Absage angefragt, du bist weiter eingeteilt“. Die Person muss also kommen,
+   solange nicht bestätigt ist. Zurückziehen ist möglich, solange niemand entschieden hat.
+3. **Admins** bekommen eine Push-Nachricht „<Name> möchte <Projekt> am <Datum> absagen“ und auf der Admin-Startseite unter
+   „Braucht deine Aufmerksamkeit“ gold „N Absagen zu entscheiden“ (rot, wenn der Einsatz in weniger als 72 Stunden beginnt).
+   Die Entscheidung steht in der Übersicht „Verfügbarkeiten“ unter „Absagen“: Grund, Einsatz, und wer laut Anfrage an
+   dem Tag „Ich kann“ gesagt hat und noch nicht eingeteilt ist (Vorschläge zum Neueinplanen). Knöpfe „Absage bestätigen“
+   und „Ablehnen“, jeweils mit freiwilliger Nachricht an den Mitarbeiter.
+4. **Abgelehnt:** Push an den Mitarbeiter „Absage abgelehnt: <Nachricht>“, er bleibt eingeteilt.
+5. **Bestätigt:** Push an den Mitarbeiter „Absage bestätigt“. Die App trägt für den Zeitraum „nicht verfügbar“ im
+   Personalplaner ein (wie in Abschnitt 5). Der Einsatz verschwindet bei ihm aus „Deine Events“ und aus der
+   Abschlussliste-Erinnerung. Auf der Admin-Startseite steht rot „N Absagen in Rentman austragen und neu einplanen“, bis der
+   Abgleich zeigt, dass die Person in Rentman nicht mehr eingeteilt ist. Die Push-Nachricht „Du bist nicht mehr
+   eingeteilt“ fällt in diesem Fall weg (er weiß es schon).
+6. Teilt das Büro jemand Neues ein, bekommt diese Person wie üblich „Du bist eingeteilt“.
+
+Jede Absage mit Grund, Entscheidung, wer entschieden hat und wann bleibt gespeichert (Tabelle `ei_cancellations`:
+project_id, crew_id, user_id, Zeitraum der Einteilung, reason, state angefragt/zurückgezogen/bestätigt/abgelehnt,
+decided_by, decided_at, admin_note, rentman_cleared_at). Gründe sieht nur, wer Admin ist.
 
 ## 7. Admin-Übersicht „Verfügbarkeiten“
 
