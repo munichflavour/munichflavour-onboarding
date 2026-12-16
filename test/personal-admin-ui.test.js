@@ -122,6 +122,35 @@ test('Mitarbeiterliste mit Freigabe: Stand der Akte, Suche, Akte öffnen und zur
   await context.close();
 });
 
+test('Ganze Zeile öffnet die Akte, Knöpfe in der Zeile tun weiter nur ihre Sache', async () => {
+  for (const width of [390, 1280]) {
+    const { context, page, errors } = await open('inhaber', '/admin.html', width);
+    await page.click('#nav-employees');
+    await page.waitForSelector('#employeeList .employee-row .st-chip');
+    const max = page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: 'Max Muster' }) });
+    assert.equal(await max.evaluate(r => getComputedStyle(r).cursor), 'pointer', 'Zeile zeigt, dass sie klickbar ist');
+    // Knopf Überstunden öffnet nur das Fenster, nicht die Akte
+    await max.locator('button[aria-label^="Überstunden"]').click();
+    await page.waitForTimeout(300);
+    assert.equal(new URL(page.url()).pathname, '/admin.html');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden')));
+    // Klick auf eine Stelle der Zeile ohne Link (Spalte Überstunden) öffnet die Akte
+    await max.locator('[data-col="overtime"]').click();
+    await page.waitForSelector('#akte h2');
+    assert.match(await page.locator('#akte h2').textContent(), /Max Muster/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  // Admin-Zeilen haben keine Akte: nicht klickbar
+  const { context, page } = await open('inhaber', '/admin.html', 1280);
+  await page.click('#nav-employees');
+  await page.waitForSelector('#employeeList .employee-row .st-chip');
+  const self = page.locator('#employeeList .employee-row', { hasText: 'Inhaber Beispiel' });
+  assert.notEqual(await self.evaluate(r => getComputedStyle(r).cursor), 'pointer');
+  await context.close();
+});
+
 test('Seite Personal ohne Person führt zur Mitarbeiterliste', async () => {
   const { context, page } = await open('inhaber', '/personal.html');
   await page.waitForSelector('#view-employees:not(.hidden) #employeeList .employee-row');

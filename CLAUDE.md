@@ -132,7 +132,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   fehlt nur bei `is_new`, erneuern nach 2 Jahren; Immatrikulation für neue Werkstudenten; Führerschein Ablauf und
   Prüfung alle 6 Monate; Mindestlohn), Push-Erinnerungen in `reminders.js` alle 6 Stunden, je Frist einmal
   (`personal_push`, nur bei Zustellung gemerkt). Seiten: Admin ohne eigene Kachel: die Mitarbeiterliste (`renderEmployees`,
-  `akteChip` in `admin.js`) zeigt mit Freigabe die Spalte „Personalakte“ (`.emp-with-akte`, Tabelle erst ab 1100 px), Suche und „Nur mit Hinweisen“, der Name öffnet die Akte
+  `akteChip` in `admin.js`) zeigt mit Freigabe die Spalte „Personalakte“ (`.emp-with-akte`, Tabelle erst ab 1100 px), Suche und „Nur mit Hinweisen“, ein Tipp auf die Zeile (`.emp-row-akte`, Name als Link) öffnet die Akte
   `public/personal.html#<id>` + `js/personal.js` („‹ Mitarbeiter“ zurück, ohne `#<id>` zur Liste); `/admin.html#mitarbeiter[=hinweise]`
   springt in die Liste. Mitarbeiter: `public/unterlagen.html` +
   `js/unterlagen.js` (Kachel „Meine Unterlagen“, Punkte auch unter „Zu erledigen“ in `#personalTodo`), Dateiwahl als

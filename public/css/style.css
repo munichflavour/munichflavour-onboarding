@@ -419,6 +419,8 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 /* Mitarbeiterliste: am Handy Name und Knöpfe oben, darunter je Wert eine Zeile mit Beschriftung;
    am PC (ab 900 px) eine Tabelle mit Spaltenköpfen (.emp-head) */
 #employeeList .employee-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+#employeeList .employee-row { cursor: default; }
+.emp-row-akte, #employeeList .emp-row-akte { cursor: pointer; }
 #employeeList .emp-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
 /* Mit Freigabe Personal: Name öffnet die Personalakte, der Stand der Akte steht in der Spalte Personalakte */
 .emp-akte-link { display: block; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
