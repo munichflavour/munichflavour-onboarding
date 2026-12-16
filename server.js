@@ -146,6 +146,8 @@ ensureColumn('users', 'theme', "theme TEXT NOT NULL DEFAULT 'dark'");
 ensureColumn('users', 'password_set', 'password_set INTEGER NOT NULL DEFAULT 1');
 // Programme, die ein Admin sehen darf (JSON-Liste aus ADMIN_PROGRAMS). NULL = alle; so behalten bestehende Admins alles.
 ensureColumn('users', 'admin_programs', 'admin_programs TEXT');
+// „Neu in der App“: größte id aus lib/neuigkeiten.js, die die Person weggetippt hat (0 = noch keine).
+ensureColumn('users', 'news_seen_id', 'news_seen_id INTEGER NOT NULL DEFAULT 0');
 // Einmaliger Pflichtwechsel: Mitarbeiter, die es beim Einführen dieser Spalte schon gab, hatten Passwörter nach
 // einem bekannten Schema und müssen beim nächsten Login ein eigenes vergeben. Spätere Konten sind nicht betroffen.
 {
@@ -681,6 +683,23 @@ app.put('/api/me/theme', requireAuth, (req, res) => {
   if (!THEMES.includes(theme)) return res.status(400).json({ error: 'Unbekannte Darstellung.' });
   db.prepare('UPDATE users SET theme = ? WHERE id = ?').run(theme, req.session.userId);
   res.json({ theme });
+});
+// „Neu in der App“ (nur Mitarbeiter): ungesehene und alle Einträge; „gesehen“ merkt die größte weggetippte id,
+// nie rückwärts und nie über die größte vorhandene.
+const neuigkeiten = require('./lib/neuigkeiten');
+const employeeOnly = (req, res, next) => (req.session.role === 'employee' ? next() : res.status(403).json({ error: 'Kein Zugriff' }));
+app.get('/api/me/neuigkeiten', requireAuth, employeeOnly, (req, res) => {
+  const user = db.prepare('SELECT news_seen_id, created_at FROM users WHERE id = ?').get(req.session.userId);
+  res.set('Cache-Control', 'no-store');
+  res.json({ unseen: neuigkeiten.unseenFor(user), all: neuigkeiten.newestFirst(neuigkeiten.NEUIGKEITEN) });
+});
+app.post('/api/me/neuigkeiten/gesehen', requireAuth, employeeOnly, (req, res) => {
+  const upTo = req.body && req.body.upTo;
+  if (!Number.isInteger(upTo) || upTo < 0) return res.status(400).json({ error: 'Ungültige Angabe.' });
+  db.prepare('UPDATE users SET news_seen_id = MAX(news_seen_id, MIN(?, ?)) WHERE id = ?').run(upTo, neuigkeiten.maxId(), req.session.userId);
+  const { news_seen_id } = db.prepare('SELECT news_seen_id FROM users WHERE id = ?').get(req.session.userId);
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, seen: news_seen_id });
 });
 // Eigenes Passwort ändern (mit dem bisherigen Passwort). Andere Sitzungen dieses Benutzers enden, diese bleibt.
 const MIN_PASSWORD = 10;
