@@ -53,9 +53,17 @@ test('× blendet aus, auch nach Neuladen und auf einem zweiten Gerät; Was ist n
   const cookie = await login('neu.weg');
   const { context, page, errors } = await open(cookie);
   await page.waitForSelector('#newsCard:not(.hidden) .news-item');
+  // keepalive: das Merken überlebt auch ein sofortiges Neuladen oder Schließen der Seite.
+  await page.evaluate(() => {
+    const orig = window.fetch;
+    window.__newsKeepalive = null;
+    window.fetch = (url, opts = {}) => { if (String(url).includes('/gesehen')) window.__newsKeepalive = !!opts.keepalive; return orig(url, opts); };
+  });
+  const saved = page.waitForResponse(r => r.url().includes('/api/me/neuigkeiten/gesehen'));
   await page.click('#newsDismiss');
   assert.equal(await page.locator('#newsCard').isVisible(), false);
-  await page.waitForTimeout(300);
+  await saved;
+  assert.equal(await page.evaluate(() => window.__newsKeepalive), true);
   await page.reload();
   await page.waitForFunction(() => document.getElementById('homeStatus').textContent.trim() !== '');
   await page.waitForTimeout(300);
@@ -64,6 +72,13 @@ test('× blendet aus, auch nach Neuladen und auf einem zweiten Gerät; Was ist n
   await second.page.waitForTimeout(300);
   assert.equal(await second.page.locator('#newsCard').isVisible(), false);
   await second.context.close();
+  await page.focus('#newsAllBtn');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#newsModal:not(.hidden)');
+  assert.equal(await page.evaluate(() => document.activeElement && document.getElementById('newsModal').contains(document.activeElement)), true, 'Fokus im Fenster');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#newsModal.hidden', { state: 'attached' });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'newsAllBtn', 'Fokus zurück auf dem Link');
   await page.click('#newsAllBtn');
   await page.waitForSelector('#newsModal:not(.hidden)');
   const titles = await page.locator('#newsModal .news-item-title').allTextContents();

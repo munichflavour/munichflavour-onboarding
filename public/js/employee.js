@@ -768,7 +768,8 @@ function renderNews(unseen) {
 async function dismissNews() {
   const upTo = newsShownUpTo;
   renderNews([]);
-  if (upTo) await apiFetch('/api/me/neuigkeiten/gesehen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ upTo }) });
+  // keepalive: kommt auch an, wenn die Seite gleich danach neu lädt oder geschlossen wird.
+  if (upTo) await apiFetch('/api/me/neuigkeiten/gesehen', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ upTo }) });
 }
 async function openNewsModal() {
   if (!newsAll.length) await loadNews();
@@ -776,10 +777,13 @@ async function openNewsModal() {
     : '<p class="news-item-text">Gerade nicht geladen. Bitte später noch einmal versuchen.</p>';
   document.getElementById('newsModal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
+  document.getElementById('newsClose').focus();
 }
 function closeNewsModal() {
+  if (document.getElementById('newsModal').classList.contains('hidden')) return;
   document.getElementById('newsModal').classList.add('hidden');
   document.body.style.overflow = '';
+  document.getElementById('newsAllBtn').focus();
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !document.getElementById('newsModal').classList.contains('hidden')) closeNewsModal();
