@@ -181,6 +181,39 @@ nicht automatisiert, er wurde manuell geprueft.
 
 Beim Schreiben einer Ankündigung lassen sich Dateien hochladen (bis 10 Stück, je 50 MB) und vorhandene Dokumente aus dem Portal auswählen. Mitarbeiter sehen die Anhänge als Kacheln unter dem Text und öffnen sie in der Dokumentansicht, auch offline, wenn sie einmal geöffnet wurden. Hochgeladene Anhänge gehören nur zur Ankündigung und werden mit ihr gelöscht; verlinkte Dokumente bleiben unter Dokumente.
 
+## Personalakte (Personal und Meine Unterlagen)
+
+Je Mitarbeiter eine Akte mit Angaben (Beschäftigungsart, Eintritt, Anschrift, Telefon, Notfallkontakt, Größe, Notizen),
+Stundenlohn mit Verlauf (gültig ab), Führerschein (Klassen, gültig bis, zuletzt geprüft) und Dokumenten
+(Personalfragebogen, Hygienebelehrung, Immatrikulationsbescheinigung, Führerschein, Aufenthaltstitel, Sonstiges;
+PDF oder Foto, je höchstens 50 MB). Code in `modules/personal/`.
+
+- **Rechte:** Admins sehen den Bereich **Personal** (Team › Personal, `/personal.html`) nur mit ausdrücklicher Freigabe
+  `personal`. Anders als bei den übrigen Programmen bekommt ein Admin ohne eigene Liste (alle Programme) Personal nicht
+  automatisch; nur der Inhaber sieht es immer (ohne Inhaber-Konto jeder Admin). Mitarbeiter sehen unter **Meine Unterlagen** (`/unterlagen.html`) nur
+  die eigene Akte ohne Notizen, laden selbst Dokumente hoch, ändern und löschen aber nichts. Bei jedem Upload bekommen
+  Admins mit Freigabe Personal eine Push-Mitteilung.
+- **Neu im Team:** Beim Anlegen eines Mitarbeiters ist die Angabe „Neu im Team“ oder „Schon länger dabei“ Pflicht.
+  Konten von vor dem Start der Funktion gelten als „Schon länger dabei“.
+- **Fristen und Hinweise** (`modules/personal/rules.js`):
+  - Personalfragebogen fehlt: immer, für alle aktiven Mitarbeiter.
+  - Hygienebelehrung fehlt: nur bei neuen Mitarbeitern, sofort. Erneuern 2 Jahre nach dem Datum der Belehrung,
+    30 Tage vorher „bald fällig“.
+  - Immatrikulationsbescheinigung: für neue Werkstudenten sofort (auch beim späteren Wechsel zu Werkstudent),
+    danach bis „gültig bis“, 14 Tage vorher „bald fällig“.
+  - Führerschein: Ablauf 30 Tage vorher, Prüfung 6 Monate nach „zuletzt geprüft“ (nur Admins).
+  - Lohn unter dem Mindestlohn (13,90 € ab 2026, 14,60 € ab 2027) und 60 Tage vor einer Erhöhung (nur Admins).
+  - Mitarbeiter sehen ihre Punkte unter „Zu erledigen“, Admins mit Freigabe auf der Startseite als
+    „N Personalakten offen“. Push-Erinnerungen laufen alle 6 Stunden, je Frist und Person nur einmal.
+- **Ausgeschieden statt Löschen:** Mitarbeiter werden zuerst als ausgeschieden markiert (Datum nicht in der Zukunft).
+  Sie können sich danach nicht mehr anmelden, die Akte bleibt erhalten, in den Listen stehen sie unter „Ehemalige“.
+  Wieder aktivieren darf jeder Admin, endgültig löschen (samt Akte und Dateien) nur der Inhaber.
+- **Ablage:** Dateien liegen getrennt von den Dokumenten in `db/uploads/personal/` mit zufälligen Namen und sind nur
+  über die Personal-Routen abrufbar. Der Service Worker speichert diese Antworten nie offline.
+- **Sicherung:** Die Akten liegen nur auf dem Railway-Volume (Datenbank und `db/uploads/personal/`). Im
+  Railway-Dashboard beim Volume des Portal-Dienstes die Sicherung (Backups) einschalten, sonst gehen die Unterlagen
+  bei einem Verlust des Volumes verloren.
+
 ## Mitarbeiter-Anleitung
 
 Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF). Beim Start legt das Portal das PDF als „Munich Flavour Anleitung.pdf“ unter Dokumente, „Anleitungen“ ab (`modules/anleitung.js`). Ändert sich das PDF, ersetzt der nächste Start die Datei im Portal, setzt das Datum neu (Markierung „Neu“), ohne Push-Mitteilung. Nur das erste Ablegen meldet sich per Push. Löscht ein Admin die Anleitung im Portal, kommt sie erst mit der nächsten Fassung wieder.

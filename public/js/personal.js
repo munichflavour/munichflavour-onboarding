@@ -196,7 +196,10 @@ function sectionDocs() {
   return `<section class="pa-section" id="secDocs"><h3>Dokumente</h3>
     <div id="docList" class="row-list">${rows || '<p class="pa-empty">Noch keine Dokumente.</p>'}</div>
     <div class="pa-upload">${docForm('doc', { kind: '' })}
-      <div class="form-group"><label for="docFile">Datei (PDF oder Foto)</label><input type="file" id="docFile" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,application/pdf,image/*"></div>
+      <div class="form-group"><span class="label-text" id="docFileLabel">Datei (PDF oder Foto)</span>
+        <div class="file-pick"><input type="file" id="docFile" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,application/pdf,image/*" aria-labelledby="docFileLabel docFileBtn">
+          <label class="btn btn-secondary btn-sm" for="docFile" id="docFileBtn">Datei wählen</label>
+          <span class="file-pick-name" id="docFileName">Noch nichts gewählt</span></div></div>
       <div id="docError"></div>
       <button class="btn btn-primary" type="button" id="docUpload">Hochladen</button>
     </div>
@@ -267,6 +270,7 @@ function bindAkte() {
   });
 
   $('docKind').addEventListener('change', () => syncDocForm('doc'));
+  $('docFile').addEventListener('change', () => { const f = $('docFile').files[0]; $('docFileName').textContent = f ? f.name : 'Noch nichts gewählt'; });
   syncDocForm('doc');
   $('docUpload').addEventListener('click', e => busy(e.currentTarget, async () => {
     const file = $('docFile').files[0];

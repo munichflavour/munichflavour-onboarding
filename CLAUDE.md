@@ -36,7 +36,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   für beide Rollen, aber nie für das eigene Konto (so bleibt immer ein Admin übrig); Programme und Überstunden nur für
   Mitarbeiter (`employeeOr404`, sonst `accountOr404`). `seed.js` legt `admin` nur an, wenn es kein Admin-Konto gibt
   (Tests `test/admin-konten*.test.js`). **Admin-Programme:** Der Inhaber (Entwickler-Admin) gibt anderen Admins einzeln
-  `ADMIN_PROGRAMS` frei (anfragen, catering, karten, buchhaltung, finanzen; Spalte `users.admin_programs`, JSON, NULL = alle;
+  `ADMIN_PROGRAMS` frei (anfragen, catering, karten, buchhaltung, finanzen, personal; Spalte `users.admin_programs`, JSON, NULL = alle
+  außer `NUR_AUSDRUECKLICH` (personal: bei NULL nur, wenn `canManageAdmins`);
   `adminProgramsOf`, `adminMayUse`). Geprüft in `mayUseProgram` (Karten, Catering), in der Sperre vor `/anfragen` und im
   Buchhaltungs-Proxy (`adminMayUse`, Finanzen getrennt über `finanzenOnly`/`finanzenShared`; der Proxy schickt der App die
   Rolle in `x-buchhaltung-role`, `admin` nur mit Buchhaltung oder Finanzen, sonst `scanner`); `sendPushToAdmins(…, program)`
@@ -58,7 +59,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   einzelne goldene Kacheln (`.ea-next-group`, `.ea-next-tile`: Zeit von bis, Projekt und Kunde, Ort, Team, Getränke; im Dunkeln auf schwarzer
   Fläche, im Hellen direkt auf der Seite); mehrtägige Events mit „Tag X von N“, Zeiten und Team nur des Tages; Events aus der Karte fehlen in
   der Liste, Test `test/admin-start-farbe-ui.test.js`), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
-  Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`) und
+  Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Personal, Codes, Ankündigungen, Dokumente, `#teamList`) und
   „Controlling“ (Buchhaltung und Finanzen, `#controllingList`; ohne freigegebenes Programm
   ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.
   Eventabschlüsse und die Team-Bereiche öffnen Unterseiten (`showTab`); jede Unterseite hat oben „‹ Start“,
@@ -121,6 +122,23 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit, solange die Person kein App-Konto hat (`crewList`). Zur
   Fehlersuche ohne Oberfläche: `GET /api/admin/eventabschluss/material` (erkannte Gruppen) und `/diagnose` (Rentman-Felder).
+- **Personalakte** (`modules/personal/`, Entwurf `docs/superpowers/specs/2026-12-16-personalakte-design.md`, Plan
+  `docs/superpowers/plans/2026-12-16-personalakte.md`): Tabellen `personal_profiles`, `personal_wages`, `personal_docs`,
+  `personal_log`, `personal_push`, `personal_meta` und Spalten `users.is_new`/`users.left_at` (`schema.js`); Dateien nur in
+  `db/uploads/personal/` (nie `uploadsDir`), abrufbar nur über die eigenen Routen. Admin-Routen `/api/admin/personal`
+  (Liste, `/count`, `/:id`, `/:id/profile`, `/:id/wages[/:wid]`, `/:id/docs[/:did]`, `/:id/docs/:did/file`) mit
+  `adminMayUse(…, 'personal')`; Mitarbeiter `/api/me/unterlagen` (GET, POST Upload, `/:did/file`), ohne Notizen,
+  `license_checked_at` und `werk_new`. Fristen und Hinweise in `rules.js` (`hintsFor`, `MINDESTLOHN`; Hygienebelehrung
+  fehlt nur bei `is_new`, erneuern nach 2 Jahren; Immatrikulation für neue Werkstudenten; Führerschein Ablauf und
+  Prüfung alle 6 Monate; Mindestlohn), Push-Erinnerungen in `reminders.js` alle 6 Stunden, je Frist einmal
+  (`personal_push`, nur bei Zustellung gemerkt). Seiten: Admin `public/personal.html` + `js/personal.js`
+  (Liste mit Suche, „Nur mit Hinweisen“, Ehemalige; Akte über `#<id>`), Mitarbeiter `public/unterlagen.html` +
+  `js/unterlagen.js` (Kachel „Meine Unterlagen“, Punkte auch unter „Zu erledigen“ in `#personalTodo`), Dateiwahl als
+  deutscher Knopf `.file-pick`. Admin-Startseite „N Personalakten offen“ aus `/api/admin/personal/count`.
+  Mitarbeiter anlegen verlangt „Neu im Team“ oder „Schon länger dabei“. **Ausgeschieden statt Löschen:**
+  `POST /api/admin/employees/:id/leave` (Datum nicht in der Zukunft, meldet ab, Login 403) und `/reactivate`;
+  endgültig löschen erst danach und nur der Inhaber (samt Akte). Uhr und Push in Tests über `app.locals.personalNow`,
+  `personalPush`, `personalReminders`. Tests `test/personal-*.test.js`. Railway-Volume-Sicherung einschalten (README).
 - **Anfragen** (`modules/anfragen/`): Die Adressfelder des Website-Formulars sind die Kundenadresse (ein neuer Kunde bekommt
   sie immer, `kunde.neu.adresse`), das freiwillige Freitextfeld „Veranstaltungsort“ ist der Ort; leer oder „gleich wie
   Adresse“ und Ähnliches heißt an der Kundenadresse (`eventLocation`, `sameAsAddress`, `parseLocationText` in `parse.js`,

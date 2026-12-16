@@ -101,7 +101,7 @@ async function seedPortal({ base, db, browser, bcrypt }) {
   // Mitarbeiter: über die echte API angelegt (Einladungslink), danach mit bekanntem Passwort versehen.
   const emp = {};
   for (const [username, full_name] of [['lena', 'Lena Beispiel'], ['jonas', 'Jonas Muster'], ['mira', 'Mira Neumann'], ['sam', 'Sam Probe']]) {
-    emp[username] = await admin.call('POST', '/api/admin/employees', { username, full_name });
+    emp[username] = await admin.call('POST', '/api/admin/employees', { username, full_name, is_new: username === 'sam' });
   }
   for (const u of ['lena', 'jonas', 'mira']) {
     db.prepare('UPDATE users SET password_hash = ?, password_set = 1 WHERE username = ?').run(hash(EMP_PW), u);
@@ -114,6 +114,18 @@ async function seedPortal({ base, db, browser, bcrypt }) {
     await admin.call('PUT', `/api/admin/employees/${emp.lena.id}/overtime`, { hours: h, note });
   }
   await admin.call('PUT', `/api/admin/employees/${emp.jonas.id}/overtime`, { hours: 6, note: 'Sommerfest Tech Campus' });
+
+  // Personalakte von Lena (erfunden): Angaben, Lohn und die Unterlagen sind da, also nichts zu tun.
+  await admin.call('PUT', `/api/admin/personal/${emp.lena.id}/profile`, { employment: 'minijob', entry_date: '2025-04-01', street: 'Beispielweg 5',
+    zip: '80000', city: 'Musterstadt', phone: '0170 0000000', clothing_size: 'M', license_classes: ['B'], license_valid_until: '2033-05-31' });
+  await admin.call('POST', `/api/admin/personal/${emp.lena.id}/wages`, { valid_from: '2026-01-01', euro: '15,00' });
+  for (const [kind, extra] of [['fragebogen', {}], ['hygiene', { doc_date: '2025-04-02' }]]) {
+    const form = new FormData();
+    form.append('kind', kind);
+    for (const [k, v] of Object.entries(extra)) form.append(k, v);
+    form.append('file', new Blob([await makePdf(browser, 'Unterlage', ['Beispiel'])], { type: 'application/pdf' }), `${kind}.pdf`);
+    await admin.call('POST', `/api/admin/personal/${emp.lena.id}/docs`, form);
+  }
   await admin.call('PUT', `/api/admin/employees/${emp.mira.id}/overtime`, { hours: -2, note: 'früher gegangen' });
 
   // Ordner und Dokumente
@@ -378,6 +390,9 @@ function portalPages(base, ids) {
       { name: 'a-codes', el: '#codesSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#codesToggle'),
         act: async (p) => { await p.evaluate(() => window.toggleCodes && window.toggleCodes()); await p.waitForTimeout(300); } },
       { name: 'a-programme', el: '#programsSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#programTiles > *') },
+      { name: 'a-unterlagen', viewportOnly: true, url: `${base}/unterlagen.html`, ready: (p) => waitText(p, '#meHints') },
+      { name: 'a-unterlagen-hochladen', el: '.mu-upload', url: `${base}/unterlagen.html`, ready: (p) => waitText(p, '#meHints'),
+        act: async (p) => { await p.selectOption('#docKind', 'hygiene'); await p.fill('#docDate', '2026-12-05'); await p.evaluate(() => document.activeElement.blur()); } },
       { name: 'a-kacheln', el: '#quickTiles', url: `${base}/employee.html`, ready: (p) => waitText(p, '#overtimeTile:not(.hidden)') },
       { name: 'a-neu', el: '#newSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#newList > *') },
       { name: 'a-darstellung', viewportOnly: true, url: `${base}/employee.html`, ready: (p) => waitText(p, '#themeMenuBtn'),

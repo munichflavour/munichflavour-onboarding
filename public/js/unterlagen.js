@@ -56,7 +56,10 @@ function uploadForm() {
       <div class="form-group wide" id="docTitleGroup" hidden><label for="docTitle">Was ist es?</label><input type="text" id="docTitle" autocomplete="off"></div>
       <div class="form-group" id="docDateGroup" hidden><label for="docDate">Datum</label><input type="date" id="docDate"></div>
       <div class="form-group" id="docUntilGroup" hidden><label for="docUntil">Gültig bis</label><input type="date" id="docUntil"></div>
-      <div class="form-group wide"><label for="docFile">Foto oder PDF</label><input type="file" id="docFile" accept="application/pdf,image/*"></div>
+      <div class="form-group wide"><span class="label-text" id="docFileLabel">Foto oder PDF</span>
+        <div class="file-pick"><input type="file" id="docFile" accept="application/pdf,image/*" aria-labelledby="docFileLabel docFileBtn">
+          <label class="btn btn-secondary btn-sm" for="docFile" id="docFileBtn">Foto machen oder Datei wählen</label>
+          <span class="file-pick-name" id="docFileName">Noch nichts gewählt</span></div></div>
     </div>
     <div id="docError"></div>
     <button class="btn btn-accent" type="button" id="docUpload">Hochladen</button>
@@ -120,6 +123,7 @@ function syncForm() {
 function bind() {
   const $ = id => document.getElementById(id);
   $('docKind').addEventListener('change', syncForm);
+  $('docFile').addEventListener('change', () => { const f = $('docFile').files[0]; $('docFileName').textContent = f ? f.name : 'Noch nichts gewählt'; });
   $('docUpload').addEventListener('click', async () => {
     const error = text => { $('docError').innerHTML = text ? `<div class="alert alert-error" role="alert">${escHtml(text)}</div>` : ''; };
     const kind = $('docKind').value;
