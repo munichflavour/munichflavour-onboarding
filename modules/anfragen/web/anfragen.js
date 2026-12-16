@@ -14,9 +14,17 @@
     alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    inbox: '<path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13"/><path d="M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5a3.5 3.5 0 0 1-7 0z"/>',
+    minus: '<path d="M6 12h12"/>',
   };
+  // Statusschild wie auf der Admin-Startseite (statusChip in /js/shared.js): Leiste, Symbol im Kreis, Schild
+  var ST_ICONS = {
+    todo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    done: '<path d="M5 12l5 5 9-10"/>',
+    none: '<path d="M6 12h12"/>',
+  };
+  var ROW_ST = { neu: ['todo', 'inbox'], in_arbeit: ['todo', 'inbox'], angelegt: ['done', 'check'], abgelehnt: ['none', 'minus'] };
   var STATUS = { neu: 'Neu', in_arbeit: 'In Arbeit', angelegt: 'In Rentman angelegt', abgelehnt: 'Abgelehnt' };
-  var CHIP = { in_arbeit: ['In Arbeit', 'is-warn'], angelegt: ['Angelegt', 'is-ok'], abgelehnt: ['Abgelehnt', ''] };
   // Schritte mit eigener Rentman-ID (Bestätigung mit ID möglich) und wie sie heißen
   var ID_SCHRITTE = { kundeId: 'Kunde', ansprechpartnerId: 'Ansprechpartner', projektId: 'Projekt', ortId: 'Ort' };
   var SCHRITT_TEXT = { kundeId: 'ob der Kunde angelegt wurde', ansprechpartnerId: 'ob der Ansprechpartner angelegt wurde',
@@ -111,24 +119,34 @@
     S.tab = tab;
     var seq = S.seq;
     clear(view);
-    var woche = h('div', { id: 'woche', class: 'anf-woche', text: ' ' });
-    var top = h('div', { class: 'anf-top' }, woche,
-      h('button', { id: 'handBtn', class: 'btn btn-primary', attrs: { type: 'button' }, on: { click: function () { go('von-hand'); } } },
-        icon('plus'), 'Anfrage von Hand anlegen'));
-    var tabs = h('nav', { class: 'tabs', attrs: { 'aria-label': 'Anfragen' } },
+    var woche = h('p', { id: 'woche', class: 'page-meta anf-woche', text: ' ' });
+    var titel = h('h2', { id: 'anfTitel', class: 'page-title', text: 'Anfragen' });
+    var head = h('div', { class: 'page-head anf-page-head' }, woche, titel);
+    var quick = h('button', { id: 'handBtn', class: 'anf-quick', attrs: { type: 'button' }, on: { click: function () { go('von-hand'); } } },
+      icon('plus', 22),
+      h('span', { class: 'anf-quick-text' },
+        h('span', { class: 'anf-quick-title', text: 'Anfrage von Hand anlegen' }),
+        h('span', { class: 'anf-quick-sub', text: 'Für Anfragen per Telefon oder E-Mail' })));
+    var tabs = h('nav', { class: 'tabs anf-tabs', attrs: { 'aria-label': 'Anfragen' } },
       ['neu', 'erledigt'].map(function (t) {
         return h('button', { class: 'tab-btn' + (t === tab ? ' active' : ''), text: t === 'neu' ? 'Neu' : 'Erledigt',
           attrs: { type: 'button', 'data-tab': t, 'aria-pressed': String(t === tab) },
           on: { click: function () { go(t === 'erledigt' ? 'erledigt' : ''); } } });
       }));
     var list = h('div', { id: 'list', class: 'anf-list' }, h('p', { class: 'anf-muted', text: 'Wird geladen …' }));
-    add(view, [top, tabs, list]);
+    add(view, [head, quick, tabs, list]);
     api('GET', API + '?status=' + tab).then(function (r) {
       if (seq !== S.seq) return;
       clear(list);
-      if (!r.ok) { add(list, h('div', { class: 'alert alert-error', text: r.data.error || 'Die Anfragen konnten nicht geladen werden.' })); return; }
+      if (!r.ok) {
+        titel.textContent = 'Nicht geladen';
+        add(list, h('div', { class: 'alert alert-error', text: r.data.error || 'Die Anfragen konnten nicht geladen werden.' }));
+        return;
+      }
       var n = r.data.woche;
       woche.textContent = 'Diese Woche: ' + n + ' ' + (n === 1 ? 'Anfrage' : 'Anfragen');
+      var offen = r.data.offen;
+      titel.textContent = !offen ? 'Alles erledigt' : offen === 1 ? '1 neue Anfrage' : offen + ' neue Anfragen';
       if (!r.data.anfragen.length) {
         add(list, h('p', { class: 'anf-empty', text: tab === 'neu' ? 'Keine neuen Anfragen.' : 'Noch keine erledigten Anfragen.' }));
         return;
@@ -137,17 +155,26 @@
     });
   }
 
+  function stChip(kind, text) {
+    var span = h('span', { class: 'st-chip st-' + kind });
+    span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ST_ICONS[kind] + '</svg>';
+    add(span, text);
+    return span;
+  }
+
   function listRow(a) {
+    var st = ROW_ST[a.status] || ROW_ST.neu;
     var sub = [a.name || 'Ohne Namen'];
     if (a.gaeste != null) sub.push(a.gaeste + ' Gäste');
-    var chips = h('span', { class: 'anf-chips' });
-    if (CHIP[a.status]) add(chips, h('span', { class: 'anf-chip ' + CHIP[a.status][1], text: CHIP[a.status][0] }));
-    if (a.quelle === 'hand') add(chips, h('span', { class: 'anf-chip', text: 'von Hand' }));
-    return h('a', { class: 'list-row anf-row-link', attrs: { href: '#' + a.id } },
+    var meta = h('span', { class: 'anf-row-meta' }, stChip(st[0], STATUS[a.status] || 'Neu'));
+    if (a.quelle === 'hand') add(meta, h('span', { class: 'anf-chip', text: 'von Hand' }));
+    add(meta, h('span', { class: 'anf-row-stamp', text: 'Eingang ' + stamp(a.eingang_at) }));
+    return h('a', { class: 'list-row anf-row-link st-row-' + st[0], attrs: { href: '#' + a.id } },
+      h('span', { class: 'anf-row-circle' }, icon(st[1], 20)),
       h('span', { class: 'list-row-info' },
         h('span', { class: 'list-row-title', text: (a.anlass || 'Anfrage') + ' · ' + (a.datumText || 'Datum offen') }),
         h('span', { class: 'anf-row-sub', text: sub.join(' · ') }),
-        h('span', { class: 'list-row-sub' }, 'Eingang ' + stamp(a.eingang_at), chips)),
+        meta),
       icon('chevron', 20));
   }
 

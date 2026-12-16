@@ -75,11 +75,13 @@ function mount(app, db, { requireAdmin }) {
     const rows = db.prepare(`SELECT * FROM anfragen WHERE geloescht_at IS NULL AND status IN (${erledigt ? "'angelegt','abgelehnt'" : "'neu','in_arbeit'"})
       ORDER BY eingang_at DESC, id DESC`).all();
     const woche = db.prepare('SELECT COUNT(*) c FROM anfragen WHERE geloescht_at IS NULL AND eingang_at >= ?').get(weekStartIso()).c;
-    res.json({ anfragen: rows.map(summary), woche });
+    res.json({ anfragen: rows.map(summary), woche, offen: offenCount() });
   });
 
+  const offenStmt = db.prepare("SELECT COUNT(*) c FROM anfragen WHERE geloescht_at IS NULL AND status IN ('neu','in_arbeit')");
+  const offenCount = () => offenStmt.get().c;
   router.get('/count', (req, res) => {
-    res.json({ neu: db.prepare("SELECT COUNT(*) c FROM anfragen WHERE geloescht_at IS NULL AND status IN ('neu','in_arbeit')").get().c });
+    res.json({ neu: offenCount() });
   });
 
   router.get('/vorlagen', async (req, res) => {
