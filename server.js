@@ -576,6 +576,15 @@ const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
   },
 });
 
+// ===== PERSONALAKTE (modules/personal: Bereich „Personal“ für Admins mit Freigabe, „Meine Unterlagen“ für Mitarbeiter) =====
+const personal = require('./modules/personal').mount(app, db, {
+  requireAuth, requireAdmin, mayPersonal: userId => adminMayUse(userId, 'personal'), uploadsDir: personalUploadsDir, sendInline,
+  push: {
+    admins: (title, body, url) => sendPushToAdmins(title, body, url, 'personal'),
+    user: (userId, title, body, url) => sendPushToUser(userId, title, body, url),
+  },
+});
+
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
 // Nur Adressen der Push-Dienste von Chrome/Android, Firefox, Windows und Apple; so kann niemand eine eigene
