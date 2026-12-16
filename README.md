@@ -215,6 +215,13 @@ PDF oder Foto, je höchstens 50 MB). Code in `modules/personal/`.
   Railway-Dashboard beim Volume des Portal-Dienstes die Sicherung (Backups) einschalten, sonst gehen die Unterlagen
   bei einem Verlust des Volumes verloren.
 
+## Neu in der App
+
+Mitarbeiter sehen auf der Startseite die Karte „Neu in der App“ mit bis zu drei Hinweisen, die sie noch nicht weggetippt
+haben, und ganz unten den Verlauf „Was ist neu in der App“. Die Einträge stehen in `lib/neuigkeiten.js` (id, Datum, Titel,
+Text, optional Link); neue Einträge bekommen die nächsthöhere id. Wer was gesehen hat, merkt sich `users.news_seen_id`.
+Personen, die nach einem Eintrag angelegt wurden, bekommen ihn nicht als neu angezeigt.
+
 ## Mitarbeiter-Anleitung
 
 Die Anleitung liegt im Repository unter `Anleitung Mitarbeiter/` (HTML und PDF). Beim Start legt das Portal das PDF als „Munich Flavour Anleitung.pdf“ unter Dokumente, „Anleitungen“ ab (`modules/anleitung.js`). Ändert sich das PDF, ersetzt der nächste Start die Datei im Portal, setzt das Datum neu (Markierung „Neu“), ohne Push-Mitteilung. Nur das erste Ablegen meldet sich per Push. Löscht ein Admin die Anleitung im Portal, kommt sie erst mit der nächsten Fassung wieder.
