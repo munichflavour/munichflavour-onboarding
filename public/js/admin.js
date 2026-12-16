@@ -221,14 +221,7 @@ function renderAttention() {
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
   if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
     sub: namesText(inactive), action: 'openEmployees()' });
-  // Benachrichtigungen lassen sich nicht erzwingen: zeigen, wer sie noch nicht an hat (nur wer die App schon nutzt)
-  const noPush = emps.filter(e => e.role === 'employee' && e.last_login_at && e.push === false).map(e => e.full_name);
-  if (noPush.length) items.push({ icon: 'bellOff', title: `${noPush.length} Mitarbeiter ohne Benachrichtigungen`,
-    sub: `${namesText(noPush)}. Bitte auf dem Handy die Glocke einschalten lassen.`, action: 'openEmployees()' });
-  // Noch nie angemeldet: Zugang nicht genutzt (Link nicht bekommen, abgelaufen oder vergessen).
-  const never = emps.filter(e => e.role === 'employee' && !e.last_login_at).map(e => e.full_name);
-  if (never.length) items.push({ icon: 'userPlus', title: `${never.length} Mitarbeiter noch nie angemeldet`,
-    sub: `${namesText(never)}. In der Mitarbeiterliste siehst du, ob der Zugangslink noch gilt.`, action: 'openEmployees()' });
+  // Glocke aus oder noch nie angemeldet zeigt nur die Mitarbeiterliste je Person, nicht die Startseite (Wunsch des Inhabers).
   if (homeData.employees && !emps.some(e => e.role === 'employee')) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
