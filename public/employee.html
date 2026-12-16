@@ -332,7 +332,7 @@
     <div id="docsCol">
     <div class="search-bar" role="search">
       <span class="ico" data-icon="search"></span>
-      <input type="search" id="searchInput" placeholder="Rezept, Anleitung, Gerät suchen" aria-label="Dokumente und Ordner suchen" oninput="onSearch(this.value)" autocomplete="off" enterkeyhint="search">
+      <input type="search" id="searchInput" placeholder="Rezept, Anleitung, Gerät suchen" aria-label="Dokumente und Ordner suchen" name="dokumentsuche" oninput="onSearch(this.value)" autocomplete="off" data-1p-ignore data-lpignore="true" enterkeyhint="search">
       <button class="search-clear hidden" id="searchClear" type="button" aria-label="Suche löschen" onclick="clearSearch(); document.getElementById('searchInput').focus();"><span class="ico" data-icon="x"></span></button>
     </div>
 
@@ -369,6 +369,8 @@
   <div id="passwordModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
     <div class="modal">
       <div class="modal-title" id="pwTitle">Passwort ändern</div>
+      <form id="pwForm" onsubmit="event.preventDefault(); saveOwnPassword()">
+      <input type="text" id="pwUser" name="username" autocomplete="username" readonly hidden>
       <div class="form-group"><label for="pwCurrent">Bisheriges Passwort</label><input type="password" id="pwCurrent" autocomplete="current-password"></div>
       <div class="form-group"><label for="pwNew">Neues Passwort (mindestens 10 Zeichen)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
       <div class="form-group"><label for="pwRepeat">Neues Passwort wiederholen</label><input type="password" id="pwRepeat" autocomplete="new-password"></div>
@@ -376,8 +378,9 @@
       <div id="pwError" class="alert alert-error hidden" role="alert"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" style="flex:1" type="button" onclick="closePasswordModal()">Abbrechen</button>
-        <button class="btn btn-primary" style="flex:1" type="button" id="pwSave" onclick="saveOwnPassword()">Speichern</button>
+        <button class="btn btn-primary" style="flex:1" type="submit" id="pwSave">Speichern</button>
       </div>
+      </form>
     </div>
   </div>
 
