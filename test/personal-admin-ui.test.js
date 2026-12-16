@@ -177,6 +177,30 @@ test('Akte: Lohn eintragen, Fragebogen hochladen', async () => {
   await context.close();
 });
 
+test('Akte: Führerschein nur Ja/Nein und Klassen, ohne Prüfung und Ablauf', async () => {
+  const { context, page, errors } = await open('inhaber', `/personal.html#${maxId}`, 390);
+  await page.waitForSelector('#secLicense');
+  const sec = page.locator('#secLicense');
+  assert.doesNotMatch(await sec.innerText(), /Zuletzt geprüft|Heute geprüft|Gültig bis|6 Monate/i);
+  assert.equal(await page.locator('#docKind option[value="fuehrerschein"]').count(), 0, 'keine Kopie mehr hochladen');
+  assert.equal(await page.locator('#licenseDetails').isVisible(), false, 'ohne Angabe keine Klassen');
+  await page.check('#licenseYes');
+  assert.equal(await page.locator('#licenseDetails').isVisible(), true);
+  await page.check('#secLicense .pa-classes input[value="B"]');
+  await page.click('#licenseSave');
+  await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('licenseOk').textContent));
+  let row = portal.db.prepare('SELECT license_has, license_classes FROM personal_profiles WHERE user_id = ?').get(maxId);
+  assert.deepEqual({ ...row }, { license_has: 1, license_classes: '["B"]' });
+  await page.check('#licenseNo');
+  assert.equal(await page.locator('#licenseDetails').isVisible(), false);
+  await page.click('#licenseSave');
+  await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('licenseOk').textContent));
+  row = portal.db.prepare('SELECT license_has, license_classes FROM personal_profiles WHERE user_id = ?').get(maxId);
+  assert.deepEqual({ ...row }, { license_has: 0, license_classes: '[]' });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('Seite Personal ohne Freigabe: Hinweis statt Daten', async () => {
   const { context, page } = await open('chef', `/personal.html#${maxId}`);
   await page.waitForSelector('#personalRoot .personal-denied');

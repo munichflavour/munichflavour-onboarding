@@ -77,6 +77,8 @@ test('Bestandskraft: kein Hygiene-Punkt; Seite zeigt Angaben und Lohn, aber kein
   const text = await page.locator('main').innerText();
   assert.doesNotMatch(text, /Personalfragebogen ausfüllen/);
   assert.match(text, /Klassen\s*B/i, 'Führerscheinklassen stehen weiter da');
+  assert.match(text, /Vorhanden\s*Ja/i);
+  assert.doesNotMatch(text, /Gültig bis/i, 'kein Ablaufdatum mehr');
   assert.doesNotMatch(text, /alle 6 Monate|Führerschein noch nie geprüft|Führerscheinprüfung/, 'keine Meldung zur Führerscheinprüfung');
   assert.match(text, /Musterstadt/);
   assert.match(text, /15,50/);

@@ -184,8 +184,8 @@ Beim Schreiben einer Ankündigung lassen sich Dateien hochladen (bis 10 Stück, 
 ## Personalakte (Personal und Meine Unterlagen)
 
 Je Mitarbeiter eine Akte mit Angaben (Beschäftigungsart, Eintritt, Anschrift, Telefon, Notfallkontakt, Größe, Notizen),
-Stundenlohn mit Verlauf (gültig ab), Führerschein (Klassen, gültig bis, zuletzt geprüft) und Dokumenten
-(Personalfragebogen, Hygienebelehrung, Immatrikulationsbescheinigung, Führerschein, Aufenthaltstitel, Sonstiges;
+Stundenlohn mit Verlauf (gültig ab), Führerschein (ja/nein und Klassen) und Dokumenten
+(Personalfragebogen, Hygienebelehrung, Immatrikulationsbescheinigung, Aufenthaltstitel, Sonstiges; früher hochgeladene Führerschein-Kopien bleiben sichtbar;
 PDF oder Foto, je höchstens 50 MB). Code in `modules/personal/`.
 
 - **Rechte:** Admins sehen die Personalakten (Team › Mitarbeiter: Spalte „Personalakte“ mit dem Stand der Akte, Suche, „Nur mit
@@ -202,7 +202,6 @@ PDF oder Foto, je höchstens 50 MB). Code in `modules/personal/`.
     30 Tage vorher „bald fällig“.
   - Immatrikulationsbescheinigung: für neue Werkstudenten sofort (auch beim späteren Wechsel zu Werkstudent),
     danach bis „gültig bis“, 14 Tage vorher „bald fällig“.
-  - Führerschein: Ablauf 30 Tage vorher, Prüfung 6 Monate nach „zuletzt geprüft“ (nur Admins).
   - Lohn unter dem Mindestlohn (13,90 € ab 2026, 14,60 € ab 2027) und 60 Tage vor einer Erhöhung (nur Admins).
   - Mitarbeiter sehen ihre Punkte unter „Zu erledigen“, Admins mit Freigabe auf der Startseite als
     „N Personalakten offen“. Push-Erinnerungen laufen alle 6 Stunden, je Frist und Person nur einmal.

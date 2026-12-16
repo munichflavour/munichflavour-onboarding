@@ -1,5 +1,5 @@
 // Personalakte: Erinnerungen per Push. Je Frist und Person höchstens einmal, Mitarbeiter nur mit Push-Abo,
-// Führerschein an Admins, Ehemalige nie. Erfundene Personen.
+// zum Führerschein nichts mehr, Ehemalige nie. Erfundene Personen.
 process.env.PORTAL_ENTWICKLER = 'inhaber';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,12 +54,12 @@ test('neue Frist (anderes Datum) erinnert wieder', async () => {
   day = '2026-12-16';
 });
 
-test('Führerschein: Admins bekommen die Meldung einmal', async () => {
+test('Führerschein: keine Meldungen mehr an Admins', async () => {
   pushes.length = 0;
   P.db.prepare("INSERT INTO personal_profiles (user_id, license_classes, license_valid_until, license_checked_at) VALUES (?, '[\"B\"]', '2027-01-05', '2026-10-01')").run(ma2Id);
   await run();
   await run();
-  assert.deepEqual(pushes, [{ to: 'admins', title: 'Führerschein', body: 'Erika Beispiel: Führerschein läuft am 05.01.2027 ab', url: `/personal.html#${ma2Id}` }]);
+  assert.deepEqual(pushes, []);
 });
 
 test('kommt nichts an (Push aus), wird es beim nächsten Lauf noch einmal versucht', async () => {

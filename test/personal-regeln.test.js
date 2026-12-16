@@ -71,21 +71,10 @@ test('Immatrikulation: 14 Tage vorher bald, danach abgelaufen, nur solange Werks
   assert.deepEqual(codes(akte, '2027-04-01'), []);
 });
 
-test('Führerschein: läuft in 30 Tagen ab, abgelaufen; nur für Admins', () => {
-  const akte = base({ profile: { license_classes: '["B"]', license_valid_until: '2027-01-10', license_checked_at: '2026-10-01' } });
-  const bald = R.hintsFor(akte, '2026-12-16');
-  assert.deepEqual(bald.map(x => [x.code, x.forEmployee]), [['fs_bald', false]]);
-  assert.deepEqual(codes(akte, '2027-01-11'), ['fs_abgelaufen']);
-});
-
-test('Führerscheinprüfung: nie geprüft = zu tun, 6 Monate nach der Prüfung fällig', () => {
-  const nie = R.hintsFor(base({ profile: { license_classes: '["B","BE"]' } }), '2026-12-16');
-  assert.deepEqual(nie.map(x => [x.code, x.level, x.dueKey]), [['fs_pruefen', 'todo', 'nie']]);
-  const akte = base({ profile: { license_classes: '["B"]', license_checked_at: '2026-06-01' } });
-  assert.deepEqual(codes(akte, '2026-11-30'), []);
-  assert.deepEqual(R.hintsFor(akte, '2026-12-01').map(x => [x.code, x.level, x.dueKey]), [['fs_pruefen', 'open', '2026-12-01']]);
-  // Ohne Klassen keine Prüfung.
-  assert.deepEqual(codes(base({ profile: { license_classes: '[]' } }), '2026-12-16'), []);
+test('Führerschein erzeugt keine Hinweise mehr (keine Prüfung, kein Ablauf)', () => {
+  const akte = base({ profile: { license_has: 1, license_classes: '["B","BE"]', license_valid_until: '2026-01-10', license_checked_at: '2025-01-01' } });
+  assert.deepEqual(codes(akte, '2026-12-16'), []);
+  assert.deepEqual(codes(base({ profile: { license_classes: '["B"]' } }), '2026-12-16'), []);
 });
 
 test('Lohn unter Mindestlohn: offen; vor einer Erhöhung schon vorher als bald', () => {

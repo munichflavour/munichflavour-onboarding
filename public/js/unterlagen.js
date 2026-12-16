@@ -9,7 +9,6 @@ const DOC_RULES = {
   fragebogen: {},
   hygiene: { date: 'Datum der Belehrung', dateRequired: true },
   immatrikulation: { until: 'Gültig bis (Ende des Semesters)', untilRequired: true },
-  fuehrerschein: { until: 'Gültig bis' },
   aufenthalt: { until: 'Gültig bis' },
   sonstiges: { title: true },
 };
@@ -102,9 +101,11 @@ function wage() {
 
 function license(p) {
   const classes = p.license_classes || [];
+  if (p.license_has === false) return '<dl class="mu-facts"><dt>Vorhanden</dt><dd>Nein</dd></dl>';
+  if (p.license_has !== true) return '<dl class="mu-facts"><dt>Vorhanden</dt><dd><span class="mu-missing">keine Angabe</span></dd></dl>';
   return `<dl class="mu-facts">
+    <dt>Vorhanden</dt><dd>Ja</dd>
     <dt>Klassen</dt><dd>${classes.length ? escHtml(classes.join(', ')) : '<span class="mu-missing">keine hinterlegt</span>'}${p.license_other ? `<br>${escHtml(p.license_other)}` : ''}</dd>
-    ${p.license_valid_until ? `<dt>Gültig bis</dt><dd>${de(p.license_valid_until)}</dd>` : ''}
   </dl>`;
 }
 

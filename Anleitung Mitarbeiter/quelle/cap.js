@@ -117,7 +117,7 @@ async function seedPortal({ base, db, browser, bcrypt }) {
 
   // Personalakte von Lena (erfunden): Angaben, Lohn und die Unterlagen sind da, also nichts zu tun.
   await admin.call('PUT', `/api/admin/personal/${emp.lena.id}/profile`, { employment: 'minijob', entry_date: '2025-04-01', street: 'Beispielweg 5',
-    zip: '80000', city: 'Musterstadt', phone: '0170 0000000', clothing_size: 'M', license_classes: ['B'], license_valid_until: '2033-05-31' });
+    zip: '80000', city: 'Musterstadt', phone: '0170 0000000', clothing_size: 'M', license_has: true, license_classes: ['B'] });
   await admin.call('POST', `/api/admin/personal/${emp.lena.id}/wages`, { valid_from: '2026-01-01', euro: '15,00' });
   for (const [kind, extra] of [['fragebogen', {}], ['hygiene', { doc_date: '2025-04-02' }]]) {
     const form = new FormData();

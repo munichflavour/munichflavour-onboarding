@@ -61,7 +61,7 @@ test('Rentman: Ehemalige mit vergangenen Einsätzen erzeugen keinen Hinweis ohne
 
 test('Umlaute im Dateinamen bleiben beim Hochladen erhalten', async () => {
   const f = new FormData();
-  f.append('kind', 'fuehrerschein');
+  f.append('kind', 'aufenthalt');
   f.append('file', new Blob(['%PDF-1.4'], { type: 'application/pdf' }), 'Führerschein Rückseite.pdf');
   const up = await inhaber.call('POST', `/api/admin/personal/${erikaId}/docs`, f);
   assert.equal(up.status, 200, up.text);

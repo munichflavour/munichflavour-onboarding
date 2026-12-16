@@ -7,8 +7,6 @@ const MINDESTLOHN = [['2026-01-01', 1390], ['2027-01-01', 1460]];
 const HYGIENE_JAHRE = 2;
 const HYGIENE_BALD_TAGE = 30;
 const IMMA_BALD_TAGE = 14;
-const FS_BALD_TAGE = 30;
-const FS_PRUEF_MONATE = 6;
 const LOHN_BALD_TAGE = 60;
 
 const KINDS = {
@@ -19,6 +17,9 @@ const KINDS = {
   aufenthalt: 'Aufenthaltstitel',
   sonstiges: 'Sonstiges',
 };
+// Was sich neu hochladen lässt. Eine Führerschein-Kopie gibt es nicht mehr (die Akte merkt nur Ja/Nein und Klassen);
+// früher hochgeladene bleiben mit ihrem Namen sichtbar.
+const UPLOAD_KINDS = Object.fromEntries(Object.entries(KINDS).filter(([k]) => k !== 'fuehrerschein'));
 
 const toDate = iso => new Date(`${iso}T00:00:00Z`);
 const iso = d => d.toISOString().slice(0, 10);
@@ -81,19 +82,6 @@ function hintsFor({ user, profile, docs, wages }, day) {
     }
   }
 
-  if (p.license_valid_until) {
-    const until = p.license_valid_until;
-    if (day > until) add('fs_abgelaufen', 'open', `Führerschein abgelaufen am ${de(until)}`, { dueKey: until });
-    else if (day >= addDays(until, -FS_BALD_TAGE)) add('fs_bald', 'todo', `Führerschein läuft am ${de(until)} ab`, { dueKey: until });
-  }
-  if (classesOf(p).length) {
-    if (!p.license_checked_at) add('fs_pruefen', 'todo', 'Führerschein noch nie geprüft', { dueKey: 'nie' });
-    else {
-      const due = addMonths(p.license_checked_at, FS_PRUEF_MONATE);
-      if (day >= due) add('fs_pruefen', 'open', `Führerscheinprüfung fällig seit ${de(due)}`, { dueKey: due });
-    }
-  }
-
   const wage = currentWage(wages, day);
   const min = minimumWage(day);
   if (wage && min && wage.cents < min) add('mindestlohn', 'open', `Lohn ${euro(wage.cents)} unter Mindestlohn ${euro(min)}`, { dueKey: wage.valid_from });
@@ -110,4 +98,4 @@ function hintsFor({ user, profile, docs, wages }, day) {
   return hints;
 }
 
-module.exports = { MINDESTLOHN, KINDS, minimumWage, currentWage, hintsFor, classesOf, addDays, de, euro };
+module.exports = { MINDESTLOHN, KINDS, UPLOAD_KINDS, minimumWage, currentWage, hintsFor, classesOf, addDays, de, euro };
