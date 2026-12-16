@@ -168,7 +168,9 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
       testpersonen: pilotUsers(db).length });
   });
   app.get('/api/admin/einsatz/count', requireAdmin, (req, res) => {
-    res.json({ ...C.counts(db, now()), writeErrors: O.writeErrors(db) });
+    // active: mindestens eine Testperson oder noch etwas offen; sonst bleibt die Kachel auf der Startseite weg.
+    const c = { ...C.counts(db, now()), writeErrors: O.writeErrors(db) };
+    res.json({ ...c, active: pilotUsers(db).length > 0 || c.decide + c.clear + c.writeErrors > 0 });
   });
   // „Erneut versuchen“: alle hängenden Antworten noch einmal nach Rentman schreiben.
   app.post('/api/admin/einsatz/retry', requireAdmin, async (req, res) => {

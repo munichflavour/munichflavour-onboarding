@@ -85,6 +85,20 @@ function goHome() {
 }
 window.addEventListener('popstate', (e) => showTab((e.state && e.state.adminTab) || 'home', true));
 
+// Kachel „Verfügbarkeiten“ (Einsätze in der App) nur, solange es Testpersonen gibt oder etwas offen ist; steht nach den
+// Eventabschlüssen.
+function showEinsatzTile(on) {
+  const old = document.getElementById('nav-verfuegbarkeiten');
+  if (!on) { if (old) old.remove(); return; }
+  if (old) return;
+  document.getElementById('nav-eventabschluss').insertAdjacentHTML('afterend', `
+    <button type="button" class="prog-card" id="nav-verfuegbarkeiten" onclick="showTab('verfuegbarkeiten')">
+      <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg></span>
+      <span class="prog-info"><span class="prog-title">Verfügbarkeiten</span><span class="prog-text">Antworten auf Verfügbarkeitsanfragen und Absagen (Test)</span></span>
+      <span class="prog-arrow" aria-hidden="true">›</span>
+    </button>`);
+}
+
 // ===== STARTSEITE =====
 // Oben, was gerade zu tun ist, und die Schnellaktionen; daneben bzw. darunter die Bereiche Events, Team und Controlling.
 // null heißt: konnte nicht geladen werden (dann keine Entwarnung „Alles erledigt“).
@@ -214,6 +228,7 @@ function renderAttention() {
   // Einsätze in der App (Testphase): Absagen entscheiden (rot, wenn eine unter 72 Stunden vor Beginn liegt), bestätigte in
   // Rentman austragen, Antworten, die nicht nach Rentman übertragen wurden.
   const ei = homeData.einsatz;
+  showEinsatzTile(!!(ei && ei.active));
   if (ei && ei.decide > 0) items.push({ icon: 'clipboard', urgent: ei.decideUrgent > 0, chip: 'Bald',
     title: `${ei.decide} ${ei.decide === 1 ? 'Absage' : 'Absagen'} zu entscheiden`,
     sub: ei.decideUrgent > 0 ? 'Mindestens ein Event beginnt in weniger als 3 Tagen.' : 'Mitarbeiter möchten einen Einsatz absagen.', action: "showTab('verfuegbarkeiten')" });

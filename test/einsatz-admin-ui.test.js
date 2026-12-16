@@ -69,7 +69,7 @@ test('Zähler für die Startseite', async () => {
   const c = P.client();
   await c.login('chef', 'pw-chef-123456');
   const r = await c.call('GET', '/api/admin/einsatz/count');
-  assert.deepEqual(r.json, { decide: 2, decideUrgent: 1, clear: 1, writeErrors: 1 });
+  assert.deepEqual(r.json, { decide: 2, decideUrgent: 1, clear: 1, writeErrors: 1, active: true });
 });
 
 test('Startseite: Hinweise, Kachel und Sprung zur Unterseite', async () => {
