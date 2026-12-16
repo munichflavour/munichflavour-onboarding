@@ -225,6 +225,10 @@ function renderAttention() {
   const noPush = emps.filter(e => e.role === 'employee' && e.last_login_at && e.push === false).map(e => e.full_name);
   if (noPush.length) items.push({ icon: 'bellOff', title: `${noPush.length} Mitarbeiter ohne Benachrichtigungen`,
     sub: `${namesText(noPush)}. Bitte auf dem Handy die Glocke einschalten lassen.`, action: 'openEmployees()' });
+  // Noch nie angemeldet: Zugang nicht genutzt (Link nicht bekommen, abgelaufen oder vergessen).
+  const never = emps.filter(e => e.role === 'employee' && !e.last_login_at).map(e => e.full_name);
+  if (never.length) items.push({ icon: 'userPlus', title: `${never.length} Mitarbeiter noch nie angemeldet`,
+    sub: `${namesText(never)}. In der Mitarbeiterliste siehst du, ob der Zugangslink noch gilt.`, action: 'openEmployees()' });
   if (homeData.employees && !emps.some(e => e.role === 'employee')) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
