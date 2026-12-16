@@ -169,6 +169,11 @@ Einige Tabellen der gestrichenen Zutaten und Rezepturen werden nicht mehr benutz
    Variable muss im Portal-Dienst **zusaetzlich** gesetzt werden, die Dienste teilen keine Variablen.
    Auch die **Eventabschlüsse** nutzen ihn: Das Portal liest alle 15 Minuten bestätigte Projekte und die eingeplante Crew
    (nur lesen). Ohne `RENTMAN_API` bleibt der Eventabschluss leer.
+   Die **Einsätze in der App** (nur für freigeschaltete Mitarbeiter) schreiben mit demselben Token Verfügbarkeiten in den
+   Personalplaner und löschen nur ihre eigenen Einträge wieder. Der Rentman-Benutzer braucht dafür das Recht, Verfügbarkeiten der
+   Crew anzulegen, zu ändern und zu löschen. `BUERO_TELEFON` = Telefonnummer des Büros (z. B. `089 1234567`); Mitarbeiter sehen sie,
+   wenn ein Einsatz zu kurzfristig ist, um ihn in der App abzusagen. Prüfen lässt sich die Verbindung als Inhaber unter
+   Verfügbarkeiten › „Rentman-Verbindung prüfen“.
 3. Im Portal **Kalkulator > Speisen > Salate (Kugler) anlegen** (einmalig), Werte pruefen, dann eine Testbestellung anlegen.
 
 Ohne `RENTMAN_API` laeuft der Kalkulator weiter, zeigt aber nur einen Hinweis und manuell angelegte Bestellungen. Optional kann
