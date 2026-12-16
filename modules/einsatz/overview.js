@@ -1,11 +1,9 @@
 // Admin-Übersicht „Verfügbarkeiten“: je Projekt (oder je Anfrage ohne Projekt) die Antworten aller angefragten Personen,
 // aus der App oder aus Rentman, mit Zählern je Tag und dem Stand der Übertragung nach Rentman.
 const { splitDays } = require('./days');
-const { syncOf } = require('./writer');
+const { syncOf, WRITE_ERROR_SQL } = require('./writer');
 
 const RECENT_MS = 2 * 24 * 3600 * 1000;
-// Zählt als Übertragungsfehler: Fehler, unklar, oder schon einmal vergeblich versucht.
-const WRITE_ERROR_SQL = "(state IN ('error','unsure') OR (state IN ('pending','delete') AND tries > 0))";
 
 function overview(db, nowMs) {
   const since = new Date(nowMs - RECENT_MS).toISOString();
@@ -23,7 +21,7 @@ function overview(db, nowMs) {
   }
   const userOf = db.prepare('SELECT full_name FROM users WHERE rentman_crew_id = ? AND left_at IS NULL');
   const crewName = db.prepare('SELECT name FROM ea_crew WHERE id = ?');
-  const answersOf = db.prepare(`SELECT a.day, a.answer, a.note, a.answered_at, v.state FROM ei_answers a LEFT JOIN ei_avail v ON v.id = a.avail_id
+  const answersOf = db.prepare(`SELECT a.day, a.answer, a.note, a.answered_at, v.state, v.tries FROM ei_answers a LEFT JOIN ei_avail v ON v.id = a.avail_id
     WHERE a.invitation_id = ? ORDER BY a.day`);
   return [...groups.values()].map(g => {
     const dayMap = new Map();
@@ -37,7 +35,7 @@ function overview(db, nowMs) {
         answers = days.map(d => { const a = app.find(x => x.day === d.day); return { day: d.day, answer: a ? a.answer : null, source: 'app' }; });
         note = app.find(a => a.note)?.note || null;
         at = app.reduce((m, a) => (a.answered_at > m ? a.answered_at : m), '');
-        const states = app.map(a => syncOf(a.state));
+        const states = app.map(a => syncOf(a.state, a.tries));
         sync = states.includes('error') ? 'error' : states.includes('pending') ? 'pending' : 'ok';
       } else {
         answers = days.map(d => ({ day: d.day, answer: inv.rentman_answer || null, source: inv.rentman_answer ? 'rentman' : null }));

@@ -977,6 +977,9 @@ a.att:hover { border-color: var(--border-strong); }
 .ei-person-head .list-row-title { white-space: normal; }
 .ei-answers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .ei-note-text { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ei-write-errors { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); padding-top: var(--sp-3); padding-bottom: var(--sp-3); margin-bottom: var(--sp-5); }
+.ei-write-errors .list-row-info { flex: 1 1 16rem; min-width: 0; }
+.ei-write-errors .list-row-title { white-space: normal; overflow: visible; }
 .ei-err { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 
 /* ===== Einsätze in der App (Mitarbeiter, nur Testpersonen) ===== */

@@ -94,10 +94,10 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
   // Offen = nicht verschwunden, Tag noch nicht begonnen, Frist nicht vorbei.
   const isOpen = (inv, t) => !inv.gone && Date.parse(inv.start) > t && (!inv.expiration || Date.parse(inv.expiration) > t);
   function card(inv, userId) {
-    const answers = db.prepare(`SELECT a.*, v.state FROM ei_answers a LEFT JOIN ei_avail v ON v.id = a.avail_id
+    const answers = db.prepare(`SELECT a.*, v.state, v.tries FROM ei_answers a LEFT JOIN ei_avail v ON v.id = a.avail_id
       WHERE a.invitation_id = ? AND a.user_id = ?`).all(inv.id, userId);
     const by = Object.fromEntries(answers.map(a => [a.day, a]));
-    const days = splitDays(inv.start, inv.end).map(d => ({ ...d, answer: by[d.day] ? by[d.day].answer : null, sync: by[d.day] ? syncOf(by[d.day].state) : null }));
+    const days = splitDays(inv.start, inv.end).map(d => ({ ...d, answer: by[d.day] ? by[d.day].answer : null, sync: by[d.day] ? syncOf(by[d.day].state, by[d.day].tries) : null }));
     const last = answers.reduce((m, a) => (!m || a.answered_at > m.answered_at ? a : m), null);
     return { id: inv.id, projectName: inv.project_name || null, projectNumber: inv.project_number || null, fn: inv.function_name || null,
       start: inv.start, end: inv.end, expiration: inv.expiration || null, remark: inv.remark || null, days,
@@ -171,7 +171,7 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
   app.get('/api/admin/einsatz/uebersicht', requireAdmin, (req, res) => {
     const t = now();
     res.json({ projects: O.overview(db, t), cancellations: C.adminList(db, t), owner: !!isOwner(req.session.userId),
-      testpersonen: pilotUsers(db).length });
+      testpersonen: pilotUsers(db).length, writeErrors: O.writeErrors(db) });
   });
   app.get('/api/admin/einsatz/count', requireAdmin, (req, res) => {
     // active: mindestens eine Testperson oder noch etwas offen; sonst bleibt die Kachel auf der Startseite weg.

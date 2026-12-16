@@ -236,8 +236,8 @@ function renderAttention() {
     title: `${ei.clear} ${ei.clear === 1 ? 'Absage' : 'Absagen'} in Rentman austragen und neu einplanen`,
     sub: 'Bestätigt, aber in Rentman noch eingeteilt.', action: "showTab('verfuegbarkeiten')" });
   if (ei && ei.writeErrors > 0) items.push({ icon: 'alert', urgent: true, chip: 'Nicht übertragen',
-    title: `${ei.writeErrors} ${ei.writeErrors === 1 ? 'Antwort' : 'Antworten'} nicht an Rentman übertragen`,
-    sub: 'Verfügbarkeit aus der App fehlt in Rentman. Tippen zum Ansehen und erneut Versuchen.', action: "showTab('verfuegbarkeiten')" });
+    title: `${ei.writeErrors} ${ei.writeErrors === 1 ? 'Eintrag' : 'Einträge'} nicht an Rentman übertragen`,
+    sub: 'Verfügbarkeit aus der App fehlt in Rentman. Tippen zum Ansehen und erneut versuchen.', action: "showTab('verfuegbarkeiten')" });
   if (ea && ea.counts.unmatched > 0) items.push({ icon: 'userPlus',
     title: `${ea.counts.unmatched} ${ea.counts.unmatched === 1 ? 'Person' : 'Personen'} aus Rentman ohne App-Konto`,
     sub: `${namesText(ea.unmatched.map(u => u.name))}. Den Namen in Rentman und in der App gleich schreiben oder die Person ausblenden.`, action: 'openEmployees()' });

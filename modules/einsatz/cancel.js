@@ -2,6 +2,7 @@
 // oder lehnt ab. Bestätigt trägt die App „nicht verfügbar“ in Rentman ein; austragen und neu einplanen macht das Büro in
 // Rentman, der Lauf merkt, sobald die Einteilung dort weg ist (rentman_cleared_at).
 const { remarkOf } = require('./writer');
+const { syncLooksComplete } = require('./notify');
 const F = require('./format');
 
 const H = 3600 * 1000;
@@ -43,11 +44,15 @@ const hiddenProjects = (db, userId) => new Set(db.prepare("SELECT project_id FRO
 const isCancelled = (db, projectId, userId) => !!db.prepare("SELECT 1 FROM ei_cancellations WHERE user_id = ? AND project_id = ? AND state = 'bestaetigt'")
   .get(userId, String(projectId));
 
-// Bestätigte Absagen, deren Einteilung in Rentman weg ist, gelten als erledigt.
+// Bestätigte Absagen, deren Einteilung in Rentman weg ist, gelten als erledigt. Nur bei einem Event, das noch da ist, und
+// einem Abgleich, der vollständig wirkt: ein lückenhafter Abgleich (Event verschwunden, Crew leer) erledigt nichts.
 function markCleared(db, nowMs) {
   const at = new Date(nowMs).toISOString();
+  if (!syncLooksComplete(db, at)) return 0;
   let n = 0;
   for (const c of db.prepare("SELECT id, project_id, crew_id FROM ei_cancellations WHERE state = 'bestaetigt' AND rentman_cleared_at IS NULL").all()) {
+    const ev = db.prepare('SELECT gone FROM ea_events WHERE project_id = ?').get(c.project_id);
+    if (!ev || ev.gone) continue;
     if (db.prepare('SELECT 1 FROM ea_assignments WHERE project_id = ? AND crew_id = ?').get(c.project_id, c.crew_id)) continue;
     n += db.prepare('UPDATE ei_cancellations SET rentman_cleared_at = ? WHERE id = ?').run(at, c.id).changes;
   }

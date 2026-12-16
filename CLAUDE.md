@@ -141,7 +141,12 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Einteilungen 90 Tage voraus und speichert Funktion und Crew-Bemerkung (`ea_assignments`, Migration 7; Kunde, Ort, Getränke weiter 14 Tage).
   Eigener Rentman-Zugang `rentman.js` mit fester Pfadliste: lesen plus `POST /crew/{id}/crewavailability`, `PUT`/`DELETE /crewavailability/{id}`
   (DELETE nur für eigene Einträge aus `ei_avail`), Status `B`/`N`, Bemerkung beginnt mit „Über die Munich-Flavour-App“ (`remarkOf`, `findOwn` in
-  `writer.js`); nach unsicherer Antwort erst nachsehen, nie doppelt anlegen. Lauf alle 5 Minuten mit `RENTMAN_API` (`jobs.run` in `index.js`):
+  `writer.js`); nach unsicherer Antwort erst nachsehen, nie doppelt anlegen (unsicher bleibt unsicher, bis eine Rentman-id bekannt ist).
+  Eine Einladung gilt erst als zurückgezogen, wenn sie in zwei gelesenen Listen am Stück fehlt (`ei_invitations.missing`, Migration 2);
+  eine leere Liste zählt nicht, nach Ablauf der Antwortfrist wird nichts gelöscht, taucht sie wieder auf, wird neu geschrieben.
+  Wirkt der Crew-Abgleich lückenhaft (kein kommendes Event hat Crew, `syncLooksComplete` in `notify.js`), gibt es kein „nicht mehr
+  eingeteilt“ und keine Absage gilt als ausgetragen; der gemeldete Stand bleibt, damit nach der Erholung keine Push-Flut kommt.
+  Übertragungsfehler zählen Startseite und Unterseite gleich (`WRITE_ERROR_SQL`, `syncOf` in `writer.js`). Lauf alle 5 Minuten mit `RENTMAN_API` (`jobs.run` in `index.js`):
   Einladungen lesen (Push „Hast du Zeit?“, beim allerersten Lauf still), Warteschlange schreiben, Pushes zur Einteilung (`notify.js`: „Du bist
   eingeteilt“, „Zeit geändert“, „Du bist nicht mehr eingeteilt“; was beim Einschalten schon besteht, wird still gemerkt; bei Abgleichfehler,
   abgesagten oder gelöschten Events kein Push), erledigte Absagen erkennen. **Mitarbeiter** (`public/js/employee-einsatz.js`): Anfragen unter

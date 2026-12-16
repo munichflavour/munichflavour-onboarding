@@ -8,7 +8,7 @@ const { startPortal } = require('./portal-helpers');
 const H = 3600000, DAY = 24 * H;
 const NOW = Date.parse('2027-06-01T08:00:00Z');
 const iso = ms => new Date(ms).toISOString();
-let P, max, lisa, maxId, pushes, calls, invitations, failCreate, existing;
+let P, max, lisa, maxId, pushes, calls, invitations, failCreate, existing, failList = false;
 
 // Zweitägige Anfrage: Sa 05.06. 10 Uhr bis So 06.06. 22 Uhr (Berlin), mit Funktion; dazu eine ohne Funktion.
 const INV1 = { id: 101, type: 'availability', crewmember: '/crew/7', function: '/projectfunctions/31', start: '2027-06-05T08:00:00Z', end: '2027-06-06T20:00:00Z',
@@ -40,7 +40,11 @@ test.before(async () => {
     },
     updateAvailability: async (id, body) => { calls.push(['update', id, body.status]); },
     deleteAvailability: async id => { calls.push(['delete', id]); },
-    listAvailability: async crew => { calls.push(['list', crew]); return existing; },
+    listAvailability: async crew => {
+      calls.push(['list', crew]);
+      if (failList) throw Object.assign(new Error('Rentman antwortet mit Fehler 502'), { status: 502 });
+      return existing;
+    },
   };
   max = P.client(); lisa = P.client();
   await max.login('max', 'passwort-max-1');
@@ -135,6 +139,8 @@ test('Rentman nicht lesbar: nichts verschwindet; Einladung zurückgezogen: eigen
   assert.equal((await max.call('GET', '/api/einsatz/anfragen')).json.anfragen.length, 3);
   invitations = [INV2, OTHER];
   await run();
+  assert.equal(calls.filter(c => c[0] === 'delete').length, 0, 'einmal fehlend löscht noch nichts');
+  await run();
   assert.deepEqual(calls.filter(c => c[0] === 'delete').map(c => c[1]).sort(), ['500', '501', '900']);
   assert.deepEqual((await max.call('GET', '/api/einsatz/anfragen')).json.anfragen.map(a => a.id), ['102']);
 });
@@ -147,3 +153,66 @@ test('Abgelaufene Anfragen verschwinden, beantworten geht dann nicht mehr', asyn
   } finally { P.app.locals.einsatzNow = () => NOW; }
 });
 
+test('Unsicher angelegt und Nachsehen scheitert: es wird nicht blind neu angelegt', async () => {
+  const INV = { ...INV2, id: 120, start: '2027-07-03T14:00:00Z', end: '2027-07-03T22:00:00Z' };
+  invitations = [INV2, OTHER, INV];
+  await run();
+  failCreate = Object.assign(new Error('Rentman nicht erreichbar'), { status: 502, unsicher: true });
+  await max.call('PUT', '/api/einsatz/anfragen/120', { answers: [{ day: '2027-07-03', answer: 'yes' }] });
+  failList = true;
+  calls.length = 0;
+  try { await run(); } finally { failList = false; }
+  assert.equal(calls.filter(c => c[0] === 'create').length, 0, 'ohne Nachsehen kein zweites Anlegen');
+  existing = [];
+  calls.length = 0;
+  await run();
+  const list = calls.findIndex(c => c[0] === 'list' && c[1] === '7');
+  const create = calls.findIndex(c => c[0] === 'create' && c[3] === '2027-07-03T14:00:00.000Z');
+  assert.ok(list >= 0 && create > list, JSON.stringify(calls));
+});
+
+test('Leere oder lückenhafte Liste löscht nichts; zurückgezogen erst nach zwei Läufen; kommt sie wieder, wird neu eingetragen', async () => {
+  const INV = { ...INV2, id: 121, start: '2027-07-10T14:00:00Z', end: '2027-07-10T22:00:00Z' };
+  invitations = [INV2, OTHER, INV];
+  await run();
+  await max.call('PUT', '/api/einsatz/anfragen/121', { answers: [{ day: '2027-07-10', answer: 'yes' }] });
+  const own = () => P.db.prepare("SELECT v.rentman_id, v.state FROM ei_answers a JOIN ei_avail v ON v.id = a.avail_id WHERE a.invitation_id = '121'").get();
+  assert.equal(own().state, 'ok');
+  const rid = own().rentman_id;
+  const deletes = () => calls.filter(c => c[0] === 'delete' && c[1] === rid).map(c => c[1]);
+  calls.length = 0;
+  invitations = [];
+  await run(); await run();
+  assert.deepEqual(deletes(), [], 'leere Liste löscht nichts');
+  invitations = [INV2, OTHER];
+  await run();
+  invitations = [INV2, OTHER, INV];
+  await run();
+  invitations = [INV2, OTHER];
+  await run();
+  assert.deepEqual(deletes(), [], 'Fehlen zählt nur am Stück');
+  await run();
+  assert.deepEqual(deletes(), [rid]);
+  calls.length = 0;
+  invitations = [INV2, OTHER, INV];
+  await run();
+  assert.equal(calls.filter(c => c[0] === 'create' && c[3] === '2027-07-10T14:00:00.000Z').length, 1, 'kommt sie wieder, wird neu eingetragen');
+  const card = (await max.call('GET', '/api/einsatz/anfragen')).json.anfragen.find(a => a.id === '121');
+  assert.equal(card.days[0].sync, 'ok');
+});
+
+test('Nach Ablauf der Antwortfrist fehlende Anfrage: eigene Einträge bleiben in Rentman', async () => {
+  const INV = { ...INV2, id: 122, start: '2027-07-17T14:00:00Z', end: '2027-07-17T22:00:00Z', expiration_date: '2027-06-01T12:00:00Z' };
+  invitations = [INV2, OTHER, INV];
+  await run();
+  await max.call('PUT', '/api/einsatz/anfragen/122', { answers: [{ day: '2027-07-17', answer: 'yes' }] });
+  P.app.locals.einsatzNow = () => NOW + 6 * H;
+  try {
+    invitations = [INV2, OTHER];
+    const rid = P.db.prepare("SELECT v.rentman_id FROM ei_answers a JOIN ei_avail v ON v.id = a.avail_id WHERE a.invitation_id = '122'").get().rentman_id;
+    calls.length = 0;
+    await run(); await run();
+    assert.equal(P.db.prepare("SELECT gone FROM ei_invitations WHERE id = '122'").get().gone, 1);
+    assert.equal(calls.filter(c => c[0] === 'delete' && c[1] === rid).length, 0);
+  } finally { P.app.locals.einsatzNow = () => NOW; }
+});

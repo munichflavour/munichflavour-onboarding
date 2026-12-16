@@ -79,7 +79,7 @@ test('Startseite: Hinweise, Kachel und Sprung zur Unterseite', async () => {
     await att.filter({ hasText: '2 Absagen zu entscheiden' }).waitFor();
     assert.match(await att.filter({ hasText: '2 Absagen zu entscheiden' }).getAttribute('class'), /att-urgent/);
     await att.filter({ hasText: '1 Absage in Rentman austragen und neu einplanen' }).waitFor();
-    await att.filter({ hasText: '1 Antwort nicht an Rentman übertragen' }).waitFor();
+    await att.filter({ hasText: '1 Eintrag nicht an Rentman übertragen' }).waitFor();
     const tiles = await page.locator('#eventsList .prog-card .prog-title').allInnerTexts();
     assert.deepEqual(tiles.slice(0, 2), ['Eventabschlüsse', 'Verfügbarkeiten']);
     await shot(page, 'start-dunkel-390');
@@ -133,4 +133,30 @@ test('Ansicht dunkel 390 und hell 390 ohne Überlauf', async () => {
       await shot(page, `verfuegbarkeiten-${theme}-390`);
     } finally { await context.close(); }
   }
+});
+
+test('Übertragungsfehler: Startseite und Unterseite zählen dasselbe, „Erneut versuchen“ auf der Unterseite', async () => {
+  // Ein unsicherer Eintrag zu Lisas Antwort und ein fehlgeschlagener Eintrag einer bestätigten Absage (ohne Antwort).
+  const lisaId = P.db.prepare("SELECT id FROM users WHERE username = 'lisa'").get().id;
+  const unsure = Number(P.db.prepare(`INSERT INTO ei_avail (crew_id, start, end, status, remark, state, tries, updated_at)
+    VALUES ('8', 'a', 'b', 'B', 'Über die Munich-Flavour-App', 'unsure', 1, 'x')`).run().lastInsertRowid);
+  P.db.prepare(`INSERT INTO ei_answers (invitation_id, user_id, day, start, end, answer, answered_at, avail_id) VALUES ('903', ?, '2030-06-08', 'a', 'b', 'yes', ?, ?)`)
+    .run(lisaId, iso(T0), unsure);
+  P.db.prepare(`INSERT INTO ei_avail (crew_id, start, end, status, remark, state, tries, updated_at)
+    VALUES ('7', 'c', 'd', 'N', 'Über die Munich-Flavour-App: Einsatz abgesagt', 'pending', 2, 'x')`).run();
+  const c = P.client();
+  await c.login('chef', 'pw-chef-123456');
+  assert.equal((await c.call('GET', '/api/admin/einsatz/count')).json.writeErrors, 3);
+  const o = (await c.call('GET', '/api/admin/einsatz/uebersicht')).json;
+  assert.equal(o.writeErrors, 3);
+  assert.equal(o.projects.find(g => g.key === 'p:801').people.find(p => p.name === 'Lisa Muster').sync, 'error');
+  const { context, page } = await open('dark', 390, '#verfuegbarkeiten');
+  try {
+    const box = page.locator('#eiContent .ei-write-errors');
+    await box.filter({ hasText: '3 Einträge nicht an Rentman übertragen' }).waitFor();
+    await shot(page, 'uebertragung-dunkel-390');
+    await box.getByRole('button', { name: 'Erneut versuchen' }).click();
+    await box.waitFor({ state: 'detached' });
+    assert.equal((await c.call('GET', '/api/admin/einsatz/count')).json.writeErrors, 0);
+  } finally { await context.close(); }
 });

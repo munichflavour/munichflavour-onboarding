@@ -72,6 +72,9 @@ test('Leerer oder verschwundener Abgleich: kein Austragen-Push', async () => {
 
 test('Ausgetragen: Push „Du bist nicht mehr eingeteilt“', async () => {
   pushes.length = 0;
+  // Ein weiteres Event mit Crew: der Abgleich wirkt vollständig (ganz ohne Crew gilt er als lückenhaft).
+  event('603', 'Herbstmarkt Beispiel');
+  assign('603', '8', '2027-06-26T14:00:00Z', '2027-06-26T22:00:00Z');
   unassign('602', '7');
   await run();
   assert.deepEqual(pushes, [[{ user: maxId }, 'Du bist nicht mehr eingeteilt', 'Firmenfeier Muster, Sa 19.06.', '/employee.html']]);

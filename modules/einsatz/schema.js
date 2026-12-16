@@ -76,6 +76,8 @@ const MIGRATIONS = [
   );
   CREATE TABLE ei_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
+  // 2: Wie oft eine Einladung am Stück in einer gelesenen Liste fehlte (erst ab 2 gilt sie als zurückgezogen).
+  `ALTER TABLE ei_invitations ADD COLUMN missing INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 function migrate(db) {

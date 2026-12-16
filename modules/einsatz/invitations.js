@@ -1,6 +1,8 @@
-// Verfügbarkeitsanfragen aus Rentman übernehmen (nur Art „availability“). Fehlt eine Einladung später in Rentman
-// (zurückgezogen, gelöscht), gilt sie als verschwunden; noch nicht begonnene eigene Einträge in Rentman werden dann
-// gelöscht (ei_avail.state = delete). Ein fehlgeschlagenes Lesen ruft diese Funktion gar nicht erst auf.
+// Verfügbarkeitsanfragen aus Rentman übernehmen (nur Art „availability“). Fehlt eine Einladung in zwei gelesenen Listen
+// am Stück (zurückgezogen, gelöscht), gilt sie als verschwunden; noch nicht begonnene eigene Einträge in Rentman werden
+// dann gelöscht (ei_avail.state = delete), außer die Antwortfrist ist vorbei (Rentman lässt abgelaufene vielleicht weg).
+// Eine leere Liste zählt nicht als Fehlen. Taucht die Einladung wieder auf, werden die eigenen Einträge neu geschrieben.
+// Ein fehlgeschlagenes Lesen ruft diese Funktion gar nicht erst auf.
 const { idOf } = require('./rentman');
 
 const KEEP_MS = 7 * 86400000;   // kürzlich abgelaufene bleiben eine Woche für die Admin-Übersicht
@@ -53,7 +55,11 @@ async function applyInvitations(db, rows, nowMs, lookup) {
     ON CONFLICT(id) DO UPDATE SET crew_id = excluded.crew_id, start = excluded.start, end = excluded.end, expiration = excluded.expiration,
       remark = excluded.remark, function_id = excluded.function_id, function_name = excluded.function_name, project_id = excluded.project_id,
       project_name = excluded.project_name, project_number = excluded.project_number, rentman_answer = excluded.rentman_answer,
-      rentman_answered_at = excluded.rentman_answered_at, last_seen = excluded.last_seen, gone = 0`);
+      rentman_answered_at = excluded.rentman_answered_at, last_seen = excluded.last_seen, gone = 0, missing = 0`);
+  // Wieder aufgetaucht: gelöschte oder zum Löschen vorgemerkte eigene Einträge neu schreiben.
+  const revive = db.prepare(`UPDATE ei_avail SET state = 'pending', tries = 0, updated_at = ?,
+      rentman_id = CASE WHEN state = 'deleted' THEN NULL ELSE rentman_id END
+    WHERE state IN ('delete','deleted') AND id IN (SELECT avail_id FROM ei_answers WHERE invitation_id = ? AND avail_id IS NOT NULL)`);
   db.transaction(() => {
     for (const x of rowsOut) {
       const answered = !!x.r.responded_timestamp;
@@ -61,15 +67,20 @@ async function applyInvitations(db, rows, nowMs, lookup) {
         fnId: x.fnId, fnName: x.fnName, projectId: x.projectId, projectName: x.projectName, projectNumber: x.projectNumber,
         answer: answered ? (x.r.accepted ? 'yes' : 'no') : null, answeredAt: answered ? isoOf(x.r.responded_timestamp) : null, at });
       if (!x.old) fresh.push(x.id);
+      else if (x.old.gone) revive.run(at, x.id);
     }
     // Verschwunden: nicht mehr in Rentman. Eigene Einträge, deren Tag noch nicht begonnen hat, kommen weg.
-    const gone = db.prepare('SELECT id FROM ei_invitations WHERE gone = 0 AND end >= ?').all(cutoff).map(r => r.id).filter(id => !seen.has(id));
+    // Eine leere Liste ist eher ein Lesefehler als „alles zurückgezogen“: dann zählt nichts als fehlend.
+    if (!seen.size) return;
+    const missing = db.prepare('SELECT id, missing, expiration FROM ei_invitations WHERE gone = 0 AND end >= ?').all(cutoff).filter(r => !seen.has(r.id));
+    const countMiss = db.prepare('UPDATE ei_invitations SET missing = missing + 1 WHERE id = ?');
     const markGone = db.prepare('UPDATE ei_invitations SET gone = 1, last_seen = ? WHERE id = ?');
     const toDelete = db.prepare(`UPDATE ei_avail SET state = 'delete', updated_at = ? WHERE state != 'deleted' AND id IN
       (SELECT avail_id FROM ei_answers WHERE invitation_id = ? AND start > ? AND avail_id IS NOT NULL)`);
-    for (const id of gone) {
-      markGone.run(at, id);
-      toDelete.run(at, id, at);
+    for (const r of missing) {
+      if (r.missing + 1 < 2) { countMiss.run(r.id); continue; }
+      markGone.run(at, r.id);
+      if (!r.expiration || r.expiration > at) toDelete.run(at, r.id, at);
     }
   })();
   return fresh;

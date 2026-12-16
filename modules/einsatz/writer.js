@@ -35,7 +35,9 @@ async function writeOne(db, R, row, at) {
     set.run(changed ? (after.state === 'delete' ? 'delete' : 'pending') : 'ok', rid, 0, null, at, cur.id);
   } catch (err) {
     const msg = `${err.message || 'Fehler'}${err.detail ? ` (${err.detail})` : ''}`.slice(0, 300);
-    const state = cur.state === 'delete' ? 'delete' : err.unsicher && !rid ? 'unsure' : 'error';
+    // Unsicher bleibt unsicher, solange keine Rentman-id bekannt ist (auch wenn das Nachsehen selbst scheitert):
+    // sonst würde ein späterer Lauf blind neu anlegen.
+    const state = cur.state === 'delete' ? 'delete' : !rid && (err.unsicher || cur.state === 'unsure') ? 'unsure' : 'error';
     set.run(state, rid, cur.tries + 1, msg, at, cur.id);
   }
 }
@@ -50,6 +52,10 @@ async function writeAvail(db, R, nowMs, ids = null) {
 }
 
 const remarkOf = note => (note ? `${MARK}: ${note}` : MARK);
-const syncOf = state => (state === 'ok' ? 'ok' : state === 'error' ? 'error' : 'pending');
+// Übertragungsstand für Mitarbeiter und Admin. Als Fehler zählt dasselbe wie im Zähler der Startseite (WRITE_ERROR_SQL):
+// Fehler, unklar, oder schon einmal vergeblich versucht.
+const WRITE_ERROR_SQL = "(state IN ('error','unsure') OR (state IN ('pending','delete') AND tries > 0))";
+const syncOf = (state, tries = 0) => (state === 'ok' ? 'ok'
+  : state === 'error' || state === 'unsure' || ((state === 'pending' || state === 'delete') && tries > 0) ? 'error' : 'pending');
 
-module.exports = { writeAvail, remarkOf, syncOf, MARK };
+module.exports = { writeAvail, remarkOf, syncOf, MARK, WRITE_ERROR_SQL };

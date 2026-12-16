@@ -85,6 +85,10 @@ function renderVerfuegbarkeiten() {
   document.getElementById('eiOwnerCheck').hidden = !d.owner;
   document.getElementById('eiContent').innerHTML = `
     <p class="ea-muted ei-intro">Testphase: Nur freigeschaltete Mitarbeiter (${d.testpersonen}) antworten in der App, alle anderen weiter in Rentman.</p>
+    ${d.writeErrors ? `<div class="ei-write-errors st-row-open">
+      <span class="list-row-info"><span class="list-row-title">${d.writeErrors} ${d.writeErrors === 1 ? 'Eintrag' : 'Einträge'} nicht an Rentman übertragen</span>
+        <span class="list-row-sub">Antworten oder bestätigte Absagen fehlen in Rentman. Die App versucht es alle 5 Minuten selbst.</span></span>
+      <button type="button" class="btn btn-secondary btn-sm" data-retry="1">Erneut versuchen</button></div>` : ''}
     <section class="home-block" aria-labelledby="eiCancelHead">
       <h3 class="section-title" id="eiCancelHead">Absagen${open.length ? `<span class="st-count" aria-label="${open.length} offen">${open.length}</span>` : ''}</h3>
       ${open.length ? open.map(eiCancelCard).join('') : '<p class="ea-muted">Keine offene Absage.</p>'}

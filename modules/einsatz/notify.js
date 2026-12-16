@@ -5,6 +5,10 @@ const { pilotUsers } = require('./pilot');
 const F = require('./format');
 
 const URL = '/employee.html';
+// Wirkt der letzte Abgleich vollständig? Hat kein einziges kommendes Event irgendeine Crew, war er eher lückenhaft
+// (Rentman lieferte leer): dann wird nichts als ausgetragen gewertet.
+const syncLooksComplete = (db, nowIso) => !!db.prepare(`SELECT 1 FROM ea_assignments a JOIN ea_events e ON e.project_id = a.project_id
+  WHERE e.gone = 0 AND e.confirmed_seen = 1 AND e.cancelled = 0 AND a.end > ? LIMIT 1`).get(nowIso);
 const fingerprint = rows => rows.map(r => `${r.start}|${r.end}`).sort().join(',');
 
 function describe(ev, rows) {
@@ -28,6 +32,7 @@ async function notifyAssignments(db, nowMs, send) {
     ON CONFLICT(user_id, project_id) DO UPDATE SET fp = excluded.fp, first_start = excluded.first_start`);
   const drop = db.prepare('DELETE FROM ei_notified WHERE user_id = ? AND project_id = ?');
   let sent = 0;
+  const complete = syncLooksComplete(db, nowIso);
   for (const u of pilots) {
     // Nur kommende Einteilungen in bestätigten, nicht abgesagten, noch vorhandenen Events.
     const rows = db.prepare(`SELECT a.project_id, a.start, a.end, a.function_name, e.name FROM ea_assignments a
@@ -57,11 +62,13 @@ async function notifyAssignments(db, nowMs, send) {
     }
     for (const [id, old] of known) {
       if (byProject.has(id)) continue;
-      drop.run(u.id, id);
-      if (old.first_start <= nowIso) continue;
-      // Nur ein echtes Austragen meldet sich: Event noch da, bestätigt, nicht abgesagt, keine bestätigte Absage der Person.
+      if (old.first_start <= nowIso) { drop.run(u.id, id); continue; }
+      // Event verschwunden oder abgesagt, oder der Abgleich wirkt lückenhaft: Stand behalten (kommt es zurück, gibt es
+      // keinen Push), aber nichts melden.
       const ev = db.prepare('SELECT name, confirmed_seen, cancelled, gone FROM ea_events WHERE project_id = ?').get(id);
-      if (!ev || !ev.confirmed_seen || ev.cancelled || ev.gone) continue;
+      if (!complete || !ev || !ev.confirmed_seen || ev.cancelled || ev.gone) continue;
+      drop.run(u.id, id);
+      // Nur ein echtes Austragen meldet sich: keine bestätigte Absage der Person.
       const cancelled = db.prepare("SELECT 1 FROM ei_cancellations WHERE user_id = ? AND project_id = ? AND state = 'bestaetigt'").get(u.id, id);
       if (cancelled) continue;
       await send({ user: u.id }, 'Du bist nicht mehr eingeteilt', `${ev.name}, ${F.dayLabel(old.first_start)}`, URL);
@@ -71,4 +78,4 @@ async function notifyAssignments(db, nowMs, send) {
   return sent;
 }
 
-module.exports = { notifyAssignments };
+module.exports = { notifyAssignments, syncLooksComplete };
