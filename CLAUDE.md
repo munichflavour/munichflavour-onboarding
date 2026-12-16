@@ -59,7 +59,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   einzelne goldene Kacheln (`.ea-next-group`, `.ea-next-tile`: Zeit von bis, Projekt und Kunde, Ort, Team, Getränke; im Dunkeln auf schwarzer
   Fläche, im Hellen direkt auf der Seite); mehrtägige Events mit „Tag X von N“, Zeiten und Team nur des Tages; Events aus der Karte fehlen in
   der Liste, Test `test/admin-start-farbe-ui.test.js`), danach (ab 1100 px rechts) drei Bereiche: „Events“ (Eventabschlüsse, dann Anfragen,
-  Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Personal, Codes, Ankündigungen, Dokumente, `#teamList`) und
+  Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`; Personal hat keine eigene Kachel, `tile: false`) und
   „Controlling“ (Buchhaltung und Finanzen, `#controllingList`; ohne freigegebenes Programm
   ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.
   Eventabschlüsse und die Team-Bereiche öffnen Unterseiten (`showTab`); jede Unterseite hat oben „‹ Start“,
@@ -131,10 +131,12 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `license_checked_at` und `werk_new`. Fristen und Hinweise in `rules.js` (`hintsFor`, `MINDESTLOHN`; Hygienebelehrung
   fehlt nur bei `is_new`, erneuern nach 2 Jahren; Immatrikulation für neue Werkstudenten; Führerschein Ablauf und
   Prüfung alle 6 Monate; Mindestlohn), Push-Erinnerungen in `reminders.js` alle 6 Stunden, je Frist einmal
-  (`personal_push`, nur bei Zustellung gemerkt). Seiten: Admin `public/personal.html` + `js/personal.js`
-  (Liste mit Suche, „Nur mit Hinweisen“, Ehemalige; Akte über `#<id>`), Mitarbeiter `public/unterlagen.html` +
+  (`personal_push`, nur bei Zustellung gemerkt). Seiten: Admin ohne eigene Kachel: die Mitarbeiterliste (`renderEmployees`,
+  `akteChip` in `admin.js`) zeigt mit Freigabe die Spalte „Personalakte“ (`.emp-with-akte`, Tabelle erst ab 1100 px), Suche und „Nur mit Hinweisen“, der Name öffnet die Akte
+  `public/personal.html#<id>` + `js/personal.js` („‹ Mitarbeiter“ zurück, ohne `#<id>` zur Liste); `/admin.html#mitarbeiter[=hinweise]`
+  springt in die Liste. Mitarbeiter: `public/unterlagen.html` +
   `js/unterlagen.js` (Kachel „Meine Unterlagen“, Punkte auch unter „Zu erledigen“ in `#personalTodo`), Dateiwahl als
-  deutscher Knopf `.file-pick`. Admin-Startseite „N Personalakten offen“ aus `/api/admin/personal/count`.
+  deutscher Knopf `.file-pick`. Admin-Startseite „N Personalakten offen“ aus `/api/admin/personal/count` öffnet die gefilterte Liste.
   Mitarbeiter anlegen verlangt „Neu im Team“ oder „Schon länger dabei“. **Ausgeschieden statt Löschen:**
   `POST /api/admin/employees/:id/leave` (Datum nicht in der Zukunft, meldet ab, Login 403; die Rentman-Zuordnung
   bleibt, Ehemalige gelten nur für kommende Einsätze als ohne App-Konto und zählen bei Ankündigungen nicht) und `/reactivate`;

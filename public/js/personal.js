@@ -1,6 +1,7 @@
 'use strict';
-// Personal: Liste der Mitarbeiter mit Hinweisen und die Personalakte je Person (Angaben, Lohn, Führerschein,
-// Dokumente, Verlauf). Nur für Admins mit Freigabe „Personal“; die Akte öffnet über #<id> (auch aus Push-Mitteilungen).
+// Personalakte je Person (Angaben, Lohn, Führerschein, Dokumente, Verlauf). Nur für Admins mit Freigabe „Personal“;
+// die Akte öffnet über #<id> (aus der Mitarbeiterliste im Admin-Bereich und aus Push-Mitteilungen). Eine eigene Liste
+// gibt es nicht mehr: ohne Person geht es zur Mitarbeiterliste (/admin.html#mitarbeiter).
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 const root = document.getElementById('personalRoot');
@@ -14,7 +15,8 @@ const DOC_RULES = {
   aufenthalt: { date: 'Ausgestellt am', until: 'Gültig bis' },
   sonstiges: { date: 'Datum', until: 'Gültig bis', title: true },
 };
-let list = null, akte = null, query = '', onlyHints = false;
+let akte = null;
+const LIST_URL = '/admin.html#mitarbeiter';
 
 // Eigener Abruf: 401 führt zur Anmeldung, 403 zeigt den Hinweis ohne Freigabe (kein Sprung zur Anmeldung).
 async function api(url, opts = {}) {
@@ -42,61 +44,19 @@ const deTime = at => {
 };
 const euro = cents => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
 const val = v => escHtml(v == null ? '' : v);
-const worst = hints => (hints.some(h => h.level === 'open') ? 'open' : hints.length ? 'todo' : null);
 
 function route() {
   const id = Number(location.hash.slice(1));
-  if (id > 0) openAkte(id); else showList();
+  if (id > 0) openAkte(id); else location.replace(LIST_URL);
 }
 window.addEventListener('hashchange', route);
-
-// ---------- Liste ----------
-async function showList() {
-  akte = null;
-  try { list = await api('/api/admin/personal'); } catch (err) { if (err.status) root.innerHTML = `<div class="alert alert-error">${escHtml(err.message)}</div>`; return; }
-  root.innerHTML = `<div class="page-head"><p class="page-meta">Team</p><h2 class="page-title">Personal</h2>
-      <p class="page-meta" id="listMeta"></p></div>
-    <div class="pa-tools">
-      <input type="search" id="personSearch" placeholder="Name suchen" aria-label="Name suchen" value="${val(query)}">
-      <label class="check-row"><input type="checkbox" id="onlyHints" ${onlyHints ? 'checked' : ''}> Nur mit Hinweis</label>
-    </div>
-    <div id="personList" class="row-list"></div>
-    <div id="formerWrap"></div>`;
-  document.getElementById('personSearch').addEventListener('input', e => { query = e.target.value; renderList(); });
-  document.getElementById('onlyHints').addEventListener('change', e => { onlyHints = e.target.checked; renderList(); });
-  renderList();
-}
-
-function renderList() {
-  const q = query.trim().toLowerCase();
-  const withHints = list.active.filter(p => p.hints.length).length;
-  document.getElementById('listMeta').textContent = `${list.active.length} aktiv, ${withHints === 1 ? '1 Akte offen' : `${withHints} Akten offen`}`;
-  const rows = list.active.filter(p => (!q || p.name.toLowerCase().includes(q)) && (!onlyHints || p.hints.length));
-  const box = document.getElementById('personList');
-  box.innerHTML = rows.length ? rows.map(p => {
-    const w = worst(p.hints);
-    const sub = [p.employment ? list.employments[p.employment] : 'Beschäftigung offen', p.wage ? euro(p.wage) : 'kein Lohn',
-      p.licenseClasses.length ? `Führerschein ${p.licenseClasses.join(', ')}` : '', p.is_new ? 'Neu im Team' : ''].filter(Boolean);
-    const chips = p.hints.length === 1 ? statusChip(w, p.hints[0].text)
-      : p.hints.length ? statusChip(w, `${p.hints.length} Hinweise`) : '';
-    return `<a class="list-row person-row ${w ? `st-row-${w}` : ''}" href="#${p.id}">
-      <span class="list-row-info"><span class="list-row-title">${escHtml(p.name)}</span>
-        <span class="list-row-sub">${sub.map(s => `<span>${escHtml(s)}</span>`).join('')}</span></span>
-      <span class="person-chips">${chips}</span><span class="list-row-chevron" aria-hidden="true">›</span></a>`;
-  }).join('') : `<p class="pa-empty">${list.active.length ? 'Niemand passt zur Suche.' : 'Noch keine Mitarbeiter. Anlegen unter Team › Mitarbeiter.'}</p>`;
-  const former = list.former.filter(p => !q || p.name.toLowerCase().includes(q));
-  document.getElementById('formerWrap').innerHTML = former.length ? `<details class="pa-former"><summary>Ehemalige (${former.length})</summary>
-    <div class="row-list">${former.map(p => `<a class="list-row person-row st-row-none" href="#${p.id}"><span class="list-row-info">
-      <span class="list-row-title">${escHtml(p.name)}</span><span class="list-row-sub">Ausgeschieden ${de(p.left_at)}</span></span>
-      <span class="list-row-chevron" aria-hidden="true">›</span></a>`).join('')}</div></details>` : '';
-}
 
 // ---------- Akte ----------
 async function openAkte(id, keepScroll) {
   const y = window.scrollY;
   try { akte = await api(`/api/admin/personal/${id}`); } catch (err) {
-    if (err.status === 404) root.innerHTML = '<a class="pa-back" href="#">‹ Alle</a><p class="pa-empty">Diese Person gibt es nicht (mehr).</p>';
-    else if (err.status) root.innerHTML = `<a class="pa-back" href="#">‹ Alle</a><div class="alert alert-error">${escHtml(err.message)}</div>`;
+    if (err.status === 404) root.innerHTML = `<a class="pa-back" href="${LIST_URL}">‹ Mitarbeiter</a><p class="pa-empty">Diese Person gibt es nicht (mehr).</p>`;
+    else if (err.status) root.innerHTML = `<a class="pa-back" href="${LIST_URL}">‹ Mitarbeiter</a><div class="alert alert-error">${escHtml(err.message)}</div>`;
     return;
   }
   renderAkte();
@@ -108,7 +68,7 @@ const base = () => `/api/admin/personal/${akte.user.id}`;
 function renderAkte() {
   const { user, profile } = akte;
   const p = profile || {};
-  const head = `<a class="pa-back" href="#">‹ Alle</a>
+  const head = `<a class="pa-back" href="${LIST_URL}">‹ Mitarbeiter</a>
     <div class="page-head"><p class="page-meta">Personalakte</p><h2 class="page-title">${escHtml(user.name)}</h2>
       <p class="page-meta">${[p.employment ? akte.employments[p.employment] : '', p.entry_date ? `seit ${de(p.entry_date)}` : '', user.is_new ? 'Neu im Team' : ''].filter(Boolean).map(escHtml).join(', ') || 'Angaben noch offen'}</p></div>`;
   const left = user.left_at ? `<div class="pa-left">Ausgeschieden zum ${de(user.left_at)}. Kein Zugang zur App mehr, keine Hinweise. Wieder aktivieren unter Team › Mitarbeiter.</div>` : '';

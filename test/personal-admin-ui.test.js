@@ -42,14 +42,25 @@ async function open(who, path = '/admin.html', width = 1280, theme = 'dark') {
   return { context, page, errors };
 }
 
-test('Kachel Personal und Hinweis nur mit Freigabe', async () => {
+test('keine eigene Kachel Personal: Mitarbeiter zeigt die Akten nur mit Freigabe, der Hinweis führt in die Liste', async () => {
   const chef = await open('chef');
-  assert.equal(await chef.page.locator('#teamList a[href="/personal.html"]').count(), 0);
+  assert.equal(await chef.page.locator('a[href="/personal.html"]').count(), 0);
+  assert.doesNotMatch(await chef.page.locator('#nav-employees').textContent(), /Personalakten/);
   assert.doesNotMatch(await chef.page.locator('#attentionList').textContent(), /Personalakte/);
+  await chef.page.click('#nav-employees');
+  await chef.page.waitForSelector('#employeeList .employee-row');
+  assert.equal(await chef.page.locator('#employeeList a[href^="/personal.html"]').count(), 0, 'ohne Freigabe keine Akte');
+  assert.equal(await chef.page.locator('#employeeList .st-chip').count(), 0);
+  assert.equal(await chef.page.locator('#empOnlyHints').count(), 0);
   await chef.context.close();
   const inh = await open('inhaber');
-  assert.equal(await inh.page.locator('#teamList a[href="/personal.html"]').count(), 1);
+  assert.equal(await inh.page.locator('a[href="/personal.html"]').count(), 0, 'keine Kachel Personal mehr');
+  assert.deepEqual((await inh.page.locator('#teamList .prog-title').allInnerTexts()).map(t => t.trim()), ['Mitarbeiter', 'Codes', 'Ankündigungen', 'Dokumente']);
+  assert.match(await inh.page.locator('#nav-employees').textContent(), /Personalakten/);
   assert.match(await inh.page.locator('#attentionList').textContent(), /2 Personalakten offen/);
+  await inh.page.locator('#attentionList .att-item', { hasText: 'Personalakten offen' }).click();
+  await inh.page.waitForSelector('#view-employees:not(.hidden) #employeeList .employee-row');
+  assert.equal(await inh.page.locator('#empOnlyHints').isChecked(), true, 'gleich gefiltert auf Hinweise');
   assert.deepEqual(inh.errors, []);
   await inh.context.close();
 });
@@ -91,11 +102,35 @@ test('Ausgeschieden statt Löschen: Person rückt zu den Ehemaligen, Inhaber kan
   await context.close();
 });
 
-test('Seite Personal: Liste, Akte öffnen, Lohn eintragen, Fragebogen hochladen', async () => {
-  const { context, page, errors } = await open('inhaber', '/personal.html', 390);
-  await page.waitForSelector('#personList .person-row');
-  assert.match(await page.locator('#personList').textContent(), /Max Muster/);
-  await page.locator('#personList .person-row', { hasText: 'Max Muster' }).click();
+test('Mitarbeiterliste mit Freigabe: Stand der Akte, Suche, Akte öffnen und zurück', async () => {
+  const { context, page, errors } = await open('inhaber', '/admin.html', 390);
+  await page.click('#nav-employees');
+  await page.waitForSelector('#employeeList .employee-row .st-chip');
+  const max = page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: 'Max Muster' }) });
+  assert.match(await max.locator('.st-chip').textContent(), /Personalfragebogen fehlt/);
+  await page.fill('#empSearch', 'eri');
+  assert.equal(await page.locator('#employeeList .employee-row', { hasText: 'Max Muster' }).count(), 0);
+  assert.equal(await page.locator('#employeeList .employee-row', { hasText: 'Erika Beispiel' }).count(), 1);
+  await page.fill('#empSearch', '');
+  await max.locator(`a[href="/personal.html#${maxId}"]`).click();
+  await page.waitForSelector('#akte h2');
+  assert.match(await page.locator('#akte h2').textContent(), /Max Muster/);
+  await page.click('.pa-back');
+  await page.waitForSelector('#view-employees:not(.hidden) #employeeList .employee-row');
+  assert.equal(new URL(page.url()).pathname, '/admin.html');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Seite Personal ohne Person führt zur Mitarbeiterliste', async () => {
+  const { context, page } = await open('inhaber', '/personal.html');
+  await page.waitForSelector('#view-employees:not(.hidden) #employeeList .employee-row');
+  assert.equal(new URL(page.url()).pathname, '/admin.html');
+  await context.close();
+});
+
+test('Akte: Lohn eintragen, Fragebogen hochladen', async () => {
+  const { context, page, errors } = await open('inhaber', `/personal.html#${maxId}`, 390);
   await page.waitForSelector('#akte h2');
   assert.match(await page.locator('#akteHints').textContent(), /Personalfragebogen fehlt/);
   await page.fill('#wageFrom', '2026-01-01');
@@ -114,9 +149,9 @@ test('Seite Personal: Liste, Akte öffnen, Lohn eintragen, Fragebogen hochladen'
 });
 
 test('Seite Personal ohne Freigabe: Hinweis statt Daten', async () => {
-  const { context, page } = await open('chef', '/personal.html');
+  const { context, page } = await open('chef', `/personal.html#${maxId}`);
   await page.waitForSelector('#personalRoot .personal-denied');
-  assert.equal(await page.locator('#personList .person-row').count(), 0);
+  assert.equal(await page.locator('#akte').count(), 0);
   await context.close();
 });
 

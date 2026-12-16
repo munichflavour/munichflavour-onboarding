@@ -47,7 +47,7 @@ test('Programmliste enthält Anfragen an erster Stelle', async () => {
 test('Programmliste zeigt auch den Catering-Kalkulator', async () => {
   const { context, page } = await openAdmin();
   const titles = await page.locator('#view-home a.prog-card .prog-title').allInnerTexts();
-  assert.deepEqual(titles.map(t => t.trim()), ['Anfragen', 'Kartengenerator', 'Catering-Kalkulator', 'Personal', 'Buchhaltung', 'Finanzen']);
+  assert.deepEqual(titles.map(t => t.trim()), ['Anfragen', 'Kartengenerator', 'Catering-Kalkulator', 'Buchhaltung', 'Finanzen']);
   await context.close();
 });
 

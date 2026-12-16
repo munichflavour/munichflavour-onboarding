@@ -17,8 +17,9 @@ const PROGRAMS = [
   { key: 'karten', group: 'events', icon: 'layout', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman als PDF erstellen', href: '/karten/' },
   { key: 'buchhaltung', group: 'controlling', icon: 'file', title: 'Buchhaltung', text: 'Belege, Kontoauszug, Abgleich und Monatsabschluss', href: '/buchhaltung/' },
   { key: 'finanzen', group: 'controlling', icon: 'chart', title: 'Finanzen', text: 'Umsatz, Kosten und Ergebnis, bis zum einzelnen Beleg', href: '/buchhaltung/finanzen' },
-  // Personalakte: nur ausdrücklich freigeben (enthält Löhne und persönliche Unterlagen), steht unter Team.
-  { key: 'personal', group: 'team', icon: 'idCard', title: 'Personal', text: 'Personalakten mit Löhnen, Führerscheinen und Unterlagen', href: '/personal.html' },
+  // Personalakte: nur ausdrücklich freigeben (enthält Löhne und persönliche Unterlagen). Keine eigene Kachel: Mit Freigabe
+  // zeigt die Mitarbeiterliste den Stand der Akte und öffnet sie (/personal.html#<id>).
+  { key: 'personal', group: 'team', tile: false, icon: 'idCard', title: 'Personal', text: 'Personalakten mit Löhnen, Führerscheinen und Unterlagen', href: '/personal.html' },
 ];
 
 
@@ -31,7 +32,9 @@ const mayUse = key => myPrograms.includes(key);
 // Programmkacheln in ihre Bereiche: Events (unter den Eventabschlüssen) und Controlling. Ohne freigegebenes
 // Programm bleibt der Bereich Controlling ganz weg.
 function renderPrograms() {
-  const visible = PROGRAMS.filter(p => !p.key || mayUse(p.key));
+  const visible = PROGRAMS.filter(p => (!p.key || mayUse(p.key)) && p.tile !== false);
+  document.querySelector('#nav-employees .prog-text').textContent = mayUse('personal')
+    ? 'Konten, Personalakten, Überstunden und Programme' : 'Konten, Überstunden und freigegebene Programme';
   const card = p => `
     <a class="prog-card" href="${escHtml(p.href)}">
       <span class="prog-icon">${icon(p.icon, 20)}</span>
@@ -192,7 +195,7 @@ function renderAttention() {
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });
   const pers = homeData.personal;
   if (pers > 0) items.push({ icon: 'idCard', title: `${pers} ${pers === 1 ? 'Personalakte' : 'Personalakten'} offen`,
-    sub: 'Fehlende oder fällige Unterlagen, Löhne oder Führerscheine.', action: "location.href='/personal.html'" });
+    sub: 'Fehlende oder fällige Unterlagen, Löhne oder Führerscheine.', action: 'openEmployees(true)' });
   const ea = homeData.eventabschluss;
   // Rentman-Abgleich: nur eine Meldung, wenn der letzte Lauf fehlgeschlagen ist. Tippen versucht es noch einmal.
   if (ea && ea.sync && ea.sync.ok === false) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: 'Rentman-Abgleich fehlgeschlagen',
@@ -209,7 +212,7 @@ function renderAttention() {
     sub: `Abschlussliste eingegangen: ${namesText(ea.toInvoice.map(e => e.name))}. In Rentman abrechnen.`, action: "showTab('eventabschluss')" });
   if (ea && ea.counts.unmatched > 0) items.push({ icon: 'userPlus',
     title: `${ea.counts.unmatched} ${ea.counts.unmatched === 1 ? 'Person' : 'Personen'} aus Rentman ohne App-Konto`,
-    sub: `${namesText(ea.unmatched.map(u => u.name))}. Den Namen in Rentman und in der App gleich schreiben oder die Person ausblenden.`, action: "showTab('employees')" });
+    sub: `${namesText(ea.unmatched.map(u => u.name))}. Den Namen in Rentman und in der App gleich schreiben oder die Person ausblenden.`, action: 'openEmployees()' });
   const missing = [homeData.announcements ? '' : 'Ankündigungen', homeData.employees ? '' : 'Mitarbeiter',
     homeData.anfragen === null ? 'Anfragen' : '', homeData.eventabschluss ? '' : 'Eventabschlüsse', homeData.personal === null ? 'Personal' : ''].filter(Boolean);
   if (missing.length) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: `${missing.join(', ')} konnten nicht geladen werden`,
@@ -217,11 +220,11 @@ function renderAttention() {
   const emps = (homeData.employees || []).filter(e => !e.left_at);   // Ehemalige zählen nicht
   const inactive = emps.filter(e => e.last_login_at && daysSince(e.last_login_at) > INACTIVE_DAYS).map(e => e.full_name);
   if (inactive.length) items.push({ icon: 'clock', title: `${inactive.length} seit über ${INACTIVE_DAYS} Tagen nicht angemeldet`,
-    sub: namesText(inactive), action: "showTab('employees')" });
+    sub: namesText(inactive), action: 'openEmployees()' });
   // Benachrichtigungen lassen sich nicht erzwingen: zeigen, wer sie noch nicht an hat (nur wer die App schon nutzt)
   const noPush = emps.filter(e => e.role === 'employee' && e.last_login_at && e.push === false).map(e => e.full_name);
   if (noPush.length) items.push({ icon: 'bellOff', title: `${noPush.length} Mitarbeiter ohne Benachrichtigungen`,
-    sub: `${namesText(noPush)}. Bitte auf dem Handy die Glocke einschalten lassen.`, action: "showTab('employees')" });
+    sub: `${namesText(noPush)}. Bitte auf dem Handy die Glocke einschalten lassen.`, action: 'openEmployees()' });
   if (homeData.employees && !emps.some(e => e.role === 'employee')) items.push({ icon: 'userPlus', title: 'Noch keine Mitarbeiter angelegt',
     sub: 'Lege die ersten Zugänge an, damit dein Team das Portal nutzen kann.', action: 'openNewEmpModal()' });
 
@@ -480,24 +483,60 @@ const EMPLOYEE_PROGRAMS = [
   { key: 'catering', title: 'Catering-Kalkulator', text: 'Enthält Einkaufspreise und Kalkulationen. Das Catering-Passwort gilt weiterhin.' },
 ];
 let employeesById = {};
+let empData = [];          // Konten aus /api/admin/employees
+let personalById = null;   // Stand der Personalakte je Mitarbeiter (nur mit Freigabe „Personal“), sonst null
+let empOnlyHints = false;  // „Nur mit Hinweisen“ (nur mit Freigabe)
+
+// Mitarbeiterliste öffnen; onlyHints filtert gleich auf Personen mit offenen Punkten der Personalakte.
+function openEmployees(onlyHints) {
+  empOnlyHints = !!onlyHints && mayUse('personal');
+  const search = document.getElementById('empSearch');
+  if (search) search.value = '';
+  showTab('employees');
+}
 
 async function loadEmployees() {
-  const r = await apiFetch('/api/admin/employees');
+  const [r, pers] = await Promise.all([apiFetch('/api/admin/employees'), mayUse('personal') ? apiFetch('/api/admin/personal') : null]);
   document.getElementById('empLoading').classList.add('hidden');
   const list = document.getElementById('employeeList');
   if (!r?.ok) {
     list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Die Mitarbeiter konnten nicht geladen werden. Bitte die Seite neu laden.</div>';
     return;
   }
+  empData = r.data;
   employeesById = Object.fromEntries(r.data.map(e => [e.id, e]));
-  renderFormer(r.data.filter(e => e.left_at));
-  const active = r.data.filter(e => !e.left_at);
+  personalById = pers?.ok ? Object.fromEntries([...pers.data.active, ...pers.data.former].map(p => [p.id, p])) : null;
+  document.getElementById('empHintsWrap').innerHTML = personalById
+    ? `<label class="check-row"><input type="checkbox" id="empOnlyHints" ${empOnlyHints ? 'checked' : ''} onchange="empOnlyHints = this.checked; renderEmployees()"> Nur mit Hinweisen</label>` : '';
+  renderEmployees();
+}
+
+// Stand der Personalakte als Schild: schlimmster Hinweis (fehlt rot, bald fällig gold) oder vollständig (grün).
+function akteChip(p) {
+  if (!p) return '';
+  if (!p.hints.length) return statusChip('done', 'Akte vollständig');
+  const kind = p.hints.some(h => h.level === 'open') ? 'open' : 'todo';
+  return statusChip(kind, p.hints.length === 1 ? p.hints[0].text : `${p.hints.length} Hinweise`);
+}
+
+function renderEmployees() {
+  const list = document.getElementById('employeeList');
+  const q = (document.getElementById('empSearch').value || '').trim().toLowerCase();
+  const matches = e => !q || e.full_name.toLowerCase().includes(q) || e.username.toLowerCase().includes(q);
+  renderFormer(empData.filter(e => e.left_at && matches(e)));
+  const allActive = empData.filter(e => !e.left_at);
+  const active = allActive.filter(e => matches(e)
+    && (!empOnlyHints || !personalById || (personalById[e.id] && personalById[e.id].hints.length)));
   if (!active.length) {
-    list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">Noch keine Zugänge angelegt.</div>';
+    const text = !allActive.length ? 'Noch keine Zugänge angelegt.' : empOnlyHints && !q ? 'Keine Personalakte mit offenen Punkten.' : 'Niemand passt zur Suche.';
+    list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-tertiary);font-size:14px;">${text}</div>`;
     return;
   }
   // Am PC eine Tabelle (Spaltenköpfe in .emp-head), am Handy je Wert eine kleine Beschriftung (.emp-label).
-  const head = `<div class="emp-head" aria-hidden="true"><span>Name</span><span>Überstunden</span><span>Programme</span><span>Anmeldung</span><span></span></div>`;
+  // Mit Freigabe Personal kommt die Spalte Personalakte dazu (Stand der Akte als Schild).
+  const withAkte = !!personalById;
+  list.classList.toggle('emp-with-akte', withAkte);
+  const head = `<div class="emp-head" aria-hidden="true"><span>Name</span>${withAkte ? '<span>Personalakte</span>' : ''}<span>Überstunden</span><span>Programme</span><span>Anmeldung</span><span></span></div>`;
   // Admins stehen oben (Reihenfolge vom Server): kein Überstundenkonto, alle Programme, das eigene Konto ohne Löschen.
   list.innerHTML = head + active.map(emp => {
     const isAdmin = emp.role === 'admin';
@@ -512,14 +551,17 @@ async function loadEmployees() {
     const login = employeeLoginStatus(emp);
     const name = escHtml(JSON.stringify(emp.full_name));
     const who = escHtml(emp.full_name);
+    const akte = !isAdmin && personalById ? personalById[emp.id] : null;
     return `<div class="employee-row" style="cursor:default;">
       <div class="emp-person">
         <div class="employee-avatar" aria-hidden="true">${escHtml(initials)}</div>
         <div class="employee-info">
-          <div class="employee-name">${escHtml(emp.full_name)}</div>
+          ${akte ? `<a class="employee-name emp-akte-link" href="/personal.html#${emp.id}">${escHtml(emp.full_name)}</a>`
+            : `<div class="employee-name">${escHtml(emp.full_name)}</div>`}
           <div class="employee-username">@${escHtml(emp.username)}${emp.self ? ' (du)' : ''}</div>
         </div>
       </div>
+      ${withAkte ? `<div class="emp-cell${akte ? '' : ' emp-cell-empty'}" data-col="akte"><span class="emp-label">Personalakte</span><span class="emp-value">${akte ? akteChip(akte) : ''}</span></div>` : ''}
       <div class="emp-cell" data-col="overtime"><span class="emp-label">Überstunden</span><span class="emp-value${hasOvertime && !isAdmin ? '' : ' emp-muted'}">${overtimeText}</span></div>
       <div class="emp-cell" data-col="programs"><span class="emp-label">Programme</span><span class="emp-value">${programs.length ? programs.map(t => `<span class="emp-chip">${escHtml(t)}</span>`).join('') : '<span class="emp-muted">Keine</span>'}</span></div>
       <div class="emp-cell" data-col="login"><span class="emp-label">Anmeldung</span><span class="emp-stack"><span class="emp-value emp-${login.tone}">${login.text}</span>${emp.last_login_at
@@ -543,7 +585,9 @@ function renderFormer(list) {
   box.innerHTML = `<details class="former"><summary class="section-title former-sum">Ehemalige (${list.length})</summary>
     <div class="row-list">${list.map(emp => {
       const name = escHtml(JSON.stringify(emp.full_name));
-      return `<div class="list-row former-row"><div style="flex:1;min-width:0;"><div class="employee-name">${escHtml(emp.full_name)}</div>
+      const nameHtml = personalById && personalById[emp.id]
+        ? `<a class="employee-name emp-akte-link" href="/personal.html#${emp.id}">${escHtml(emp.full_name)}</a>` : `<div class="employee-name">${escHtml(emp.full_name)}</div>`;
+      return `<div class="list-row former-row"><div style="flex:1;min-width:0;">${nameHtml}
         <div class="employee-username">Ausgeschieden am ${escHtml(deDate(emp.left_at))}</div></div>
         <div class="emp-actions"><button class="btn btn-secondary btn-sm" onclick="reactivateEmployee(${emp.id})">Wieder aktivieren</button>
         ${manageAdmins ? `<button class="btn btn-danger btn-sm" aria-label="Endgültig löschen: ${escHtml(emp.full_name)}" onclick="deleteEmployee(${emp.id},${name})">Endgültig löschen</button>` : ''}</div></div>`;
@@ -1255,7 +1299,13 @@ function setGreeting(fullName) {
   loadPushSetting();
   // Sprung aus der Push-Mitteilung oder vom Formular: #eventabschluss oder #eventabschluss=<Rentman-Projekt>
   const m = location.hash.match(/^#eventabschluss(?:=([^&]+))?$/);
-  if (m) {
+  // Rückweg aus der Personalakte: #mitarbeiter (bzw. #mitarbeiter=hinweise gefiltert) öffnet die Mitarbeiterliste.
+  const team = location.hash.match(/^#mitarbeiter(=hinweise)?$/);
+  if (team) {
+    history.replaceState(null, '', location.pathname + location.search);
+    showTab('home');
+    openEmployees(!!team[1]);
+  } else if (m) {
     eaOpenId = m[1] ? decodeURIComponent(m[1]) : null;
     history.replaceState(null, '', location.pathname + location.search);
     showTab('home');
