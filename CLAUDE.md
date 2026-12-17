@@ -18,6 +18,24 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Größere Funktionen, Änderungen an Daten oder Rechten weiter einmal fragen.
 - Am Ende kurz sagen, was sich für Mitarbeiter oder Admin ändert, nicht nur was im Code passiert ist.
 
+## Später auch für andere Firmen
+
+Die App und der Eventplaner sollen später auch an andere Betriebe (mobile Bars, kleine Caterer) verkauft werden
+können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion gilt:
+
+- Keine neuen festen Munich-Flavour-Angaben im Code: Name, Logo, Adresse, Mailadressen, Preise, Steuersätze,
+  Kategorien, Rentman-Adresse. Solche Werte kommen in die Einstellungen oder an eine zentrale Stelle.
+- Eine Firma pro Installation mit eigener Datenbank. Der Code braucht keine Firmen-Kennung und rechnet nicht mit
+  mehreren Firmen in einer Datenbank.
+- Fremde Dienste (Rentman, Google Drive, Mail) werden über eine eigene Zwischenschicht angebunden, damit man sie
+  austauschen oder abschalten kann.
+- Gewohnheiten von Munich Flavour, die andere Betriebe anders handhaben (zum Beispiel Pauschalen, Schichtarten,
+  Abschlusslisten), werden als Option gebaut und nicht fest eingebaut.
+- Bestehende feste Stellen werden nur angepasst, wenn ohnehin an der Datei gearbeitet wird. Es gibt keinen großen
+  Umbau auf Vorrat.
+- Wenn eine Änderung den späteren Verkauf erschwert, spricht Claude das kurz an.
+- Die Buchhaltung (eigenes Repository) gehört nicht dazu und bleibt auf Munich Flavour zugeschnitten.
+
 ## Aufbau
 
 | Teil | Ort | Läuft als | Adresse |
