@@ -16,6 +16,10 @@ const INV1 = { id: 101, type: 'availability', crewmember: '/crew/7', function: '
 const INV2 = { id: 102, type: 'availability', crewmember: '/crew/7', function: null, start: '2027-06-12T14:00:00Z', end: '2027-06-12T22:00:00Z',
   expiration_date: null, remark: '', accepted: false, responded_timestamp: null };
 const OTHER = { id: 103, type: 'availability', crewmember: '/crew/8', function: null, start: '2027-06-12T14:00:00Z', end: '2027-06-12T22:00:00Z', accepted: false, responded_timestamp: null };
+// Planungsentwurf: Einladung für eine Funktion; Rentman plant bei „Ja“ unsichtbar ein. Die App liest sie wie eine Verfügbarkeitsanfrage.
+const DRAFT = { id: 105, type: 'draft_planning', crewmember: '/crew/7', function: '/projectfunctions/31', start: '2027-06-19T14:00:00Z', end: '2027-06-19T22:00:00Z',
+  expiration_date: null, remark: '', accepted: false, responded_timestamp: null };
+const FINAL = { id: 106, type: 'final_planning', crewmember: '/crew/7', function: '/projectfunctions/31', start: '2027-06-26T14:00:00Z', end: '2027-06-26T22:00:00Z' };
 const RESERVATION = { id: 104, type: 'reservation', crewmember: '/crew/7', start: '2027-06-20T14:00:00Z', end: '2027-06-20T22:00:00Z' };
 
 test.before(async () => {
@@ -57,18 +61,23 @@ test('Einladungen lesen: Push nur an Testpersonen, nur einmal, nicht beim allere
   invitations = [INV1];
   await run();   // erster Lauf: alles Bekannte still merken
   assert.deepEqual(pushes, []);
-  invitations = [INV1, INV2, OTHER, RESERVATION];
+  invitations = [INV1, INV2, OTHER, RESERVATION, DRAFT, FINAL];
   await run();
-  assert.deepEqual(pushes, [[{ user: maxId }, 'Hast du Zeit?', 'Verfügbarkeitsanfrage, Sa 12.06., 16:00 bis 00:00 Uhr', '/employee.html']]);
+  assert.deepEqual(pushes, [[{ user: maxId }, 'Hast du Zeit?', 'Verfügbarkeitsanfrage, Sa 12.06., 16:00 bis 00:00 Uhr', '/employee.html'],
+    [{ user: maxId }, 'Hast du Zeit?', 'Sommerfest Beispiel, Sa 19.06., 16:00 bis 00:00 Uhr', '/employee.html']]);
   await run();
-  assert.equal(pushes.length, 1);
+  assert.equal(pushes.length, 2);
   assert.equal(P.db.prepare("SELECT COUNT(*) n FROM ei_invitations WHERE id = '104'").get().n, 0, 'Reservierungen nicht');
+  assert.equal(P.db.prepare("SELECT COUNT(*) n FROM ei_invitations WHERE id = '106'").get().n, 0, 'Fest planen nicht');
 });
 
 test('Karten: Projekt, Funktion, Tage; nur für Testpersonen', async () => {
   assert.equal((await lisa.call('GET', '/api/einsatz/anfragen')).status, 403);
   const r = (await max.call('GET', '/api/einsatz/anfragen')).json;
-  assert.equal(r.anfragen.length, 2);
+  assert.equal(r.anfragen.length, 3);
+  const d = r.anfragen.find(x => x.id === '105');
+  assert.equal(d.projectName, 'Sommerfest Beispiel', 'Planungsentwurf mit Projekt');
+  assert.equal(d.fn, 'Barkeeper');
   const a = r.anfragen.find(x => x.id === '101');
   assert.equal(a.projectName, 'Sommerfest Beispiel');
   assert.equal(a.fn, 'Barkeeper');

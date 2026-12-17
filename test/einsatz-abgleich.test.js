@@ -43,6 +43,15 @@ test('normalizeRentman: Funktion und Bemerkung für die Crew, nie die Planer-Bem
   assert.ok(!JSON.stringify(out).includes('intern'));
 });
 
+test('normalizeRentman: Planungsentwurf (unsichtbar für die Crew) zählt nicht als Einteilung, fest geplant und ohne Angabe schon', () => {
+  const r = raw();
+  r.crewRows[0].visible = false;
+  r.crewRows[1].visible = true;
+  r.crewRows.push({ id: 3, crewmember: '/crew/7', function: '/projectfunctions/31', remark: '', planperiod_start: iso(NOW + 61 * DAY), planperiod_end: iso(NOW + 61 * DAY + 3600000) });
+  const out = normalizeRentman(r);
+  assert.deepEqual(out.assignments.map(a => a.start), [iso(NOW + 100 * DAY), iso(NOW + 61 * DAY)]);
+});
+
 test('Abgleich: Einteilung in 60 Tagen mit Funktion und Bemerkung, in 100 Tagen nicht', () => {
   const db = freshDb();
   applySync(db, normalizeRentman(raw()), NOW);

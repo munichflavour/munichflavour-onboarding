@@ -24,6 +24,8 @@ function normalizeRentman({ crew = [], crewRows = [], functions = [], projects =
     customerId: idOf(p.customer), locationId: idOf(p.location) }));
   const assignments = [];
   for (const r of crewRows) {
+    // Planungsentwurf (in Rentman für die Crew unsichtbar) ist noch keine Einteilung. Ohne Angabe gilt sie als sichtbar.
+    if (r.visible === false) continue;
     const crewId = idOf(r.crewmember);
     const fn = fnById.get(idOf(r.function));
     if (!crewId || !fn) continue;
