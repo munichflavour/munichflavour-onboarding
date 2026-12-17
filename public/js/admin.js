@@ -114,12 +114,13 @@ async function eaRetrySync() {
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps, auslagen, anfragen, payables, ea, pruefen, personal, einsatz] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
+  const [ann, emps, auslagen, anfragen, payables, ea, pruefen, personal, einsatz, postfach] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
     mayUse('buchhaltung') ? loadAuslagenCount() : undefined, mayUse('anfragen') ? loadAnfragenCount() : undefined,
     mayUse('buchhaltung') ? loadPayablesCount() : undefined, apiFetch('/api/admin/eventabschluss'),
-    mayUse('buchhaltung') ? loadPruefenCount() : undefined, mayUse('personal') ? loadPersonalCount() : undefined, apiFetch('/api/admin/einsatz/count')]);
+    mayUse('buchhaltung') ? loadPruefenCount() : undefined, mayUse('personal') ? loadPersonalCount() : undefined, apiFetch('/api/admin/einsatz/count'),
+    mayUse('buchhaltung') ? loadPostfachCount() : undefined]);
   loadWeek();
-  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, pruefen, personal,
+  homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, pruefen, personal, postfach,
     eventabschluss: ea?.ok ? ea.data : null, einsatz: einsatz?.ok ? einsatz.data : null };
   renderAttention();
 }
@@ -152,6 +153,16 @@ async function loadPruefenCount() {
     if (!r.ok) return null;
     const d = await r.json();
     return Number.isInteger(d.offen) ? d.offen : null;
+  } catch { return null; }
+}
+// Postfach der Rechnungsmails (Störung, Schlüssel-Ablauf, Mails ohne Anhang). Nicht eingerichtet oder keine
+// Antwort: null, dann zeigt die Startseite nichts.
+async function loadPostfachCount() {
+  try {
+    const r = await fetch('/buchhaltung/api/postfach/count', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d && d.eingerichtet === true && Number.isInteger(d.ohneAnhang) ? d : null;
   } catch { return null; }
 }
 // Personalakten mit offenen Punkten (fehlende oder fällige Unterlagen, Lohn). Fehler: null.
@@ -205,6 +216,19 @@ function renderAttention() {
   const pruefen = homeData.pruefen;
   if (pruefen > 0) items.push({ icon: 'fileText', title: `${pruefen} ${pruefen === 1 ? 'Beleg' : 'Belege'} zu prüfen`,
     sub: 'Neu hochgeladen oder aus dem Eingang, wartet auf deine Prüfung.', action: "location.href='/buchhaltung/#pruefen'" });
+  const pf = homeData.postfach;
+  if (pf && pf.gestoert) items.push({ icon: 'alert', urgent: true, title: 'Postfach-Abruf gestört',
+    sub: 'Rechnungsmails kommen gerade nicht an.', action: "location.href='/buchhaltung/#postfach'" });
+  if (pf && /^\d{4}-\d{2}-\d{2}$/.test(pf.schluesselAblauf || '')) {
+    const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+    const [j, m, t] = pf.schluesselAblauf.split('-');
+    const abgelaufen = pf.schluesselAblauf < heute;
+    items.push({ icon: 'clock', urgent: abgelaufen,
+      title: abgelaufen ? 'Postfach-Schlüssel ist abgelaufen' : `Postfach-Schlüssel läuft am ${t}.${m}.${j} ab`,
+      sub: 'Neuen Schlüssel für das Postfach eintragen.', action: "location.href='/buchhaltung/#postfach'" });
+  }
+  if (pf && pf.ohneAnhang > 0) items.push({ icon: 'inbox', title: `${pf.ohneAnhang} ${pf.ohneAnhang === 1 ? 'Mail' : 'Mails'} ohne Anhang`,
+    sub: 'Rechnung von Hand holen.', action: "location.href='/buchhaltung/#postfach'" });
   const neu = homeData.anfragen;
   if (neu > 0) items.push({ icon: 'inbox', title: `${neu} ${neu === 1 ? 'offene Anfrage' : 'offene Anfragen'}`,
     sub: 'Prüfen und in Rentman anlegen.', action: "location.href='/anfragen/'" });

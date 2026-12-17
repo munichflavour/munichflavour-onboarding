@@ -1263,6 +1263,11 @@ if (require.main === module) {
     const auslagen = createAuslagenPoller({ db, url: process.env.BUCHHALTUNG_URL, token: process.env.BUCHHALTUNG_TOKEN, send: (title, body, url) => sendPushToAdmins(title, body, url, 'buchhaltung') });
     setTimeout(() => auslagen.poll(), 30 * 1000).unref();
     setInterval(() => auslagen.poll(), 3 * 60 * 1000).unref();
+    // Push „Postfach-Abruf gestört“ (modules/buchhaltung/postfachPush.js), einmal je Beginn einer Störung.
+    const { createPostfachPoller } = require('./modules/buchhaltung/postfachPush');
+    const postfach = createPostfachPoller({ db, url: process.env.BUCHHALTUNG_URL, token: process.env.BUCHHALTUNG_TOKEN, send: (title, body, url) => sendPushToAdmins(title, body, url, 'buchhaltung') });
+    setTimeout(() => postfach.poll(), 45 * 1000).unref();
+    setInterval(() => postfach.poll(), 5 * 60 * 1000).unref();
   }
 }
 module.exports = { app, db, push: { sendPushToAdmins, sendPushToAllEmployees, sendPushToUser } };

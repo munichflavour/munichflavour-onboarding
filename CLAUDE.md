@@ -215,6 +215,11 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   und „Noch nie angemeldet“; die Admin-Startseite zeigt dazu bewusst keinen Hinweis (Test `test/push-pflicht.test.js`). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab
   (Benutzer `portal-system`); der Proxy sperrt `/internal` für alle Besucher.
+  `modules/buchhaltung/postfachPush.js` fragt alle 5 Minuten `/internal/postfach` ab und sendet „Postfach-Abruf gestört“ an die Admins
+  mit Freigabe Buchhaltung, einmal je Beginn der Störung (gemerkt in `settings` unter `buchhaltung_postfach_gemeldet`); der Grund aus
+  der Buchhaltung kommt nie in Mitteilung oder Log. Die Admin-Startseite zeigt aus `/buchhaltung/api/postfach/count` (nur mit Freigabe
+  Buchhaltung, nur wenn eingerichtet) „Postfach-Abruf gestört“, „Postfach-Schlüssel läuft am TT.MM.JJJJ ab“ bzw. „ist abgelaufen“
+  und „N Mails ohne Anhang“, alle mit Ziel `/buchhaltung/#postfach`.
 
 ## Design
 
