@@ -1,21 +1,30 @@
-// Stundenerfassung: Mitarbeiter tragen Arbeitszeiten ein, hinter dem Schalter `stunden_aktiv`.
+// Stundenerfassung: Mitarbeiter tragen Arbeitszeiten ein, Admins geben je Monat frei, hinter dem Schalter `stunden_aktiv`.
 // Entwurf: docs/superpowers/specs/2026-12-17-stundenerfassung-design.md
-const { createStore } = require('./store');
+const { createStore, Conflict } = require('./store');
 const { migrate } = require('./schema');
 const { berlin } = require('../eventabschluss/logic');
 const R = require('./rules');
 
 const LABEL_MAX = 60;
+const NOTE_MAX = 200;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 // opts: requireAuth, requireAdmin, mayPersonal(userId), isOwner(userId), push: { user(userId, title, body, url) }
-function mount(app, db, { requireAuth }) {
+function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, isOwner = () => false, push = {} }) {
   migrate(db);
-  const store = createStore(db);
   // Uhr pro Anfrage lesen: Tests setzen app.locals.stundenNow.
   const now = () => (typeof app.locals.stundenNow === 'number' ? app.locals.stundenNow : Date.now());
+  const store = createStore(db, { now });
+  // In Tests fängt app.locals.stundenPush alle Meldungen ab.
+  const sendPush = ({ userId, title, body, url }) => {
+    const test = app.locals.stundenPush;
+    const fn = test ? () => test(userId, title, body, url) : () => push.user && push.user(userId, title, body, url);
+    return Promise.resolve().then(fn).catch(err => console.error('Stundenerfassung: Push fehlgeschlagen', err.message));
+  };
   const bad = (res, text) => res.status(400).json({ error: text });
   const fail = (res, err) => {
     if (err instanceof R.Invalid) return bad(res, err.message);
+    if (err instanceof Conflict) return res.status(409).json({ error: err.message });
     console.error('Stundenerfassung:', err);
     return res.status(500).json({ error: 'Das hat nicht geklappt. Bitte noch einmal versuchen.' });
   };
@@ -53,10 +62,10 @@ function mount(app, db, { requireAuth }) {
     const userId = req.session.userId;
     const nowMs = now();
     const month = req.query.month === undefined ? berlin(nowMs).day.slice(0, 7) : String(req.query.month);
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
+    if (!MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
     const entries = store.entriesOf(userId, month).map(entryOut);
     res.json({ month, entries, open: store.openFor(userId, nowMs), totalMin: entries.reduce((s, e) => s + e.minutes, 0),
-      balanceMin: store.balanceMin(userId), locked: store.monthLocked(month) });
+      balanceMin: store.overtimeMin(userId), locked: store.monthLocked(month) });
   });
 
   app.post('/api/me/stunden', me, (req, res) => {
@@ -99,6 +108,110 @@ function mount(app, db, { requireAuth }) {
     if (!store.hasAssignment(req.session.userId, projectId)) return bad(res, 'Zu diesem Event bist du nicht eingeteilt.');
     store.dismiss(req.session.userId, projectId, day);
     res.json({ ok: true });
+  });
+
+  // ---- Admin ----
+  // Sichtbar: Schalter an → Freigabe Personal, Schalter aus → nur der Inhaber.
+  const adminVisible = userId => (store.enabled() ? !!mayPersonal(userId) : !!isOwner(userId));
+  const noStore = (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); };
+  const admin = [requireAdmin, noStore, (req, res, next) => (adminVisible(req.session.userId) ? next() : res.status(403).json({ error: 'Kein Zugriff' }))];
+  const adminOf = req => ({ id: req.session.userId, name: store.nameOf(req.session.userId) || 'Admin' });
+  const monthOr400 = (req, res) => {
+    const month = req.query.month === undefined ? berlin(now()).day.slice(0, 7) : String(req.query.month);
+    if (!MONTH_RE.test(month)) { bad(res, 'Bitte einen gültigen Monat angeben.'); return null; }
+    return month;
+  };
+  // Vermerk: Pflicht in einem freigegebenen Monat. Wirft R.Invalid.
+  const noteOf = (raw, locked) => {
+    const note = typeof raw === 'string' ? raw.trim() : '';
+    if (note.length > NOTE_MAX) throw new R.Invalid(`Der Vermerk darf höchstens ${NOTE_MAX} Zeichen haben.`);
+    if (locked && !note) throw new R.Invalid('Bitte einen Vermerk angeben.');
+    return note || null;
+  };
+  const notFound = res => res.status(404).json({ error: 'Nicht gefunden' });
+
+  app.get('/api/admin/stunden/status', requireAdmin, noStore, (req, res) => {
+    const userId = req.session.userId;
+    const owner = !!isOwner(userId);
+    const testUsers = owner ? store.testUsers().filter(id => store.isEmployee(id)).map(id => ({ id, name: store.nameOf(id) })) : [];
+    res.json({ visible: adminVisible(userId), enabled: store.enabled(), owner, testUsers });
+  });
+
+  app.get('/api/admin/stunden', admin, (req, res) => {
+    const month = monthOr400(req, res);
+    if (!month) return;
+    try { res.json(store.month(month)); } catch (err) { fail(res, err); }
+  });
+
+  app.get('/api/admin/stunden/person/:userId', admin, (req, res) => {
+    const userId = Number(req.params.userId);
+    if (!store.isEmployee(userId)) return notFound(res);
+    const month = monthOr400(req, res);
+    if (!month) return;
+    const d = store.detail(userId, month, now());
+    res.json({ entries: d.entries.map(x => ({ ...entryOut(x.e), flags: x.flags, onSite: x.onSite })), missing: d.missing });
+  });
+
+  app.post('/api/admin/stunden/eintrag', admin, (req, res) => {
+    const userId = Number((req.body || {}).userId);
+    if (!Number.isInteger(userId) || !store.isEmployee(userId)) return notFound(res);
+    try {
+      const { t, fields } = parse(userId, req.body);
+      const month = R.monthOf(fields.day);
+      const note = noteOf(req.body.note, store.monthLocked(month));
+      const by = adminOf(req);
+      const id = store.insertEntry(userId, t, fields, by.id, now());
+      store.log(userId, id, month, 'angelegt', note, by.name, now());
+      res.json({ ok: true, id });
+    } catch (err) { fail(res, err); }
+  });
+
+  app.put('/api/admin/stunden/eintrag/:id', admin, (req, res) => {
+    const old = store.entryById(Number(req.params.id));
+    if (!old || !store.isEmployee(old.user_id)) return notFound(res);
+    try {
+      const { t, fields } = parse(old.user_id, req.body);
+      const oldMonth = R.monthOf(old.day), month = R.monthOf(fields.day);
+      const note = noteOf((req.body || {}).note, store.monthLocked(oldMonth) || store.monthLocked(month));
+      const by = adminOf(req);
+      store.updateEntry(old.id, t, fields, now());
+      store.log(old.user_id, old.id, month, 'geaendert', note, by.name, now());
+      if (oldMonth !== month) store.log(old.user_id, old.id, oldMonth, 'geaendert', note, by.name, now());
+      res.json({ ok: true, id: old.id });
+    } catch (err) { fail(res, err); }
+  });
+
+  app.delete('/api/admin/stunden/eintrag/:id', admin, (req, res) => {
+    const old = store.entryById(Number(req.params.id));
+    if (!old || !store.isEmployee(old.user_id)) return notFound(res);
+    try {
+      const month = R.monthOf(old.day);
+      const raw = req.body && req.body.note !== undefined ? req.body.note : req.query.note;
+      const note = noteOf(raw, store.monthLocked(month));
+      store.deleteEntry(old.id);
+      store.log(old.user_id, old.id, month, 'geloescht', note, adminOf(req).name, now());
+      res.json({ ok: true });
+    } catch (err) { fail(res, err); }
+  });
+
+  app.post('/api/admin/stunden/freigabe', admin, (req, res) => {
+    const { month, paid } = req.body || {};
+    if (typeof month !== 'string' || !MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
+    try {
+      const r = store.approve(month, paid, adminOf(req));
+      r.pushes.forEach(sendPush);
+      res.json({ ok: true, probe: r.probe });
+    } catch (err) { fail(res, err); }
+  });
+
+  app.delete('/api/admin/stunden/freigabe/:month', admin, (req, res) => {
+    const month = String(req.params.month);
+    if (!MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
+    try {
+      const r = store.revoke(month, adminOf(req));
+      r.pushes.forEach(sendPush);
+      res.json({ ok: true });
+    } catch (err) { fail(res, err); }
   });
 
   return { store };

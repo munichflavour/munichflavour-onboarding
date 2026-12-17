@@ -1,12 +1,24 @@
-// Datenzugriff der Stundenerfassung. Die Uhr (nowMs) kommt immer von außen.
-const { berlin } = require('../eventabschluss/logic');
+// Datenzugriff der Stundenerfassung. Die Uhr kommt von außen (nowMs oder opts.now für Monat und Freigabe).
+const { berlin, addDays, hoursOf } = require('../eventabschluss/logic');
 const R = require('./rules');
 
 const DAY_MS = 86400000;
 const OPEN_DAYS = 31;
 const OVERDUE_DAYS = 7;
+const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const monthName = month => `${MONTH_NAMES[+month.slice(5, 7) - 1]} ${month.slice(0, 4)}`;
+const prevMonth = month => {
+  const y = +month.slice(0, 4), m = +month.slice(5, 7);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+};
 
-function createStore(db) {
+// Freigabe nicht möglich (Antwort 409).
+class Conflict extends Error {}
+
+// opts.now(): Uhr in ms (Tests: app.locals.stundenNow).
+function createStore(db, opts = {}) {
+  const clock = () => (opts.now ? opts.now() : Date.now());
   const setting = key => { const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key); return r ? r.value : null; };
   const enabled = () => setting('stunden_aktiv') === '1';
   const testUsers = () => {
@@ -29,8 +41,7 @@ function createStore(db) {
   };
 
   const minutesOf = e => Math.round((Date.parse(e.end_at) - Date.parse(e.start_at)) / 60000) - e.pause_min;
-  const entriesOf = (userId, month) => db.prepare(`SELECT s.*, e.name event_name FROM st_entries s LEFT JOIN ea_events e ON e.project_id = s.project_id
-    WHERE s.user_id = ? AND s.day >= ? AND s.day <= ? ORDER BY s.start_at, s.id`).all(userId, month + '-01', R.monthEnd(month));
+  const entriesOf = (userId, month) => entriesBetween(userId, month + '-01', R.monthEnd(month));
   const entryOf = (userId, id) => db.prepare('SELECT * FROM st_entries WHERE id = ? AND user_id = ?').get(id, userId) || null;
 
   function insertEntry(userId, t, { day, pauseMin, kind, projectId, label }, by, nowMs) {
@@ -48,8 +59,9 @@ function createStore(db) {
     db.prepare('INSERT INTO st_log (user_id, entry_id, month, action, note, by_name, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(userId, entryId, month, action, note, byName, new Date(nowMs).toISOString());
 
-  // Vergangene Einteilungen der letzten 31 Tage ohne Eintrag und ohne Ausblenden, je Projekt und Berliner Tag des Beginns.
-  function openFor(userId, nowMs) {
+  // Einteilungen der Person je Projekt und Berliner Tag des Beginns (mehrere Schichten am Tag zusammengefasst).
+  // keep(startMs, endMs) wählt einzelne Schichten vor dem Zusammenfassen aus.
+  function assignmentGroups(userId, keep) {
     const crew = crewOf(userId);
     if (!crew) return [];
     const rows = db.prepare(`SELECT a.project_id, a.start, a.end, e.name FROM ea_assignments a JOIN ea_events e ON e.project_id = a.project_id
@@ -57,29 +69,270 @@ function createStore(db) {
     const groups = new Map();
     for (const r of rows) {
       const s = Date.parse(r.start), e = Date.parse(r.end);
-      if (!(e < nowMs) || s < nowMs - OPEN_DAYS * DAY_MS) continue;
+      if (!keep(s, e)) continue;
       const day = berlin(s).day;
       const key = r.project_id + '|' + day;
       const g = groups.get(key);
       if (!g) groups.set(key, { projectId: r.project_id, day, name: r.name, s, e });
       else { g.s = Math.min(g.s, s); g.e = Math.max(g.e, e); }
     }
-    const done = db.prepare("SELECT 1 FROM st_entries WHERE user_id = ? AND kind = 'event' AND project_id = ? AND day = ?");
-    const hidden = db.prepare('SELECT 1 FROM st_dismissed WHERE user_id = ? AND project_id = ? AND day = ?');
-    return [...groups.values()]
-      .filter(g => !done.get(userId, g.projectId, g.day) && !hidden.get(userId, g.projectId, g.day))
-      .sort((a, b) => a.s - b.s)
+    return [...groups.values()].sort((a, b) => a.s - b.s);
+  }
+  const hasEventEntry = (userId, projectId, day) => !!db.prepare("SELECT 1 FROM st_entries WHERE user_id = ? AND kind = 'event' AND project_id = ? AND day = ?").get(userId, projectId, day);
+  const isDismissed = (userId, projectId, day) => !!db.prepare('SELECT 1 FROM st_dismissed WHERE user_id = ? AND project_id = ? AND day = ?').get(userId, projectId, day);
+
+  // Vergangene Einteilungen der letzten 31 Tage ohne Eintrag und ohne Ausblenden, je Projekt und Berliner Tag des Beginns.
+  function openFor(userId, nowMs) {
+    return assignmentGroups(userId, (s, e) => e < nowMs && s >= nowMs - OPEN_DAYS * DAY_MS)
+      .filter(g => !hasEventEntry(userId, g.projectId, g.day) && !isDismissed(userId, g.projectId, g.day))
       .map(g => ({ projectId: g.projectId, day: g.day, name: g.name, start: berlin(g.s).hm, end: berlin(g.e).hm, overdue: nowMs >= g.e + OVERDUE_DAYS * DAY_MS }));
   }
 
-  const balanceMin = userId => {
+  // Markierung "fehlt": Einteilungen des Monats, deren Ende 7 Tage oder länger her ist, ohne Eintrag und ohne Ausblenden.
+  function missingFor(userId, month, nowMs) {
+    return assignmentGroups(userId, () => true)
+      .filter(g => R.monthOf(g.day) === month && nowMs - g.e >= OVERDUE_DAYS * DAY_MS)
+      .filter(g => !hasEventEntry(userId, g.projectId, g.day) && !isDismissed(userId, g.projectId, g.day))
+      .map(g => ({ projectId: g.projectId, day: g.day, name: g.name }));
+  }
+
+  // Stand des Überstundenkontos für die Mitarbeiteransicht: null, solange es keinen gibt.
+  const overtimeMin = userId => {
     const r = db.prepare('SELECT hours FROM overtime_balances WHERE user_id = ?').get(userId);
     return r ? Math.round(r.hours * 60) : null;
   };
+  // Kontostand in Minuten: live aus overtime_balances, bei Probe zusätzlich die Probebuchungen.
+  const balanceMin = (userId, probe) => {
+    const live = overtimeMin(userId) || 0;
+    if (!probe) return live;
+    return live + db.prepare('SELECT COALESCE(SUM(min), 0) s FROM st_konto WHERE user_id = ? AND probe = 1').get(userId).s;
+  };
   const nameOf = userId => (db.prepare('SELECT full_name n FROM users WHERE id = ?').get(userId) || {}).n || '';
+  const isEmployee = userId => { const u = db.prepare('SELECT role FROM users WHERE id = ?').get(userId); return !!u && u.role === 'employee'; };
+  const entryById = id => db.prepare('SELECT * FROM st_entries WHERE id = ?').get(id) || null;
 
-  return { setting, enabled, testUsers, visibleTo, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf,
-    insertEntry, updateEntry, deleteEntry, dismiss, log, openFor, balanceMin, nameOf };
+  // Regeln: Standardwerte, einzelne Schlüssel über settings.stunden_regeln (JSON) überschreibbar.
+  function regeln() {
+    let o = null;
+    try { o = JSON.parse(setting('stunden_regeln') || 'null'); } catch { o = null; }
+    const r = { ...R.DEFAULT_REGELN };
+    if (o && Array.isArray(o.minijobCents) && o.minijobCents.length &&
+        o.minijobCents.every(x => Array.isArray(x) && typeof x[0] === 'string' && Number.isInteger(x[1]) && x[1] > 0)) r.minijobCents = o.minijobCents;
+    if (o && Number.isInteger(o.werkstudentMin) && o.werkstudentMin > 0) r.werkstudentMin = o.werkstudentMin;
+    return r;
+  }
+
+  const entriesBetween = (userId, from, to) => db.prepare(`SELECT s.*, e.name event_name FROM st_entries s LEFT JOIN ea_events e ON e.project_id = s.project_id
+    WHERE s.user_id = ? AND s.day >= ? AND s.day <= ? ORDER BY s.start_at, s.id`).all(userId, from, to);
+  const workedOf = (userId, month) => entriesOf(userId, month).reduce((sum, e) => sum + minutesOf(e), 0);
+
+  // Zeit vor Ort laut eingegangener Abschlussliste (gleiches Projekt, gleicher Tag, eigene Crew-id).
+  function onSiteOf(projectId, day, crew) {
+    if (!projectId || !crew) return null;
+    const r = db.prepare("SELECT data FROM ea_reports WHERE project_id = ? AND status = 'eingegangen'").get(String(projectId));
+    if (!r || !r.data) return null;
+    let data;
+    try { data = JSON.parse(r.data); } catch { return null; }
+    const t = (Array.isArray(data && data.times) ? data.times : []).find(x => x && String(x.crewId) === crew && x.day === day &&
+      typeof x.arrive === 'string' && HM_RE.test(x.arrive) && typeof x.leave === 'string' && HM_RE.test(x.leave));
+    return t ? { start: t.arrive, end: t.leave, minutes: hoursOf(day, t.arrive, t.leave) } : null;
+  }
+
+  // Einträge des Monats mit Markierungen und Zeit vor Ort, dazu fehlende Einträge. Nur für Admins.
+  function detail(userId, month, nowMs) {
+    const crew = crewOf(userId);
+    const first = month + '-01';
+    // Der Vortag zählt mit, damit die Ruhezeit am Monatsersten stimmt.
+    const all = entriesBetween(userId, addDays(first, -1), R.monthEnd(month)).map(e => ({
+      e, onSite: e.kind === 'event' ? onSiteOf(e.project_id, e.day, crew) : null }));
+    const flags = R.flagsFor(all.map(({ e, onSite }) => ({ id: e.id, day: e.day, startAt: e.start_at, endAt: e.end_at, pauseMin: e.pause_min,
+      minutes: minutesOf(e), ...(onSite ? { onSiteMin: onSite.minutes } : {}) })));
+    const entries = all.filter(x => x.e.day >= first).map(x => ({ ...x, flags: flags[x.e.id] }));
+    return { entries, missing: missingFor(userId, month, nowMs) };
+  }
+  const flagCount = (userId, month, nowMs) => {
+    const d = detail(userId, month, nowMs);
+    return d.entries.filter(x => x.flags.length).length + d.missing.length;
+  };
+
+  // Kontobewegungen für die Warnungen: Hand- und Startbuchungen einzeln, Freigaben und Rücknahmen je Monat saldiert
+  // (eine zurückgenommene Freigabe verschwindet so ganz). Nur bis zum Monatsende, ohne den Monat selbst.
+  function ledgerOf(userId, probe, month) {
+    const end = R.monthEnd(month);
+    const out = [], net = new Map();
+    for (const k of db.prepare('SELECT at, min, kind, month FROM st_konto WHERE user_id = ? AND probe = ? ORDER BY at, id').all(userId, probe)) {
+      if (k.kind === 'freigabe' || k.kind === 'ruecknahme') {
+        if (k.month && k.month !== month) net.set(k.month, (net.get(k.month) || 0) + k.min);
+      } else if (k.at <= end) out.push({ at: k.at, min: k.min });
+    }
+    for (const [m, min] of net) if (min && R.monthEnd(m) <= end) out.push({ at: R.monthEnd(m), min });
+    return out;
+  }
+
+  // Konten der Monatsliste: aktive Mitarbeiter mit Beschäftigungsart oder Einträgen, Ausgeschiedene mit Einträgen im Monat.
+  // Bei Probe nur Testkonten.
+  function listUsers(month, probe) {
+    const tests = testUsers();
+    return db.prepare(`SELECT u.id, u.full_name, u.left_at, p.employment FROM users u LEFT JOIN personal_profiles p ON p.user_id = u.id
+      WHERE u.role = 'employee' ORDER BY u.full_name COLLATE NOCASE, u.id`).all()
+      .filter(u => !probe || tests.includes(u.id))
+      .filter(u => {
+        const has = !!db.prepare('SELECT 1 FROM st_entries WHERE user_id = ? AND day >= ? AND day <= ?').get(u.id, month + '-01', R.monthEnd(month));
+        return u.left_at ? has : (!!u.employment || has);
+      });
+  }
+
+  // Vorschlag einer Zeile vor der Freigabe.
+  function liveRow(u, month, probe) {
+    const wages = db.prepare('SELECT valid_from, cents FROM personal_wages WHERE user_id = ?').all(u.id);
+    const { mode, limitMin, missing } = R.limitFor({ employment: u.employment, wages, month, regeln: regeln() });
+    const workedMin = workedOf(u.id, month);
+    const konto = mode === 'konto';
+    const balanceBeforeMin = konto ? balanceMin(u.id, probe) : null;
+    const { paidMin, deltaMin } = R.proposePaid({ workedMin, limitMin, balanceMin: konto ? balanceBeforeMin : 0, mode });
+    return { userId: u.id, name: u.full_name, employment: u.employment || null, mode, missing, workedMin, limitMin, paidMin,
+      deltaMin: konto ? deltaMin : null, balanceBeforeMin, balanceAfterMin: konto ? balanceBeforeMin + deltaMin : null };
+  }
+
+  const approvalOf = (month, probe) => db.prepare(`SELECT m.approved_at, m.approved_by, u.full_name by_name FROM st_months m
+    LEFT JOIN users u ON u.id = m.approved_by WHERE m.month = ? AND m.probe = ?`).get(month, probe) || null;
+  const laterApproved = (month, probe) => db.prepare('SELECT month FROM st_months WHERE probe = ? AND month > ? ORDER BY month LIMIT 1').get(probe, month) || null;
+  const approveAction = probe => (probe ? 'probefreigabe' : 'freigabe');
+
+  // Hat ein Admin nach der Freigabe einen Eintrag der Person in diesem Monat geändert?
+  function changedAfter(userId, month, probe, approvedAt) {
+    const f = db.prepare('SELECT MAX(id) id FROM st_log WHERE month = ? AND action = ? AND entry_id IS NULL').get(month, approveAction(probe));
+    if (f && f.id) return !!db.prepare('SELECT 1 FROM st_log WHERE month = ? AND user_id = ? AND entry_id IS NOT NULL AND id > ?').get(month, userId, f.id);
+    return !!db.prepare('SELECT 1 FROM st_log WHERE month = ? AND user_id = ? AND entry_id IS NOT NULL AND at > ?').get(month, userId, approvedAt || '');
+  }
+
+  // Grund, warum der Monat nicht freigegeben werden kann, oder null. Ohne Prüfung der Personen.
+  function approvalBlock(month, probe, nowMs) {
+    if (approvalOf(month, probe)) return `${monthName(month)} ist schon freigegeben.`;
+    if (!(R.monthEnd(month) < berlin(nowMs).day)) return `${monthName(month)} ist noch nicht vorbei.`;
+    const since = probe ? null : (db.prepare("SELECT value FROM st_meta WHERE key = 'live_since'").get() || {}).value;
+    const first = since ? R.monthOf(since) : null;
+    if (first && month < first) return `Freigeben geht erst ab ${monthName(first)}.`;
+    if (month === first || approvalOf(prevMonth(month), probe)) return null;
+    if (!first && !db.prepare('SELECT 1 FROM st_months WHERE probe = ?').get(probe)) return null;
+    return `Bitte zuerst ${monthName(prevMonth(month))} freigeben.`;
+  }
+
+  // Monatsübersicht wie GET /api/admin/stunden. probe: Standard nach Schalter.
+  function month(m, probe = probeNow()) {
+    const nowMs = clock();
+    const a = approvalOf(m, probe);
+    const users = listUsers(m, probe);
+    let rows;
+    if (a) {
+      const stored = db.prepare(`SELECT r.*, u.full_name, p.employment FROM st_month_rows r JOIN users u ON u.id = r.user_id
+        LEFT JOIN personal_profiles p ON p.user_id = r.user_id WHERE r.month = ? AND r.probe = ?`).all(m, probe);
+      const ids = new Set(stored.map(r => r.user_id));
+      rows = stored.map(r => {
+        const konto = r.mode === 'konto';
+        return { userId: r.user_id, name: r.full_name, employment: r.employment || null, mode: r.mode, missing: null, workedMin: r.worked_min,
+          limitMin: r.limit_min, paidMin: r.paid_min, deltaMin: r.delta_min, balanceBeforeMin: konto ? r.balance_after_min - r.delta_min : null,
+          balanceAfterMin: r.balance_after_min, changedAfterApproval: changedAfter(r.user_id, m, probe, a.approved_at) };
+      });
+      // Nach der Freigabe nachgetragene Personen: nicht abgerechnet, nur mit gearbeiteten Stunden.
+      for (const u of users) {
+        if (ids.has(u.id) || !workedOf(u.id, m)) continue;
+        const l = liveRow(u, m, probe);
+        rows.push({ ...l, paidMin: null, deltaMin: null, balanceBeforeMin: null, balanceAfterMin: null, changedAfterApproval: true });
+      }
+      rows.sort((x, y) => x.name.localeCompare(y.name, 'de') || x.userId - y.userId);
+    } else {
+      rows = users.map(u => ({ ...liveRow(u, m, probe), changedAfterApproval: false }));
+    }
+    rows = rows.map(r => ({ ...r, flags: flagCount(r.userId, m, nowMs),
+      warnings: r.mode === 'konto' && r.deltaMin !== null
+        ? R.warningsFor({ deltaMin: r.deltaMin, limitMin: r.limitMin, ledger: ledgerOf(r.userId, probe, m), monthEnd: R.monthEnd(m) }) : [] }));
+    const later = laterApproved(m, probe);
+    return {
+      month: m, enabled: enabled(),
+      approved: a ? { at: a.approved_at, byName: a.by_name || null, probe: !!probe } : null,
+      canApprove: !a && !approvalBlock(m, probe, nowMs) && !rows.some(r => r.mode === 'fehlt'),
+      canRevoke: !!a && !later,
+      rows: rows.map(r => ({ userId: r.userId, name: r.name, employment: r.employment, mode: r.mode, missing: r.missing, workedMin: r.workedMin,
+        limitMin: r.limitMin, paidMin: r.paidMin, deltaMin: r.deltaMin, balanceBeforeMin: r.balanceBeforeMin, balanceAfterMin: r.balanceAfterMin,
+        flags: r.flags, warnings: r.warnings, changedAfterApproval: r.changedAfterApproval })),
+    };
+  }
+
+  // Echte Buchung ins Überstundenkonto (neuer Stand, Verlauf). Gibt die Push zurück, die nach der Transaktion raus soll.
+  function bookLive(userId, deltaMin, note) {
+    const newMin = balanceMin(userId, 0) + deltaMin;
+    const hours = newMin / 60;
+    db.prepare(`INSERT INTO overtime_balances (user_id, hours, updated_at) VALUES (?, ?, datetime('now'))
+      ON CONFLICT(user_id) DO UPDATE SET hours = excluded.hours, updated_at = excluded.updated_at`).run(userId, hours);
+    db.prepare('INSERT INTO overtime_history (user_id, hours, note) VALUES (?, ?, ?)').run(userId, hours, note);
+    const formatted = hours.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return { userId, title: 'Überstunden aktualisiert', body: `Dein Überstunden-Stand wurde auf ${formatted} Std. aktualisiert.`, url: '/employee.html' };
+  }
+
+  // Freigabe in einer Transaktion. paid: { [userId]: Minuten } für Konto-Personen, sonst Vorschlag.
+  // Wirft Conflict (409) oder R.Invalid (400). Liefert { probe, pushes }.
+  function approve(m, paid, by) {
+    if (paid !== undefined && paid !== null && (typeof paid !== 'object' || Array.isArray(paid))) throw new R.Invalid('Ungültige Angabe zum Auszahlen.');
+    return db.transaction(() => {
+      const probe = probeNow(), nowMs = clock();
+      const block = approvalBlock(m, probe, nowMs);
+      if (block) throw new Conflict(block);
+      const rows = listUsers(m, probe).map(u => liveRow(u, m, probe));
+      const fehlt = rows.filter(r => r.mode === 'fehlt');
+      if (fehlt.length) {
+        throw new Conflict(`Bitte zuerst in der Personalakte ergänzen: ${fehlt.map(r => `${r.name} (${r.missing === 'lohn' ? 'Stundenlohn' : 'Beschäftigungsart'})`).join(', ')}.`);
+      }
+      for (const r of rows) {
+        if (r.mode !== 'konto' || !paid || !Object.prototype.hasOwnProperty.call(paid, String(r.userId))) continue;
+        const v = paid[r.userId];
+        const top = r.workedMin + Math.max(r.balanceBeforeMin, 0);
+        if (!Number.isInteger(v) || v < 0 || v > top) throw new R.Invalid(`Auszahlen für ${r.name} muss zwischen 0:00 und ${R.fmtMin(top)} h liegen.`);
+        r.paidMin = v;
+        r.deltaMin = r.workedMin - v;
+        r.balanceAfterMin = r.balanceBeforeMin + r.deltaMin;
+      }
+      const at = new Date(nowMs).toISOString();
+      db.prepare('INSERT INTO st_months (month, probe, approved_at, approved_by) VALUES (?, ?, ?, ?)').run(m, probe, at, by.id);
+      const insRow = db.prepare(`INSERT INTO st_month_rows (month, probe, user_id, mode, worked_min, limit_min, paid_min, delta_min, balance_after_min)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      const insKonto = db.prepare('INSERT INTO st_konto (user_id, at, min, kind, month, probe) VALUES (?, ?, ?, ?, ?, ?)');
+      const pushes = [];
+      for (const r of rows) {
+        insRow.run(m, probe, r.userId, r.mode, r.workedMin, r.limitMin, r.paidMin, r.deltaMin, r.balanceAfterMin);
+        if (r.mode !== 'konto' || !r.deltaMin) continue;
+        insKonto.run(r.userId, R.monthEnd(m), r.deltaMin, 'freigabe', m, probe);
+        if (!probe) pushes.push(bookLive(r.userId, r.deltaMin, `${monthName(m)}: ${R.fmtMin(Math.abs(r.deltaMin))} h ${r.deltaMin > 0 ? 'aufs' : 'vom'} Konto`));
+      }
+      log(null, null, m, approveAction(probe), null, by.name, nowMs);
+      return { probe: !!probe, pushes };
+    })();
+  }
+
+  // Rücknahme der letzten Freigabe der aktuellen Art; bucht die gespeicherten Bewegungen zurück. Liefert { pushes }.
+  function revoke(m, by) {
+    return db.transaction(() => {
+      const probe = probeNow(), nowMs = clock();
+      if (!approvalOf(m, probe)) throw new Conflict(`${monthName(m)} ist nicht freigegeben.`);
+      const later = laterApproved(m, probe);
+      if (later) throw new Conflict(`Bitte zuerst die Freigabe von ${monthName(later.month)} zurücknehmen.`);
+      const insKonto = db.prepare('INSERT INTO st_konto (user_id, at, min, kind, month, probe) VALUES (?, ?, ?, ?, ?, ?)');
+      const pushes = [];
+      for (const r of db.prepare('SELECT * FROM st_month_rows WHERE month = ? AND probe = ? ORDER BY user_id').all(m, probe)) {
+        if (r.mode !== 'konto' || !r.delta_min) continue;
+        insKonto.run(r.user_id, R.monthEnd(m), -r.delta_min, 'ruecknahme', m, probe);
+        if (!probe) pushes.push(bookLive(r.user_id, -r.delta_min, `Freigabe ${monthName(m)} zurückgenommen`));
+      }
+      db.prepare('DELETE FROM st_month_rows WHERE month = ? AND probe = ?').run(m, probe);
+      db.prepare('DELETE FROM st_months WHERE month = ? AND probe = ?').run(m, probe);
+      log(null, null, m, 'ruecknahme', probe ? 'Probe' : null, by.name, nowMs);
+      return { pushes };
+    })();
+  }
+
+  return { setting, enabled, testUsers, visibleTo, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
+    insertEntry, updateEntry, deleteEntry, dismiss, log, openFor, missingFor, overtimeMin, balanceMin, nameOf, isEmployee, regeln,
+    detail, month, approve, revoke, approvalBlock, monthName };
 }
 
-module.exports = { createStore };
+module.exports = { createStore, Conflict, monthName };
