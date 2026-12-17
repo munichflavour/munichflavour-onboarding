@@ -98,3 +98,14 @@ test('Rechte', async () => {
     assert.ok([401, 403].includes((await P.client().call('GET', `/api/admin/stunden/${p}?month=2026-11`)).status));
   }
 });
+
+test('PDF mit mehreren Seiten, ohne Firmennamen', async () => {
+  const vera = P.addUser('vera', 'vera-passwort-12', 'employee', 'Vera Viel');
+  P.db.prepare("INSERT INTO personal_profiles (user_id, employment) VALUES (?, 'aushilfe')").run(vera);
+  for (let d = 1; d <= 30; d++) assert.equal((await lager(vera, `2026-10-${String(d).padStart(2, '0')}`, '08:00', '12:00')).status, 200);
+  const r = await pdfOf(buero, '/api/admin/stunden/pdf?month=2026-10');
+  assert.equal(r.status, 200);
+  const text = await pdfText(r.buffer);
+  assert.ok(text.includes('Seite 2 von'), text);
+  assert.ok(!text.includes('Munich Flavour'));
+});

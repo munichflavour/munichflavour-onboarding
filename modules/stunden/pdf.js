@@ -7,7 +7,6 @@ const M = 40;
 const COLOR = { text: '#000', gray: '#666', line: '#ccc' };
 const COLS = [['Tag', 58], ['Art / Event', 190], ['Beginn', 50], ['Ende', 50], ['Pause', 50], ['Dauer', 50]];
 
-const dateDe = iso => { const d = new Date(iso); const p = n => String(n).padStart(2, '0'); return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`; };
 const dayDe = day => `${day.slice(8, 10)}.${day.slice(5, 7)}.`;
 const berlinDate = iso => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
 
@@ -33,7 +32,7 @@ function sumLines(r) {
 // data: { month, approved: { at, byName } | null, probe, people: [{ row, entries: [{ day, start, end, pauseMin, minutes, kind, eventName, label }] }] }
 function monthPdf(data) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true, info: { Title: `Stunden ${monthName(data.month)}`, Author: 'Munich Flavour' } });
+    const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true, info: { Title: `Stunden ${monthName(data.month)}`, Author: 'Stundenerfassung' } });
     const chunks = [];
     doc.on('data', c => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -43,7 +42,7 @@ function monthPdf(data) {
     const need = h => { if (doc.y + h > bottom()) doc.addPage(); };
 
     doc.fillColor(COLOR.text).font('Helvetica-Bold').fontSize(18).text(`Stunden ${monthName(data.month)}`, M, M);
-    doc.font('Helvetica').fontSize(10).fillColor(COLOR.gray).text(`Munich Flavour, ${statusLine(data)}`, M, doc.y + 2, { width: W });
+    doc.font('Helvetica').fontSize(10).fillColor(COLOR.gray).text(statusLine(data), M, doc.y + 2, { width: W });
     doc.moveDown(1);
 
     const head = () => {
@@ -74,7 +73,9 @@ function monthPdf(data) {
       }
       doc.moveDown(0.4);
       doc.font('Helvetica-Bold').fontSize(9.5).fillColor(COLOR.text);
-      for (const l of sumLines(row)) { need(14); doc.text(l, M, doc.y, { width: W }); }
+      const lines = sumLines(row);
+      need(lines.length * 13);
+      for (const l of lines) doc.text(l, M, doc.y, { width: W });
       doc.moveDown(1.2);
     }
 
