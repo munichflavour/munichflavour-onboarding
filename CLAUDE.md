@@ -168,7 +168,11 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `db/uploads/personal/` (nie `uploadsDir`), abrufbar nur über die eigenen Routen. Admin-Routen `/api/admin/personal`
   (Liste, `/count`, `/:id`, `/:id/profile`, `/:id/wages[/:wid]`, `/:id/docs[/:did]`, `/:id/docs/:did/file`) mit
   `adminMayUse(…, 'personal')`; Mitarbeiter `/api/me/unterlagen` (GET, POST Upload, `/:did/file`), ohne Notizen
-  und `werk_new`. **Führerschein** nur ja/nein (`personal_profiles.license_has`, Migration 2; ohne Angabe gilt eine eingetragene Klasse als ja)
+  und `werk_new`. **Angaben selbst ändern:** `PUT /api/me/angaben` nimmt nur Straße, PLZ, Ort, Telefon und E-Mail (`SELF_FIELDS`,
+  `saveOwn` in `store.js`; E-Mail mit @, PLZ nur Ziffern), Bereich „Anschrift und Kontakt“ mit „Ändern“ in `unterlagen.js`. Bei echter
+  Änderung Push „Angaben geändert“ an Admins mit Freigabe Personal, Verlauf „Angaben geändert (selbst)“ und Schild „Angaben geändert“
+  (`personal_profiles.self_changed`/`self_changed_at`, Migration 4) in Liste (`akteChip`) und Akte (`#selfChange`), bis ein Admin
+  „Gesehen“ drückt (`POST /api/admin/personal/:id/angaben-gesehen`); zählt nicht zu „Personalakten offen“. Test `test/personal-angaben-selbst.test.js`. **Führerschein** nur ja/nein (`personal_profiles.license_has`, Migration 2; ohne Angabe gilt eine eingetragene Klasse als ja)
   und Klassen; kein Ablauf, keine Prüfung, keine Erinnerung und keine neue Kopie als Dokument (`UPLOAD_KINDS` ohne `fuehrerschein`, alte
   Kopien bleiben sichtbar; `license_valid_until`/`license_checked_at` bleiben ungenutzt in der Tabelle und werden nicht ausgegeben). Fristen und Hinweise in `rules.js` (`hintsFor`, `MINDESTLOHN`; Personalfragebogen, Beschäftigungsart und Stundenlohn (`art_fehlt`, `lohn_fehlt`, ein erst später geltender Lohn zählt) nur für Admins; Hygienebelehrung
   fehlt nur bei `is_new`, erneuern nach 2 Jahren; Immatrikulation für neue Werkstudenten; Mindestlohn), Push-Erinnerungen in `reminders.js` alle 6 Stunden, je Frist einmal

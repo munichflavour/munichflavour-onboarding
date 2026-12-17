@@ -1,6 +1,7 @@
 'use strict';
 // Meine Unterlagen: Mitarbeiter sehen ihre Angaben, ihren Lohn, ihren Führerschein und ihre Dokumente und laden selbst
-// Unterlagen hoch (Personalfragebogen, Hygienebelehrung, Immatrikulationsbescheinigung usw.). Ändern kann nur die Geschäftsführung.
+// Unterlagen hoch (Personalfragebogen, Hygienebelehrung, Immatrikulationsbescheinigung usw.). Anschrift, Telefon und
+// E-Mail ändern sie selbst (PUT /api/me/angaben), alles andere nur die Geschäftsführung.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 const root = document.getElementById('meRoot');
@@ -13,6 +14,7 @@ const DOC_RULES = {
   sonstiges: { title: true },
 };
 let me = null;
+let editContact = false;
 
 const de = day => (day ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : '');
 const euro = cents => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
@@ -40,10 +42,12 @@ function render() {
       ${uploadForm()}
       <div id="docList">${docRows()}</div>
     </section>
-    <section class="mu-section"><h3>Meine Angaben</h3>${facts(p)}</section>
+    <section class="mu-section" id="secContact"><h3>Anschrift und Kontakt</h3>${editContact ? contactForm(p) : contact(p)}
+      <p class="mu-ok" id="contactOk" role="status"></p></section>
+    <section class="mu-section" id="secFacts"><h3>Meine Angaben</h3>${facts(p)}</section>
     <section class="mu-section"><h3>Stundenlohn</h3>${wage()}</section>
     <section class="mu-section"><h3>Führerschein</h3>${license(p)}</section>
-    <p class="mu-note">Ändern kann nur die Geschäftsführung. Stimmt etwas nicht, sag Bescheid.</p>`;
+    <p class="mu-note">Anschrift, Telefon und E-Mail änderst du selbst. Alles andere ändert die Geschäftsführung. Stimmt etwas nicht, sag Bescheid.</p>`;
   bind();
 }
 
@@ -76,18 +80,41 @@ function docRows() {
   }).join('')}</div>`;
 }
 
-function facts(p) {
-  const v = x => (x ? escHtml(x) : '<span class="mu-missing">nicht hinterlegt</span>');
+const shown = x => (x ? escHtml(x) : '<span class="mu-missing">nicht hinterlegt</span>');
+const attr = x => escHtml(x == null ? '' : x);
+
+// Anschrift, Telefon und E-Mail: lesen mit „Ändern“, oder als Formular.
+function contact(p) {
   const addr = [p.street, [p.zip, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return `<dl class="mu-facts">
-    <dt>Beschäftigung</dt><dd>${v(p.employment ? me.employments[p.employment] : '')}</dd>
-    <dt>Eintritt</dt><dd>${v(de(p.entry_date))}</dd>
-    <dt>Geburtsdatum</dt><dd>${v(de(p.birth_date))}</dd>
-    <dt>Anschrift</dt><dd>${v(addr)}</dd>
-    <dt>Telefon</dt><dd>${v(p.phone)}</dd>
-    <dt>E-Mail</dt><dd>${v(p.email)}</dd>
-    <dt>Notfallkontakt</dt><dd>${v([p.emergency_name, p.emergency_phone].filter(Boolean).join(', '))}</dd>
-    <dt>Kleidergröße</dt><dd>${v(p.clothing_size)}</dd>
+    <dt>Anschrift</dt><dd>${shown(addr)}</dd>
+    <dt>Telefon</dt><dd>${shown(p.phone)}</dd>
+    <dt>E-Mail</dt><dd>${shown(p.email)}</dd>
+  </dl>
+  <button class="btn btn-secondary btn-sm mu-edit" type="button" id="contactEdit">Ändern</button>`;
+}
+
+function contactForm(p) {
+  const input = (key, label, opts = {}) => `<div class="form-group ${opts.wide ? 'wide' : ''}"><label for="c_${key}">${label}</label>
+    <input type="${opts.type || 'text'}" id="c_${key}" data-key="${key}" value="${attr(p[key])}" autocomplete="${opts.auto}" ${opts.mode ? `inputmode="${opts.mode}"` : ''}></div>`;
+  return `<div class="mu-fields">
+      ${input('street', 'Straße und Hausnummer', { wide: true, auto: 'street-address' })}
+      ${input('zip', 'PLZ', { mode: 'numeric', auto: 'postal-code' })}
+      ${input('city', 'Ort', { auto: 'address-level2' })}
+      ${input('phone', 'Telefon', { wide: true, type: 'tel', auto: 'tel' })}
+      ${input('email', 'E-Mail', { wide: true, type: 'email', auto: 'email' })}
+    </div>
+    <div id="contactError"></div>
+    <div class="mu-actions"><button class="btn btn-accent" type="button" id="contactSave">Speichern</button>
+      <button class="btn btn-secondary" type="button" id="contactCancel">Abbrechen</button></div>`;
+}
+
+function facts(p) {
+  return `<dl class="mu-facts">
+    <dt>Beschäftigung</dt><dd>${shown(p.employment ? me.employments[p.employment] : '')}</dd>
+    <dt>Eintritt</dt><dd>${shown(de(p.entry_date))}</dd>
+    <dt>Geburtsdatum</dt><dd>${shown(de(p.birth_date))}</dd>
+    <dt>Kleidergröße</dt><dd>${shown(p.clothing_size)}</dd>
   </dl>`;
 }
 
@@ -121,8 +148,43 @@ function syncForm() {
   document.getElementById('docUntilGroup').classList.toggle('wide', !rule.date);
 }
 
+function bindContact() {
+  const $ = id => document.getElementById(id);
+  const rerender = (edit, ok) => {
+    editContact = edit;
+    render();
+    if (edit) $('c_street').focus();
+    if (ok) $('contactOk').textContent = ok;
+  };
+  if (!editContact) { $('contactEdit').addEventListener('click', () => rerender(true)); return; }
+  $('contactCancel').addEventListener('click', () => rerender(false));
+  $('contactSave').addEventListener('click', async () => {
+    const error = text => { $('contactError').innerHTML = text ? `<div class="alert alert-error" role="alert">${escHtml(text)}</div>` : ''; };
+    const body = {};
+    document.querySelectorAll('#secContact [data-key]').forEach(el => { body[el.dataset.key] = el.value.trim(); });
+    if (body.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) return error('E-Mail: bitte eine gültige Adresse eingeben, z. B. name@beispiel.de.');
+    if (body.zip && !/^\d+$/.test(body.zip)) return error('PLZ: bitte nur Ziffern eingeben.');
+    const btn = $('contactSave');
+    btn.disabled = true;
+    btn.textContent = 'Wird gespeichert …';
+    try {
+      const res = await fetch('/api/me/angaben', { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+      if (res.status === 401) { location.href = '/login.html'; return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { error(data.error || 'Das hat nicht geklappt. Bitte noch einmal versuchen.'); return; }
+      Object.assign(me.profile || (me.profile = {}), Object.fromEntries(Object.entries(body).map(([k, v]) => [k, v || null])));
+      rerender(false, data.changed && data.changed.length ? 'Gespeichert. Die Geschäftsführung bekommt Bescheid.' : 'Nichts geändert.');
+    } catch {
+      error('Keine Verbindung. Bitte noch einmal versuchen, sobald du online bist.');
+    } finally {
+      if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Speichern'; }
+    }
+  });
+}
+
 function bind() {
   const $ = id => document.getElementById(id);
+  bindContact();
   $('docKind').addEventListener('change', syncForm);
   $('docFile').addEventListener('change', () => { const f = $('docFile').files[0]; $('docFileName').textContent = f ? f.name : 'Noch nichts gewählt'; });
   $('docUpload').addEventListener('click', async () => {

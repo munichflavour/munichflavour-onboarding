@@ -56,7 +56,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
       const profile = store.profileRow(u.id) || {};
       const wage = R.currentWage(store.wagesOf(u.id), day);
       active.push({ id: u.id, name: u.name, is_new: !!u.is_new, employment: profile.employment || null,
-        wage: wage ? wage.cents : null, license_has: store.hasLicense(profile), licenseClasses: R.classesOf(profile), hints: store.hints(u.id, day, u).map(hintOut) });
+        wage: wage ? wage.cents : null, license_has: store.hasLicense(profile), licenseClasses: R.classesOf(profile), hints: store.hints(u.id, day, u).map(hintOut),
+        selfChange: store.selfChangeOf(profile) });
     }
     return { active, former };
   }
@@ -79,6 +80,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
       log: store.logOf(u.id),
       programs: { granted: programs.of(u.id), available: Object.entries(programs.list).map(([key, title]) => ({ key, title })) },
       overtime: overtimeOf(u.id),
+      selfChange: store.selfChangeOf(store.profileRow(u.id)),
       employments: EMPLOYMENTS, kinds: R.UPLOAD_KINDS, today: day,
     });
   });
@@ -87,6 +89,14 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
     const u = employee(req, res);
     if (!u) return;
     try { store.saveProfile(u.id, req.body || {}, nameOf(req)); res.json({ ok: true }); } catch (err) { fail(res, err); }
+  });
+
+  // „Gesehen“ nimmt das Schild „Angaben geändert“ weg (für alle Admins).
+  app.post('/api/admin/personal/:id/angaben-gesehen', guard, (req, res) => {
+    const u = employee(req, res);
+    if (!u) return;
+    store.markSelfChangeSeen(u.id, nameOf(req));
+    res.json({ ok: true });
   });
 
   app.post('/api/admin/personal/:id/wages', guard, (req, res) => {
@@ -149,6 +159,17 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
       const docId = store.addDoc(id, req.file, req.body || {}, name, true);
       send('admins', 'Neue Unterlage', `${name}: ${R.KINDS[req.body.kind]}`, `/personal.html#${id}`);
       res.json({ id: docId });
+    } catch (err) { fail(res, err); }
+  });
+
+  // Anschrift, Telefon und E-Mail selbst ändern. Bei echter Änderung Push an Admins mit Freigabe Personal.
+  app.put('/api/me/angaben', mine, (req, res) => {
+    const id = req.session.userId;
+    const name = nameOf(req);
+    try {
+      const changed = store.saveOwn(id, req.body || {}, name);
+      if (changed.length) send('admins', 'Angaben geändert', `${name}: ${changed.join(', ')}`, `/personal.html#${id}`);
+      res.json({ ok: true, changed });
     } catch (err) { fail(res, err); }
   });
 

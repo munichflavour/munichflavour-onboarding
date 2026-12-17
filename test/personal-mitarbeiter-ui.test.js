@@ -44,7 +44,7 @@ test('Neuer Mitarbeiter: Hygienebelehrung unter Zu erledigen, hochladen, Punkt v
   await page.locator('#quickTiles a[href="/unterlagen.html"]').click();
   await page.waitForSelector('#meHints');
   assert.match(await page.locator('#meHints').innerText(), /Hygienebelehrung machen und hochladen/);
-  assert.match(await page.locator('body').innerText(), /Ändern kann nur die Geschäftsführung/);
+  assert.match(await page.locator('body').innerText(), /Anschrift, Telefon und E-Mail änderst du selbst/);
   await page.selectOption('#docKind', 'hygiene');
   await page.setInputFiles('#docFile', { name: 'belehrung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
   await page.click('#docUpload');
@@ -84,6 +84,44 @@ test('Bestandskraft: kein Hygiene-Punkt; Seite zeigt Angaben und Lohn, aber kein
   assert.match(text, /15,50/);
   assert.match(text, /Minijob/);
   assert.doesNotMatch(text, /Interne Notiz/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Anschrift, Telefon und E-Mail selbst ändern; andere Angaben bleiben fest, kein Notfallkontakt mehr', async () => {
+  const id = portal.addUser('selbst.eins', 'selbst-passwort-1', 'employee', 'Sina Selbst');
+  portal.db.prepare(`INSERT INTO personal_profiles (user_id, street, zip, city, employment, clothing_size) VALUES (?, 'Alte Gasse 1', '80331', 'Musterstadt', 'minijob', 'M')`).run(id);
+  const { context, page, errors } = await open('selbst.eins', 'selbst-passwort-1', '/unterlagen.html');
+  await page.waitForSelector('#secContact');
+  const main = await page.locator('main').innerText();
+  assert.doesNotMatch(main, /Notfallkontakt/);
+  assert.match(await page.locator('#secContact').innerText(), /Alte Gasse 1, 80331 Musterstadt/);
+  assert.equal(await page.locator('#secContact input').count(), 0, 'erst nach „Ändern“ Felder');
+  assert.equal(await page.locator('#secFacts input, #secFacts button').count(), 0, 'Beschäftigung usw. nur lesen');
+
+  await page.click('#contactEdit');
+  assert.equal(await page.inputValue('#c_street'), 'Alte Gasse 1');
+  await page.click('#contactCancel');
+  assert.equal(await page.locator('#secContact input').count(), 0);
+
+  await page.click('#contactEdit');
+  await page.fill('#c_street', 'Neue Straße 5');
+  await page.fill('#c_phone', '0170 1234567');
+  await page.fill('#c_email', 'keine-adresse');
+  await page.click('#contactSave');
+  await page.waitForSelector('#contactError .alert');
+  assert.match(await page.locator('#contactError').innerText(), /E-Mail/);
+  await page.fill('#c_email', 'sina@example.org');
+  await page.click('#contactSave');
+  await page.waitForFunction(() => /Bescheid/.test(document.getElementById('contactOk').textContent));
+  const box = await page.locator('#secContact').innerText();
+  assert.match(box, /Neue Straße 5, 80331 Musterstadt/);
+  assert.match(box, /0170 1234567/);
+  assert.match(box, /sina@example\.org/);
+  const p = portal.db.prepare('SELECT * FROM personal_profiles WHERE user_id = ?').get(id);
+  assert.equal(p.street, 'Neue Straße 5');
+  assert.equal(p.employment, 'minijob');
+  assert.ok(p.self_changed_at, 'Schild für die Admins');
   assert.deepEqual(errors, []);
   await context.close();
 });

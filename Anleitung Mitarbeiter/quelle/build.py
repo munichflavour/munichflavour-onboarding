@@ -15,7 +15,8 @@ IM={ 'einladung':('portal-einladung'+m,None), 'passwort':('portal-neues-passwort
  'eaoffen':('portal-a-events-offen'+m,None), 'eawoche':('portal-a-events-woche'+m,None),
  'eaform':('portal-a-abschluss'+m,None), 'eazeit':('portal-a-abschluss-zeit'+m,None), 'eabesonders':('portal-a-abschluss-besonders'+m,None),
  'darstellung':('portal-a-darstellung'+m,(0,0,780,820)), 'glocke':('portal-a-glocke'+m,(0,0,780,360)), 'pushhinweis':('portal-a-push-hinweis'+m,None),
- 'unterlagen':('portal-a-unterlagen'+m,None), 'unterlagenhoch':('portal-a-unterlagen-hochladen'+m,None) }
+ 'unterlagen':('portal-a-unterlagen'+m,None), 'unterlagenhoch':('portal-a-unterlagen-hochladen'+m,None),
+ 'angaben':('portal-a-unterlagen-angaben'+m,None) }
 def uri(name):
   if name=='logo':
     return 'data:image/png;base64,'+base64.b64encode(open(R+'/assets/logo-white.png','rb').read()).decode()

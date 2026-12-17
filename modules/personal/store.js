@@ -18,6 +18,10 @@ const TEXT_FIELDS = {
   clothing_size: ['Kleidergröße', 20],
   license_other: ['Führerschein', 200], notes: ['Notizen', 5000],
 };
+// Diese Angaben ändern Mitarbeiter selbst (Meine Unterlagen), alles andere nur Admins mit Freigabe.
+const SELF_FIELDS = ['street', 'zip', 'city', 'phone', 'email'];
+const SELF_LABELS = ['Anschrift', 'Telefon', 'E-Mail'];
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_FIELDS = {
   birth_date: 'Geburtsdatum', entry_date: 'Eintritt',
 };
@@ -51,12 +55,12 @@ function createStore(db, uploadsDir) {
     : (R.classesOf(p).length || p.license_other ? true : null));
   const publicProfile = p => {
     if (!p) return null;
-    const { license_valid_until, license_checked_at, ...rest } = p;
+    const { license_valid_until, license_checked_at, self_changed, self_changed_at, ...rest } = p;
     return { ...rest, werk_new: !!p.werk_new, license_has: hasLicense(p), license_classes: R.classesOf(p) };
   };
 
   // Angaben aus dem Formular prüfen; nur übergebene Felder ändern sich. Liefert die Beschriftungen der geänderten Teile.
-  function saveProfile(userId, body, byName) {
+  function saveProfile(userId, body, byName, { self = false } = {}) {
     const before = profileRow(userId) || {};
     const next = {};
     for (const [k, [, max]] of Object.entries(TEXT_FIELDS)) {
@@ -110,8 +114,40 @@ function createStore(db, uploadsDir) {
           log(userId, byName, isNew ? 'Als „Neu im Team“ markiert' : 'Als „Schon länger dabei“ markiert');
         }
       }
-      if (changed.size) log(userId, byName, `Angaben geändert: ${[...changed].join(', ')}`);
+      if (changed.size) log(userId, byName, `Angaben geändert${self ? ' (selbst)' : ''}: ${[...changed].join(', ')}`);
     })();
+    return [...changed];
+  }
+
+  // Mitarbeiter ändert eigene Angaben: nur SELF_FIELDS, andere Felder im Formular zählen nicht. Geänderte Teile kommen
+  // zum Schild „Angaben geändert“ dazu (feste Reihenfolge, ohne Doppelte). Liefert die geänderten Teile.
+  function saveOwn(userId, body, byName) {
+    const own = {};
+    for (const k of SELF_FIELDS) {
+      if (body[k] === undefined) continue;
+      if (body[k] !== null && typeof body[k] !== 'string') throw new Invalid('Ungültige Eingabe.');
+      own[k] = body[k];
+    }
+    const email = (own.email || '').trim();
+    if (email && !EMAIL.test(email)) throw new Invalid('E-Mail: bitte eine gültige Adresse eingeben, z. B. name@beispiel.de.');
+    const zip = (own.zip || '').trim();
+    if (zip && !/^\d+$/.test(zip)) throw new Invalid('PLZ: bitte nur Ziffern eingeben.');
+    return db.transaction(() => {
+      const changed = saveProfile(userId, own, byName, { self: true });
+      if (changed.length) {
+        const before = JSON.parse((profileRow(userId) || {}).self_changed || '[]');
+        const fields = SELF_LABELS.filter(l => before.includes(l) || changed.includes(l));
+        db.prepare("UPDATE personal_profiles SET self_changed = ?, self_changed_at = datetime('now') WHERE user_id = ?").run(JSON.stringify(fields), userId);
+      }
+      return changed;
+    })();
+  }
+
+  // Schild „Angaben geändert“: { fields, at } oder null.
+  const selfChangeOf = p => (p && p.self_changed_at ? { fields: JSON.parse(p.self_changed || '[]'), at: p.self_changed_at } : null);
+  function markSelfChangeSeen(userId, byName) {
+    const r = db.prepare('UPDATE personal_profiles SET self_changed = NULL, self_changed_at = NULL WHERE user_id = ? AND self_changed_at IS NOT NULL').run(userId);
+    if (r.changes) log(userId, byName, 'Geänderte Angaben gesehen');
   }
 
   function addWage(userId, body, byName) {
@@ -229,7 +265,7 @@ function createStore(db, uploadsDir) {
     next();
   });
 
-  return { userRow, profileRow, wagesOf, docsOf, logOf, log, hints, publicDoc, publicProfile, hasLicense, saveProfile, addWage, deleteWage,
+  return { userRow, profileRow, wagesOf, docsOf, logOf, log, hints, publicDoc, publicProfile, hasLicense, saveProfile, saveOwn, selfChangeOf, markSelfChangeSeen, addWage, deleteWage,
     addDoc, updateDoc, deleteDoc, docFile, deleteAll, receive, removeFile };
 }
 

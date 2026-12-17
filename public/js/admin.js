@@ -540,10 +540,13 @@ async function loadEmployees() {
 
 // Stand der Personalakte als Schild: schlimmster Hinweis (fehlt rot, bald fällig gold) oder vollständig (grün).
 // Stand der Akte in der Liste: vollständig oder jeder fehlende Punkt einzeln (rot fehlt, gold zu tun).
+// Hat die Person Anschrift, Telefon oder E-Mail selbst geändert, steht davor „Angaben geändert“ (gold), bis ein Admin
+// in der Akte „Gesehen“ drückt.
 function akteChip(p) {
   if (!p) return '';
-  if (!p.hints.length) return statusChip('done', 'Akte vollständig');
-  return `<span class="emp-hints">${p.hints.map(h => statusChip(h.level === 'open' ? 'open' : 'todo', h.text)).join('')}</span>`;
+  const changed = p.selfChange ? statusChip('todo', 'Angaben geändert') : '';
+  if (!p.hints.length) return changed ? `<span class="emp-hints">${changed}${statusChip('done', 'Akte vollständig')}</span>` : statusChip('done', 'Akte vollständig');
+  return `<span class="emp-hints">${changed}${p.hints.map(h => statusChip(h.level === 'open' ? 'open' : 'todo', h.text)).join('')}</span>`;
 }
 const euroCents = cents => (cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 function licenseText(p) {

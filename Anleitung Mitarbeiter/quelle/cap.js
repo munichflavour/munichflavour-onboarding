@@ -393,6 +393,8 @@ function portalPages(base, ids) {
       { name: 'a-unterlagen', viewportOnly: true, url: `${base}/unterlagen.html`, ready: (p) => waitText(p, '#meHints') },
       { name: 'a-unterlagen-hochladen', el: '.mu-upload', url: `${base}/unterlagen.html`, ready: (p) => waitText(p, '#meHints'),
         act: async (p) => { await p.selectOption('#docKind', 'hygiene'); await p.fill('#docDate', '2026-12-05'); await p.evaluate(() => document.activeElement.blur()); } },
+      { name: 'a-unterlagen-angaben', union: ['#secContact'], url: `${base}/unterlagen.html`, ready: (p) => waitText(p, '#meHints'),
+        act: async (p) => { await p.click('#contactEdit'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(800); } },
       { name: 'a-kacheln', el: '#quickTiles', url: `${base}/employee.html`, ready: (p) => waitText(p, '#overtimeTile:not(.hidden)') },
       { name: 'a-neu', el: '#newSection', url: `${base}/employee.html`, ready: (p) => waitText(p, '#newList > *') },
       { name: 'a-darstellung', viewportOnly: true, url: `${base}/employee.html`, ready: (p) => waitText(p, '#themeMenuBtn'),
