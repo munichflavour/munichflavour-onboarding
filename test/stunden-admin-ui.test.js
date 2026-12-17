@@ -80,9 +80,14 @@ async function open(user, pw, url, { theme = 'dark', width = 1280, clipboard = f
 }
 const row = (page, id) => page.locator(`tr.sa-row[data-user="${id}"]`);
 
+const ALT12 = 'Stunden älter als 12 Monate auf dem Konto. Bitte mit dem Steuerberater klären.';
+
 test('Schalter aus: Probe-Freigabe mit Bestätigung', async () => {
+  // Probebuchung vor mehr als 12 Monaten: Warnung „alt12“ (das Einschalten löscht sie wieder).
+  P.db.prepare("INSERT INTO st_konto (user_id, at, min, kind, probe) VALUES (?, '2025-10-01', 600, 'hand', 1)").run(maxId);
   const { page, context, errors } = await open('inhaber', 'inhaber-passwort-1', '/stunden-admin.html#2026-11');
   await row(page, maxId).waitFor();
+  assert.equal((await page.locator(`tr.sa-warn-row[data-warn="${maxId}"]`).textContent()).trim(), ALT12);
   assert.match(await page.locator('#saMonthName').textContent(), /November 2026/);
   assert.match(await page.locator('#saProbe').textContent(), /Probe/);
   assert.match(await page.locator('#saProbe').textContent(), /nichts ins Überstundenkonto/);
@@ -97,6 +102,7 @@ test('Schalter aus: Probe-Freigabe mit Bestätigung', async () => {
   assert.match(text, /1 Person\b/);
   assert.match(text, /4 Markierungen/);
   assert.match(text, /Probe/);
+  assert.ok(text.includes(`Max Beispiel: ${ALT12}`), 'Warnungen mit Namen in der Bestätigung: ' + text);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'stunden-admin-bestaetigung.png') });
   await page.locator('#saConfirmOk').click();
   await page.locator('#saLocked').waitFor();
@@ -127,9 +133,11 @@ test('Kachel nur für Inhaber, solange aus', async () => {
   await o.page.locator('label[for="saEnabled"], #saEnabledRow').first().click();
   const dlg = o.page.locator('#saConfirm');
   await dlg.waitFor({ state: 'visible' });
-  const text = await o.page.locator('#saConfirmText').textContent();
-  assert.match(text, /Probe/);
-  assert.match(text, /gelöscht/);
+  const text = (await o.page.locator('#saConfirmText').textContent()).replace(/\s+/g, ' ');
+  assert.match(text, /1 Probe-Freigabe wird gelöscht/);
+  assert.match(text, /am 1\. eines Monats/);
+  assert.match(text, /alle Stunden dieses Monats in der App/);
+  assert.match(text, /der erste, den du freigibst/);
   assert.match(text, /Mitarbeiter/);
   await o.page.locator('#saConfirmOk').click();
   await dlg.waitFor({ state: 'hidden' });
@@ -187,7 +195,7 @@ test('Monat mit Zeilen und Markierung', async () => {
   assert.match(await ben.textContent(), /Stundenlohn fehlt/);
   assert.equal(await ben.locator(`a[href="/personal.html#${benId}"]`).count(), 1);
   assert.equal(await page.locator('#saApprove').count(), 0);
-  assert.match(await page.locator('#saBlocked').textContent(), /Personalakte/);
+  assert.equal((await page.locator('#saBlocked').textContent()).trim(), 'Bitte zuerst in der Personalakte ergänzen: Ben Neu (Stundenlohn).', 'Text vom Server');
   // Aufklappen: Einträge mit Markierungen und Zeit vor Ort.
   await max.locator('.sa-toggle').click();
   assert.equal(await max.locator('.sa-toggle').getAttribute('aria-expanded'), 'true');
@@ -327,6 +335,35 @@ test('Freigeben mit Bestätigung', async () => {
   await home.page.waitForLoadState('networkidle');
   assert.equal(await home.page.locator('#attentionList', { hasText: 'Stunden' }).count(), 0);
   await home.context.close();
+});
+
+test('Verlauf unter den Einträgen', async () => {
+  const put = await buero.call('PUT', `/api/admin/stunden/eintrag/${maxNine}`,
+    { day: '2026-11-10', start: '08:00', end: '17:00', pauseMin: 30, kind: 'sonstiges', label: 'Lager', note: '<b>Ende</b> laut Lagerliste' });
+  assert.equal(put.status, 200, put.text);
+  const { page, context, errors } = await open('buero', 'buero-passwort-12', '/stunden-admin.html#2026-11');
+  await row(page, maxId).locator('.sa-toggle').click();
+  const log = page.locator(`#saDetail-${maxId} .sa-log`);
+  await log.waitFor();
+  const t = await log.textContent();
+  assert.match(t, /Verlauf/);
+  assert.match(t, /Büro Beispiel/);
+  assert.match(t, /Eintrag geändert: 10\.11\., 08:00 bis 17:00 \(vorher 08:00 bis 17:30\)/);
+  assert.ok(t.includes('<b>Ende</b> laut Lagerliste'), 'Vermerk als Text: ' + t);
+  assert.equal(await log.locator('b').count(), 0, 'nichts als HTML');
+  // Ohne Änderungen durch Admins kein Verlauf (Lisas Eintrag gilt hier als selbst eingetragen).
+  P.db.prepare('UPDATE st_log SET by_id = user_id WHERE user_id = ?').run(lisaId);
+  await row(page, lisaId).locator('.sa-toggle').click();
+  await page.locator(`#saDetail-${lisaId} .sa-entry`).first().waitFor();
+  assert.equal(await page.locator(`#saDetail-${lisaId} .sa-log`).count(), 0);
+  await row(page, lisaId).locator('.sa-toggle').click();
+  await page.evaluate(() => document.fonts.ready);
+  if (SHOTS) {
+    await page.locator(`#saDetail-${maxId}`).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, 'stunden-admin-verlauf-1280.png'), fullPage: true });
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
 });
 
 test('kein Überlauf nach der Freigabe', () => checkLayout(false));

@@ -1,6 +1,6 @@
 // Stundenerfassung: Mitarbeiter tragen Arbeitszeiten ein, Admins geben je Monat frei, hinter dem Schalter `stunden_aktiv`.
 // Entwurf: docs/superpowers/specs/2026-12-17-stundenerfassung-design.md
-const { createStore, Conflict } = require('./store');
+const { createStore, Conflict, OVERLAP } = require('./store');
 const { migrate } = require('./schema');
 const { createReminders } = require('./reminders');
 const { berlin } = require('../eventabschluss/logic');
@@ -39,7 +39,9 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
   }];
 
   // Prüft den Körper und liefert die Felder zum Speichern. Wirft R.Invalid bei Fehlern.
-  function parse(userId, b) {
+  // old: bisheriger Eintrag beim Ändern. Die Einteilung wird nur neu geprüft, wenn sich Event oder Tag ändern
+  // (ein später abgesagtes Event bleibt so änderbar). Überschneidungen mit anderen Einträgen der Person: 400.
+  function parse(userId, b, old = null) {
     b = b || {};
     const pauseMin = b.pauseMin === undefined || b.pauseMin === '' ? 0 : Number(b.pauseMin);
     const t = R.entryTimes(b.day, b.start, b.end, pauseMin);
@@ -47,15 +49,25 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     let projectId = null, label = null;
     if (b.kind === 'event') {
       projectId = b.projectId === undefined || b.projectId === null ? '' : String(b.projectId);
-      if (!projectId || !store.hasAssignment(userId, projectId)) throw new R.Invalid('Zu diesem Event bist du nicht eingeteilt.');
+      const same = !!old && old.kind === 'event' && String(old.project_id) === projectId && old.day === b.day;
+      if (!projectId || (!same && !store.hasAssignment(userId, projectId))) throw new R.Invalid('Zu diesem Event bist du nicht eingeteilt.');
     } else if (b.kind === 'sonstiges') {
       label = typeof b.label === 'string' ? b.label.trim() : '';
       if (!label) throw new R.Invalid('Bitte beschreibe kurz, was du gemacht hast.');
       if (label.length > LABEL_MAX) throw new R.Invalid(`Die Beschreibung darf höchstens ${LABEL_MAX} Zeichen haben.`);
     } else throw new R.Invalid('Bitte Event oder Sonstiges wählen.');
+    if (store.overlaps(userId, t.startAt, t.endAt, old ? old.id : null)) throw new R.Invalid(OVERLAP);
     return { t, fields: { day: b.day, pauseMin, kind: b.kind, projectId, label } };
   }
+  // Kurze Beschreibungen für den Verlauf (st_log.detail), Zeiten in Berliner Zeit.
+  const span = t => `${berlin(Date.parse(t.startAt)).hm} bis ${berlin(Date.parse(t.endAt)).hm}`;
+  const summary = (day, t) => `${day.slice(8, 10)}.${day.slice(5, 7)}., ${span(t)}`;
+  const timesOf = e => ({ startAt: e.start_at, endAt: e.end_at });
+  const changedText = (old, fields, t) => `Eintrag geändert: ${summary(fields.day, t)} (vorher ${old.day === fields.day ? span(timesOf(old)) : summary(old.day, timesOf(old))})`;
+  const deletedText = old => `Eintrag gelöscht: ${summary(old.day, timesOf(old))}`;
   const lockedRes = res => res.status(409).json({ error: 'Dieser Monat ist schon freigegeben. Bitte melde dich bei der Verwaltung.' });
+  // Gesperrter Zielmonat vor allen anderen Prüfungen (sonst käme etwa „Überschneidet sich“ statt „schon freigegeben“).
+  const dayLocked = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && store.monthLocked(R.monthOf(day));
   const entryOut = e => ({ id: e.id, day: e.day, start: berlin(Date.parse(e.start_at)).hm, end: berlin(Date.parse(e.end_at)).hm,
     pauseMin: e.pause_min, minutes: store.minutesOf(e), kind: e.kind, projectId: e.project_id, label: e.label,
     eventName: e.event_name || null, locked: store.monthLocked(R.monthOf(e.day)) });
@@ -72,11 +84,13 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
 
   app.post('/api/me/stunden', me, (req, res) => {
     const userId = req.session.userId;
+    if (dayLocked((req.body || {}).day)) return lockedRes(res);
     try {
       const { t, fields } = parse(userId, req.body);
       if (store.monthLocked(R.monthOf(fields.day))) return lockedRes(res);
       const id = store.insertEntry(userId, t, fields, userId, now());
-      store.log(userId, id, R.monthOf(fields.day), 'angelegt', null, store.nameOf(userId), now());
+      store.log(userId, id, R.monthOf(fields.day), 'angelegt', null, store.nameOf(userId), now(),
+        { byId: userId, detail: `Eintrag angelegt: ${summary(fields.day, t)}` });
       res.json({ ok: true, id });
     } catch (err) { fail(res, err); }
   });
@@ -85,11 +99,13 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const userId = req.session.userId;
     const old = store.entryOf(userId, Number(req.params.id));
     if (!old) return res.status(404).json({ error: 'Nicht gefunden' });
+    if (dayLocked(old.day) || dayLocked((req.body || {}).day)) return lockedRes(res);
     try {
-      const { t, fields } = parse(userId, req.body);
+      const { t, fields } = parse(userId, req.body, old);
       if (store.monthLocked(R.monthOf(old.day)) || store.monthLocked(R.monthOf(fields.day))) return lockedRes(res);
       store.updateEntry(old.id, t, fields, now());
-      store.log(userId, old.id, R.monthOf(fields.day), 'geaendert', null, store.nameOf(userId), now());
+      store.log(userId, old.id, R.monthOf(fields.day), 'geaendert', null, store.nameOf(userId), now(),
+        { byId: userId, detail: changedText(old, fields, t) });
       res.json({ ok: true, id: old.id });
     } catch (err) { fail(res, err); }
   });
@@ -100,7 +116,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     if (!old) return res.status(404).json({ error: 'Nicht gefunden' });
     if (store.monthLocked(R.monthOf(old.day))) return lockedRes(res);
     store.deleteEntry(old.id);
-    store.log(userId, old.id, R.monthOf(old.day), 'geloescht', null, store.nameOf(userId), now());
+    store.log(userId, old.id, R.monthOf(old.day), 'geloescht', null, store.nameOf(userId), now(), { byId: userId, detail: deletedText(old) });
     res.json({ ok: true });
   });
 
@@ -138,7 +154,9 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const testUsers = owner ? store.testUsers().filter(id => store.isEmployee(id)).map(id => ({ id, name: store.nameOf(id) })) : [];
     const visible = adminVisible(userId);
     // due: Monat, der zur Freigabe ansteht (Admin-Startseite), nur für wen die Seite sichtbar ist.
-    res.json({ visible, enabled: store.enabled(), owner, testUsers, due: visible ? store.dueMonth() : null });
+    // probeMonths: Zahl der Probe-Freigaben (das Einschalten löscht sie), nur für den Inhaber.
+    res.json({ visible, enabled: store.enabled(), owner, testUsers, due: visible ? store.dueMonth() : null,
+      ...(owner ? { probeMonths: store.probeMonths() } : {}) });
   });
 
   app.get('/api/admin/stunden', admin, (req, res) => {
@@ -165,7 +183,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     try {
       const m = store.month(month);
       const people = m.rows.slice().sort((a, b) => a.name.localeCompare(b.name, 'de') || a.userId - b.userId)
-        .map(row => ({ row, entries: store.detail(row.userId, month, now()).entries.map(x => entryOut(x.e)) }));
+        .map(row => ({ row, entries: store.detail(row.userId, month, now()).entries.map(x => entryOut(x.e)),
+          notes: store.logOf(row.userId, month).filter(l => l.note) }));
       const buf = await monthPdf({ month, approved: m.approved, probe: !store.enabled(), people });
       res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="Stunden-${month}.pdf"`, 'Content-Length': buf.length });
       res.end(buf);
@@ -178,7 +197,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const month = monthOr400(req, res);
     if (!month) return;
     const d = store.detail(userId, month, now());
-    res.json({ entries: d.entries.map(x => ({ ...entryOut(x.e), flags: x.flags, onSite: x.onSite })), missing: d.missing });
+    res.json({ entries: d.entries.map(x => ({ ...entryOut(x.e), flags: x.flags, onSite: x.onSite })), missing: d.missing,
+      log: store.logOf(userId, month) });
   });
 
   app.post('/api/admin/stunden/eintrag', admin, (req, res) => {
@@ -190,7 +210,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
       const note = noteOf(req.body.note, store.monthLocked(month));
       const by = adminOf(req);
       const id = store.insertEntry(userId, t, fields, by.id, now());
-      store.log(userId, id, month, 'angelegt', note, by.name, now());
+      store.log(userId, id, month, 'angelegt', note, by.name, now(), { byId: by.id, detail: `Eintrag nachgetragen: ${summary(fields.day, t)}` });
       res.json({ ok: true, id });
     } catch (err) { fail(res, err); }
   });
@@ -199,13 +219,14 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const old = store.entryById(Number(req.params.id));
     if (!old || !store.isEmployee(old.user_id)) return notFound(res);
     try {
-      const { t, fields } = parse(old.user_id, req.body);
+      const { t, fields } = parse(old.user_id, req.body, old);
       const oldMonth = R.monthOf(old.day), month = R.monthOf(fields.day);
       const note = noteOf((req.body || {}).note, store.monthLocked(oldMonth) || store.monthLocked(month));
       const by = adminOf(req);
+      const extra = { byId: by.id, detail: changedText(old, fields, t) };
       store.updateEntry(old.id, t, fields, now());
-      store.log(old.user_id, old.id, month, 'geaendert', note, by.name, now());
-      if (oldMonth !== month) store.log(old.user_id, old.id, oldMonth, 'geaendert', note, by.name, now());
+      store.log(old.user_id, old.id, month, 'geaendert', note, by.name, now(), extra);
+      if (oldMonth !== month) store.log(old.user_id, old.id, oldMonth, 'geaendert', note, by.name, now(), extra);
       res.json({ ok: true, id: old.id });
     } catch (err) { fail(res, err); }
   });
@@ -218,16 +239,18 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
       const raw = req.body && req.body.note !== undefined ? req.body.note : req.query.note;
       const note = noteOf(raw, store.monthLocked(month));
       store.deleteEntry(old.id);
-      store.log(old.user_id, old.id, month, 'geloescht', note, adminOf(req).name, now());
+      const by = adminOf(req);
+      store.log(old.user_id, old.id, month, 'geloescht', note, by.name, now(), { byId: by.id, detail: deletedText(old) });
       res.json({ ok: true });
     } catch (err) { fail(res, err); }
   });
 
   app.post('/api/admin/stunden/freigabe', admin, (req, res) => {
-    const { month, paid } = req.body || {};
+    // seen: gearbeitete Minuten je Person, wie sie auf der Seite standen (sonst 409, ohne seen keine Prüfung).
+    const { month, paid, seen } = req.body || {};
     if (typeof month !== 'string' || !MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
     try {
-      const r = store.approve(month, paid, adminOf(req));
+      const r = store.approve(month, paid, adminOf(req), seen);
       r.pushes.forEach(sendPush);
       res.json({ ok: true, probe: r.probe });
     } catch (err) { fail(res, err); }

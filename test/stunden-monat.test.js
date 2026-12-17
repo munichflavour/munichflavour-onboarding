@@ -265,7 +265,7 @@ test('Rechte', async () => {
   assert.equal(s.status, 200);
   assert.deepEqual(s.json, { visible: false, enabled: false, owner: false, testUsers: [], due: null });
   const si = (await inhaber.call('GET', '/api/admin/stunden/status')).json;
-  assert.deepEqual(si, { visible: true, enabled: false, owner: true, testUsers: [{ id: maxId, name: 'Max Beispiel' }], due: null });
+  assert.deepEqual(si, { visible: true, enabled: false, owner: true, testUsers: [{ id: maxId, name: 'Max Beispiel' }], due: null, probeMonths: 1 });
   // Schalter an: Admins mit Personal, nicht ohne.
   set('stunden_aktiv', '1');
   assert.equal((await buero.call('GET', '/api/admin/stunden?month=2026-11')).status, 200);

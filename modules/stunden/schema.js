@@ -67,6 +67,11 @@ const MIGRATIONS = [
     at TEXT
   );
   `,
+  // Verlauf: wer geändert hat (Konto) und eine kurze Beschreibung der Änderung.
+  `
+  ALTER TABLE st_log ADD COLUMN by_id INTEGER;
+  ALTER TABLE st_log ADD COLUMN detail TEXT;
+  `,
 ];
 
 function migrate(db) {

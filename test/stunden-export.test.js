@@ -109,3 +109,52 @@ test('PDF mit mehreren Seiten, ohne Firmennamen', async () => {
   assert.ok(text.includes('Seite 2 von'), text);
   assert.ok(!text.includes('Munich Flavour'));
 });
+
+// Text je Seite ohne die Fußzeile „Seite i von n“.
+async function pageTexts(buffer) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: true }).promise;
+  const out = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const c = await (await doc.getPage(i)).getTextContent();
+    out.push(c.items.map(x => x.str).join(' '));
+  }
+  return out;
+}
+const withoutFooter = t => t.replace(/Seite \d+ von \d+/g, '').trim();
+
+test('PDF: eine Person ergibt eine Seite, Fußzeile ohne eigene Seite', async () => {
+  const { monthPdf } = require('../modules/stunden/pdf');
+  const row = { userId: 1, name: 'Ida Einzeln', mode: 'aushilfe', workedMin: 240, paidMin: 240, limitMin: null, deltaMin: null, balanceAfterMin: null, missing: null };
+  const buf = await monthPdf({ month: '2026-11', approved: null, probe: false,
+    people: [{ row, entries: [{ day: '2026-11-03', start: '10:00', end: '14:00', pauseMin: 0, minutes: 240, kind: 'sonstiges', label: 'Lager' }], notes: [] }] });
+  const pages = await pageTexts(buf);
+  assert.equal(pages.length, 1, JSON.stringify(pages));
+  assert.match(pages[0], /Seite 1 von 1/);
+});
+
+test('PDF mit 30 Einträgen: jede Seite mit Inhalt und Fußzeile', async () => {
+  const r = await pdfOf(buero, '/api/admin/stunden/pdf?month=2026-10');
+  const pages = await pageTexts(r.buffer);
+  assert.equal(pages.length, 2, JSON.stringify(pages.map(withoutFooter)));
+  pages.forEach((t, i) => {
+    assert.match(t, new RegExp(`Seite ${i + 1} von ${pages.length}`));
+    assert.ok(withoutFooter(t).length > 0, `Seite ${i + 1} nur Fußzeile`);
+  });
+});
+
+test('PDF: fehlende Angabe je Grund und Vermerke', async () => {
+  const mia = P.addUser('mia', 'mia-passwort-123', 'employee', 'Mia Lohnlos');
+  P.db.prepare("INSERT INTO personal_profiles (user_id, employment) VALUES (?, 'minijob')").run(mia);
+  assert.equal((await lager(mia, '2026-12-02', '10:00', '12:00')).status, 200);
+  const dez = await pageTexts((await pdfOf(buero, '/api/admin/stunden/pdf?month=2026-12')).buffer);
+  const text = dez.join('\n');
+  const section = (from, to) => text.slice(text.indexOf(from), text.indexOf(to));
+  assert.match(section('Mia Lohnlos', 'Vera Viel'), /Stundenlohn fehlt/);
+  assert.doesNotMatch(section('Mia Lohnlos', 'Vera Viel'), /Beschäftigungsart fehlt/);
+  assert.match(section('Ben Neu', 'Eva Spaet'), /Beschäftigungsart fehlt/);
+  // November: Nachtrag mit Vermerk bei Eva (aus „Summen: offen und fehlt“).
+  const nov = (await pageTexts((await pdfOf(buero, '/api/admin/stunden/pdf?month=2026-11')).buffer)).join('\n');
+  assert.match(nov, /Eva Spaet[\s\S]*Vermerke[\s\S]*Inhaber Beispiel[\s\S]*vergessen/);
+  assert.ok(!/[\u2013\u2014]/.test(nov));
+});

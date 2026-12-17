@@ -25,11 +25,12 @@ function sumLines(r) {
     if (r.deltaMin !== null) out.push(`Konto: ${r.deltaMin > 0 ? '+' : ''}${fmtMin(r.deltaMin)} h, Stand ${fmtMin(r.balanceAfterMin)} h`);
   } else if (r.mode === 'aushilfe') out.push(`Auszahlen: ${r.paidMin === null ? 'offen' : fmtMin(r.paidMin) + ' h'}`);
   else if (r.mode === 'fest') out.push('Nur erfasst, kein Konto');
-  else out.push('Beschäftigungsart fehlt');
+  else out.push(r.missing === 'lohn' ? 'Stundenlohn fehlt' : 'Beschäftigungsart fehlt');
   return out;
 }
 
-// data: { month, approved: { at, byName } | null, probe, people: [{ row, entries: [{ day, start, end, pauseMin, minutes, kind, eventName, label }] }] }
+// data: { month, approved: { at, byName } | null, probe,
+//   people: [{ row, entries: [{ day, start, end, pauseMin, minutes, kind, eventName, label }], notes: [{ at, byName, note, text }] }] }
 function monthPdf(data) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true, info: { Title: `Stunden ${monthName(data.month)}`, Author: 'Stundenerfassung' } });
@@ -54,7 +55,7 @@ function monthPdf(data) {
       doc.y += 3;
     };
 
-    for (const { row, entries } of data.people) {
+    for (const { row, entries, notes } of data.people) {
       need(70);
       doc.fillColor(COLOR.text).font('Helvetica-Bold').fontSize(12).text(row.name, M, doc.y, { width: W });
       doc.moveDown(0.3);
@@ -76,12 +77,26 @@ function monthPdf(data) {
       const lines = sumLines(row);
       need(lines.length * 13);
       for (const l of lines) doc.text(l, M, doc.y, { width: W });
+      // Vermerke der Admins (Verlauf mit Vermerk) unter den Summen.
+      if (notes && notes.length) {
+        doc.moveDown(0.4);
+        need(13 + 12);
+        doc.font('Helvetica-Bold').fontSize(9).fillColor(COLOR.text).text('Vermerke', M, doc.y, { width: W });
+        doc.font('Helvetica').fontSize(8.5).fillColor(COLOR.text);
+        for (const n of notes) {
+          const line = `${berlinDate(n.at)}, ${n.byName}: ${n.note} (${n.text})`;
+          need(doc.heightOfString(line, { width: W }) + 2);
+          doc.text(line, M, doc.y, { width: W });
+        }
+      }
       doc.moveDown(1.2);
     }
 
     const range = doc.bufferedPageRange();
     for (let i = 0; i < range.count; i++) {
       doc.switchToPage(range.start + i);
+      // Die Fußzeile steht im unteren Rand: ohne Rand dort beginnt pdfkit keine neue Seite.
+      doc.page.margins.bottom = 0;
       doc.font('Helvetica').fontSize(8).fillColor(COLOR.gray).text(`Seite ${i + 1} von ${range.count}`, M, doc.page.height - M - 8, { width: W, align: 'right', lineBreak: false });
     }
     doc.end();

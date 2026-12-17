@@ -20,6 +20,10 @@ const prevMonth = month => {
 // Freigabe nicht möglich (Antwort 409).
 class Conflict extends Error {}
 
+const STALE = 'Die Stunden haben sich inzwischen geändert. Bitte die Seite neu laden.';
+const OVERLAP = 'Überschneidet sich mit einem anderen Eintrag.';
+const LOG_VERB = { angelegt: 'Eintrag angelegt', geaendert: 'Eintrag geändert', geloescht: 'Eintrag gelöscht' };
+
 // opts.now(): Uhr in ms (Tests: app.locals.stundenNow).
 function createStore(db, opts = {}) {
   const clock = () => (opts.now ? opts.now() : Date.now());
@@ -35,7 +39,20 @@ function createStore(db, opts = {}) {
     return enabled() || testUsers().includes(Number(userId));
   };
   const probeNow = () => (enabled() ? 0 : 1);
-  const monthLocked = month => !!db.prepare('SELECT 1 FROM st_months WHERE month = ? AND probe = ?').get(month, probeNow());
+  // Gesperrt durch eine echte Freigabe (immer, auch nach dem Ausschalten) oder bei Schalter aus durch eine Probe-Freigabe.
+  const monthLocked = month => !!db.prepare('SELECT 1 FROM st_months WHERE month = ? AND (probe = 0 OR probe = ?)').get(month, probeNow());
+  // Tag des Einschaltens (JJJJ-MM-TT) oder null.
+  const liveSince = () => (db.prepare("SELECT value FROM st_meta WHERE key = 'live_since'").get() || {}).value || null;
+  // Boden für Einteilungen: bei Schalter an der Tag des Einschaltens, außer für Testkonten (die haben schon in der Probe
+  // eingetragen). null heißt ohne Boden (Probe, Testkonto oder noch nie eingeschaltet).
+  const floorOf = userId => (!enabled() || testUsers().includes(Number(userId)) ? null : liveSince());
+  // „Noch eintragen“ und „fehlt“ zählen ab dem Ersten des Startmonats (der Startmonat wird ganz in der App erfasst).
+  const monthFloorOf = userId => { const f = floorOf(userId); return f ? R.monthOf(f) + '-01' : null; };
+  // Erinnerungen erst für Einteilungen, die am Tag des Einschaltens oder später enden.
+  const reminderFloor = floorOf;
+  // Überschneidet sich [startAt, endAt) mit einem anderen Eintrag der Person? excludeId: der Eintrag selbst beim Ändern.
+  const overlaps = (userId, startAt, endAt, excludeId) => !!db.prepare('SELECT 1 FROM st_entries WHERE user_id = ? AND id != ? AND start_at < ? AND end_at > ?')
+    .get(userId, excludeId || 0, endAt, startAt);
 
   const crewOf = userId => { const u = db.prepare('SELECT rentman_crew_id c FROM users WHERE id = ?').get(userId); return u && u.c ? String(u.c) : null; };
   const hasAssignment = (userId, projectId) => {
@@ -59,9 +76,15 @@ function createStore(db, opts = {}) {
   }
   const deleteEntry = id => db.prepare('DELETE FROM st_entries WHERE id = ?').run(id);
   const dismiss = (userId, projectId, day) => db.prepare('INSERT OR IGNORE INTO st_dismissed (user_id, project_id, day) VALUES (?, ?, ?)').run(userId, String(projectId), day);
-  const log = (userId, entryId, month, action, note, byName, nowMs) =>
-    db.prepare('INSERT INTO st_log (user_id, entry_id, month, action, note, by_name, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(userId, entryId, month, action, note, byName, new Date(nowMs).toISOString());
+  // extra: byId (Konto, das geändert hat), detail (kurze Beschreibung für den Verlauf).
+  const log = (userId, entryId, month, action, note, byName, nowMs, extra = {}) =>
+    db.prepare('INSERT INTO st_log (user_id, entry_id, month, action, note, by_name, at, by_id, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, entryId, month, action, note, byName, new Date(nowMs).toISOString(), extra.byId || null, extra.detail || null);
+  // Verlauf der Person im Monat: Änderungen an ihren Einträgen durch andere (Admins), älteste zuerst.
+  // Eigene Einträge des Mitarbeiters stehen schon in der Liste und zählen nicht.
+  const logOf = (userId, month) => db.prepare(`SELECT at, by_name, note, action, detail FROM st_log WHERE user_id = ? AND month = ?
+    AND entry_id IS NOT NULL AND (by_id IS NULL OR by_id != user_id) ORDER BY id`).all(userId, month)
+    .map(l => ({ at: l.at, byName: l.by_name || '', note: l.note || null, text: l.detail || LOG_VERB[l.action] || l.action }));
 
   // Einteilungen der Person je Projekt und Berliner Tag des Beginns (mehrere Schichten am Tag zusammengefasst).
   // keep(startMs, endMs) wählt einzelne Schichten vor dem Zusammenfassen aus.
@@ -86,15 +109,18 @@ function createStore(db, opts = {}) {
   const isDismissed = (userId, projectId, day) => !!db.prepare('SELECT 1 FROM st_dismissed WHERE user_id = ? AND project_id = ? AND day = ?').get(userId, projectId, day);
 
   // Vergangene Einteilungen der letzten 31 Tage ohne Eintrag und ohne Ausblenden, je Projekt und Berliner Tag des Beginns.
+  // Bei Schalter an erst ab dem Startmonat (monthFloorOf), damit nichts von vor dem Einschalten nachgefordert wird.
   function openFor(userId, nowMs) {
-    return assignmentGroups(userId, (s, e) => e < nowMs && s >= nowMs - OPEN_DAYS * DAY_MS)
+    const floor = monthFloorOf(userId);
+    return assignmentGroups(userId, (s, e) => e < nowMs && s >= nowMs - OPEN_DAYS * DAY_MS && (!floor || berlin(e).day >= floor))
       .filter(g => !hasEventEntry(userId, g.projectId, g.day) && !isDismissed(userId, g.projectId, g.day))
       .map(g => ({ projectId: g.projectId, day: g.day, name: g.name, start: berlin(g.s).hm, end: berlin(g.e).hm, overdue: nowMs >= g.e + OVERDUE_DAYS * DAY_MS }));
   }
 
   // Markierung "fehlt": Einteilungen des Monats, deren Ende 7 Tage oder länger her ist, ohne Eintrag und ohne Ausblenden.
   function missingFor(userId, month, nowMs) {
-    return assignmentGroups(userId, () => true)
+    const floor = monthFloorOf(userId);
+    return assignmentGroups(userId, (s, e) => !floor || berlin(e).day >= floor)
       .filter(g => R.monthOf(g.day) === month && nowMs - g.e >= OVERDUE_DAYS * DAY_MS)
       .filter(g => !hasEventEntry(userId, g.projectId, g.day) && !isDismissed(userId, g.projectId, g.day))
       .map(g => ({ projectId: g.projectId, day: g.day, name: g.name }));
@@ -214,13 +240,19 @@ function createStore(db, opts = {}) {
   function approvalBlock(month, probe, nowMs) {
     if (approvalOf(month, probe)) return `${monthName(month)} ist schon freigegeben.`;
     if (!(R.monthEnd(month) < berlin(nowMs).day)) return `${monthName(month)} ist noch nicht vorbei.`;
-    const since = probe ? null : (db.prepare("SELECT value FROM st_meta WHERE key = 'live_since'").get() || {}).value;
+    const since = probe ? null : liveSince();
     const first = since ? R.monthOf(since) : null;
-    if (first && month < first) return `Freigeben geht erst ab ${monthName(first)}.`;
+    if (first && month < first) return `Die Stundenerfassung läuft erst ab ${monthName(first)}. Frühere Monate werden nicht freigegeben.`;
     if (month === first || approvalOf(prevMonth(month), probe)) return null;
     if (!first && !db.prepare('SELECT 1 FROM st_months WHERE probe = ?').get(probe)) return null;
     return `Bitte zuerst ${monthName(prevMonth(month))} freigeben.`;
   }
+
+  // Personen mit fehlenden Angaben in der Personalakte als Text oder null.
+  const fehltText = rows => {
+    const fehlt = rows.filter(r => r.mode === 'fehlt');
+    return fehlt.length ? `Bitte zuerst in der Personalakte ergänzen: ${fehlt.map(r => `${r.name} (${r.missing === 'lohn' ? 'Stundenlohn' : 'Beschäftigungsart'})`).join(', ')}.` : null;
+  };
 
   // Monatsübersicht wie GET /api/admin/stunden. probe: Standard nach Schalter.
   function month(m, probe = probeNow()) {
@@ -252,10 +284,12 @@ function createStore(db, opts = {}) {
       warnings: r.mode === 'konto' && r.deltaMin !== null
         ? R.warningsFor({ deltaMin: r.deltaMin, limitMin: r.limitMin, ledger: ledgerOf(r.userId, probe, m), monthEnd: R.monthEnd(m) }) : [] }));
     const later = laterApproved(m, probe);
+    // Warum nicht freigegeben werden kann (deutscher Text für die Seite) oder null.
+    const blockReason = approvalBlock(m, probe, nowMs) || fehltText(rows);
     return {
       month: m, enabled: enabled(),
       approved: a ? { at: a.approved_at, byName: a.by_name || null, probe: !!probe } : null,
-      canApprove: !a && !approvalBlock(m, probe, nowMs) && !rows.some(r => r.mode === 'fehlt'),
+      canApprove: !blockReason, blockReason,
       canRevoke: !!a && !later,
       rows: rows.map(r => ({ userId: r.userId, name: r.name, employment: r.employment, mode: r.mode, missing: r.missing, workedMin: r.workedMin,
         limitMin: r.limitMin, paidMin: r.paidMin, deltaMin: r.deltaMin, balanceBeforeMin: r.balanceBeforeMin, balanceAfterMin: r.balanceAfterMin,
@@ -275,18 +309,22 @@ function createStore(db, opts = {}) {
   }
 
   // Freigabe in einer Transaktion. paid: { [userId]: Minuten } für Konto-Personen, sonst Vorschlag.
+  // seen: { [userId]: gearbeitete Minuten }, wie der Admin sie gesehen hat; weicht etwas ab (auch eine Person mehr oder
+  // weniger), 409 ohne Buchung. Ohne seen keine Prüfung.
   // Wirft Conflict (409) oder R.Invalid (400). Liefert { probe, pushes }.
-  function approve(m, paid, by) {
-    if (paid !== undefined && paid !== null && (typeof paid !== 'object' || Array.isArray(paid))) throw new R.Invalid('Ungültige Angabe zum Auszahlen.');
+  function approve(m, paid, by, seen) {
+    const isMap = v => v === undefined || v === null || (typeof v === 'object' && !Array.isArray(v));
+    if (!isMap(paid)) throw new R.Invalid('Ungültige Angabe zum Auszahlen.');
+    if (!isMap(seen)) throw new R.Invalid('Ungültige Angabe zu den Stunden.');
     return db.transaction(() => {
       const probe = probeNow(), nowMs = clock();
       const block = approvalBlock(m, probe, nowMs);
       if (block) throw new Conflict(block);
       const rows = listUsers(m, probe).map(u => liveRow(u, m, probe));
-      const fehlt = rows.filter(r => r.mode === 'fehlt');
-      if (fehlt.length) {
-        throw new Conflict(`Bitte zuerst in der Personalakte ergänzen: ${fehlt.map(r => `${r.name} (${r.missing === 'lohn' ? 'Stundenlohn' : 'Beschäftigungsart'})`).join(', ')}.`);
-      }
+      if (seen && (Object.keys(seen).length !== rows.length ||
+          rows.some(r => !Object.prototype.hasOwnProperty.call(seen, String(r.userId)) || seen[r.userId] !== r.workedMin))) throw new Conflict(STALE);
+      const fehlt = fehltText(rows);
+      if (fehlt) throw new Conflict(fehlt);
       for (const r of rows) {
         if (r.mode !== 'konto' || !paid || !Object.prototype.hasOwnProperty.call(paid, String(r.userId))) continue;
         const v = paid[r.userId];
@@ -308,7 +346,7 @@ function createStore(db, opts = {}) {
         insKonto.run(r.userId, R.monthEnd(m), r.deltaMin, 'freigabe', m, probe);
         if (!probe) pushes.push(bookLive(r.userId, r.deltaMin, `${monthName(m)}: ${R.fmtMin(Math.abs(r.deltaMin))} h ${r.deltaMin > 0 ? 'aufs' : 'vom'} Konto`));
       }
-      log(null, null, m, approveAction(probe), null, by.name, nowMs);
+      log(null, null, m, approveAction(probe), null, by.name, nowMs, { byId: by.id });
       return { probe: !!probe, pushes };
     })();
   }
@@ -329,7 +367,7 @@ function createStore(db, opts = {}) {
       }
       db.prepare('DELETE FROM st_month_rows WHERE month = ? AND probe = ?').run(m, probe);
       db.prepare('DELETE FROM st_months WHERE month = ? AND probe = ?').run(m, probe);
-      log(null, null, m, 'ruecknahme', probe ? 'Probe' : null, by.name, nowMs);
+      log(null, null, m, 'ruecknahme', probe ? 'Probe' : null, by.name, nowMs, { byId: by.id });
       return { pushes };
     })();
   }
@@ -340,7 +378,7 @@ function createStore(db, opts = {}) {
   // null bei Schalter aus oder ohne Start. Für den Hinweis „Stunden <Monat> freigeben“ auf der Admin-Startseite.
   function dueMonth() {
     if (!enabled()) return null;
-    const since = (db.prepare("SELECT value FROM st_meta WHERE key = 'live_since'").get() || {}).value;
+    const since = liveSince();
     if (!since) return null;
     const current = today().slice(0, 7);
     for (let m = R.monthOf(since); m < current; m = nextMonth(m)) if (!approvalOf(m, 0)) return m;
@@ -371,6 +409,9 @@ function createStore(db, opts = {}) {
     })();
   }
 
+  // Zahl der Probe-Freigaben (beim Einschalten gelöscht).
+  const probeMonths = () => db.prepare('SELECT COUNT(*) n FROM st_months WHERE probe = 1').get().n;
+
   // Testkonten: nur bestehende Mitarbeiterkonten (ganze Zahlen). Wirft R.Invalid.
   function setTestUsers(ids) {
     if (!Array.isArray(ids) || !ids.every(id => Number.isInteger(id) && isEmployee(id))) throw new R.Invalid('Nur Mitarbeiterkonten.');
@@ -386,8 +427,11 @@ function createStore(db, opts = {}) {
   }
 
   // Aufbewahrung: jüngster Tag mit Eintrag plus 2 Jahre (29.02. wird 28.02.), nur wenn das nach heute liegt.
+  // Zählt nur Einträge ab dem Einschalten (live_since); Testdaten davor sind keine Aufzeichnungen. Nie eingeschaltet: null.
   function keepUntil(userId) {
-    const r = db.prepare('SELECT MAX(day) d FROM st_entries WHERE user_id = ?').get(userId);
+    const since = liveSince();
+    if (!since) return null;
+    const r = db.prepare('SELECT MAX(day) d FROM st_entries WHERE user_id = ? AND day >= ?').get(userId, since);
     if (!r || !r.d) return null;
     const y = +r.d.slice(0, 4) + 2;
     let md = r.d.slice(5);
@@ -407,8 +451,8 @@ function createStore(db, opts = {}) {
 
   return { setting, enabled, testUsers, visibleTo, today, dueMonth, setEnabled, setTestUsers, bookManual, keepUntil, deleteUser,
     assignmentGroups, hasEventEntry, isDismissed, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
-    insertEntry, updateEntry, deleteEntry, dismiss, log, openFor, missingFor, overtimeMin, balanceMin, nameOf, isEmployee, regeln,
-    detail, month, approve, revoke, approvalBlock, monthName };
+    insertEntry, updateEntry, deleteEntry, dismiss, log, logOf, openFor, missingFor, overtimeMin, balanceMin, nameOf, isEmployee, regeln,
+    detail, month, approve, revoke, approvalBlock, monthName, liveSince, reminderFloor, overlaps, probeMonths };
 }
 
-module.exports = { createStore, Conflict, monthName };
+module.exports = { createStore, Conflict, monthName, OVERLAP, STALE };

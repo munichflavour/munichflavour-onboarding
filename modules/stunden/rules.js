@@ -84,7 +84,8 @@ function flagsFor(entries) {
     for (const e of list) {
       if (sum > 600) add(e.id, 'ueber10');
       if (pauses < minPause(sum)) add(e.id, 'pause');
-      if (typeof e.onSiteMin === 'number' && e.minutes < e.onSiteMin) add(e.id, 'vorort');
+      // Brutto (Beginn bis Ende, also mit Pause) gegen die Zeit vor Ort: die Pause verbringt man auch vor Ort.
+      if (typeof e.onSiteMin === 'number' && e.minutes + (e.pauseMin || 0) < e.onSiteMin) add(e.id, 'vorort');
     }
     const next = byDay[addDays(day, 1)];
     if (next) {

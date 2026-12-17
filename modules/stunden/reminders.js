@@ -1,6 +1,6 @@
 // Erinnerung „Stunden eintragen“ per Push, je Person, Projekt und Tag höchstens einmal (Tabelle st_push).
 // Fällig ab 10:00 Berliner Zeit am Tag nach dem Ende der Einteilung, bis 7 Tage nach dem Ende.
-// Nur für Personen, die die Stunden sehen, ohne Event-Eintrag und ohne Ausblenden.
+// Nur für Personen, die die Stunden sehen, ohne Event-Eintrag und ohne Ausblenden; bei Schalter an erst ab dem Tag des Einschaltens.
 // Gemerkt wird nur, was mindestens ein Gerät erreicht hat; sonst versucht es der nächste Lauf erneut.
 const { berlin, berlinMs, addDays } = require('../eventabschluss/logic');
 
@@ -21,8 +21,12 @@ function createReminders(db, { store, now, send }) {
 
   // Einteilungen, deren Erinnerung gerade fällig ist (je Projekt und Tag des Beginns zusammengefasst; eine noch
   // laufende Schicht am selben Tag schiebt das Ende und damit die Erinnerung hinaus).
-  const dueFor = (userId, nowMs) => store.assignmentGroups(userId, (s, e) => e > nowMs - DUE_DAYS * DAY_MS)
-    .filter(g => nowMs >= berlinMs(addDays(berlin(g.e).day, 1), DUE_HM) && nowMs < g.e + DUE_DAYS * DAY_MS);
+  // Bei Schalter an nur Einteilungen, die am Tag des Einschaltens oder später enden (store.reminderFloor).
+  const dueFor = (userId, nowMs) => {
+    const floor = store.reminderFloor(userId);
+    return store.assignmentGroups(userId, (s, e) => e > nowMs - DUE_DAYS * DAY_MS && (!floor || berlin(e).day >= floor))
+      .filter(g => nowMs >= berlinMs(addDays(berlin(g.e).day, 1), DUE_HM) && nowMs < g.e + DUE_DAYS * DAY_MS);
+  };
 
   async function run() {
     if (running) return 0;

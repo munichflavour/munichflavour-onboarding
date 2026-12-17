@@ -164,11 +164,13 @@ test('Erinnerung einmal am Tag nach dem Ende um 10 Uhr', async () => {
 
 test('Löschen gesperrt bei Aufzeichnungen unter 2 Jahren', async () => {
   P.db.prepare("DELETE FROM st_entries WHERE user_id = ? AND day > '2026-12-11'").run(maxId);
+  // Eingeschaltet am 17.12.: der Eintrag vom 11.12. ist Probe und zählt nicht, der vom 17.12. schon.
   assert.equal((await lager(maxId, '2026-12-11', '10:00', '14:00')).status, 200);
+  assert.equal((await lager(maxId, '2026-12-17', '08:00', '09:00')).status, 200);
   P.db.prepare("UPDATE users SET left_at = '2026-12-15' WHERE id = ?").run(maxId);
   const r = await inhaber.call('DELETE', `/api/admin/employees/${maxId}`);
   assert.equal(r.status, 409, r.text);
-  assert.equal(r.json.error, 'Stundenaufzeichnungen müssen bis 11.12.2028 aufbewahrt werden.');
+  assert.equal(r.json.error, 'Stundenaufzeichnungen müssen bis 17.12.2028 aufbewahrt werden.');
   assert.ok(P.db.prepare('SELECT 1 FROM users WHERE id = ?').get(maxId));
 });
 

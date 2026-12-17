@@ -52,6 +52,13 @@ test('Markierungen', () => {
   assert.deepEqual(f[2].sort(), ['pause', 'ruhezeit']);
   assert.deepEqual(f[3], ['vorort']);
 });
+test('kürzer als vor Ort: Zeit von Beginn bis Ende zählt, nicht die Arbeitszeit ohne Pause', () => {
+  const e = (id, day, s, en, p, onSiteMin) => ({ id, day, ...R.entryTimes(day, s, en, p), pauseMin: p, onSiteMin });
+  // Vor Ort 15:00 bis 23:00 (480 min).
+  const f = R.flagsFor([e(1, '2026-12-12', '15:00', '23:00', 30, 480), e(2, '2026-12-14', '15:00', '22:00', 30, 480)]);
+  assert.deepEqual(f[1], [], '15:00 bis 23:00 mit 30 min Pause');
+  assert.deepEqual(f[2], ['vorort'], '15:00 bis 22:00');
+});
 test('Hilfsfunktionen', () => {
   assert.equal(R.fmtMin(465), '7:45');
   assert.equal(R.fmtMin(5), '0:05');

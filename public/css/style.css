@@ -1118,6 +1118,15 @@ a.att:hover { border-color: var(--border-strong); }
 .sa-entry-end { display: flex; align-items: center; gap: var(--sp-3); flex-shrink: 0; }
 .sa-edit { min-width: var(--min-touch); }
 .sa-detail-actions { padding-top: var(--sp-3); }
+.sa-log { padding-top: var(--sp-3); }
+.sa-log-title { margin: 0 0 var(--sp-1); font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--text-tertiary); }
+.sa-log-list { list-style: none; margin: 0; padding: 0; }
+.sa-log-item { display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); padding: var(--sp-1) 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.sa-log-meta { flex: 0 0 15rem; font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .02em; color: var(--text-tertiary); overflow-wrap: anywhere; }
+.sa-log-text, .sa-log-note { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sa-log-note { flex-basis: 100%; padding-left: calc(15rem + var(--sp-3)); color: var(--text); }
+.sa-confirm-warn { margin: 0 0 var(--sp-3); padding-left: var(--sp-5); font-size: var(--fs-sm); }
+.sa-confirm-warn li { margin-bottom: var(--sp-1); overflow-wrap: anywhere; }
 .sa-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-7); }
 .sa-tools, .sa-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .sa-blocked { margin: 0; max-width: 36rem; font-size: var(--fs-sm); color: var(--text-secondary); }
@@ -1143,6 +1152,8 @@ a.att:hover { border-color: var(--border-strong); }
   .sa-detail { padding: 0; }
   .sa-entry { flex-wrap: wrap; align-items: flex-start; }
   .sa-entry-day { width: 100%; }
+  .sa-log-meta { flex-basis: 100%; }
+  .sa-log-note { padding-left: 0; }
   .sa-entry-end { margin-left: auto; }
   .sa-edit .ms-edit-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .sa-actions { flex-direction: column; align-items: stretch; }

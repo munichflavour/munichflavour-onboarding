@@ -18,7 +18,7 @@ const EMPLOYMENT = { minijob: 'Minijob', werkstudent: 'Werkstudent', aushilfe: '
 const FLAG_TEXT = { ueber10: 'über 10 h', pause: 'Pause zu kurz', ruhezeit: 'Ruhezeit unter 11 h', vorort: 'kürzer als vor Ort' };
 const WARN_TEXT = {
   ueber50: 'Mehr als 50 % der Grenze aufs Konto. Bitte mit dem Steuerberater klären.',
-  alt12: 'Stunden älter als 12 Monate auf dem Konto.',
+  alt12: 'Stunden älter als 12 Monate auf dem Konto. Bitte mit dem Steuerberater klären.',
 };
 
 let status = null;          // GET /api/admin/stunden/status
@@ -276,8 +276,17 @@ function detailHtml(r) {
         aria-label="Nachtragen: ${escHtml(m.name)}, ${escHtml(dayLabel(m.day))}">Nachtragen</button></div>
     </div>`).join('');
   const empty = !entries && !missing ? '<p class="ms-empty">In diesem Monat nichts eingetragen.</p>' : '';
-  return `${empty}${entries}${missing}
+  return `${empty}${entries}${missing}${logHtml(d.log)}
     <div class="sa-detail-actions"><button class="btn btn-secondary" type="button" data-add="${r.userId}">${ico('plus')}Eintrag nachtragen</button></div>`;
+}
+
+// Verlauf: Änderungen der Admins an den Einträgen der Person in diesem Monat (nur wenn vorhanden).
+function logHtml(log) {
+  if (!Array.isArray(log) || !log.length) return '';
+  return `<div class="sa-log"><p class="sa-log-title">Verlauf</p><ul class="sa-log-list">${log.map(l => `<li class="sa-log-item">
+      <span class="sa-log-meta">${escHtml([dateDe(l.at), l.byName].filter(Boolean).join(', '))}</span>
+      <span class="sa-log-text">${escHtml(l.text || '')}</span>
+      ${l.note ? `<span class="sa-log-note">Vermerk: ${escHtml(l.note)}</span>` : ''}</li>`).join('')}</ul></div>`;
 }
 
 function actions() {
@@ -288,7 +297,7 @@ function actions() {
   } else if (data.canApprove) {
     main = `<button class="btn btn-primary" type="button" id="saApprove">${data.enabled ? 'Monat freigeben' : 'Probe-Freigabe'}</button>`;
   } else {
-    main = `<p class="sa-blocked" id="saBlocked">${escHtml(blockedText())}</p>`;
+    main = data.blockReason ? `<p class="sa-blocked" id="saBlocked">${escHtml(data.blockReason)}</p>` : '';
   }
   return `<div class="sa-actions">
     <div class="sa-tools">
@@ -298,14 +307,6 @@ function actions() {
     </div>
     <div class="sa-main">${main}</div>
   </div>`;
-}
-
-// Warum „freigeben“ fehlt (der Server prüft genauer).
-function blockedText() {
-  const fehlt = data.rows.filter(r => r.mode === 'fehlt').map(r => r.name);
-  if (fehlt.length) return `Freigabe gesperrt: Bei ${fehlt.join(', ')} fehlen Angaben in der Personalakte.`;
-  if (viewMonth >= berlinMonth()) return 'Freigeben geht, sobald der Monat vorbei ist.';
-  return 'Freigegeben wird Monat für Monat ab dem Start der Stundenerfassung: bitte zuerst den Vormonat freigeben.';
 }
 
 function bind() {
@@ -391,16 +392,21 @@ function askApprove() {
   const probe = !data.enabled;
   const counts = `<p><strong>${escHtml(plural(people, 'Person', 'Personen'))}, ${escHtml(plural(marks, 'Markierung', 'Markierungen'))}.</strong>
     ${marks ? 'Bitte die Markierungen vorher ansehen.' : ''}</p>`;
+  // Warnungen je Person (zum Beispiel mehr als 50 % aufs Konto), damit sie vor der Freigabe niemand übersieht.
+  const warnings = data.rows.flatMap(r => (r.warnings || []).filter(w => WARN_TEXT[w]).map(w => `${r.name}: ${WARN_TEXT[w]}`));
+  const warnHtml = warnings.length ? `<ul class="sa-confirm-warn">${warnings.map(w => `<li>${escHtml(w)}</li>`).join('')}</ul>` : '';
+  // Gesehene Stunden je Person: Hat sich inzwischen etwas geändert, lehnt der Server ab (409, Seite neu laden).
+  const seen = Object.fromEntries(data.rows.map(r => [r.userId, r.workedMin]));
   const text = probe
-    ? `${counts}<p>Probe: Es wird nichts ins echte Überstundenkonto gebucht, und niemand bekommt eine Mitteilung.
+    ? `${counts}${warnHtml}<p>Probe: Es wird nichts ins echte Überstundenkonto gebucht, und niemand bekommt eine Mitteilung.
         Die Einträge der Testkonten sind danach gesperrt, bis du die Probe-Freigabe zurücknimmst.</p>`
-    : `${counts}<p>Danach sind alle Einträge des Monats gesperrt. Mehr- und Fehlstunden werden ins Überstundenkonto gebucht,
+    : `${counts}${warnHtml}<p>Danach sind alle Einträge des Monats gesperrt. Mehr- und Fehlstunden werden ins Überstundenkonto gebucht,
         die Mitarbeiter bekommen eine Mitteilung.</p>`;
   openConfirm({
     title: probe ? `Probe-Freigabe ${monthName(viewMonth)}?` : `${monthName(viewMonth)} freigeben?`,
     html: text, ok: probe ? 'Probe-Freigabe' : 'Monat freigeben',
     run: async () => {
-      const r = await api('/api/admin/stunden/freigabe', { method: 'POST', body: JSON.stringify({ month: viewMonth, paid: p.paid }) });
+      const r = await api('/api/admin/stunden/freigabe', { method: 'POST', body: JSON.stringify({ month: viewMonth, paid: p.paid, seen }) });
       if (!r.ok) return errorText(r);
       paidDraft = {};
       await Promise.all([loadMonth(viewMonth), reloadStatus()]);
@@ -429,10 +435,15 @@ function askRevoke() {
 
 // ===== Schalter und Testkonten (nur Inhaber) =====
 function askSwitch(on) {
+  const n = Number(status.probeMonths) || 0;
+  const probeText = n ? `${n === 1 ? '1 Probe-Freigabe wird' : `${n} Probe-Freigaben werden`} gelöscht, mit ihren Probebuchungen.`
+    : 'Probe-Freigaben zum Löschen gibt es keine.';
   openConfirm({
     title: on ? 'Stundenerfassung einschalten?' : 'Stundenerfassung ausschalten?',
     html: on
-      ? `<p>Alle Probe-Freigaben und Probebuchungen werden gelöscht. Einträge der Testkonten bleiben.</p>
+      ? `<p><strong>Beim ersten Einschalten am besten am 1. eines Monats.</strong> Die Mitarbeiter tragen dann alle Stunden dieses Monats
+         in der App ein. Der Monat, in dem du einschaltest, ist der erste, den du freigibst.</p>
+         <p>${escHtml(probeText)} Einträge der Testkonten bleiben.</p>
          <p>Ab dann sehen alle Mitarbeiter die Seite „Meine Stunden“, tragen ihre Stunden ein und bekommen Erinnerungen.
          Freigaben buchen dann echt ins Überstundenkonto.</p>`
       : '<p>Mitarbeiter sehen „Meine Stunden“ dann nicht mehr (außer Testkonten). Echte Freigaben und Buchungen bleiben.</p>',
