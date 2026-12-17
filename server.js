@@ -910,10 +910,14 @@ app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
       return res.status(409).json({ error: 'Erst als ausgeschieden markieren. Die Personalakte bleibt dann erhalten.' });
     }
     if (!canManageAdmins(req.session.userId)) return res.status(403).json({ error: 'Endgültig löschen darf nur der Inhaber.' });
+    // Stundenaufzeichnungen 2 Jahre aufbewahren (modules/stunden, keepUntil).
+    const keep = stunden.keepUntil(user.id);
+    if (keep) return res.status(409).json({ error: `Stundenaufzeichnungen müssen bis ${keep.slice(8, 10)}.${keep.slice(5, 7)}.${keep.slice(0, 4)} aufbewahrt werden.` });
   }
   let removeFiles = () => {};
   db.transaction(() => {
     if (user.role === 'employee') removeFiles = personal.store.deleteAll(user.id);
+    stunden.deleteUser(user.id);
     db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(req.params.id);
     db.prepare('DELETE FROM overtime_balances WHERE user_id = ?').run(req.params.id);
     db.prepare('DELETE FROM overtime_history WHERE user_id = ?').run(req.params.id);
@@ -977,11 +981,16 @@ app.put('/api/admin/employees/:id/overtime', requireAdmin, async (req, res) => {
   const rawNote = req.body.note;
   if (rawNote != null && typeof rawNote !== 'string') return res.status(400).json({ error: 'Ungültige Bemerkung' });
   const note = (rawNote || '').trim() || null;
-  db.prepare(`
-    INSERT INTO overtime_balances (user_id, hours, updated_at) VALUES (?, ?, datetime('now'))
-    ON CONFLICT(user_id) DO UPDATE SET hours = excluded.hours, updated_at = excluded.updated_at
-  `).run(user.id, hours);
-  db.prepare('INSERT INTO overtime_history (user_id, hours, note) VALUES (?, ?, ?)').run(user.id, hours, note);
+  db.transaction(() => {
+    const old = (db.prepare('SELECT hours FROM overtime_balances WHERE user_id = ?').get(user.id) || {}).hours || 0;
+    db.prepare(`
+      INSERT INTO overtime_balances (user_id, hours, updated_at) VALUES (?, ?, datetime('now'))
+      ON CONFLICT(user_id) DO UPDATE SET hours = excluded.hours, updated_at = excluded.updated_at
+    `).run(user.id, hours);
+    db.prepare('INSERT INTO overtime_history (user_id, hours, note) VALUES (?, ?, ?)').run(user.id, hours, note);
+    // Bei eingeschalteter Stundenerfassung zählt die Änderung als Handbuchung im Konto (Warnungen).
+    stunden.bookManual(user.id, old, hours);
+  })();
   const formatted = hours.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   sendPushToUser(user.id, 'Überstunden aktualisiert', `Dein Überstunden-Stand wurde auf ${formatted} Std. aktualisiert.`);
   res.json({ ok: true, hours });
@@ -1254,6 +1263,8 @@ if (require.main === module) {
   if (process.env.RENTMAN_API) einsatz.jobs.start();
   // Personalakte: Erinnerungen (Hygienebelehrung, Immatrikulation, Führerschein) alle 6 Stunden.
   personal.reminders.start();
+  // Stundenerfassung: Erinnerung „Stunden eintragen“ am Tag nach der Einteilung, alle 15 Minuten.
+  stunden.reminders.start();
   // Push „Neue Auslage“ an die Admins (modules/buchhaltung/auslagenPush.js), nur mit eingerichteter Buchhaltung.
   if (process.env.BUCHHALTUNG_URL && process.env.BUCHHALTUNG_TOKEN) {
     const { createAuslagenPoller } = require('./modules/buchhaltung/auslagenPush');

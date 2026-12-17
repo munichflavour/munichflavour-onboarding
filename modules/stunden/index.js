@@ -2,6 +2,7 @@
 // Entwurf: docs/superpowers/specs/2026-12-17-stundenerfassung-design.md
 const { createStore, Conflict } = require('./store');
 const { migrate } = require('./schema');
+const { createReminders } = require('./reminders');
 const { berlin } = require('../eventabschluss/logic');
 const R = require('./rules');
 
@@ -214,7 +215,32 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     } catch (err) { fail(res, err); }
   });
 
-  return { store };
+  // Schalter und Testkonten: nur der Inhaber.
+  const owner = [requireAdmin, noStore, (req, res, next) => (isOwner(req.session.userId) ? next() : res.status(403).json({ error: 'Kein Zugriff' }))];
+
+  app.put('/api/admin/stunden/schalter', owner, (req, res) => {
+    const on = (req.body || {}).enabled;
+    if (typeof on !== 'boolean') return bad(res, 'Bitte an oder aus angeben.');
+    try { res.json({ ok: true, removedProbe: store.setEnabled(on) }); } catch (err) { fail(res, err); }
+  });
+
+  app.put('/api/admin/stunden/testkonten', owner, (req, res) => {
+    try {
+      store.setTestUsers((req.body || {}).userIds);
+      res.json({ ok: true, userIds: store.testUsers() });
+    } catch (err) { fail(res, err); }
+  });
+
+  // Erinnerung „Stunden eintragen“. Liefert das Ergebnis der Zustellung (Tests: app.locals.stundenPush).
+  const deliver = (userId, title, body, url) => {
+    const test = app.locals.stundenPush;
+    if (test) return test(userId, title, body, url);
+    return push.user ? push.user(userId, title, body, url) : undefined;
+  };
+  const reminders = createReminders(db, { store, now, send: deliver });
+  app.locals.stundenReminders = reminders;
+
+  return { store, reminders, bookManual: store.bookManual, keepUntil: store.keepUntil, deleteUser: store.deleteUser };
 }
 
 module.exports = { mount };

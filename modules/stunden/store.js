@@ -330,7 +330,68 @@ function createStore(db, opts = {}) {
     })();
   }
 
-  return { setting, enabled, testUsers, visibleTo, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
+  const today = () => berlin(clock()).day;
+  const setSetting = (key, value) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
+
+  // Schalter umlegen in einer Transaktion. Einschalten löscht alle Probedaten; beim ersten Mal (live_since noch leer)
+  // Starttag merken und je aktivem Mitarbeiter mit Stand ungleich 0 eine Startzeile (probe 0, sonst zählt der Stand doppelt).
+  // Ausschalten setzt nur den Schalter, echte Daten bleiben. Liefert die Zahl der gelöschten Probemonate.
+  function setEnabled(on) {
+    return db.transaction(() => {
+      if (!on) { setSetting('stunden_aktiv', '0'); return 0; }
+      const removed = db.prepare('DELETE FROM st_months WHERE probe = 1').run().changes;
+      db.prepare('DELETE FROM st_month_rows WHERE probe = 1').run();
+      db.prepare('DELETE FROM st_konto WHERE probe = 1').run();
+      if (!db.prepare("SELECT 1 FROM st_meta WHERE key = 'live_since'").get()) {
+        const day = today();
+        db.prepare("INSERT INTO st_meta (key, value) VALUES ('live_since', ?)").run(day);
+        const ins = db.prepare("INSERT INTO st_konto (user_id, at, min, kind, month, probe) VALUES (?, ?, ?, 'start', NULL, 0)");
+        for (const u of db.prepare("SELECT id FROM users WHERE role = 'employee' AND left_at IS NULL ORDER BY id").all()) {
+          const min = balanceMin(u.id, 0);
+          if (min) ins.run(u.id, day, min);
+        }
+      }
+      setSetting('stunden_aktiv', '1');
+      return removed;
+    })();
+  }
+
+  // Testkonten: nur bestehende Mitarbeiterkonten (ganze Zahlen). Wirft R.Invalid.
+  function setTestUsers(ids) {
+    if (!Array.isArray(ids) || !ids.every(id => Number.isInteger(id) && isEmployee(id))) throw new R.Invalid('Nur Mitarbeiterkonten.');
+    setSetting('stunden_test_users', JSON.stringify([...new Set(ids)]));
+  }
+
+  // Handänderung am Überstundenkonto bei Schalter an als Kontobewegung merken (overtime_balances schreibt der Aufrufer).
+  function bookManual(userId, oldHours, newHours) {
+    if (!enabled()) return;
+    const delta = Math.round(Number(newHours) * 60) - Math.round((Number(oldHours) || 0) * 60);
+    if (!delta) return;
+    db.prepare("INSERT INTO st_konto (user_id, at, min, kind, month, probe) VALUES (?, ?, ?, 'hand', NULL, 0)").run(userId, today(), delta);
+  }
+
+  // Aufbewahrung: jüngster Tag mit Eintrag plus 2 Jahre (29.02. wird 28.02.), nur wenn das nach heute liegt.
+  function keepUntil(userId) {
+    const r = db.prepare('SELECT MAX(day) d FROM st_entries WHERE user_id = ?').get(userId);
+    if (!r || !r.d) return null;
+    const y = +r.d.slice(0, 4) + 2;
+    let md = r.d.slice(5);
+    if (md === '02-29') md = '02-28';
+    const until = `${y}-${md}`;
+    return until > today() ? until : null;
+  }
+
+  // Alle Stundendaten einer Person löschen (läuft in der Lösch-Transaktion des Aufrufers).
+  function deleteUser(userId) {
+    for (const t of ['st_entries', 'st_dismissed', 'st_month_rows', 'st_konto', 'st_push', 'st_log']) {
+      db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
+    }
+    const tests = testUsers();
+    if (tests.includes(Number(userId))) setSetting('stunden_test_users', JSON.stringify(tests.filter(id => id !== Number(userId))));
+  }
+
+  return { setting, enabled, testUsers, visibleTo, today, setEnabled, setTestUsers, bookManual, keepUntil, deleteUser,
+    assignmentGroups, hasEventEntry, isDismissed, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
     insertEntry, updateEntry, deleteEntry, dismiss, log, openFor, missingFor, overtimeMin, balanceMin, nameOf, isEmployee, regeln,
     detail, month, approve, revoke, approvalBlock, monthName };
 }
