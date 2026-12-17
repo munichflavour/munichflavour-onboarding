@@ -40,6 +40,10 @@ const USERS = [
   [3, 'Anna', 'Anna Beispiel', 'employee'],
   [4, 'ADMIN', 'Doppelgänger', 'employee'],                         // kollidiert kleingeschrieben mit "admin"
   [5, 'jürgen', 'Jürgen', 'employee'],                               // für die Buchhaltung ungültiger Benutzername
+  [6, 'Max Straßer', 'Max Straßer', 'employee'],                     // Leerzeichen und ß
+  [7, 'kim.ok-u8', 'Kim Echt', 'employee'],                         // heißt zufällig wie der Ersatzname von 8
+  [8, 'kim ok', 'Kim Ersatz', 'employee'],
+  [9, '***', 'Nur Zeichen', 'employee'],                            // nichts Verwertbares im Namen
 ];
 
 async function setup(options = {}) {
@@ -145,16 +149,46 @@ test('Kopfzeilen vom Browser: x-buchhaltung-* überschrieben/entfernt, Cookie/Or
   } finally { t.close(); }
 });
 
-test('Benutzername: kleingeschrieben; ungültig oder nicht eindeutig -> 403 ohne Weiterleitung', async () => {
+test('Benutzername: kleingeschrieben; ungültig oder nicht eindeutig -> Ersatzname mit Konto-Nummer', async () => {
   const t = await setup();
   try {
-    assert.equal((await t.request({ path: '/buchhaltung/scan', user: 3 })).status, 200);
-    assert.equal(t.target.seen[0].headers['x-buchhaltung-user'], 'anna');
-    const doppel = await t.request({ path: '/buchhaltung/scan', user: 4 });
-    assert.equal(doppel.status, 403);
-    assert.equal((await t.request({ path: '/buchhaltung/scan', user: 5 })).status, 403);
-    assert.equal(t.target.seen.length, 1);
+    const user = async id => {
+      const r = await t.request({ path: '/buchhaltung/scan', user: id });
+      assert.equal(r.status, 200, `Konto ${id}`);
+      return t.target.seen.at(-1).headers['x-buchhaltung-user'];
+    };
+    assert.equal(await user(3), 'anna');                              // gültige Namen bleiben wie bisher
+    assert.equal(await user(2), 'max.muster');
+    assert.equal(await user(4), 'admin-u4');                          // Namensvetter von "admin" bekommt eigenen Namen
+    assert.equal(await user(5), 'juergen-u5');
+    assert.equal(await user(6), 'max.strasser-u6');
+    assert.equal(await user(9), 'konto-u9');
+    assert.equal(await user(5), 'juergen-u5');                        // stabil bei jedem Aufruf
+    for (const id of [4, 5, 6, 9]) assert.match(await user(id), /^[a-z0-9._-]{1,64}$/);
   } finally { t.close(); }
+});
+
+test('Benutzername: Ersatzname, den schon ein anderes Konto trägt -> 403 ohne Weiterleitung', async () => {
+  const t = await setup();
+  try {
+    const r = await t.request({ path: '/buchhaltung/scan', user: 8 });
+    assert.equal(r.status, 403);
+    assert.equal(t.target.seen.length, 0);
+    assert.equal((await t.request({ path: '/buchhaltung/scan', user: 7 })).status, 200);
+    assert.equal(t.target.seen[0].headers['x-buchhaltung-user'], 'kim.ok-u8');
+  } finally { t.close(); }
+});
+
+test('Benutzername: sehr langer ungültiger Name wird auf 64 Zeichen gekürzt', async () => {
+  const lang = 'ä'.repeat(80);
+  const t = await setup({ wrapDb: db => { db.prepare('INSERT INTO users (id, username, full_name, role) VALUES (?, ?, ?, ?)').run(12, lang, 'Lang', 'employee'); return db; } });
+  try {
+    USERS.push([12, lang, 'Lang', 'employee']);
+    assert.equal((await t.request({ path: '/buchhaltung/scan', user: 12 })).status, 200);
+    const key = t.target.seen.at(-1).headers['x-buchhaltung-user'];
+    assert.match(key, /^[a-z0-9._-]{1,64}$/);
+    assert.ok(key.endsWith('-u12'));
+  } finally { USERS.pop(); t.close(); }
 });
 
 test('Mitarbeiter: Scan-Seite und Scanner-API erlaubt', async () => {
@@ -378,9 +412,9 @@ test('/internal in jeder Schreibweise gesperrt, Benutzer portal-system kommt nie
       assert.equal((await t.request({ path: p, user: 1 })).status, 404, p);
     }
     const ins = t.db.prepare("INSERT INTO users (id, username, full_name, role) VALUES (?, ?, 'System', 'admin')");
-    ins.run(6, 'portal-system');
-    ins.run(7, 'Portal-System');
-    for (const id of [6, 7]) {
+    ins.run(20, 'portal-system');
+    ins.run(21, 'Portal-System');
+    for (const id of [20, 21]) {
       assert.equal((await t.request({ path: '/buchhaltung/api/scanner/upload', method: 'POST', user: id, headers: t.sameOrigin })).status, 403);
       assert.equal((await t.request({ path: '/buchhaltung/auth/me', user: id })).status, 403);
     }
