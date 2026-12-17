@@ -298,4 +298,13 @@ test('Warnungen 50 Prozent und 12 Monate', () => {
 
 ## Offen für den Stichtag (nicht in diesem Plan)
 
-- Anleitung Mitarbeiter (Text, Screenshots, PDF) und Eintrag in „Neu in der App“ erst beim Einschalten.
+### Vor dem Einschalten
+
+- [ ] Anleitung Mitarbeiter (Text, Screenshots, PDF) um „Meine Stunden“ ergänzen und den Eintrag in „Neu in der App“
+  (`lib/neuigkeiten.js`) schreiben; beides erst zum Einschalten veröffentlichen, den Text vorher dem Inhaber zeigen.
+- [ ] PDF-Schrift prüfen: `pdf.js` nutzt Helvetica (WinAnsi) und kann Buchstaben wie ł, ş oder ć nicht drucken. Die Namen
+  aller Mitarbeiter durchsehen; kommt so ein Buchstabe vor, eine TTF-Schrift einbetten (zum Beispiel Archivo aus `public/fonts/`).
+- [ ] Am 1. eines Monats einschalten. Die Mitarbeiter tragen dann alle Stunden dieses Monats in der App ein, und er ist der
+  erste Monat, der freigegeben wird. „Noch eintragen“ und „fehlt“ zählen ab dem Ersten des Startmonats, Erinnerungen erst
+  für Einteilungen ab dem Tag des Einschaltens.
+- [ ] Testkonten zurücksetzen (`stunden_test_users` leeren), damit für sie derselbe Boden gilt wie für alle anderen.

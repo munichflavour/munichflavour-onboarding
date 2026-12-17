@@ -207,12 +207,18 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   überschreibbar über `settings` `stunden_regeln`): Minijob-Grenze in Cent nach Datum (60300 ab 2026, 63300 ab 2027) geteilt durch den
   Stundenlohn, auf 15 Minuten abgerundet; Werkstudent 4800 min. Modi: `fest` (Vollzeit/Teilzeit, nur erfassen), `aushilfe` (auszahlen = gearbeitet,
   kein Konto), `konto` (Minijob/Werkstudent), `fehlt` (keine Art oder Minijob ohne Lohn, sperrt die Freigabe). Gesetzliche Pause über 360 min
-  30, über 540 min 45. Markierungen nur für Admins: Tag über 600 min, Pause zu kurz, Ruhezeit unter 660 min, kürzer als vor Ort, fehlt
-  (Einteilung 7 Tage nach Ende ohne Eintrag). Zeiten: Tag des Beginns, Berliner Zeit, gespeichert als ISO UTC. **Freigabe** je Monat nur in
-  Reihenfolge und einmal (sonst 409); sie bucht Mehr- und Fehlstunden in `overtime_balances` mit Vermerk in `overtime_history`, Rücknahme
-  bucht zurück. **Probe** (Schalter aus) rechnet nur in `st_*` (`probe = 1`), ohne `overtime_balances` und ohne Push; live nach dem Einschalten.
+  30, über 540 min 45. Markierungen nur für Admins: Tag über 600 min, Pause zu kurz, Ruhezeit unter 660 min, kürzer als vor Ort (Beginn bis Ende mit Pause
+  gegen die Zeit vor Ort), fehlt (Einteilung 7 Tage nach Ende ohne Eintrag). Zeiten: Tag des Beginns, Berliner Zeit, gespeichert als ISO UTC.
+  Einträge einer Person dürfen sich zeitlich nicht überschneiden (400 „Überschneidet sich mit einem anderen Eintrag.“, Mitarbeiter und
+  Admin). **Boden** bei Schalter an (nicht für Testkonten): „Noch eintragen“ und „fehlt“ erst für Einteilungen ab dem Ersten des Monats von
+  `live_since` (`st_meta`), Erinnerungen erst ab dem Tag `live_since`. **Freigabe** je Monat nur in
+  Reihenfolge und einmal (sonst 409, Grund als `blockReason` in der Monatsantwort); die Seite schickt die gesehenen Stunden mit (`seen`,
+  geändert: 409 ohne Buchung). Sie bucht Mehr- und Fehlstunden in `overtime_balances` mit Vermerk in `overtime_history`, Rücknahme
+  bucht zurück. Ein echt freigegebener Monat bleibt auch nach dem Ausschalten gesperrt. **Verlauf** (`st_log`, Migration 2 mit `by_id` und
+  `detail`): Änderungen der Admins je Person und Monat in der aufgeklappten Zeile und als „Vermerke“ im PDF. **Probe** (Schalter aus) rechnet nur in `st_*` (`probe = 1`), ohne `overtime_balances` und ohne Push; live nach dem Einschalten.
   Handänderung am Überstundenkonto wird als `st_konto` `hand` gemerkt. Löschen eines Mitarbeiters ist 2 Jahre nach dem letzten Eintrag
-  gesperrt (`keepUntil`). Erinnerung `reminders.js` um 10:00 am Tag nach dem Ende der Einteilung, bis 7 Tage danach. `GET /api/admin/stunden/summen`
+  ab `live_since` gesperrt (`keepUntil`; Probedaten davor zählen nicht, nie eingeschaltet: keine Sperre). Der Status nennt dem Inhaber die
+  Zahl der Probe-Freigaben (`probeMonths`), die das Einschalten löscht. Erinnerung `reminders.js` um 10:00 am Tag nach dem Ende der Einteilung, bis 7 Tage danach. `GET /api/admin/stunden/summen`
   und `/pdf` (`pdf.js`). Tests: Uhr `app.locals.stundenNow` (ms), Push `app.locals.stundenPush(userId, title, body, url)`; Dateien
   `test/stunden-*.test.js`. Anleitung und Neuigkeiten (`lib/neuigkeiten.js`) kommen erst beim Einschalten, nicht vorher.
 - **Anfragen** (`modules/anfragen/`): Die Adressfelder des Website-Formulars sind die Kundenadresse (ein neuer Kunde bekommt
