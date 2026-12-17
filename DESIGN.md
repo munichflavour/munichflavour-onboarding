@@ -80,7 +80,7 @@ Größte Schrift auf den Hauptseiten ist 26 px (Admin). Es gibt keine große, kr
 
 | Komponente | Ebene | Zweck | Varianten |
 |---|---|---|---|
-| Kopfzeile `header` | Pattern | Logo, Titel, Untertitel, Darstellung, Zum Portal/Abmelden, klebt oben | Portal, Programme (mit Zurück-Pfeil) |
+| Kopfzeile `header` | Pattern | Logo, Titel, Untertitel, Darstellung, Start/Abmelden, klebt oben | Portal, Programme (mit Zurück-Pfeil) |
 | Knopf `.btn` | Primitiv | Aktionen, Radius 14 px, min. 48 px hoch | primary (gefüllt), secondary (Umriss), danger, sm (36 px), full |
 | Kopfzeilen-Knopf `.logout-btn` | Primitiv | Umriss-Knopf in der Kopfzeile | mit Symbol |
 | Karte `.card` | Komponente | Fläche mit Rand, Radius 14 px, Innenabstand 20 px | mit `.card-header` |
@@ -142,7 +142,7 @@ der große Seitentitel. Alles darum ist ruhig und diszipliniert.
 | Bleibt | Wird weiterentwickelt | Fällt weg (Grund) |
 |---|---|---|
 | Hell und Dunkel, Dunkel als Standard | Schwarz `#000` → Markenschwarz `#0d0d0d`, Grautöne leicht warm wie die Website | Apple-Systemfarben (kein Markenbezug) |
-| Logo, Aufbau der Kopfzeile, „Zum Portal“ rechts | Systemschrift → Archivo, Space Mono für Beschriftungen | Segment-Wanne als Reiter (wirkt wie iOS, aktiver Reiter schlecht sichtbar) |
+| Logo, Aufbau der Kopfzeile, „Start“ rechts | Systemschrift → Archivo, Space Mono für Beschriftungen | Segment-Wanne als Reiter (wirkt wie iOS, aktiver Reiter schlecht sichtbar) |
 | 48 px Klickflächen, mobil zuerst | Radius 14 px → 4 px (Website ist eckig) | Orange als Dauersignal (laut, ohne Markenbezug) |
 | Seitenaufbau und Reihenfolge der Inhalte | Abstände auf ein 4-px-Raster mit festen Stufen | Karte in Karte in Karte (unruhig) |
 
@@ -319,7 +319,7 @@ schwebende Menüs.
 
 ### Seitenleiste
 Logo und „Eventplaner“ oben, darunter die Bereiche Projekte, Kalender, Material, Lager, Kunden, Orte, unten
-Darstellung und „Zum Portal“. Eintrag 36 px, Archivo 600 14 px, Symbol links. Aktiver Eintrag: Fläche
+Darstellung und „Start“. Eintrag 36 px, Archivo 600 14 px, Symbol links. Aktiver Eintrag: Fläche
 `--surface-2` und 3 px Leiste links in `--text`. Zähler rechts in Space Mono (z. B. offene Anfragen).
 `nav` mit `aria-current="page"`.
 

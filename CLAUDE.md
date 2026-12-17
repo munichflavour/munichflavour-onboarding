@@ -71,8 +71,8 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Kartengenerator, Catering-Kalkulator, `#eventsList`), „Team“ (Mitarbeiter, Codes, Ankündigungen, Dokumente, `#teamList`; Personal hat keine eigene Kachel, `tile: false`) und
   „Controlling“ (Buchhaltung und Finanzen, `#controllingList`; ohne freigegebenes Programm
   ausgeblendet). Programme tragen dafür `group` in `PROGRAMS` (`renderPrograms`). „Zuletzt hochgeladen“ gibt es nicht mehr.
-  Eventabschlüsse und die Team-Bereiche öffnen Unterseiten (`showTab`); jede Unterseite hat oben „‹ Start“,
-  und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die große Überschrift der Startseite (`#homeTitle`) zeigt, wie viel ansteht: „1 Sache wartet auf dich“, „N Dinge warten auf dich“, „Alles erledigt“ oder bei Ladefehlern ohne andere Punkte „Nicht alles geladen“ (Fehlerpunkte zählen nicht mit). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 1 Tag nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
+  Eventabschlüsse und die Team-Bereiche öffnen Unterseiten (`showTab`); auf jeder Unterseite steht oben rechts in der Kopfzeile „Start“
+  (`#headStart`, statt „Abmelden“, das nur die Startseite zeigt: `#headLogout`), und die Zurück-Geste führt per Verlaufseintrag zur Startseite (Test in `test/admin-start-ui.test.js`). Die große Überschrift der Startseite (`#homeTitle`) zeigt, wie viel ansteht: „1 Sache wartet auf dich“, „N Dinge warten auf dich“, „Alles erledigt“ oder bei Ladefehlern ohne andere Punkte „Nicht alles geladen“ (Fehlerpunkte zählen nicht mit). Die Startseite zeigt offene Punkte (darunter „N Abschlusslisten offen“ in Gold für Events, die vorbei und noch nicht ausgefüllt sind, „N Abschlusslisten überfällig“ in Rot ab 1 Tag nach dem Event, und „N Personen aus Rentman ohne App-Konto“, „N Auslagen offen“ aus
   `/buchhaltung/api/auslagen/count`, führt zu `/buchhaltung/#auslagen`; „N Rechnungen überfällig“ bzw. „bald fällig“ aus `/buchhaltung/api/zu-bezahlen/count`, sobald eine Frist in 7 Tagen oder weniger abläuft, führt zu `/buchhaltung/#zu-bezahlen`; „N Belege zu prüfen“ aus `/buchhaltung/api/pruefen/count` (Prüfliste der Buchhaltung), führt zu `/buchhaltung/#pruefen`; antwortet die Buchhaltung nicht, steht dort „Buchhaltung gerade nicht erreichbar“, und „Alles erledigt“ erscheint nur, wenn alles geladen wurde), Schnellaktionen unter den Hinweisen (Belege scannen für alle Admins, auch ohne Freigabe Buchhaltung, und Ankündigung
   schreiben; Mitarbeiter legt man unter Team › Mitarbeiter an); alle Hinweise und Push-Mitteilungen aus einem Programm (Buchhaltung, Anfragen) bekommen nur Admins mit dessen Freigabe (`mayUse` in `admin.js`, `sendPushToAdmins(…, program)`, Test in `test/admin-programme-ui.test.js`), die Kachel „Anfragen“ (`/anfragen/`, Einrichtung in `docs/anfragen-einrichtung.md`) und Buchhaltung
   `/buchhaltung/` und Finanzen `/buchhaltung/finanzen` (dieselbe App).
@@ -231,7 +231,12 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Dokumentansicht, Kartengenerator und Buchhaltung (dort vom Buchhaltungs-Server im Portal-Betrieb eingefügt).
   Catering, Kartengenerator (`html.portal-light`) und Buchhaltung lesen dasselbe Cookie. PDFs bleiben unverändert.
 - **Kopfzeile der Programme:** Logo, Titel, eigene Knöpfe, dann „Darstellung“ und ganz rechts immer
-  `<a href="/zurueck" class="logout-btn portal-back">` mit Pfeil und „Zum Portal“ (Test `test/kopfzeile-ui.test.js`).
+  `<a href="/zurueck" class="logout-btn portal-back">` mit Pfeil und „Start“ (Vorleseprogramme „Zur Startseite“, am Handy mit Text;
+  Tests `test/kopfzeile-ui.test.js`, `test/zum-portal.test.js`). Einheitlich überall: Die Startseiten zeigen dort „Abmelden“, jede andere
+  Seite „Start“ (Programme, Admin-Unterseiten, Personalakte, Unterlagen, Abschlussliste; in der Abschlussliste führt „Start“ Admins zur
+  Admin-Startseite, Mitarbeiter zu ihrer Startseite, darunter für Admins `.ea-crumb` „‹ Eventabschlüsse“ zur Liste; Test
+  `test/kopf-start-ui.test.js`). „Zum Portal“ gibt es nicht mehr. Rücksprünge innerhalb einer Seite heißen nach ihrem Ziel („‹ Mitarbeiter“,
+  in der Buchhaltung „‹ Übersicht“), die Dokumentansicht behält „Zurück“.
 - **Große Bildschirme:** ab 1100 px ist `main` 1180 px breit (ab 1700 px 1440 px), Admin-Start, Ankündigungen,
   Codes und die Mitarbeiter-Startseite stehen zweispaltig (Abschnitt am Ende von `public/css/style.css`).
 - **Designsprache „Bar-Karte“** (angelehnt an www.munichflavour.de, Einzelheiten in `DESIGN.md` Teil B; für den

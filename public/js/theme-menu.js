@@ -1,6 +1,6 @@
 // Schalter "Darstellung" in der Kopfzeile aller Seiten und Programme (Portal, Anfragen, Catering,
 // Kartengenerator, Buchhaltung). Speichert die Wahl im Konto (PUT /api/me/theme) und im Cookie
-// (theme.js), damit alle Programme sie übernehmen. Steht immer links neben Push, "Zum Portal" oder
+// (theme.js), damit alle Programme sie übernehmen. Steht immer links neben Push, "Start" oder
 // Abmelden. Das Aussehen bringt der Schalter selbst mit (Farben über die Variablen der Seite).
 (function () {
   var CSS = [
