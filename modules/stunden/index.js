@@ -5,6 +5,7 @@ const { migrate } = require('./schema');
 const { createReminders } = require('./reminders');
 const { berlin } = require('../eventabschluss/logic');
 const R = require('./rules');
+const { monthPdf } = require('./pdf');
 
 const LABEL_MAX = 60;
 const NOTE_MAX = 200;
@@ -142,6 +143,31 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const month = monthOr400(req, res);
     if (!month) return;
     try { res.json(store.month(month)); } catch (err) { fail(res, err); }
+  });
+
+  // Summen zum Kopieren: je Person eine Zeile "Name<Tab>Wert".
+  app.get('/api/admin/stunden/summen', admin, (req, res) => {
+    const month = monthOr400(req, res);
+    if (!month) return;
+    try {
+      const rows = store.month(month).rows.slice().sort((a, b) => a.name.localeCompare(b.name, 'de') || a.userId - b.userId);
+      const value = r => (r.mode === 'fest' ? 'fest' : r.mode === 'fehlt' ? 'fehlt' : r.paidMin === null ? 'offen'
+        : (r.paidMin / 60).toFixed(2).replace('.', ','));
+      res.type('text/plain; charset=utf-8').send(rows.map(r => `${r.name}\t${value(r)}\n`).join(''));
+    } catch (err) { fail(res, err); }
+  });
+
+  app.get('/api/admin/stunden/pdf', admin, async (req, res) => {
+    const month = monthOr400(req, res);
+    if (!month) return;
+    try {
+      const m = store.month(month);
+      const people = m.rows.slice().sort((a, b) => a.name.localeCompare(b.name, 'de') || a.userId - b.userId)
+        .map(row => ({ row, entries: store.detail(row.userId, month, now()).entries.map(x => entryOut(x.e)) }));
+      const buf = await monthPdf({ month, approved: m.approved, probe: !store.enabled(), people });
+      res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="Stunden-${month}.pdf"`, 'Content-Length': buf.length });
+      res.end(buf);
+    } catch (err) { fail(res, err); }
   });
 
   app.get('/api/admin/stunden/person/:userId', admin, (req, res) => {
