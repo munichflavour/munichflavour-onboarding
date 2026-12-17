@@ -217,6 +217,15 @@ PDF oder Foto, je höchstens 50 MB). Code in `modules/personal/`.
   Railway-Dashboard beim Volume des Portal-Dienstes die Sicherung (Backups) einschalten, sonst gehen die Unterlagen
   bei einem Verlust des Volumes verloren.
 
+## Stundenerfassung
+
+Mitarbeiter tragen ihre Arbeitszeit unter „Meine Stunden“ ein; Admins sehen je Monat Summen und Auffälligkeiten, geben frei und
+die App bucht Mehr- und Fehlstunden ins Überstundenkonto (Summen und PDF je Monat). Code in `modules/stunden/`.
+- **Schalter:** `stunden_aktiv` (Standard aus) und Testkonten `stunden_test_users`, nur für den Inhaber. Bei ausgeschaltetem Schalter
+  rechnet die Freigabe nur zur Probe und ändert das Überstundenkonto nicht.
+- **Rechte:** Mitarbeiter sehen die Seite nur mit Schalter oder als Testkonto; Admins mit Freigabe Personal (ausgeschaltet nur der Inhaber).
+- **Aufbewahrung:** Ein Mitarbeiter lässt sich erst 2 Jahre nach dem letzten Stundeneintrag löschen.
+
 ## Neu in der App
 
 Mitarbeiter sehen auf der Startseite die Karte „Neu in der App“ mit bis zu drei Hinweisen, die sie noch nicht weggetippt

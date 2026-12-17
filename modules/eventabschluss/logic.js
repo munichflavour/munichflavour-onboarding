@@ -399,7 +399,7 @@ function weekForAdmin(db, nowMs) {
 }
 
 module.exports = {
-  MIXED, DRINKS, ISSUES, OVERDUE_MS, berlin, addDays, fieldsFor,
+  MIXED, DRINKS, ISSUES, OVERDUE_MS, berlin, berlinMs, addDays, fieldsFor,
   eventsForUser, eventForUser, eventDetail, eventState, crewList, weekForAdmin,
   validateReport, hoursOf, fmtMinutes, submitReport, summaryText, summaryParts,
 };

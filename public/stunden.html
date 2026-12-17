@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Meine Stunden: Munich Flavour</title>
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/logo.jpg">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="ms-page">
+  <header>
+    <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    <div class="header-title">
+      <h1>Munich Flavour</h1>
+      <div class="header-sub">Meine Stunden</div>
+    </div>
+    <a href="/zurueck" class="logout-btn portal-back" aria-label="Zur Startseite" title="Zur Startseite"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="logout-text">Start</span></a>
+  </header>
+
+  <main>
+    <div id="stRoot"><div style="padding:32px;text-align:center;"><span class="spinner"></span></div></div>
+  </main>
+
+  <!-- Eintragen und Bearbeiten -->
+  <div id="stModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="stModalTitle">
+    <div class="modal">
+      <div class="modal-title" id="stModalTitle">Stunden eintragen</div>
+      <form id="stForm" novalidate>
+        <fieldset class="ms-kind">
+          <legend>Art</legend>
+          <div class="ms-kind-options">
+            <label class="ms-kind-option"><input type="radio" name="stKind" value="event" id="stKindEvent"><span>Event</span></label>
+            <label class="ms-kind-option"><input type="radio" name="stKind" value="sonstiges" id="stKindOther"><span>Sonstiges</span></label>
+          </div>
+        </fieldset>
+        <div class="form-group" id="stEventGroup"><label for="stEvent">Event</label><select id="stEvent"></select></div>
+        <div class="form-group hidden" id="stLabelGroup"><label for="stLabel">Was hast du gemacht?</label>
+          <input type="text" id="stLabel" maxlength="60" autocomplete="off" list="stLabelList" placeholder="Lager, Packen, Fahrt, Werkstatt">
+          <datalist id="stLabelList"><option value="Lager"><option value="Packen"><option value="Fahrt"><option value="Werkstatt"></datalist></div>
+        <div class="ms-fields">
+          <div class="form-group ms-wide"><label for="stDay">Tag (an dem du angefangen hast)</label><input type="date" id="stDay"></div>
+          <div class="form-group"><label for="stStart">Beginn</label><input type="time" id="stStart"></div>
+          <div class="form-group"><label for="stEnd">Ende</label><input type="time" id="stEnd"></div>
+          <div class="form-group ms-wide"><label for="stPause">Pause in Minuten</label><input type="number" id="stPause" min="0" step="5" inputmode="numeric"></div>
+        </div>
+        <p class="ms-duration" id="stDuration" aria-live="polite"></p>
+        <div id="stError"></div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" style="flex:1" type="button" id="stCancel">Abbrechen</button>
+          <button class="btn btn-primary" style="flex:1" type="submit" id="stSave">Speichern</button>
+        </div>
+        <div class="ms-delete hidden" id="stDeleteBox">
+          <button class="btn btn-danger btn-sm" type="button" id="stDelete">Löschen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/theme-menu.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/shared.js"></script>
+  <script src="/js/pull-refresh.js"></script>
+  <script src="/js/stunden.js"></script>
+</body>
+</html>
