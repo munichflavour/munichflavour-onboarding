@@ -145,7 +145,7 @@ test('Klick auf den Rechnungs-Hinweis öffnet Zu bezahlen in der Buchhaltung', a
 });
 
 test('Abschlusslisten: offen (gold) und überfällig (rot) getrennt auf der Startseite', async () => {
-  const ev = (name, overdue) => ({ projectId: name, name, overdue, crew: [], start: '2026-12-10T16:00:00Z' });
+  const ev = (name, overdue) => ({ projectId: name, name, overdue, isOpen: true, crew: [], start: '2026-12-10T16:00:00Z' });
   const ea = { open: [ev('Sommerfest Test', false), ev('Altes Fest Test', true)], done: [], unmatched: [], ignored: [], toInvoice: [],
     counts: { overdue: 1, unmatched: 0, invoice: 0 }, sync: null };
   const text = await attention({ auslagen: { offen: 0, totalCents: 0 }, ea });

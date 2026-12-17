@@ -94,7 +94,8 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
     const open = [];
     for (const ev of events) {
       const st = L.eventState(db, ev, t);
-      if (!st.isOpen) continue;
+      // Wie bei den Mitarbeitern ab Beginn am letzten Event-Tag; isOpen (Ende vorbei) zählt die Startseite.
+      if (!st.fillable) continue;
       open.push({ ...st, overdue: Date.parse(ev.last_end) + OVERDUE_MS < t, crew: crewNames.all(ev.project_id).map(c => c.name) });
     }
     open.sort((a, b) => a.end.localeCompare(b.end));

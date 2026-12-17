@@ -48,7 +48,7 @@ function renderEaLists() {
   document.getElementById('eaLists').innerHTML = `
     <section class="home-block" aria-labelledby="eaOpenHead">
       <h3 class="section-title" id="eaOpenHead">Offen${d.open.length ? `<span class="st-count" aria-label="${d.open.length} offen">${d.open.length}</span>` : ''}</h3>
-      <div class="row-list">${d.open.length ? d.open.map(e => eaRow(e, `${eaDay(e.start)}, ${e.crew.join(', ')}${e.overdue ? ', seit über einem Tag offen' : ''}`)).join('')
+      <div class="row-list">${d.open.length ? d.open.map(e => eaRow(e, `${eaDay(e.start)}, ${e.crew.join(', ')}${e.overdue ? ', seit über einem Tag offen' : e.isOpen ? '' : `, läuft, Ende ${eaTime(e.end)}`}`)).join('')
         : '<p class="ea-muted">Keine offene Abschlussliste.</p>'}</div>
     </section>
     <section class="home-block">
