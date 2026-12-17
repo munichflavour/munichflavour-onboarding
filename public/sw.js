@@ -3,7 +3,7 @@
 // geöffnete Dokumente (view). Online kommt immer der aktuelle Stand vom Server; nur ohne Netz
 // bleiben zuvor gesehene Inhalte lesbar. Gelöschte oder nicht mehr erlaubte Dokumente fliegen aus dem Cache.
 
-const STATIC_CACHE = 'mf-portal-static-v118';
+const STATIC_CACHE = 'mf-portal-static-v119';
 const RUNTIME_CACHE = 'mf-portal-runtime-v1';
 
 const APP_SHELL = [
@@ -110,7 +110,8 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/catering') || url.pathname.startsWith('/api/catering')) return;   // Catering-Kalkulator: immer live
   if (url.pathname.startsWith('/anfragen') || url.pathname.startsWith('/api/anfragen')) return;   // Anfragen: immer live
   if (url.pathname.startsWith('/buchhaltung')) return;   // Buchhaltung: immer live, nie zwischenspeichern
-  if (url.pathname.startsWith('/api/admin/personal') || url.pathname.startsWith('/api/me/unterlagen')) return;   // Personalakte: nie zwischenspeichern
+  if (url.pathname.startsWith('/api/admin/personal') || url.pathname.startsWith('/api/me/unterlagen')
+    || url.pathname.startsWith('/api/admin/stunden') || url.pathname.startsWith('/api/me/stunden')) return;   // Personalakte und Stunden: nie zwischenspeichern
 
   // Einmal geöffnete Dokumente: online immer frisch, offline die zuletzt gesehene Fassung
   if (/^\/api\/documents\/\d+\/view$/.test(url.pathname) || /^\/api\/announcements\/attachments\/\d+\/view$/.test(url.pathname)) {
