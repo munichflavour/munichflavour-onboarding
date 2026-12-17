@@ -197,6 +197,14 @@ Firmen und Privatkunden mit Rechnungsadresse, Ansprechpartnern, E-Mail, Telefon,
   Schnittstelle der Buchhaltung, wie heute die Zähler), dazu als Datei in den Drive-Ordner wie bisher.
 - Vor dem Stichtag: E-Rechnungen gegen einen offiziellen Validator geprüft, Musterrechnungen vom Steuerberater
   abgenommen, Verfahrensdokumentation geschrieben.
+- **Für andere Firmen vorbereitet** (siehe CLAUDE.md, „Später auch für andere Firmen“): Firmenangaben auf der
+  Rechnung (Name, Adresse, Bankverbindung, USt-IdNr., Steuernummer, Logo), Nummernformat, Steuersätze und
+  Zahlungsziel kommen aus den Einstellungen. Kleinunternehmer ohne Umsatzsteuer als Option. Die Übergabe an unsere
+  Buchhaltung ist nur eine von mehreren Ausgaben; zusätzlich ein Export für den Steuerberater im DATEV-Format, weil
+  andere Firmen unsere Buchhaltung nicht haben. Die Verfahrensdokumentation wird als Vorlage geschrieben, die eine
+  andere Firma mit ihren Angaben ausfüllt. Ob für den Verkauf ein GoBD-Testat eines Wirtschaftsprüfers sinnvoll ist
+  (gesetzlich nicht Pflicht, kostet einige Tausend Euro), wird erst entschieden, wenn die Gespräche mit anderen
+  Betrieben zeigen, dass sich der Verkauf lohnt.
 
 ## 7. Phasen
 
