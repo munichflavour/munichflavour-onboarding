@@ -90,15 +90,19 @@ test.describe('Prüfseite', () => {
     assert.equal((await inhaber.call('POST', '/api/admin/einsatz/diagnose/schreibtest')).status, 409);
     const uid = P.db.prepare("SELECT id FROM users WHERE username = 'max'").get().id;
     P.db.prepare("INSERT INTO user_programs (user_id, program) VALUES (?, 'einsatz')").run(uid);
-    const log = [];
+    const log = [], starts = [];
     P.app.locals.einsatzRentman = {
-      createAvailability: async (crew, body) => { log.push(['create', crew, body.status, body.start.slice(0, 4)]); return { id: '77' }; },
+      createAvailability: async (crew, body) => { log.push(['create', crew, body.status]); starts.push(body.start, body.end); return { id: '77' }; },
       listAvailability: async crew => { log.push(['list', crew]); return [{ id: 77 }]; },
       deleteAvailability: async id => { log.push(['delete', id]); },
     };
     const r = await inhaber.call('POST', '/api/admin/einsatz/diagnose/schreibtest');
     assert.equal(r.status, 200);
     assert.equal(r.json.ok, true);
-    assert.deepEqual(log, [['create', '7', 'O', '2000'], ['list', '7'], ['delete', '77']]);
+    // Wie eine echte Antwort: Status verfügbar, eine Stunde in der Zukunft (der alte Probe-Eintrag mit Status „unbekannt“ im Jahr 2000 bekam Fehler 500).
+    assert.deepEqual(log, [['create', '7', 'B'], ['list', '7'], ['delete', '77']]);
+    const [start, end] = starts.map(Date.parse);
+    assert.ok(start > Date.now() + 300 * 86400000, 'in rund einem Jahr');
+    assert.equal(end - start, 3600000);
   });
 });

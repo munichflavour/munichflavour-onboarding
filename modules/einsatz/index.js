@@ -72,7 +72,10 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
     const R = rentman();
     let id = null;
     try {
-      id = (await R.createAvailability(pilot.crewId, { start: '2000-01-01T09:00:00.000Z', end: '2000-01-01T10:00:00.000Z', status: 'O',
+      // Wie eine echte Antwort (Status verfügbar, Zukunft): der alte Probe-Eintrag (Status „unbekannt“, Jahr 2000) bekam Fehler 500, echte Antworten nicht.
+      // Eine Stunde nachts in rund einem Jahr stört keine Planung und wird gleich wieder gelöscht.
+      const day = new Date(now() + 365 * 86400000).toISOString().slice(0, 10);
+      id = (await R.createAvailability(pilot.crewId, { start: `${day}T02:00:00.000Z`, end: `${day}T03:00:00.000Z`, status: 'B',
         remark: 'Prüfung der Munich-Flavour-App, wird sofort gelöscht' })).id;
       steps.push({ schritt: 'anlegen', ok: true });
       const list = await R.listAvailability(pilot.crewId);
