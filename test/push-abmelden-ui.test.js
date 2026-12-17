@@ -51,7 +51,7 @@ async function logoutFlow(user, pagePath, ready, { hang = false } = {}) {
   });
   await page.goto(portal.base + pagePath);
   await page.waitForSelector(ready);
-  await page.click('.logout-btn');
+  await page.click('.logout-btn:not(.portal-back)');
   const t = Date.now();
   await page.waitForURL('**/login.html', { timeout: hang ? 8000 : 30000 });
   const ms = Date.now() - t;

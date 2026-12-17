@@ -107,7 +107,7 @@ test('Ohne Reiter: Startseite führt über Events und Team in die Bereiche, „S
 
     await page.click('#nav-employees');
     assert.deepEqual(await visible(), ['employees']);
-    await page.locator('#view-employees .back-home').click();
+    await page.locator('header a.portal-back:visible').click();
     assert.deepEqual(await visible(), ['home']);
 
     await page.click('#nav-codes');

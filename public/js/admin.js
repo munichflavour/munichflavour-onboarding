@@ -62,6 +62,9 @@ function showTab(tab, fromHistory) {
   ['home','documents','employees','announcements','codes','eventabschluss','verfuegbarkeiten'].forEach(t => {
     document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
   });
+  // Oben rechts: auf der Startseite „Abmelden“, auf jeder Unterseite an derselben Stelle „Start“.
+  document.getElementById('headStart').classList.toggle('hidden', tab === 'home');
+  document.getElementById('headLogout').classList.toggle('hidden', tab !== 'home');
   if (tab === 'home') loadHome();
   if (tab === 'documents') loadDocuments();
   if (tab === 'employees') loadEmployees();
@@ -78,7 +81,7 @@ function showTab(tab, fromHistory) {
   }
   window.scrollTo(0, 0);
 }
-// "‹ Start": mit Verlaufseintrag zurückgehen (dann stimmt auch die Zurück-Geste danach), sonst direkt.
+// "Start" oben rechts: mit Verlaufseintrag zurückgehen (dann stimmt auch die Zurück-Geste danach), sonst direkt.
 function goHome() {
   if (history.state && history.state.adminTab) history.back();
   else showTab('home');

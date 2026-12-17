@@ -770,7 +770,7 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 /* Darstellung (Hell/Dunkel) in der Kopfzeile: Das Aussehen bringt public/js/theme-menu.js selbst mit,
    damit der Schalter auch im Kartengenerator und in der Buchhaltung gleich aussieht. */
 
-/* "Zum Portal" in den Programmen: immer ganz rechts, gleicher Knopf wie Abmelden */
+/* "Start" auf allen Seiten außer der Startseite: immer ganz rechts, gleicher Knopf wie Abmelden */
 header a.portal-back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 header a.portal-back .logout-ico { display: block; width: 18px; height: 18px; }
 
@@ -807,7 +807,7 @@ a.att:hover { border-color: var(--border-strong); }
   #view-announcements:not(.hidden), #view-codes:not(.hidden) {
     display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 24px; align-items: start;
   }
-  #view-announcements > .card-header, #view-codes > .card-header, #view-announcements > .back-home, #view-codes > .back-home { grid-column: 1 / -1; }
+  #view-announcements > .card-header, #view-codes > .card-header { grid-column: 1 / -1; }
   #view-announcements > .card, #view-codes > .card { position: sticky; top: 96px; margin-bottom: 0; }
   /* Mitarbeiter-Start: Gruß oben, links „Zu erledigen“ und „Deine Events“, rechts Ankündigungen, Schnellzugriff, Suche
      und Dokumente. Ist links nichts (#annTop.hidden), stehen Schnellzugriff links und Dokumente rechts. */

@@ -25,7 +25,8 @@ async function init() {
   if (!me) return;
   isAdmin = me.ok && me.data.role === 'admin';
   const back = document.getElementById('backLink');
-  back.href = isAdmin ? `/admin.html#eventabschluss=${encodeURIComponent(projectId)}` : '/employee.html';
+  // Oben rechts immer zur eigenen Startseite; Admins kommen aus den Eventabschlüssen und haben dorthin „‹ Eventabschlüsse“.
+  back.href = isAdmin ? '/admin.html' : '/employee.html';
   const r = await getJson(`/api/eventabschluss/event/${encodeURIComponent(projectId)}`);
   if (!r) return;
   if (r.status === 404) return message('Nicht gefunden', 'Dieses Event gibt es für dich nicht. Vielleicht wurde die Einteilung in Rentman geändert.');
@@ -34,9 +35,11 @@ async function init() {
   render();
 }
 
+// Rücksprung nach dem Abschicken und „‹ Eventabschlüsse“ (nur Admins): die Liste des Events in den Eventabschlüssen.
+const listUrl = () => `/admin.html#eventabschluss=${encodeURIComponent(projectId)}`;
 function head() {
   const e = detail.event;
-  return `<div class="ea-head"><p class="page-meta">Abschlussliste</p><h2 class="page-title">${escHtml(e.name)}</h2>
+  return `${isAdmin ? `<a class="ea-crumb" href="${listUrl()}">‹ Eventabschlüsse</a>` : ''}<div class="ea-head"><p class="page-meta">Abschlussliste</p><h2 class="page-title">${escHtml(e.name)}</h2>
     <p class="page-meta">${escHtml(eaDay(e.start))}${e.number ? ', Rentman ' + escHtml(e.number) : ''}</p></div>`;
 }
 
@@ -299,7 +302,7 @@ async function send() {
   }
   if (res.ok) {
     if (!isAdmin) try { localStorage.removeItem(draftKey()); } catch { /* egal */ }
-    location.href = document.getElementById('backLink').href;
+    location.href = isAdmin ? listUrl() : '/employee.html';
     return;
   }
   btn.disabled = false;

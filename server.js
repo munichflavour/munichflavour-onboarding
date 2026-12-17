@@ -1216,7 +1216,7 @@ app.delete('/api/admin/access-codes/:id', requireAdmin, (req, res) => {
 });
 
 app.get('/', (req, res) => res.redirect('/login.html'));
-// Rücksprung aus den Programmen (Knopf "Zum Portal"), je nach Rolle an die passende Stelle. Der Hash #programme
+// Rücksprung aus den Programmen (Knopf "Start"), je nach Rolle an die passende Stelle. Der Hash #programme
 // wertet admin.js nicht aus, Admins landen immer auf der Startseite (dort stehen die Programme).
 app.get('/zurueck', (req, res) => {
   if (!req.session.userId) return res.redirect('/login.html');

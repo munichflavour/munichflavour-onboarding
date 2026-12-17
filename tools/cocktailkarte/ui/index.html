@@ -14,7 +14,7 @@ if (location.pathname.indexOf('/karten') === 0) {
   var mfLight = mfPref === 'light' || (mfPref === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
   if (mfLight) document.documentElement.classList.add('portal-light');
   document.querySelector('meta[name=theme-color]').content = mfLight ? '#f4f4f5' : '#000000';
-  /* Schalter "Darstellung" aus dem Portal (wie in allen Programmen links neben "Zum Portal").
+  /* Schalter "Darstellung" aus dem Portal (wie in allen Programmen links neben "Start").
      theme.js setzt data-theme, hier wird daraus die Klasse portal-light. */
   new MutationObserver(function () {
     document.documentElement.classList.toggle('portal-light', document.documentElement.getAttribute('data-theme') === 'light');
@@ -198,7 +198,7 @@ html.portal .stand button{padding:4px 12px;font-size:13px;margin-left:8px}
 <header class="portal-header">
   <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
   <div class="ph-title"><b>Kartengenerator</b><span id="phName">Speisen- und Getränkekarten</span></div>
-  <a href="/zurueck" class="portal-back" aria-label="Zum Portal" title="Zum Portal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Zum Portal</span></a>
+  <a href="/zurueck" class="portal-back" aria-label="Zur Startseite" title="Zur Startseite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Start</span></a>
 </header>
 <main>
   <h1>MUNICH FLAVOUR</h1>

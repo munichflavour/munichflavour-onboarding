@@ -80,14 +80,7 @@
     .search-icon { font-size: 18px; color: var(--text-tertiary); flex-shrink: 0; }
     .search-clear { font-size: 18px; color: var(--text-tertiary); cursor: pointer; flex-shrink: 0; padding: 4px; }
 
-    /* Kein Reiter mehr: Die Startseite führt über die Bereiche Events und Team in die Unterseiten, jede hat oben "‹ Start". */
-    .back-home {
-      display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 2px; margin:0 0 var(--sp-4); justify-self:start;
-      background:none; border:0; color:var(--text-secondary); cursor:pointer;
-      font: 700 var(--fs-sm)/1 var(--f-sans); letter-spacing:.06em; text-transform:uppercase;
-    }
-    .back-home:hover { color:var(--text); }
-    .back-home svg { flex-shrink:0; }
+    /* Kein Reiter mehr: Die Startseite führt über die Bereiche Events und Team in die Unterseiten; dort steht oben rechts "Start" statt "Abmelden". */
     .hdr-home { display:flex; flex-shrink:0; border-radius:50%; }
 
     /* Listen: Zeilen mit Linien statt Kästen. Eine Liste beginnt mit einer kräftigen Linie. */
@@ -252,7 +245,8 @@
         </div>
       </div>
     </div>
-    <button class="logout-btn" onclick="logout()" aria-label="Abmelden" title="Abmelden"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="logout-text">Abmelden</span></button>
+    <a href="/admin.html" class="logout-btn portal-back hidden" id="headStart" onclick="event.preventDefault(); goHome()" aria-label="Zur Startseite" title="Zur Startseite"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="logout-text">Start</span></a>
+    <button class="logout-btn" id="headLogout" onclick="logout()" aria-label="Abmelden" title="Abmelden"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="logout-text">Abmelden</span></button>
   </header>
 
   <main>
@@ -334,7 +328,6 @@
 
     <!-- DOKUMENTE -->
     <div id="view-documents" class="hidden">
-      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Dokumente</span>
         <div style="display:flex;gap:8px;">
@@ -353,7 +346,6 @@
 
     <!-- MITARBEITER -->
     <div id="view-employees" class="hidden">
-      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Mitarbeiter</span>
         <div style="display:flex;gap:8px;">
@@ -374,7 +366,6 @@
 
     <!-- ANKÜNDIGUNGEN -->
     <div id="view-announcements" class="hidden">
-      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Ankündigungen</span>
       </div>
@@ -402,7 +393,6 @@
 
     <!-- CODES -->
     <div id="view-codes" class="hidden">
-      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Codes</span>
       </div>
@@ -418,7 +408,6 @@
 
     <!-- EVENTABSCHLÜSSE -->
     <div id="view-eventabschluss" class="hidden">
-      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Eventabschlüsse</span>
       </div>
@@ -428,7 +417,6 @@
 
     <!-- VERFÜGBARKEITEN (Einsätze in der App, Testphase) -->
     <div id="view-verfuegbarkeiten" class="hidden">
-      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
       <div class="card-header" style="margin-bottom:12px;">
         <span class="section-title" style="margin:0;">Verfügbarkeiten</span>
       </div>
