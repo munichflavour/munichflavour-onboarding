@@ -53,7 +53,9 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   „App installieren“ über `beforeinstallprompt`, sonst drei Punkte) oder Computer (am Handy öffnen), dann „In der App anmelden“ mit
   Benutzername (das iPhone teilt die Anmeldung nicht zwischen Safari und App) und Glocke. Die Seite braucht weder Token noch Anmeldung,
   in der installierten App geht sie zur Anmeldung. Bilder `assets/einrichten-iphone.jpg`, `assets/einrichten-android.jpg` (aus den
-  Handy-Hinweisen der Anleitung). Test `test/einrichtung-ui.test.js`.
+  Handy-Hinweisen der Anleitung). Test `test/einrichtung-ui.test.js`. Vorschau im Messenger (WhatsApp): `passwort.html` trägt
+  Open-Graph-Angaben mit Bild `assets/einladung-vorschau.jpg` (1200 x 630); `server.js` liefert die Seite selbst aus und setzt für
+  `__ORIGIN__` die absolute Adresse ein (Test `test/link-vorschau.test.js`). Messenger merken sich Vorschauen, alte Nachrichten zeigen weiter das Logo.
 - `/zurueck` leitet aus den Programmen zurück: Admins nach `/admin.html#programme` (landet auf der
   Admin-Startseite), Mitarbeiter nach `/employee.html`.
 - Admin-Bereich (`public/admin.html`, `public/js/admin.js`): keine Reiter. Die Startseite zeigt oben (ab 1100 px links) „Braucht deine

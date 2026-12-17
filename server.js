@@ -348,6 +348,16 @@ app.use('/buchhaltung', sessionMiddleware, checkSessionUser, createBuchhaltungPr
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+// Einladungslink: Messenger wie WhatsApp brauchen für das Vorschaubild (og:image) eine absolute Adresse.
+const PASSWORT_HTML = path.join(__dirname, 'public', 'passwort.html');
+app.get('/passwort.html', (req, res, next) => {
+  fs.readFile(PASSWORT_HTML, 'utf8', (err, html) => {
+    if (err) return next();
+    const host = req.get('host') || '';
+    const origin = /^[a-z0-9.\-]+(:\d+)?$/i.test(host) ? `${req.protocol}://${host}` : '';
+    res.type('html').set('Cache-Control', 'no-cache').send(html.split('__ORIGIN__').join(origin));
+  });
+});
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 
