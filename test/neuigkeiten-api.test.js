@@ -17,12 +17,12 @@ async function employee(username, createdAt) {
   return c;
 }
 
-test('bisheriger Mitarbeiter sieht die neuesten Einträge zuerst', async () => {
+test('bisheriger Mitarbeiter sieht die ersten drei Einträge, Abschlussliste zuerst', async () => {
   const c = await employee('news.alt', '2026-01-01 08:00:00');
   const r = await c.call('GET', '/api/me/neuigkeiten');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.unseen.map(e => e.title), ['Deine Events: zwei Wochen im Blick', 'Abschlussliste nach jedem Event', 'Meine Unterlagen', 'Als Nächstes']);
-  assert.equal(r.json.unseen[2].link, '/unterlagen.html');
+  assert.deepEqual(r.json.unseen.map(e => e.title), ['Abschlussliste nach jedem Event', 'Meine Unterlagen', 'Als Nächstes']);
+  assert.equal(r.json.unseen[1].link, '/unterlagen.html');
   assert.ok(r.json.all.length >= 3);
 });
 

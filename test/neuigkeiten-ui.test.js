@@ -42,7 +42,7 @@ test('Karte zeigt drei Einträge, Ansehen führt zu Meine Unterlagen, zählt nic
   const { context, page, errors } = await open(await login('neu.karte'));
   await page.waitForSelector('#newsCard:not(.hidden) .news-item');
   assert.deepEqual(await page.locator('#newsCard .news-item-title').allTextContents(),
-    ['Deine Events: zwei Wochen im Blick', 'Abschlussliste nach jedem Event', 'Meine Unterlagen']);
+    ['Abschlussliste nach jedem Event', 'Meine Unterlagen', 'Als Nächstes']);
   assert.equal(await page.locator('#newsCard a[href="/unterlagen.html"]').count(), 1);
   assert.match(await page.locator('#homeStatus').innerText(), /Alles erledigt/i);
   assert.deepEqual(errors, []);
