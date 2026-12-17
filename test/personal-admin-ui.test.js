@@ -55,7 +55,9 @@ test('keine eigene Kachel Personal: Mitarbeiter zeigt die Akten nur mit Freigabe
   await chef.context.close();
   const inh = await open('inhaber');
   assert.equal(await inh.page.locator('a[href="/personal.html"]').count(), 0, 'keine Kachel Personal mehr');
-  assert.deepEqual((await inh.page.locator('#teamList .prog-title').allInnerTexts()).map(t => t.trim()), ['Mitarbeiter', 'Codes', 'Ankündigungen', 'Dokumente']);
+  // Der Inhaber sieht die Kachel Stunden schon vor dem Einschalten der Stundenerfassung.
+  await inh.page.locator('#nav-stunden').waitFor({ state: 'visible' });
+  assert.deepEqual((await inh.page.locator('#teamList .prog-card:visible .prog-title').allInnerTexts()).map(t => t.trim()), ['Mitarbeiter', 'Stunden', 'Codes', 'Ankündigungen', 'Dokumente']);
   assert.match(await inh.page.locator('#nav-employees').textContent(), /Personalakten/);
   assert.match(await inh.page.locator('#attentionList').textContent(), /2 Personalakten offen/);
   await inh.page.locator('#attentionList .att-item', { hasText: 'Personalakten offen' }).click();

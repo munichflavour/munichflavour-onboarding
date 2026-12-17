@@ -263,9 +263,9 @@ test('Rechte', async () => {
   assert.equal((await inhaber.call('GET', '/api/admin/stunden?month=2026-11')).status, 200);
   const s = await buero.call('GET', '/api/admin/stunden/status');
   assert.equal(s.status, 200);
-  assert.deepEqual(s.json, { visible: false, enabled: false, owner: false, testUsers: [] });
+  assert.deepEqual(s.json, { visible: false, enabled: false, owner: false, testUsers: [], due: null });
   const si = (await inhaber.call('GET', '/api/admin/stunden/status')).json;
-  assert.deepEqual(si, { visible: true, enabled: false, owner: true, testUsers: [{ id: maxId, name: 'Max Beispiel' }] });
+  assert.deepEqual(si, { visible: true, enabled: false, owner: true, testUsers: [{ id: maxId, name: 'Max Beispiel' }], due: null });
   // Schalter an: Admins mit Personal, nicht ohne.
   set('stunden_aktiv', '1');
   assert.equal((await buero.call('GET', '/api/admin/stunden?month=2026-11')).status, 200);
@@ -277,4 +277,22 @@ test('Rechte', async () => {
   assert.equal((await max.call('GET', '/api/admin/stunden?month=2026-11')).status, 403);
   assert.equal((await max.call('GET', '/api/admin/stunden/status')).status, 403);
   assert.equal((await buero.call('GET', '/api/admin/stunden?month=2026-13')).status, 400);
+});
+
+test('status.due: frühester offener Monat ab dem Start', async () => {
+  // Schalter an, Start 2026-11-01, November echt nicht freigegeben (nur Probe): fällig.
+  const due = async c => (await c.call('GET', '/api/admin/stunden/status')).json.due;
+  assert.equal(await due(buero), '2026-11');
+  assert.equal(await due(inhaber), '2026-11');
+  assert.equal(await due(kasse), null, 'ohne Freigabe Personal nichts');
+  assert.equal((await buero.call('POST', '/api/admin/stunden/freigabe', { month: '2026-11' })).status, 200);
+  assert.equal(await due(buero), null, 'Dezember läuft noch');
+  P.app.locals.stundenNow = Date.parse('2027-01-05T10:00:00Z');
+  assert.equal(await due(buero), '2026-12');
+  P.app.locals.stundenNow = Date.parse('2027-03-02T10:00:00Z');
+  assert.equal(await due(buero), '2026-12', 'der früheste offene Monat');
+  set('stunden_aktiv', '0');
+  assert.equal(await due(inhaber), null, 'Schalter aus: nichts fällig');
+  set('stunden_aktiv', '1');
+  P.app.locals.stundenNow = NOW;
 });

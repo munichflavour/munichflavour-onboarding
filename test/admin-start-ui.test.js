@@ -83,7 +83,8 @@ test('Startseite: Hinweise, Schnellaktionen, dann Events, Team und Controlling; 
     await page.waitForSelector('#view-home a.prog-card');
     const heads = await page.locator('#view-home .home-block .section-title').allTextContents();
     assert.deepEqual(heads.map(h => h.trim()), ['Braucht deine Aufmerksamkeit', 'Schnellaktionen', 'Nächste 7 Tage', 'Events', 'Team', 'Controlling']);
-    const titles = sel => page.locator(`${sel} .prog-title`).allTextContents().then(t => t.map(x => x.trim()));
+    // Nur sichtbare Kacheln (die Kachel „Stunden“ steht versteckt im Team-Bereich, solange der Server sie nicht zeigt).
+    const titles = sel => page.locator(`${sel} .prog-card:visible .prog-title`).allTextContents().then(t => t.map(x => x.trim()));
     assert.deepEqual(await titles('#eventsList'), ['Eventabschlüsse', 'Verfügbarkeiten', 'Anfragen', 'Kartengenerator', 'Catering-Kalkulator']);
     assert.deepEqual(await titles('#teamList'), ['Mitarbeiter', 'Codes', 'Ankündigungen', 'Dokumente']);
     assert.deepEqual(await titles('#controllingList'), ['Buchhaltung', 'Finanzen']);

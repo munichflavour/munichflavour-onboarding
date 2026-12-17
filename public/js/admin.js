@@ -103,14 +103,16 @@ async function eaRetrySync() {
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps, auslagen, anfragen, payables, ea, pruefen, personal, postfach] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
+  const [ann, emps, auslagen, anfragen, payables, ea, pruefen, personal, postfach, stunden] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
     mayUse('buchhaltung') ? loadAuslagenCount() : undefined, mayUse('anfragen') ? loadAnfragenCount() : undefined,
     mayUse('buchhaltung') ? loadPayablesCount() : undefined, apiFetch('/api/admin/eventabschluss'),
     mayUse('buchhaltung') ? loadPruefenCount() : undefined, mayUse('personal') ? loadPersonalCount() : undefined,
-    mayUse('buchhaltung') ? loadPostfachCount() : undefined]);
+    mayUse('buchhaltung') ? loadPostfachCount() : undefined, loadStundenStatus()]);
   loadWeek();
+  // Kachel „Stunden“ nur, wenn der Server sie zeigt (Schalter an: Freigabe Personal, aus: nur der Inhaber).
+  document.getElementById('nav-stunden').classList.toggle('hidden', !(stunden && stunden.visible));
   homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, pruefen, personal, postfach,
-    eventabschluss: ea?.ok ? ea.data : null };
+    eventabschluss: ea?.ok ? ea.data : null, stunden };
   renderAttention();
 }
 
@@ -161,6 +163,14 @@ async function loadPersonalCount() {
     if (!r.ok) return null;
     const d = await r.json();
     return Number.isInteger(d.count) ? d.count : null;
+  } catch { return null; }
+}
+// Stundenerfassung: sichtbar und fälliger Monat (due, JJJJ-MM oder null). Fehler: null (dann weder Kachel noch Hinweis).
+async function loadStundenStatus() {
+  try {
+    const r = await fetch('/api/admin/stunden/status', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) return null;
+    return await r.json();
   } catch { return null; }
 }
 // Neue Anfragen von der Website. Antwortet der Server nicht, kommt null zurück.
@@ -224,6 +234,12 @@ function renderAttention() {
   const pers = homeData.personal;
   if (pers > 0) items.push({ icon: 'idCard', title: `${pers} ${pers === 1 ? 'Personalakte' : 'Personalakten'} offen`,
     sub: 'Fehlende oder fällige Unterlagen oder Löhne.', action: 'openEmployees(true)' });
+  const st = homeData.stunden;
+  if (st && st.visible && /^\d{4}-(0[1-9]|1[0-2])$/.test(st.due || '')) {
+    const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    items.push({ icon: 'clock', title: `Stunden ${MONATE[+st.due.slice(5, 7) - 1]} freigeben`,
+      sub: 'Monat vorbei: Stunden prüfen und freigeben, dann bucht die App ins Überstundenkonto.', action: `location.href='/stunden-admin.html#${st.due}'` });
+  }
   const ea = homeData.eventabschluss;
   // Rentman-Abgleich: nur eine Meldung, wenn der letzte Lauf fehlgeschlagen ist. Tippen versucht es noch einmal.
   if (ea && ea.sync && ea.sync.ok === false) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: 'Rentman-Abgleich fehlgeschlagen',

@@ -8,6 +8,10 @@ const OVERDUE_DAYS = 7;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const monthName = month => `${MONTH_NAMES[+month.slice(5, 7) - 1]} ${month.slice(0, 4)}`;
+const nextMonth = month => {
+  const y = +month.slice(0, 4), m = +month.slice(5, 7);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+};
 const prevMonth = month => {
   const y = +month.slice(0, 4), m = +month.slice(5, 7);
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
@@ -331,6 +335,17 @@ function createStore(db, opts = {}) {
   }
 
   const today = () => berlin(clock()).day;
+
+  // Frühester Monat ab dem Start (live_since) vor dem laufenden Berliner Monat, der noch nicht echt freigegeben ist.
+  // null bei Schalter aus oder ohne Start. Für den Hinweis „Stunden <Monat> freigeben“ auf der Admin-Startseite.
+  function dueMonth() {
+    if (!enabled()) return null;
+    const since = (db.prepare("SELECT value FROM st_meta WHERE key = 'live_since'").get() || {}).value;
+    if (!since) return null;
+    const current = today().slice(0, 7);
+    for (let m = R.monthOf(since); m < current; m = nextMonth(m)) if (!approvalOf(m, 0)) return m;
+    return null;
+  }
   const setSetting = (key, value) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
 
   // Schalter umlegen in einer Transaktion. Einschalten löscht alle Probedaten; beim ersten Mal (live_since noch leer)
@@ -390,7 +405,7 @@ function createStore(db, opts = {}) {
     if (tests.includes(Number(userId))) setSetting('stunden_test_users', JSON.stringify(tests.filter(id => id !== Number(userId))));
   }
 
-  return { setting, enabled, testUsers, visibleTo, today, setEnabled, setTestUsers, bookManual, keepUntil, deleteUser,
+  return { setting, enabled, testUsers, visibleTo, today, dueMonth, setEnabled, setTestUsers, bookManual, keepUntil, deleteUser,
     assignmentGroups, hasEventEntry, isDismissed, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
     insertEntry, updateEntry, deleteEntry, dismiss, log, openFor, missingFor, overtimeMin, balanceMin, nameOf, isEmployee, regeln,
     detail, month, approve, revoke, approvalBlock, monthName };

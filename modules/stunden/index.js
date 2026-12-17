@@ -136,7 +136,9 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const userId = req.session.userId;
     const owner = !!isOwner(userId);
     const testUsers = owner ? store.testUsers().filter(id => store.isEmployee(id)).map(id => ({ id, name: store.nameOf(id) })) : [];
-    res.json({ visible: adminVisible(userId), enabled: store.enabled(), owner, testUsers });
+    const visible = adminVisible(userId);
+    // due: Monat, der zur Freigabe ansteht (Admin-Startseite), nur für wen die Seite sichtbar ist.
+    res.json({ visible, enabled: store.enabled(), owner, testUsers, due: visible ? store.dueMonth() : null });
   });
 
   app.get('/api/admin/stunden', admin, (req, res) => {

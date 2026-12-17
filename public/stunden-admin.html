@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Stunden: Munich Flavour</title>
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/logo.jpg">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="sa-page ms-page">
+  <header>
+    <img src="/assets/logo-white.png" alt="Munich Flavour" onerror="this.style.display='none'">
+    <div class="header-title">
+      <h1>Munich Flavour</h1>
+      <div class="header-sub">Stunden</div>
+    </div>
+    <a href="/zurueck" class="logout-btn portal-back" aria-label="Zur Startseite" title="Zur Startseite"><svg class="logout-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="logout-text">Start</span></a>
+  </header>
+
+  <main>
+    <div id="saRoot"><div style="padding:32px;text-align:center;"><span class="spinner"></span></div></div>
+  </main>
+
+  <!-- Bestätigung: Freigabe, Rücknahme, Schalter -->
+  <div id="saConfirm" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="saConfirmTitle" aria-describedby="saConfirmText">
+    <div class="modal">
+      <div class="modal-title" id="saConfirmTitle"></div>
+      <div class="sa-confirm-text" id="saConfirmText"></div>
+      <div id="saConfirmError"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" style="flex:1" type="button" id="saConfirmCancel">Abbrechen</button>
+        <button class="btn btn-primary" style="flex:1" type="button" id="saConfirmOk"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Eintrag ändern oder nachtragen -->
+  <div id="saModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="saModalTitle">
+    <div class="modal">
+      <div class="modal-title" id="saModalTitle">Eintrag nachtragen</div>
+      <p class="sa-modal-person" id="saModalPerson"></p>
+      <form id="saForm" novalidate>
+        <fieldset class="ms-kind">
+          <legend>Art</legend>
+          <div class="ms-kind-options">
+            <label class="ms-kind-option"><input type="radio" name="saKind" value="event" id="saKindEvent"><span>Event</span></label>
+            <label class="ms-kind-option"><input type="radio" name="saKind" value="sonstiges" id="saKindOther"><span>Sonstiges</span></label>
+          </div>
+        </fieldset>
+        <div class="form-group" id="saEventGroup"><label for="saEvent">Event</label><select id="saEvent"></select></div>
+        <div class="form-group hidden" id="saLabelGroup"><label for="saLabel">Was wurde gemacht?</label>
+          <input type="text" id="saLabel" maxlength="60" autocomplete="off" list="saLabelList" placeholder="Lager, Packen, Fahrt, Werkstatt">
+          <datalist id="saLabelList"><option value="Lager"><option value="Packen"><option value="Fahrt"><option value="Werkstatt"></datalist></div>
+        <div class="ms-fields">
+          <div class="form-group ms-wide"><label for="saDay">Tag (an dem die Arbeit begann)</label><input type="date" id="saDay"></div>
+          <div class="form-group"><label for="saStart">Beginn</label><input type="time" id="saStart"></div>
+          <div class="form-group"><label for="saEnd">Ende</label><input type="time" id="saEnd"></div>
+          <div class="form-group ms-wide"><label for="saPause">Pause in Minuten</label><input type="number" id="saPause" min="0" step="5" inputmode="numeric"></div>
+        </div>
+        <p class="ms-duration" id="saDuration" aria-live="polite"></p>
+        <div class="form-group hidden" id="saNoteGroup"><label for="saNote">Vermerk (Pflicht, Monat ist freigegeben)</label>
+          <input type="text" id="saNote" maxlength="200" autocomplete="off" placeholder="Warum geändert, z. B. laut Lagerliste"></div>
+        <div id="saError"></div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" style="flex:1" type="button" id="saCancel">Abbrechen</button>
+          <button class="btn btn-primary" style="flex:1" type="submit" id="saSave">Speichern</button>
+        </div>
+        <div class="ms-delete hidden" id="saDeleteBox">
+          <button class="btn btn-danger btn-sm" type="button" id="saDelete">Löschen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/theme-menu.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/shared.js"></script>
+  <script src="/js/pull-refresh.js"></script>
+  <script src="/js/stunden-admin.js"></script>
+</body>
+</html>
