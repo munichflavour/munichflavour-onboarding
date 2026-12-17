@@ -28,11 +28,13 @@ belegt.
    Dateiformat eines bestimmten Programms.
 4. **Konto:** Stunden über der Monatsgrenze gehen aufs Konto und werden mitgenommen; in Monaten unter der Grenze werden
    Stunden vom Konto ausgezahlt.
-5. **Monatsgrenze automatisch:** Minijob = Minijob-Grenze geteilt durch Stundenlohn, Werkstudent 80 h,
-   Vollzeit 160 h.
+5. **Monatsgrenze automatisch:** Minijob = Minijob-Grenze geteilt durch Stundenlohn, Werkstudent 80 h.
+   Minijobber und Werkstudenten werden weiter nach Stunden abgerechnet.
 6. **Mehr als 10 Stunden:** kein Hinweis an Mitarbeiter, nur Markierung für den Admin.
 7. **Vorbereiten, aber noch nicht für Mitarbeiter freigeben:** wird zusammengeführt, ist aber hinter einem Schalter
    ausgeschaltet, den nur der Inhaber sieht (Weg B).
+8. **Vollzeit mit festem Gehalt (ab 2027, vor allem Lager, teils Events):** Stunden werden erfasst, aber nichts
+   berechnet: keine Grenze, kein Konto, keine Auszahlung.
 
 ## 3. Ziele, Nicht-Ziele, darf nicht passieren
 
@@ -170,10 +172,12 @@ Ben Neu             Minijob       8:00      ?          ?    Stundenlohn fehlt
 - **Monatsgrenze** nach Beschäftigungsart aus der Personalakte (Stand am Monatsersten):
   - Minijob: Minijob-Grenze des Monats geteilt durch den am Monatsersten gültigen Stundenlohn, abgerundet auf volle
     15 Minuten (2027: 633 € / 15 € = 42:12 → 42:00).
-  - Werkstudent: 80 h. Vollzeit: 160 h.
-  - Teilzeit: eigene Monatsstunden in der Personalakte (neues Feld); fehlt es, gilt wie fehlende Art.
+  - Werkstudent: 80 h.
+  - Vollzeit: nur erfassen; Zeile zeigt gearbeitet, keine Grenze, kein Konto, kein „auszahlen“, nicht in
+    „Summen kopieren“ (steht dort als „fest“ ohne Zahl), aber in der PDF.
+  - Teilzeit: wie Vollzeit, nur erfassen. (Festlegung Claude, da es heute keine Teilzeit nach Stunden gibt)
   - Aushilfe: keine Grenze, kein Konto, auszahlen = gearbeitet.
-- Werte (Minijob-Grenze mit Gültigkeit ab Datum, 80, 160) stehen an einer zentralen Stelle als Einstellung mit
+- Werte (Minijob-Grenze mit Gültigkeit ab Datum, 80) stehen an einer zentralen Stelle als Einstellung mit
   Standardwerten (Minijob-Grenze 2026: 603 €, ab 2027: 633 €), nicht verstreut im Code.
 - **Vorschlag auszahlen:** gearbeitet über Grenze: Grenze, Rest aufs Konto. Gearbeitet unter Grenze: bis zur Grenze
   vom Konto auffüllen, soweit das Konto reicht. Ein Konto im Minus wird nie zum Auffüllen genutzt und durch den
@@ -198,12 +202,13 @@ Neue Tabellen mit Vorsilbe `st_` (eigene Migrationsliste wie `modules/personal/s
   Admin das Überstundenkonto nach dem Einschalten von Hand (bleibt erlaubt), entsteht eine Buchung über den
   Unterschied. Rücknahme einer Freigabe zieht die gespeicherte Bewegung ab. (Festlegung Claude)
 - `st_log`: Verlauf jeder Änderung an Einträgen nach Freigabe und jeder Freigabe/Rücknahme (wer, wann, was, Vermerk).
-- Personalakte: Spalte `personal_profiles.month_hours` (Teilzeit).
 - Endgültiges Löschen eines Kontos ist gesperrt, solange es Einträge jünger als 2 Jahre gibt (Meldung nennt das
   Datum).
 
 ## 10. Rechte und Sicherheit
 
+- Stunden erfassen nur Konten mit Rolle Mitarbeiter; Admin-Konten nicht. (Festlegung Claude, keine Antwort des
+  Inhabers; ließe sich später ergänzen)
 - Mitarbeiter sehen und ändern nur eigene Einträge, nie Lohn, Grenze oder Summen anderer.
 - Admin-Routen mit `adminMayUse(…, 'personal')`; Schalter und Testkonten nur `isDeveloper`.
 - Prüfung der Eingaben am Server (Zeiten, Pause 0 bis Dauer, Art, eigenes Event), Uhr in Tests über
