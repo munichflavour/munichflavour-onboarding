@@ -9,8 +9,9 @@ const R = require('./rules');
 const berlinDay = date => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 
 // opts: requireAuth, requireAdmin, mayPersonal(userId), uploadsDir, sendInline(res, file, name),
-// push: { admins(title, body, url), user(userId, title, body, url) }
-function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, sendInline, push = {} }) {
+// push: { admins(title, body, url), user(userId, title, body, url) },
+// programs: { list: { key: Titel }, of(userId) → [key] } für den Bereich „Programme“ der Akte
+function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, sendInline, push = {}, programs = { list: {}, of: () => [] } }) {
   const store = createStore(db, uploadsDir);
   const today = () => berlinDay((app.locals.personalNow || (() => new Date()))());
   // to: 'admins' oder { user: id }. In Tests fängt app.locals.personalPush alle Meldungen ab.
@@ -36,6 +37,13 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
     if (!u) res.status(404).json({ error: 'Nicht gefunden' });
     return u || null;
   };
+  // Überstunden-Stand mit den letzten Änderungen (bis es die Stundenerfassung gibt, gepflegt in der Akte).
+  const overtimeOf = id => {
+    const row = db.prepare('SELECT hours, updated_at FROM overtime_balances WHERE user_id = ?').get(id);
+    if (!row) return null;
+    const history = db.prepare('SELECT hours, note, created_at FROM overtime_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 20').all(id);
+    return { ...row, history };
+  };
   const hintOut = h => ({ code: h.code, level: h.level, text: h.text });
 
   function listRows() {
@@ -48,7 +56,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
       const profile = store.profileRow(u.id) || {};
       const wage = R.currentWage(store.wagesOf(u.id), day);
       active.push({ id: u.id, name: u.name, is_new: !!u.is_new, employment: profile.employment || null,
-        wage: wage ? wage.cents : null, licenseClasses: R.classesOf(profile), hints: store.hints(u.id, day, u).map(hintOut) });
+        wage: wage ? wage.cents : null, license_has: store.hasLicense(profile), licenseClasses: R.classesOf(profile), hints: store.hints(u.id, day, u).map(hintOut) });
     }
     return { active, former };
   }
@@ -69,6 +77,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal, uploadsDir, se
       docs: store.docsOf(u.id).map(store.publicDoc),
       hints: store.hints(u.id, day, u).map(hintOut),
       log: store.logOf(u.id),
+      programs: { granted: programs.of(u.id), available: Object.entries(programs.list).map(([key, title]) => ({ key, title })) },
+      overtime: overtimeOf(u.id),
       employments: EMPLOYMENTS, kinds: R.UPLOAD_KINDS, today: day,
     });
   });

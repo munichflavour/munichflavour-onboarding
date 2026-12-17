@@ -15,7 +15,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // Textfelder der Angaben mit Beschriftung (für den Verlauf) und Höchstlänge.
 const TEXT_FIELDS = {
   street: ['Anschrift', 200], zip: ['Anschrift', 10], city: ['Anschrift', 100], phone: ['Telefon', 50], email: ['E-Mail', 200],
-  emergency_name: ['Notfallkontakt', 200], emergency_phone: ['Notfallkontakt', 50], clothing_size: ['Kleidergröße', 20],
+  clothing_size: ['Kleidergröße', 20],
   license_other: ['Führerschein', 200], notes: ['Notizen', 5000],
 };
 const DATE_FIELDS = {
@@ -229,7 +229,7 @@ function createStore(db, uploadsDir) {
     next();
   });
 
-  return { userRow, profileRow, wagesOf, docsOf, logOf, log, hints, publicDoc, publicProfile, saveProfile, addWage, deleteWage,
+  return { userRow, profileRow, wagesOf, docsOf, logOf, log, hints, publicDoc, publicProfile, hasLicense, saveProfile, addWage, deleteWage,
     addDoc, updateDoc, deleteDoc, docFile, deleteAll, receive, removeFile };
 }
 

@@ -66,6 +66,10 @@ const MIGRATIONS = [
   `,
   // Führerschein ja (1), nein (0) oder nicht angegeben (NULL). Ablauf und Prüfung entfallen (Spalten bleiben ungenutzt).
   'ALTER TABLE personal_profiles ADD COLUMN license_has INTEGER',
+  // Notfallkontakt entfällt (Wunsch des Inhabers, Datensparsamkeit): erst leeren, dann die Spalten löschen.
+  `UPDATE personal_profiles SET emergency_name = NULL, emergency_phone = NULL;
+  ALTER TABLE personal_profiles DROP COLUMN emergency_name;
+  ALTER TABLE personal_profiles DROP COLUMN emergency_phone;`,
 ];
 
 function migrate(db) {
@@ -85,4 +89,4 @@ function migrate(db) {
   }
 }
 
-module.exports = { migrate };
+module.exports = { migrate, MIGRATIONS };
