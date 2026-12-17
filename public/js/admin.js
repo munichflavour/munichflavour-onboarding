@@ -239,8 +239,8 @@ function renderAttention() {
   // Rentman-Abgleich: nur eine Meldung, wenn der letzte Lauf fehlgeschlagen ist. Tippen versucht es noch einmal.
   if (ea && ea.sync && ea.sync.ok === false) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: 'Rentman-Abgleich fehlgeschlagen',
     sub: `${ea.sync.error || 'Unbekannter Fehler'} (${eaTime(ea.sync.at)}). Neue Events und Planungen fehlen. Tippen zum erneut Versuchen.`, action: 'eaRetrySync()' });
-  // Abschlusslisten: überfällig (über einen Tag nach dem Event) rot, sonst offen gold.
-  const eaLate = ea ? ea.open.filter(e => e.overdue) : [], eaOpen = ea ? ea.open.filter(e => !e.overdue) : [];
+  // Abschlusslisten: überfällig (über einen Tag nach dem Event) rot, sonst offen gold. Laufende Events zählen erst nach dem Ende.
+  const eaLate = ea ? ea.open.filter(e => e.overdue) : [], eaOpen = ea ? ea.open.filter(e => !e.overdue && e.isOpen) : [];
   const lists = n => `${n} ${n === 1 ? 'Abschlussliste' : 'Abschlusslisten'}`;
   if (eaLate.length) items.push({ icon: 'alert', urgent: true, title: `${lists(eaLate.length)} überfällig`,
     sub: `Event seit über einem Tag vorbei: ${namesText(eaLate.map(e => e.name))}.`, action: "showTab('eventabschluss')" });

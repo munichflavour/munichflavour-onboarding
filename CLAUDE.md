@@ -105,7 +105,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   nur automatisch bei eindeutig gleichem Namen (eine Zuordnung von Hand gibt es nicht mehr; frühere wurden einmalig
   aufgelöst, Schlüssel `hand_aufgeloest` in `ea_meta`). Ausfüllen ab Beginn am letzten
   Event-Tag (erste Einteilung an dem Tag, an dem die zuletzt endende Einteilung beginnt, `fillFrom` in `logic.js`), für Mitarbeiter
-  ab dann unter „Zu erledigen“ (Events enden manchmal früher), für den Admin offen ab Ende, überfällig 1 Tag nach Ende. Die erste Abgabe schließt die Liste für alle (409 für spätere);
+  ab dann unter „Zu erledigen“ (Events enden manchmal früher), für den Admin unter „Offen“ ebenfalls ab dann (bis zum Ende mit „läuft, Ende HH:MM“), auf der Admin-Startseite gezählt erst ab Ende (`isOpen`), überfällig 1 Tag nach Ende (Test `test/eventabschluss-offen-laufend.test.js`). Die erste Abgabe schließt die Liste für alle (409 für spätere);
   danach ändert nur der Admin (Bearbeiten, Wieder öffnen, Ohne Liste schließen mit Grund, jeweils im Verlauf). Meldungen (alle Pushes über `send` in `index.js`, in Tests
   `app.locals.eventabschlussPush(to, title, body, url)`): bei Eingang nur an den Inhaber „<Event>: Die Rechnung kann gestellt
   werden.“ mit Link `/admin.html#eventabschluss=<id>` (`sendPushToOwner`, Inhaber wie `canManageAdmins`); „N Rechnungen stellen“
