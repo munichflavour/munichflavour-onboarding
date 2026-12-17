@@ -1,5 +1,5 @@
 'use strict';
-// Admin: Verfügbarkeiten (Einsätze in der App, Testphase). Absagen entscheiden, Antworten auf Verfügbarkeitsanfragen je
+// Admin: Verfügbarkeiten (Einsätze in der App, Testphase). Absagen entscheiden, Antworten auf Anfragen (Verfügbarkeit oder Planungsentwurf) je
 // Projekt und Tag, Übertragung nach Rentman erneut versuchen; nur für den Inhaber die Prüfung der Rentman-Verbindung.
 // Nutzt apiFetch aus admin.js und escHtml, eaDay, eaTime, statusChip aus shared.js.
 
@@ -84,7 +84,7 @@ function renderVerfuegbarkeiten() {
   const decided = d.cancellations.filter(c => !open.includes(c));
   document.getElementById('eiOwnerCheck').hidden = !d.owner;
   document.getElementById('eiContent').innerHTML = `
-    <p class="ea-muted ei-intro">Testphase: Nur freigeschaltete Mitarbeiter (${d.testpersonen}) antworten in der App, alle anderen weiter in Rentman.</p>
+    <p class="ea-muted ei-intro">Testphase: Nur freigeschaltete Mitarbeiter (${d.testpersonen}) antworten in der App, alle anderen weiter in Rentman. Ein „Ich kann“ aus der App steht in Rentman als verfügbar, eingeplant ist die Person damit noch nicht: Einplanen macht ihr im Crewplaner.</p>
     ${d.writeErrors ? `<div class="ei-write-errors st-row-open">
       <span class="list-row-info"><span class="list-row-title">${d.writeErrors} ${d.writeErrors === 1 ? 'Eintrag' : 'Einträge'} nicht an Rentman übertragen</span>
         <span class="list-row-sub">Antworten oder bestätigte Absagen fehlen in Rentman. Die App versucht es alle 5 Minuten selbst.</span></span>
@@ -97,7 +97,7 @@ function renderVerfuegbarkeiten() {
     </section>
     <section class="home-block" aria-labelledby="eiAskHead">
       <h3 class="section-title" id="eiAskHead">Anfragen</h3>
-      ${d.projects.length ? d.projects.map(eiProject).join('') : '<p class="ea-muted">Gerade keine offene Verfügbarkeitsanfrage.</p>'}
+      ${d.projects.length ? d.projects.map(eiProject).join('') : '<p class="ea-muted">Gerade keine offene Anfrage.</p>'}
     </section>`;
   const box = document.getElementById('eiContent');
   box.querySelectorAll('[data-decide]').forEach(b => b.addEventListener('click', () => eiDecide(b)));
@@ -134,7 +134,7 @@ async function eiCheckRentman(btn) {
   const d = await apiFetch('/api/admin/einsatz/diagnose');
   if (d?.ok) {
     const v = d.data.verfuegbarkeit;
-    lines.push(`Lesen klappt: ${v.anzahl} Verfügbarkeitsanfragen, davon ${v.mitFunktion} mit Projekt und ${v.mitAppKonto} an Personen mit App-Konto. Testpersonen: ${d.data.testpersonen}.`);
+    lines.push(`Lesen klappt: ${v.anzahl} Anfragen (Verfügbarkeit oder Planungsentwurf), davon ${v.mitFunktion} mit Projekt und ${v.mitAppKonto} an Personen mit App-Konto. Testpersonen: ${d.data.testpersonen}.`);
     const w = await apiFetch('/api/admin/einsatz/diagnose/schreibtest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     if (w?.ok && w.data.ok) lines.push('Schreiben klappt: Probe-Eintrag angelegt, wiedergefunden und gelöscht.');
     else lines.push(`Schreiben klappt nicht: ${w?.data?.error || (w?.data?.steps || []).filter(s => !s.ok).map(s => `${s.schritt}: ${s.fehler || 'Fehler'}`).join(', ') || 'unbekannter Fehler'}.`);

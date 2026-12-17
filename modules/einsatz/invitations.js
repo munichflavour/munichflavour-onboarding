@@ -1,10 +1,13 @@
-// Verfügbarkeitsanfragen aus Rentman übernehmen (nur Art „availability“). Fehlt eine Einladung in zwei gelesenen Listen
+// Anfragen aus Rentman übernehmen: Verfügbarkeit („availability“) und Planungsentwurf („draft_planning“, bei „Ja“ plant
+// Rentman unsichtbar ein; die App trägt wie bei der Verfügbarkeit nur verfügbar oder nicht verfügbar ein). Fehlt eine Einladung in zwei gelesenen Listen
 // am Stück (zurückgezogen, gelöscht), gilt sie als verschwunden; noch nicht begonnene eigene Einträge in Rentman werden
 // dann gelöscht (ei_avail.state = delete), außer die Antwortfrist ist vorbei (Rentman lässt abgelaufene vielleicht weg).
 // Eine leere Liste zählt nicht als Fehlen. Taucht die Einladung wieder auf, werden die eigenen Einträge neu geschrieben.
 // Ein fehlgeschlagenes Lesen ruft diese Funktion gar nicht erst auf.
 const { idOf } = require('./rentman');
 
+// Reservierung und „Fest planen“ liest die App nicht.
+const ARTEN = new Set(['availability', 'draft_planning']);
 const KEEP_MS = 7 * 86400000;   // kürzlich abgelaufene bleiben eine Woche für die Admin-Übersicht
 const isoOf = v => { const t = Date.parse(v || ''); return Number.isNaN(t) ? null : new Date(t).toISOString(); };
 const txt = v => String(v === null || v === undefined ? '' : v).trim();
@@ -19,7 +22,7 @@ async function applyInvitations(db, rows, nowMs, lookup) {
   const seen = new Set();
   const list = [];
   for (const r of rows || []) {
-    if (r.type !== 'availability') continue;
+    if (!ARTEN.has(r.type)) continue;
     const id = txt(r.id), crew = idOf(r.crewmember), start = isoOf(r.start), end = isoOf(r.end);
     if (!id || !crew || !start || !end || end < cutoff) continue;
     seen.add(id);
@@ -86,4 +89,4 @@ async function applyInvitations(db, rows, nowMs, lookup) {
   return fresh;
 }
 
-module.exports = { applyInvitations };
+module.exports = { applyInvitations, ARTEN };

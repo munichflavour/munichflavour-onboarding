@@ -158,7 +158,7 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   `isPilot`/`pilotUsers` in `pilot.js`, Ausgeschiedene nie). Nur Testpersonen sehen Neues und bekommen neue Pushes, für alle anderen bleibt alles
   wie bisher; während des Tests kein Eintrag in `lib/neuigkeiten.js` und keine Anleitung. Tabellen `ei_invitations`, `ei_answers`, `ei_avail`
   (Schreib-Warteschlange nach Rentman), `ei_notified`, `ei_cancellations`, `ei_meta` (`schema.js`); der Abgleich des Eventabschlusses liest
-  Einteilungen 90 Tage voraus und speichert Funktion und Crew-Bemerkung (`ea_assignments`, Migration 7; Kunde, Ort, Getränke weiter 14 Tage).
+  Einteilungen 90 Tage voraus (nur für die Crew sichtbare; Planungsentwurf mit `visible: false` zählt nirgends als eingeteilt, `normalizeRentman`) und speichert Funktion und Crew-Bemerkung (`ea_assignments`, Migration 7; Kunde, Ort, Getränke weiter 14 Tage).
   Eigener Rentman-Zugang `rentman.js` mit fester Pfadliste: lesen plus `POST /crew/{id}/crewavailability`, `PUT`/`DELETE /crewavailability/{id}`
   (DELETE nur für eigene Einträge aus `ei_avail`), Status `B`/`N`, Bemerkung beginnt mit „Über die Munich-Flavour-App“ (`remarkOf`, `findOwn` in
   `writer.js`); nach unsicherer Antwort erst nachsehen, nie doppelt anlegen (unsicher bleibt unsicher, bis eine Rentman-id bekannt ist).
@@ -167,7 +167,7 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   Wirkt der Crew-Abgleich lückenhaft (kein kommendes Event hat Crew, `syncLooksComplete` in `notify.js`), gibt es kein „nicht mehr
   eingeteilt“ und keine Absage gilt als ausgetragen; der gemeldete Stand bleibt, damit nach der Erholung keine Push-Flut kommt.
   Übertragungsfehler zählen Startseite und Unterseite gleich (`WRITE_ERROR_SQL`, `syncOf` in `writer.js`). Lauf alle 5 Minuten mit `RENTMAN_API` (`jobs.run` in `index.js`):
-  Einladungen lesen (Push „Hast du Zeit?“, beim allerersten Lauf still), Warteschlange schreiben, Pushes zur Einteilung (`notify.js`: „Du bist
+  Einladungen der Arten Verfügbarkeit und Planungsentwurf lesen (`ARTEN` in `invitations.js`; Reservierung und „Fest planen“ nicht; Push „Hast du Zeit?“, beim allerersten Lauf still; auch beim Planungsentwurf trägt die App nur verfügbar oder nicht verfügbar ein, einplanen macht das Büro), Warteschlange schreiben, Pushes zur Einteilung (`notify.js`: „Du bist
   eingeteilt“, „Zeit geändert“, „Du bist nicht mehr eingeteilt“; was beim Einschalten schon besteht, wird still gemerkt; bei Abgleichfehler,
   abgesagten oder gelöschten Events kein Push), erledigte Absagen erkennen. **Mitarbeiter** (`public/js/employee-einsatz.js`): Anfragen unter
   „Zu erledigen“ (`#einsatzTodo`, je Tag „Ich kann“/„Ich kann nicht“, mehrtägig je Kalendertag geteilt, `days.js`; ändern bis zur Frist), ältere

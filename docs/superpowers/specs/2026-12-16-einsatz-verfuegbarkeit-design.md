@@ -22,6 +22,13 @@ Erst wird für ein Projekt die **Verfügbarkeit angefragt** (Einladung der Art �
 wann Zeit hat, und **teilt danach** die Leute zu den Jobs ein. Reservierungen oder Einladungen, die mit „Ja“ direkt
 einteilen, werden nicht genutzt.
 
+**Nachtrag 17.12.2026 (Inhaber):** Das Büro schickt statt Verfügbarkeitsanfragen meist **Planungsentwürfe** (Einladung der
+Art `draft_planning`: Rentman plant bei „Ja“ unsichtbar auf die Funktion ein, das Büro wählt danach aus und plant fest).
+Die App liest beide Arten gleich. Da Rentman Einteilungen über die Schnittstelle nicht schreiben lässt, trägt die App auch
+beim Planungsentwurf nur verfügbar oder nicht verfügbar ein; Testpersonen plant das Büro nach der Zusage selbst ein.
+Als eingeteilt zählt in der ganzen App nur noch, was für die Crew sichtbar ist (`visible` in `/projectcrew`): ein
+unsichtbarer Planungsentwurf erscheint weder bei den Events noch in Abschlusslisten und löst keine Mitteilung aus.
+
 ## 3. Was die Rentman-Schnittstelle erlaubt (geprüft am 16.12.2026, Doku Version 1.23.0)
 
 | Bedarf | Rentman | Folge |

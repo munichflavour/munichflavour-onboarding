@@ -5,7 +5,7 @@ const { migrate } = require('./schema');
 const defaultRentman = require('./rentman');
 const { getMeta, setMeta } = require('./schema');
 const { splitDays } = require('./days');
-const { applyInvitations } = require('./invitations');
+const { applyInvitations, ARTEN } = require('./invitations');
 const { writeAvail, remarkOf, syncOf } = require('./writer');
 const F = require('./format');
 const NOTE_MAX = 300;
@@ -54,7 +54,7 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
       const arten = {};
       const felder = new Set();
       for (const r of rows) { arten[r.type || 'unbekannt'] = (arten[r.type || 'unbekannt'] || 0) + 1; Object.keys(r).forEach(k => felder.add(k)); }
-      const avail = rows.filter(r => r.type === 'availability');
+      const avail = rows.filter(r => ARTEN.has(r.type));
       const crewIds = new Set(db.prepare('SELECT rentman_crew_id c FROM users WHERE rentman_crew_id IS NOT NULL AND left_at IS NULL').all().map(r => r.c));
       res.json({ arten, felder: [...felder].sort(),
         verfuegbarkeit: { anzahl: avail.length, mitFunktion: avail.filter(r => r.function).length,
