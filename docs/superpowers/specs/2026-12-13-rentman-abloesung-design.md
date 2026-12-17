@@ -182,6 +182,20 @@ Firmen und Privatkunden mit Rechnungsadresse, Ansprechpartnern, E-Mail, Telefon,
 - Fortlaufende Angebotsnummer, Versionen (Angebot 1, 2, ...), PDF im eigenen Design.
 - Im Schattenbetrieb mit Wasserzeichen „Test“ und eigener Testnummer, kein Versand an Kunden.
 - Nimmt der Kunde an, setzt der Inhaber das Projekt auf „bestätigt“.
+- **Aufbau für den Kunden** (vorgemacht in der Demo, Kunden-Sicht): persönliche Anrede mit Namen statt „Damen und Herren“,
+  Eckdaten oben (Wann, Wo mit Anschrift, Gäste, Preis brutto mit „gültig bis“), drei Schritte (Ansehen, Annehmen, Feiern),
+  Ablauf als Tabelle je Tag (Aufbau ab, Ausschank, Abbau bis), Leistungen nach Bereich (Bar, Service und Personal, Getränke,
+  Dazu gebucht) mit Bild, Pauschalen mit Haken-Liste, was enthalten ist, Personal nach Stunden („X Std. × Satz“, abgerechnet
+  nach tatsächlichen Stunden), Getränke mit Mindest- und Höchstmenge und Getränkekarte, Preis mit Höchstbetrag, falls alle
+  Drinks getrunken werden. Zum Schluss Ansprechpartner mit Foto und Gruß, Fußzeile mit Firmendaten.
+- **Extras:** Unter „Das passt noch dazu“ stehen Zusatzleistungen. „Interessiert mich“ legt eine Frage an, das Büro schickt
+  ein angepasstes Angebot. Kein Kauf mit einem Klick, damit Preis und Bestand geprüft bleiben.
+- **Auftragsbedingungen** als bearbeitbare Textbausteine (Lieferung und Aufbau, Stornierung mit Staffel, Zahlung) zum
+  Aufklappen im Angebot; mit der Annahme bestätigt der Kunde, sie gelesen zu haben. Die Storno-Staffel muss erlauben
+  nachzuweisen, dass ein geringerer Schaden entstanden ist; die Texte vor dem Einsatz rechtlich prüfen lassen.
+- **Für andere Firmen vorbereitet:** Firmendaten, Logo, Gültigkeit in Tagen, Zahlungsziel, Preis je Zusatzdrink,
+  Auftragsbedingungen, Extras, Ansprechpartner und Gruß kommen aus den Einstellungen, nichts davon fest im Code.
+- Als PDF speichern druckt nur das Angebot, ohne Knöpfe und Fragen.
 
 ### 6.8 Rechnungen
 - Aus dem Projekt bzw. dem angenommenen Angebot; Verbrauch aus dem Eventabschluss lässt sich als Positionen
