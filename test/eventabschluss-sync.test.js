@@ -122,7 +122,7 @@ test('createSync: liest das Material anstehender Events ohne Liste, Fehler je Ev
   const fetchMaterial = async id => {
     calls.push(id);
     if (id === failFor) throw Object.assign(new Error('x'), { status: 500 });
-    return { v: 2, groups: [{ name: 'Getränke', kind: 'flaschen', items: ['Bier'] }], all: [] };
+    return { v: 3, groups: [{ name: 'Getränke', kind: 'flaschen', items: ['Bier'] }], all: [] };
   };
   const s = createSync(db, { fetch: async () => data(), fetchMaterial, now: () => t, log: () => {} });
   await s.run();
@@ -145,7 +145,12 @@ test('createSync: liest das Material anstehender Events ohne Liste, Fehler je Ev
   db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '12'").run(JSON.stringify({ groups: [] }));
   await s.run();
   assert.deepEqual(calls, ['12']);
+  // Material der Fassung 2 (Hot Drinks noch pauschal) wird ebenfalls einmal neu gelesen.
   db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '12'").run(JSON.stringify({ v: 2, groups: [] }));
+  calls.length = 0;
+  await s.run();
+  assert.deepEqual(calls, ['12']);
+  db.prepare("UPDATE ea_events SET material = ? WHERE project_id = '12'").run(JSON.stringify({ v: 3, groups: [] }));
   calls.length = 0;
   await s.run();
   assert.deepEqual(calls, []);
@@ -194,7 +199,7 @@ test('createSync: liest Kunde und Ort anstehender Events in jedem Lauf, einmal j
   let projects = [{ id: '12', number: '1234', name: 'Firmenfeier', statusName: 'Bestätigt', customerId: '5', locationId: '6' },
     { id: '14', number: '1236', name: 'Zweites Fest', statusName: 'Bestätigt', customerId: '5', locationId: null }];
   const assignments = [...data().assignments, { projectId: '14', crewId: '8', start: '2026-12-14T15:00:00.000Z', end: '2026-12-14T22:00:00.000Z' }];
-  const s = createSync(db, { fetch: async () => data({ projects, assignments }), fetchMaterial: async () => ({ v: 2, groups: [], all: [] }), fetchContact, now: () => t, log: () => {} });
+  const s = createSync(db, { fetch: async () => data({ projects, assignments }), fetchMaterial: async () => ({ v: 3, groups: [], all: [] }), fetchContact, now: () => t, log: () => {} });
   await s.run();
   assert.deepEqual(calls.sort(), ['5', '6'], 'Kunde nur einmal gelesen, obwohl zwei Events');
   let e = ev(db, '12');

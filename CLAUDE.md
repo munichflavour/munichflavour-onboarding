@@ -124,7 +124,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   Mitternacht, Zusammenfassung für die Rechnung). Uhr in Tests über `app.locals.eventabschlussNow`.
   Verbrauchsfelder kommen aus dem Rentman-Material des Events (`normalizeMaterial`/`fetchMaterial` in `rentmanCrew.js`,
   gespeichert in `ea_events.material`, `fieldsFor` in `logic.js`): Gruppe „Getränke…“ je Artikel in Flaschen (Ausschank-Angaben wie „0,2 im Glas“ fallen aus dem Namen, Gläser wie „Weingläser“ bekommen kein Feld, `bottleLabel`/`GLAESER`), andere
-  Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha usw.) eine Gesamtzahl je Gruppe, Kaffee/Hot Drinks/Tee und alles mit
+  Drinkgruppen (Cocktails, Smoothies, Shakes, Matcha, Hot Drinks, Heißgetränke, Tee usw.) eine Gesamtzahl je Gruppe (Hot Drinks haben Mindest- und Höchstmenge, `MATERIAL_V` 3), Kaffee und alles mit
   „Pauschale“ im Namen (Gruppe, Block oder Artikel, `PAUSCHAL`) pauschal ohne Zählfeld; nichts erkannt ergibt die Standardfelder. Kunde und Ort: `sync.js` übernimmt die Verweise `customer`/`location` aus `/projects` (`ea_events.customer_id`/`location_id`, Migration 6)
   und liest für anstehende Events Name und Anschrift über `/contacts/:id` (`refreshContacts`, `normalizeContact`/`fetchContact` in
   `rentmanCrew.js`): in jedem Lauf (alle 15 Minuten), jeder Kontakt einmal je Lauf, Fehler lassen den alten Stand stehen.
