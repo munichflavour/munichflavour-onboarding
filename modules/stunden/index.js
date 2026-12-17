@@ -266,7 +266,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
   const reminders = createReminders(db, { store, now, send: deliver });
   app.locals.stundenReminders = reminders;
 
-  return { store, reminders, bookManual: store.bookManual, keepUntil: store.keepUntil, deleteUser: store.deleteUser };
+  // visible(userId): gleiche Regel wie die Routen /api/me/stunden* (für /api/me, damit die Startseite ohne Abruf auskommt).
+  return { store, reminders, visible: userId => store.visibleTo(userId), bookManual: store.bookManual, keepUntil: store.keepUntil, deleteUser: store.deleteUser };
 }
 
 module.exports = { mount };

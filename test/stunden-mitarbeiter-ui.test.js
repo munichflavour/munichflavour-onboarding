@@ -44,26 +44,23 @@ async function open(user, pw, theme, url) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: P.base }, { name: 'mf_theme', value: theme, url: P.base }]);
   const page = await context.newPage();
-  const errors = [];
+  const errors = [], requests = [];
   page.on('pageerror', e => errors.push(String(e)));
-  // Ohne Freischaltung antwortet /api/me/stunden mit 404; das meldet der Browser selbst als „Failed to load resource“.
-  // Das ist so gewollt und kein Fehler der Seite. Alle anderen Konsolenfehler zählen.
-  page.on('console', m => {
-    if (m.type() !== 'error') return;
-    if (/Failed to load resource/.test(m.text()) && /\/api\/me\/stunden$/.test(m.location().url)) return;
-    errors.push(m.text());
-  });
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('request', r => requests.push(new URL(r.url()).pathname));
   await page.goto(P.base + url);
-  return { page, context, errors };
+  return { page, context, errors, requests };
 }
 const setTestUsers = async ids => assert.equal((await inhaber.call('PUT', '/api/admin/stunden/testkonten', { userIds: ids })).status, 200);
 
 test('ohne Schalter keine Kachel und kein Punkt', async () => {
   for (const theme of ['dark', 'light']) {
-    const { page, context, errors } = await open('lena', 'lena-passwort-12', theme, '/employee.html');
+    const { page, context, errors, requests } = await open('lena', 'lena-passwort-12', theme, '/employee.html');
     await page.waitForFunction(() => document.getElementById('homeStatus').textContent.trim() !== '');
-    // Die Antwort 404 wird ganz gelesen: keine Anfrage bleibt offen.
     await page.waitForLoadState('networkidle', { timeout: 5000 });
+    // Ausgeschaltet: /api/me sagt stunden: false, die Startseite fragt /api/me/stunden gar nicht erst ab.
+    assert.ok(requests.includes('/api/me'));
+    assert.equal(requests.filter(r => r.startsWith('/api/me/stunden')).length, 0);
     assert.equal(await page.locator('#stundenTile').count(), 1);
     assert.equal(await page.locator('#stundenTile').isHidden(), true);
     assert.equal(await page.locator('#stundenTodo').count(), 1);
@@ -127,6 +124,7 @@ test('Sonstiges eintragen', async () => {
   await page.getByRole('button', { name: 'Stunden eintragen' }).click();
   const modal = page.locator('#stModal');
   await modal.waitFor({ state: 'visible' });
+  assert.equal(await page.evaluate(() => document.getElementById('stModal').contains(document.activeElement)), true, 'Fokus nicht im Fenster');
   await modal.getByLabel('Sonstiges').check();
   await page.locator('#stLabel').fill('Lager');
   await page.locator('#stDay').fill('2026-12-15');
@@ -139,9 +137,40 @@ test('Sonstiges eintragen', async () => {
   await modal.waitFor({ state: 'hidden' });
   const row = page.locator('#stEntries .ms-entry', { hasText: 'Lager' });
   await row.waitFor();
+  // Nach dem Speichern wird neu geladen: Fokus auf „Stunden eintragen“.
+  await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'stAdd');
   assert.match(await row.textContent(), /4:00 h/);
   assert.match(await row.textContent(), /10:00 bis 14:00/);
   assert.equal((await page.locator('#stTotal').textContent()).trim(), '11:30 h');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Fenster: Fokus bleibt drin und kehrt zum Knopf zurück', async () => {
+  const { page, context, errors } = await open('jonas', 'jonas-passwort-12', 'dark', '/stunden.html');
+  const inModal = () => page.evaluate(() => document.getElementById('stModal').contains(document.activeElement));
+  await page.locator('#stAdd').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#stModal').waitFor({ state: 'visible' });
+  assert.equal(await inModal(), true);
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await inModal(), true, 'Shift+Tab verlässt das Fenster');
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    assert.equal(await inModal(), true, `Tab ${i + 1} verlässt das Fenster`);
+  }
+  await page.keyboard.press('Escape');
+  await page.locator('#stModal').waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'stAdd');
+  // Bearbeiten, Abbrechen: zurück auf denselben Knopf; Knöpfe mindestens 48 px hoch.
+  const edit = page.locator('#stEntries .ms-entry', { hasText: 'Lager' }).locator('button.ms-edit');
+  assert.ok((await edit.boundingBox()).height >= 48, 'Bearbeiten unter 48 px');
+  await edit.click();
+  await page.locator('#stModal').waitFor({ state: 'visible' });
+  assert.ok((await page.locator('#stDelete').boundingBox()).height >= 48, 'Löschen unter 48 px');
+  await page.locator('#stCancel').click();
+  await page.locator('#stModal').waitFor({ state: 'hidden' });
+  assert.equal(await edit.evaluate(b => b === document.activeElement), true);
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -150,6 +179,7 @@ test('Nicht gearbeitet blendet die Einteilung aus', async () => {
   const { page, context, errors } = await open('mia', 'mia-passwort-123', 'dark', '/stunden.html');
   const openRow = page.locator('#stOpen .ms-open-row', { hasText: 'Firmenfeier Beispiel' });
   await openRow.waitFor();
+  for (const b of await openRow.locator('button').all()) assert.ok((await b.boundingBox()).height >= 48, 'Knopf unter 48 px');
   await openRow.getByRole('button', { name: 'Nicht gearbeitet' }).click();
   await page.locator('#stOpen').getByText('Nichts offen').waitFor();
   assert.equal(await page.locator('#stEntries .ms-entry').count(), 0);
@@ -186,6 +216,14 @@ test('freigegebener Monat ohne Bearbeiten', async () => {
     assert.equal(await page.getByRole('button', { name: /Löschen/ }).count(), 0);
     assert.deepEqual(errors, []);
     await context.close();
+    // Offene Einteilung im freigegebenen Monat: kein „Eintragen“ mehr, „Nicht gearbeitet“ bleibt.
+    const t = await open('tom', 'tom-passwort-1234', 'light', '/stunden.html');
+    const openRow = t.page.locator('#stOpen .ms-open-row', { hasText: 'Sommerfest Muster' });
+    await openRow.waitFor();
+    assert.equal(await openRow.getByRole('button', { name: /^Eintragen/ }).count(), 0);
+    assert.equal(await openRow.getByRole('button', { name: /Nicht gearbeitet/ }).count(), 1);
+    assert.deepEqual(t.errors, []);
+    await t.context.close();
   } finally {
     P.db.prepare("DELETE FROM st_months WHERE month = '2026-12'").run();
   }

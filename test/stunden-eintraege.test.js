@@ -27,6 +27,15 @@ test.after(() => P.close());
 const set = (k, v) => P.db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(k, v);
 const body = (o = {}) => ({ day: '2026-12-11', start: '15:30', end: '23:45', pauseMin: 30, kind: 'event', projectId: '501', ...o });
 
+test('/api/me sagt, ob die Stunden sichtbar sind (Schalter aus, Testkonto, Admin)', async () => {
+  assert.equal((await max.call('GET', '/api/me')).json.stunden, false);
+  set('stunden_test_users', JSON.stringify([maxId]));
+  assert.equal((await max.call('GET', '/api/me')).json.stunden, true);
+  assert.equal((await lisa.call('GET', '/api/me')).json.stunden, false);
+  assert.equal((await inhaber.call('GET', '/api/me')).json.stunden, false);
+  set('stunden_test_users', '[]');
+});
+
 test('aus: Mitarbeiter bekommt 404, Testkonto sieht alles', async () => {
   assert.equal((await max.call('GET', '/api/me/stunden')).status, 404);
   assert.equal((await max.call('POST', '/api/me/stunden', body())).status, 404);

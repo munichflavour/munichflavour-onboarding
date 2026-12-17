@@ -18,8 +18,9 @@ let nowMonth = null;      // laufender Monat laut Server (weiter vor geht es nic
 let viewMonth = null;
 let form = null;          // { entry } beim Bearbeiten, sonst {}
 let pauseTouched = false; // Pause von Hand geändert: nicht mehr vorbelegen
+let opener = null;        // Knopf, der das Fenster geöffnet hat (Fokus kehrt dorthin zurück)
 
-// Gesetzliche Mindestpause wie modules/stunden/rules.js (minPause): über 6 h 30 min, über 9 h 45 min.
+// Gesetzliche Mindestpause wie modules/stunden/rules.js (minPause): über 360 min Dauer 30 min, über 540 min 45 min.
 const minPause = minutes => (minutes > 540 ? 45 : minutes > 360 ? 30 : 0);
 const fmtDur = min => { const a = Math.abs(Math.round(min)); return `${min < 0 ? '-' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')} h`; };
 const monthName = m => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
@@ -30,7 +31,8 @@ const shiftMonth = (m, d) => {
 const dayLabel = day => `${WEEKDAYS[new Date(day + 'T00:00:00Z').getUTCDay()]} ${day.slice(8, 10)}.${day.slice(5, 7)}.`;
 const span = (start, end) => `${start} bis ${end}`;
 const toMin = hm => (/^\d{2}:\d{2}$/.test(hm || '') ? +hm.slice(0, 2) * 60 + +hm.slice(3, 5) : null);
-// Dauer brutto in Minuten; Ende vor oder gleich Beginn heißt Folgetag.
+// Dauer brutto in Minuten; Ende vor Beginn heißt Folgetag. Ende gleich Beginn lehnt der Server ab
+// (rules.js entryTimes: „Ende und Beginn dürfen nicht gleich sein.“), daher hier keine Dauer.
 const grossOf = (start, end) => {
   const s = toMin(start), e = toMin(end);
   if (s === null || e === null || s === e) return null;
@@ -94,12 +96,14 @@ function render() {
 
 function openRows() {
   if (!data.open.length) return '<p class="ms-empty">Nichts offen.</p>';
+  // Im freigegebenen Monat lässt sich nichts mehr eintragen; „Nicht gearbeitet“ bleibt.
+  const closed = o => data.locked && o.day.slice(0, 7) === viewMonth;
   return data.open.map((o, i) => `<div class="ms-open-row ${o.overdue ? 'st-row-open' : 'st-row-todo'}">
       <div class="ms-open-info"><div class="ms-open-title">${escHtml(o.name)}</div>
         <div class="ms-open-sub">${escHtml(dayLabel(o.day))}, geplant ${escHtml(span(o.start, o.end))}</div>
         ${o.overdue ? statusChip('open', 'überfällig') : ''}</div>
       <div class="ms-open-actions">
-        <button class="btn btn-accent btn-sm" type="button" data-fill="${i}" aria-label="Eintragen: ${escHtml(o.name)}">Eintragen</button>
+        ${closed(o) ? '' : `<button class="btn btn-accent btn-sm" type="button" data-fill="${i}" aria-label="Eintragen: ${escHtml(o.name)}">Eintragen</button>`}
         <button class="btn btn-secondary btn-sm" type="button" data-dismiss="${i}" aria-label="Nicht gearbeitet: ${escHtml(o.name)}">Nicht gearbeitet</button>
       </div></div>`).join('');
 }
@@ -153,6 +157,7 @@ function eventChoices(entry) {
 }
 
 function openForm({ entry, open }) {
+  opener = document.activeElement;
   form = { entry: entry || null };
   const choices = eventChoices(entry);
   form.choices = choices;
@@ -188,6 +193,8 @@ function openForm({ entry, open }) {
   syncKind();
   updateDuration();
   $('stModal').classList.remove('hidden');
+  const first = focusables()[0];
+  if (first) first.focus();
 }
 
 // Ohne Event: heute, beim Blick in einen früheren Monat dessen letzter Tag.
@@ -234,9 +241,38 @@ function updateDuration() {
   el.innerHTML = `<span class="ms-duration-label">Dauer</span> <strong>${fmtDur(gross - pause)}</strong>${next ? ' <span class="ms-duration-note">Ende am nächsten Tag</span>' : ''}`;
 }
 
-function closeForm() {
+// Fenster schließen. restore = false: der Aufrufer lädt neu und gibt den Fokus danach mit restoreFocus() zurück.
+function closeForm(restore = true) {
   $('stModal').classList.add('hidden');
   form = null;
+  if (restore) restoreFocus();
+}
+
+// Fokus zurück an den Knopf, der das Fenster geöffnet hat; ist er nach dem Neuladen weg, an „Stunden eintragen“
+// (im freigegebenen Monat an die Monatsleiste).
+function restoreFocus() {
+  const target = opener && document.body.contains(opener) ? opener : $('stAdd') || $('stPrev');
+  opener = null;
+  if (target) target.focus();
+}
+
+// Bedienbare Elemente im Fenster in Tab-Reihenfolge (von einer Radiogruppe nur die gewählte Option).
+function focusables() {
+  return [...$('stModal').querySelectorAll('button, input, select, textarea, a[href]')].filter(el => {
+    if (el.disabled || el.closest('.hidden')) return false;
+    if (el.type === 'radio' && !el.checked && document.querySelector(`input[name="${el.name}"]:checked`)) return false;
+    return true;
+  });
+}
+
+// Tab bleibt im Fenster.
+function trapTab(e) {
+  const list = focusables();
+  if (!list.length) return;
+  const first = list[0], last = list[list.length - 1];
+  const inside = $('stModal').contains(document.activeElement);
+  if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
 }
 
 const formError = text => { $('stError').innerHTML = text ? `<div class="alert alert-error" role="alert">${escHtml(text)}</div>` : ''; };
@@ -267,8 +303,9 @@ async function save() {
     if (res.status === 401) { location.href = '/login.html'; return; }
     const out = await res.json().catch(() => ({}));
     if (!res.ok) { formError(out.error || FAIL); return; }
-    closeForm();
+    closeForm(false);
     await load(day.slice(0, 7));
+    restoreFocus();
   } catch {
     formError(OFFLINE);
   } finally {
@@ -288,8 +325,9 @@ async function remove() {
     if (res.status === 401) { location.href = '/login.html'; return; }
     const out = await res.json().catch(() => ({}));
     if (!res.ok) { formError(out.error || FAIL); return; }
-    closeForm();
+    closeForm(false);
     await load(viewMonth);
+    restoreFocus();
   } catch {
     formError(OFFLINE);
   } finally {
@@ -305,6 +343,10 @@ $('stKindOther').addEventListener('change', syncKind);
 $('stEvent').addEventListener('change', () => { presetFromEvent(); updateDuration(); });
 ['stStart', 'stEnd'].forEach(id => $(id).addEventListener('input', () => { presetPause(); updateDuration(); }));
 $('stPause').addEventListener('input', () => { pauseTouched = true; updateDuration(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && form) closeForm(); });
+document.addEventListener('keydown', e => {
+  if (!form) return;
+  if (e.key === 'Escape') closeForm();
+  else if (e.key === 'Tab') trapTab(e);
+});
 
 load();

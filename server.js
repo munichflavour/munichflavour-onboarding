@@ -695,7 +695,9 @@ app.get('/api/me', requireAuth, (req, res) => {
   const { must_change_password: mustChange, ...rest } = me || {};
   res.json({ ...rest, mustChangePassword: !!mustChange || !!req.session.weakPassword, weakPassword: !!req.session.weakPassword,
     programs: me && me.role === 'admin' ? adminProgramsOf(me.id) : programsOf(req.session.userId),
-    manageAdmins: !!me && me.role === 'admin' && canManageAdmins(me.id) });
+    manageAdmins: !!me && me.role === 'admin' && canManageAdmins(me.id),
+    // Stundenerfassung sichtbar (Mitarbeiter mit Schalter an oder Testkonto), sonst ruft die Startseite nichts ab.
+    stunden: !!me && stunden.visible(me.id) });
 });
 // Eigene Darstellung. Der Browser legt sie zusätzlich ins Cookie mf_theme (public/js/theme.js), das alle
 // Programme unter dieser Adresse lesen.

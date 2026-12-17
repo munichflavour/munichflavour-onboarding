@@ -44,7 +44,7 @@ async function init() {
   currentFolderId = folderFromHash();
   // Mit Ordner in der Adresse den Fotokopf gar nicht erst zeigen (sonst springt die Seite nach dem Laden).
   if (currentFolderId !== null) ['homeHead', 'homeView'].forEach(id => document.getElementById(id).classList.add('hidden'));
-  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents(), loadPersonalTodo(), loadStunden(), loadNews()]);
+  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents(), loadPersonalTodo(), loadStunden(me), loadNews()]);
   initPush();
   initOfflineBanner();
 }
@@ -195,8 +195,15 @@ async function loadPersonalTodo() {
 }
 
 // ===== MEINE STUNDEN: Kachel und „N Stunden eintragen“ unter „Zu erledigen“ (gold, überfällig rot) =====
-// Ohne Freischaltung antwortet der Server 404: dann keine Kachel und kein Punkt.
-async function loadStunden() {
+// Nur bei Freischaltung (me.stunden aus /api/me) wird abgerufen; sonst keine Kachel, kein Punkt und keine Anfrage.
+async function loadStunden(me) {
+  if (!me || !me.stunden) {
+    todoCounts.stunden = me ? 0 : null;
+    document.getElementById('stundenTile').classList.add('hidden');
+    document.getElementById('stundenTodo').innerHTML = '';
+    renderStatus();
+    return;
+  }
   let res = null;
   try { res = await fetch('/api/me/stunden', { headers: { Accept: 'application/json' } }); } catch { res = null; }
   // Antwort immer ganz lesen (auch die 404), sonst bleibt die Anfrage im Browser offen.

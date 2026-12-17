@@ -1016,13 +1016,14 @@ a.att:hover { border-color: var(--border-strong); }
 .ms-entry-sub { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); margin-top: 2px; letter-spacing: .02em; }
 .ms-entry-end { display: flex; align-items: center; gap: var(--sp-3); flex-shrink: 0; }
 .ms-entry-min { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; min-width: 4.5em; }
-.ms-edit { padding: 8px 10px; }
+.ms-edit { padding: 8px 10px; min-height: var(--min-touch); }
+.ms-open-actions .btn, .ms-delete .btn { min-height: var(--min-touch); }
 @media (max-width: 600px) {
   .ms-entry { flex-wrap: wrap; align-items: flex-start; }
   .ms-entry-day { width: 100%; }
   .ms-entry-end { margin-left: auto; }
   .ms-edit-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .ms-edit { min-width: 44px; min-height: 44px; }
+  .ms-edit { min-width: var(--min-touch); }
   .ms-figure-value { font-size: var(--fs-lg); }
 }
 /* Fenster „Stunden eintragen“ */
