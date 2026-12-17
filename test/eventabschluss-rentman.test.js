@@ -109,7 +109,7 @@ test('normalizeMaterial: weitere Gruppennamen werden richtig erkannt', () => {
   const rows = names.map((_, i) => ({ id: 100 + i, parent: null, equipment_group: `/projectequipmentgroup/${i + 1}`, quantity: 1, name: `Artikel ${i}` }));
   const kinds = Object.fromEntries(normalizeMaterial(rows, groups).all.map(g => [g.name, g.kind]));
   assert.deepEqual(kinds, { 'Getränke': 'flaschen', 'Bier & Wein': 'flaschen', 'Alkoholfreie Getränke': 'flaschen', 'Softdrinks': 'flaschen',
-    'Kaffee-Cocktails': 'gesamt', 'Spritz': 'gesamt', 'Heißgetränke': 'pauschal', 'Hot Drinks': 'pauschal', 'Kaffee': 'pauschal', 'Technik': null });
+    'Kaffee-Cocktails': 'gesamt', 'Spritz': 'gesamt', 'Heißgetränke': 'gesamt', 'Hot Drinks': 'gesamt', 'Kaffee': 'pauschal', 'Technik': null });
 });
 
 test('normalizeMaterial: Pauschale in Gruppe oder Artikel wird nicht gezählt', () => {
@@ -127,13 +127,22 @@ test('normalizeMaterial: Pauschale in Gruppe oder Artikel wird nicht gezählt', 
     { id: 41, parent: null, equipment_group: g(4), quantity: 30, name: 'Smoothie-Paket' },
   ];
   const m = normalizeMaterial(rows, groups);
-  assert.equal(m.v, 2);
+  assert.equal(m.v, 3);
   assert.deepEqual(m.groups, [
     { name: 'Getränkepauschale', kind: 'pauschal', items: [] },
     { name: 'Cocktails', kind: 'pauschal', items: [] },
     { name: 'Getränke', kind: 'flaschen', items: ['Bier'], pauschal: ['Wasser Pauschale', 'Getränkepaket pauschal'] },
     { name: 'Smoothies', kind: 'gesamt', items: [] },   // nur teilweise pauschal: weiter zählen
   ]);
+});
+
+test('normalizeMaterial: Hot Drinks werden gezählt (Mindest- und Höchstmenge), nur mit Pauschale nicht', () => {
+  const { normalizeMaterial } = require('../modules/eventabschluss/rentmanCrew');
+  const g = id => `/projectequipmentgroup/${id}`;
+  const gezaehlt = normalizeMaterial([{ id: 10, parent: null, equipment_group: g(1), quantity: 200, name: 'Hot Drinks Paket' }], [{ id: 1, name: 'Hot Drinks' }]);
+  assert.deepEqual(gezaehlt.groups, [{ name: 'Hot Drinks', kind: 'gesamt', items: [] }]);
+  const pauschal = normalizeMaterial([{ id: 10, parent: null, equipment_group: g(1), quantity: 1, name: 'Hot Drinks Pauschale' }], [{ id: 1, name: 'Hot Drinks' }]);
+  assert.deepEqual(pauschal.groups, [{ name: 'Hot Drinks', kind: 'pauschal', items: [] }]);
 });
 
 test('normalizeContact: Name und Anschrift (Besuchsanschrift vor Postanschrift)', () => {

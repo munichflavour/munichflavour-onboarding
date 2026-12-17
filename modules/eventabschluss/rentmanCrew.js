@@ -45,7 +45,7 @@ function normalizeRentman({ crew = [], crewRows = [], functions = [], projects =
 // ---- Material eines Projekts: welche Getränke gab es? ----
 // Erkennung wie im Kartengenerator (tools/cocktailkarte/cocktailkarte.py). Eine Gruppe gilt als gebucht, wenn sie oben
 // eine Zeile mit Menge über 0 hat. Arten: flaschen (Gruppe „Getränke“, jeder Artikel einzeln, Abrechnung nach Verbrauch),
-// gesamt (Cocktails, Smoothies, Shakes usw.: eine Gesamtzahl je Gruppe), pauschal (Kaffee, Hot Drinks, Tee: nicht zählen).
+// gesamt (Cocktails, Smoothies, Shakes, Hot Drinks, Tee usw.: eine Gesamtzahl je Gruppe), pauschal (Kaffee: nicht zählen).
 const plain = t => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const GRUPPE_ESSEN = /^catering\b/i;
 const GRUPPE_DRINKS = /cocktail|longdrink|aperitif|\bdrinks?\b|smoothie|matcha|shake|shot|slush|limonade|spritz|bowle/i;
@@ -54,15 +54,16 @@ const GRUPPE_KAFFEE = /^(kaffee|coffee)/i;
 const GRUPPE_FLASCHEN = /getr[aä]nke|softdrink|\bbier|\bwein|weine\b|sekt|prosecco|wasser/i;
 // „Pauschale“ im Namen von Gruppe oder Artikel: wird pauschal abgerechnet, die Crew zählt nichts.
 const PAUSCHAL = /pauschal/i;
-// Fassung des gespeicherten Materials: 2 = mit Pauschal-Erkennung. Älteres Material liest sync.js einmal neu.
-const MATERIAL_V = 2;
+// Fassung des gespeicherten Materials: 2 = mit Pauschal-Erkennung, 3 = Hot Drinks und Tee gezählt (mit Mindest- und
+// Höchstmenge verkauft). Älteres Material liest sync.js einmal neu.
+const MATERIAL_V = 3;
 // „-optional-“ vorn oder hinten fällt weg (z. B. „Optional - Getränke“, „Smoothies -optional-“).
 const groupLabel = name => plain(name).replace(/\s*-?\s*optional\s*-?\s*$/i, '').replace(/^\s*-?\s*optional\s*-?\s*/i, '').trim();
-// Reihenfolge zählt: Essen nie; Hot Drinks/Tee pauschal; Cocktails & Co. vor Kaffee (Kaffee-Cocktails werden gezählt).
+// Reihenfolge zählt: Essen nie; Hot Drinks/Tee gezählt; Cocktails & Co. vor Kaffee (Kaffee-Cocktails werden gezählt).
 function groupKind(name) {
   if (GRUPPE_ESSEN.test(name)) return null;
   if (PAUSCHAL.test(name)) return 'pauschal';
-  if (GRUPPE_HEISS.test(name)) return 'pauschal';
+  if (GRUPPE_HEISS.test(name)) return 'gesamt';
   if (GRUPPE_DRINKS.test(name)) return 'gesamt';
   if (GRUPPE_KAFFEE.test(name)) return 'pauschal';
   if (GRUPPE_FLASCHEN.test(name)) return 'flaschen';

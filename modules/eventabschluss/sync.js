@@ -106,7 +106,7 @@ async function refreshMaterial(db, fetchMaterial, nowMs, log) {
   const save = db.prepare('UPDATE ea_events SET material = ?, material_at = ? WHERE project_id = ?');
   for (const ev of list) {
     // Ist die Liste schon ausfüllbar (Beginn am letzten Tag), bleibt das gelesene Material stehen.
-    // Ausnahme: Material einer älteren Fassung (ohne Pauschal-Erkennung) wird einmal neu gelesen.
+    // Ausnahme: Material einer älteren Fassung (MATERIAL_V) wird einmal neu gelesen.
     if (ev.material_at && ev.last_start && Date.parse(ev.last_start) <= nowMs && materialV(ev.material) >= MATERIAL_V) continue;
     const near = Date.parse(ev.first_start) <= nowMs + DAY_MS;
     if (!near && ev.material_at && nowMs - Date.parse(ev.material_at) < MATERIAL_AGE_MS) continue;

@@ -20,7 +20,7 @@ const ISSUES = [
 
 // ---- Felder beim Verbrauch ----
 // Aus dem Rentman-Material des Events (sync.js liest es): je Drinkgruppe eine Gesamtzahl in Stück, in der Gruppe
-// „Getränke“ jeder Artikel einzeln in Flaschen, Kaffee und Co. nur als Hinweis (pauschal). Ist nichts erkannt,
+// „Getränke“ jeder Artikel einzeln in Flaschen, Kaffee und Pauschalen nur als Hinweis (pauschal). Ist nichts erkannt,
 // gelten die Standardfelder. „Sonstige Getränke“ gibt es immer; „Diverse Getränke“ nur noch in alten Listen.
 const slug = t => String(t).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'feld';
