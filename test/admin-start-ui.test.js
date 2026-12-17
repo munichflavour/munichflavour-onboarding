@@ -20,7 +20,7 @@ after(async () => {
   if (portal) await portal.close();
 });
 
-async function attention({ auslagen, employees, payables, ea, pruefen, personal = { count: 0 } } = {}) {
+async function attention({ auslagen, employees, payables, ea, pruefen, postfach, personal = { count: 0 } } = {}) {
   const [name, ...rest] = cookie.split('=');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
   await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
@@ -31,6 +31,7 @@ async function attention({ auslagen, employees, payables, ea, pruefen, personal 
   // Personalakten haben eigene Tests (personal-admin-ui); hier zählt nur, was der Test vorgibt.
   await page.route('**/api/admin/personal/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(personal) }));
   if (pruefen) await page.route('**/buchhaltung/api/pruefen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pruefen) }));
+  if (postfach) await page.route('**/buchhaltung/api/postfach/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(postfach) }));
   if (payables) await page.route('**/buchhaltung/api/zu-bezahlen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payables) }));
   await page.goto(portal.base + '/admin.html');
   await page.waitForSelector('#attentionList .att-item, #attentionList .att-done');
@@ -237,4 +238,66 @@ test('Nächste 7 Tage: kommende Events als Zeilen, Tippen zeigt Zeitraum, Team u
     await page.reload();
     await page.getByText('Events der nächsten 7 Tage nicht geladen.').waitFor();
   } finally { await context.close(); }
+});
+
+// Postfach der Rechnungsmails: Störung, ablaufender Schlüssel und Mails ohne Anhang als Hinweise.
+const OK = { auslagen: { offen: 0, totalCents: 0 } };
+const POSTFACH = { eingerichtet: true, gestoert: false, ohneAnhang: 0, schluesselAblauf: null };
+
+test('Postfach gestört: roter Hinweis, nicht eingerichtet oder ruhig: nichts', async () => {
+  let text = await attention({ ...OK, postfach: { ...POSTFACH, gestoert: true } });
+  assert.match(text, /Postfach-Abruf gestört\s+Rechnungsmails kommen gerade nicht an\./);
+  text = await attention({ ...OK, postfach: { ...POSTFACH, eingerichtet: false, gestoert: true, ohneAnhang: 3 } });
+  assert.doesNotMatch(text, /Postfach/);
+  assert.doesNotMatch(text, /ohne Anhang/);
+  text = await attention({ ...OK, postfach: POSTFACH });
+  assert.doesNotMatch(text, /Postfach/);
+});
+
+test('Postfach-Schlüssel: Datum TT.MM.JJJJ, abgelaufen dringend, ohne Datum nichts', async () => {
+  let text = await attention({ ...OK, postfach: { ...POSTFACH, schluesselAblauf: '2099-03-05' } });
+  assert.match(text, /Postfach-Schlüssel läuft am 05\.03\.2099 ab/);
+  text = await attention({ ...OK, postfach: { ...POSTFACH, schluesselAblauf: '2020-01-31' } });
+  assert.match(text, /Postfach-Schlüssel ist abgelaufen/);
+  assert.doesNotMatch(text, /läuft am/);
+});
+
+test('Mails ohne Anhang: Einzahl und Mehrzahl, Klick öffnet das Postfach in der Buchhaltung', async () => {
+  let text = await attention({ ...OK, postfach: { ...POSTFACH, ohneAnhang: 1 } });
+  assert.match(text, /1 Mail ohne Anhang\s+Rechnung von Hand holen\./);
+  text = await attention({ ...OK, postfach: { ...POSTFACH, ohneAnhang: 2 } });
+  assert.match(text, /2 Mails ohne Anhang/);
+  const [name, ...rest] = cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  await page.route('**/buchhaltung/api/auslagen/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"offen":0,"totalCents":0}' }));
+  await page.route('**/buchhaltung/api/postfach/count', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...POSTFACH, ohneAnhang: 2 }) }));
+  await page.route('**/buchhaltung/', r => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+  try {
+    await page.goto(portal.base + '/admin.html');
+    await page.getByRole('button', { name: /2 Mails ohne Anhang/ }).click();
+    await page.waitForURL(/\/buchhaltung\/#postfach$/);
+  } finally { await context.close(); }
+});
+
+test('Ohne Freigabe Buchhaltung: keine Postfach-Hinweise und keine Abfrage', async () => {
+  const id = portal.db.prepare("SELECT id FROM users WHERE username = 'chef'").get().id;
+  portal.db.prepare('UPDATE users SET admin_programs = ? WHERE id = ?').run(JSON.stringify(['karten']), id);
+  const [name, ...rest] = cookie.split('=');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  await context.addCookies([{ name, value: rest.join('='), url: portal.base }]);
+  const page = await context.newPage();
+  let asked = 0;
+  await page.route('**/buchhaltung/api/postfach/count', r => { asked++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...POSTFACH, gestoert: true, ohneAnhang: 4 }) }); });
+  try {
+    await page.goto(portal.base + '/admin.html');
+    await page.waitForSelector('#attentionList .att-item, #attentionList .att-done');
+    const text = await page.locator('#attentionList').innerText();
+    assert.doesNotMatch(text, /Postfach|ohne Anhang/);
+    assert.equal(asked, 0);
+  } finally {
+    portal.db.prepare('UPDATE users SET admin_programs = NULL WHERE id = ?').run(id);
+    await context.close();
+  }
 });
