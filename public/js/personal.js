@@ -1,5 +1,6 @@
 'use strict';
-// Personalakte je Person (Angaben, Programme, Lohn, Überstunden, Führerschein, Dokumente, Verlauf). Nur für Admins mit Freigabe „Personal“;
+// Personalakte je Person (Angaben, Programme, Lohn, Überstunden, Führerschein, Dokumente, Verlauf). Hat der Mitarbeiter
+// Anschrift, Telefon oder E-Mail selbst geändert, steht oben „Angaben geändert“ mit „Gesehen“. Nur für Admins mit Freigabe „Personal“;
 // die Akte öffnet über #<id> (aus der Mitarbeiterliste im Admin-Bereich und aus Push-Mitteilungen). Eine eigene Liste
 // gibt es nicht mehr: ohne Person geht es zur Mitarbeiterliste (/admin.html#mitarbeiter).
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -75,7 +76,11 @@ function renderAkte() {
   const hints = akte.hints.length
     ? akte.hints.map(h => `<div class="pa-hint st-row-${h.level}">${statusChip(h.level, h.level === 'open' ? 'Fehlt' : 'Zu tun')}<span>${escHtml(h.text)}</span></div>`).join('')
     : (user.left_at ? '' : `<div class="pa-hint st-row-done">${statusChip('done', 'Vollständig')}<span>Alles da, nichts zu tun.</span></div>`);
-  root.innerHTML = `<div id="akte">${head}${left}<div class="pa-hints" id="akteHints">${hints}</div>
+  const sc = akte.selfChange;
+  const changed = sc ? `<div class="pa-hint pa-changed st-row-todo" id="selfChange">${statusChip('todo', 'Angaben geändert')}
+      <span>Selbst geändert am ${escHtml(deTime(sc.at).slice(0, 10))}: ${escHtml(sc.fields.join(', '))}</span>
+      <button class="btn btn-secondary btn-sm" type="button" id="selfChangeSeen">Gesehen</button></div>` : '';
+  root.innerHTML = `<div id="akte">${head}${left}<div class="pa-hints" id="akteHints">${changed}${hints}</div>
     <div class="pa-grid"><div>${sectionData(p)}${sectionPrograms()}</div><div>${sectionWage()}${sectionOvertime()}${sectionLicense(p)}${sectionDocs()}${sectionLog()}</div></div></div>`;
   bindAkte();
 }
@@ -245,6 +250,9 @@ async function busy(btn, fn) {
 
 function bindAkte() {
   const $ = id => document.getElementById(id);
+  if ($('selfChangeSeen')) $('selfChangeSeen').addEventListener('click', e => busy(e.currentTarget, async () => {
+    try { await api(`${base()}/angaben-gesehen`, { method: 'POST' }); await reload(); } catch (err) { if (err.status) alert(err.message); }
+  }));
   $('dataSave').addEventListener('click', e => busy(e.currentTarget, async () => {
     const body = {};
     document.querySelectorAll('#secData [data-key]').forEach(el => { body[el.dataset.key] = el.value; });

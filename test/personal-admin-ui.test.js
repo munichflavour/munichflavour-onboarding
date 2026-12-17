@@ -284,3 +284,29 @@ test('Verlauf der Akte zeigt deutsche Uhrzeit (gespeichert ist UTC)', async () =
   assert.match(text, /02\.12\.2026 00:30, Inhaber Beispiel/);
   await context.close();
 });
+
+test('Selbst geänderte Angaben: Schild in Liste und Akte, „Gesehen“ nimmt es weg', async () => {
+  const id = portal.addUser('geaendert', 'geaendert-pass-1', 'employee', 'Gerd Geändert');
+  portal.db.prepare(`INSERT INTO personal_profiles (user_id, street, phone, self_changed, self_changed_at) VALUES (?, 'Neue Straße 5', '0170 1', '["Anschrift","Telefon"]', '2026-12-16 09:30:00')`).run(id);
+  const { context, page, errors } = await open('inhaber', '/admin.html', 390, 'light');
+  await page.click('#nav-employees');
+  await page.waitForSelector('#employeeList .employee-row .st-chip');
+  const row = page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: 'Gerd Geändert' }) });
+  assert.match(await row.locator('[data-col="akte"]').textContent(), /Angaben geändert/);
+  await row.locator(`a[href="/personal.html#${id}"]`).click();
+  await page.waitForSelector('#selfChange');
+  const banner = await page.locator('#selfChange').innerText();
+  assert.match(banner, /Anschrift, Telefon/);
+  assert.match(banner, /16\.12\.2026/);
+  await page.click('#selfChangeSeen');
+  await page.waitForSelector('#akte h2');
+  await page.waitForFunction(() => !document.getElementById('selfChange'));
+  assert.match(await page.locator('.pa-log').textContent(), /Geänderte Angaben gesehen/);
+  assert.equal(portal.db.prepare('SELECT self_changed_at FROM personal_profiles WHERE user_id = ?').get(id).self_changed_at, null);
+  await page.click('.pa-back');
+  await page.waitForSelector('#view-employees:not(.hidden) #employeeList .employee-row');
+  const again = page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: 'Gerd Geändert' }) });
+  assert.doesNotMatch(await again.locator('[data-col="akte"]').textContent(), /Angaben geändert/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

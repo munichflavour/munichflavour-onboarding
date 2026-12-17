@@ -70,6 +70,9 @@ const MIGRATIONS = [
   `UPDATE personal_profiles SET emergency_name = NULL, emergency_phone = NULL;
   ALTER TABLE personal_profiles DROP COLUMN emergency_name;
   ALTER TABLE personal_profiles DROP COLUMN emergency_phone;`,
+  // Selbst geänderte Angaben (Anschrift, Telefon, E-Mail): welche Teile (JSON-Liste) und wann zuletzt, bis ein Admin „Gesehen“ drückt.
+  `ALTER TABLE personal_profiles ADD COLUMN self_changed TEXT;
+  ALTER TABLE personal_profiles ADD COLUMN self_changed_at TEXT;`,
 ];
 
 function migrate(db) {
