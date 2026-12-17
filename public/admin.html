@@ -426,6 +426,19 @@
       <div id="eaLists"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
     </div>
 
+    <!-- VERFÜGBARKEITEN (Einsätze in der App, Testphase) -->
+    <div id="view-verfuegbarkeiten" class="hidden">
+      <button type="button" class="back-home" onclick="goHome()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</button>
+      <div class="card-header" style="margin-bottom:12px;">
+        <span class="section-title" style="margin:0;">Verfügbarkeiten</span>
+      </div>
+      <div id="eiOwnerCheck" class="ei-check" hidden>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="eiCheckRentman(this)">Rentman-Verbindung prüfen</button>
+        <div id="eiCheckResult" class="ei-check-result" aria-live="polite"></div>
+      </div>
+      <div id="eiContent"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
+    </div>
+
   </main>
 
   <!-- New Employee Modal -->
@@ -633,5 +646,6 @@
   <script src="/js/pull-refresh.js"></script>
   <script src="/js/admin.js"></script>
   <script src="/js/admin-eventabschluss.js"></script>
+  <script src="/js/admin-einsatz.js"></script>
 </body>
 </html>

@@ -7,8 +7,9 @@ const CONFIRMED = /best[aä]tigt|confirmed/i;
 const CANCELLED = /abgesagt|storniert|cancel/i;
 const INTERVAL_MS = 15 * 60 * 1000;
 const DAY_MS = 86400000;
-// Zeitraum, den der Abgleich betrachtet. Ältere Events bleiben so stehen, wie sie sind.
-const BACK_DAYS = 60, AHEAD_DAYS = 14;
+// Zeitraum, den der Abgleich betrachtet. Ältere Events bleiben so stehen, wie sie sind. Einteilungen 90 Tage voraus
+// (Einsätze in der App), Kunde, Ort und Material nur für die nächsten 14 Tage (weniger Abfragen bei Rentman).
+const BACK_DAYS = 60, ASSIGN_AHEAD_DAYS = 90, DETAIL_AHEAD_DAYS = 14;
 
 const BERLIN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
 const berlinDay = ms => BERLIN_DAY.format(new Date(ms));
@@ -21,7 +22,7 @@ function applySync(db, data, nowMs) {
     const upCrew = db.prepare('INSERT INTO ea_crew (id, name, email) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email');
     for (const c of data.crew) upCrew.run(c.id, c.name, c.email);
 
-    const from = new Date(nowMs - BACK_DAYS * DAY_MS).toISOString(), to = new Date(nowMs + AHEAD_DAYS * DAY_MS).toISOString();
+    const from = new Date(nowMs - BACK_DAYS * DAY_MS).toISOString(), to = new Date(nowMs + ASSIGN_AHEAD_DAYS * DAY_MS).toISOString();
     const byProject = new Map();
     for (const a of data.assignments) {
       if (a.end < from || a.start > to) continue;
@@ -31,7 +32,7 @@ function applySync(db, data, nowMs) {
     const seen = new Set();
     const getEvent = db.prepare('SELECT confirmed_seen, last_end FROM ea_events WHERE project_id = ?');
     const delAssign = db.prepare('DELETE FROM ea_assignments WHERE project_id = ?');
-    const insAssign = db.prepare('INSERT OR IGNORE INTO ea_assignments (project_id, crew_id, start, end) VALUES (?, ?, ?, ?)');
+    const insAssign = db.prepare('INSERT OR IGNORE INTO ea_assignments (project_id, crew_id, start, end, function_name, crew_remark) VALUES (?, ?, ?, ?, ?, ?)');
     // Kunde oder Ort in Rentman entfernt: Name und Anschrift fallen gleich weg. Ein neuer Verweis wird in refreshContacts gelesen.
     const upEvent = db.prepare(`INSERT INTO ea_events (project_id, number, name, status_name, confirmed_seen, cancelled, gone, first_start, last_start, last_end, synced_at, customer_id, location_id)
       VALUES (@id, @number, @name, @status, 1, @cancelled, 0, @first, @lastStart, @lastEnd, @at, @customer, @location)
@@ -53,7 +54,7 @@ function applySync(db, data, nowMs) {
       const rows = byProject.get(p.id) || [];
       if (known && !rows.length && known.last_end && known.last_end < from) continue;
       delAssign.run(p.id);
-      for (const a of rows) insAssign.run(p.id, a.crewId, a.start, a.end);
+      for (const a of rows) insAssign.run(p.id, a.crewId, a.start, a.end, a.functionName || null, a.remark || null);
       if (!rows.length && !known) continue;
       const latest = rows.reduce((m, a) => (!m || a.end > m.end ? a : m), null);
       upEvent.run({ id: p.id, number: p.number, name: p.name, status: p.statusName, cancelled: CANCELLED.test(p.statusName || '') ? 1 : 0,
@@ -101,7 +102,7 @@ async function refreshMaterial(db, fetchMaterial, nowMs, log) {
   const list = db.prepare(`SELECT project_id, first_start, last_start, material_at, material FROM ea_events e
     WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0 AND last_end >= ? AND first_start <= ?
       AND NOT EXISTS (SELECT 1 FROM ea_reports r WHERE r.project_id = e.project_id AND r.status IN ('eingegangen', 'ohne'))
-    ORDER BY first_start LIMIT ?`).all(new Date(nowMs - 2 * DAY_MS).toISOString(), new Date(nowMs + AHEAD_DAYS * DAY_MS).toISOString(), MATERIAL_MAX);
+    ORDER BY first_start LIMIT ?`).all(new Date(nowMs - 2 * DAY_MS).toISOString(), new Date(nowMs + DETAIL_AHEAD_DAYS * DAY_MS).toISOString(), MATERIAL_MAX);
   const save = db.prepare('UPDATE ea_events SET material = ?, material_at = ? WHERE project_id = ?');
   for (const ev of list) {
     // Ist die Liste schon ausfüllbar (Beginn am letzten Tag), bleibt das gelesene Material stehen.
@@ -125,7 +126,7 @@ async function refreshContacts(db, fetchContact, nowMs, log) {
   const list = db.prepare(`SELECT project_id, customer_id, location_id, customer_seen, location_seen, contacts_at FROM ea_events
     WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0 AND last_end >= ? AND first_start <= ?
       AND (customer_id IS NOT NULL OR location_id IS NOT NULL)
-    ORDER BY first_start LIMIT ?`).all(new Date(nowMs).toISOString(), new Date(nowMs + AHEAD_DAYS * DAY_MS).toISOString(), CONTACT_MAX);
+    ORDER BY first_start LIMIT ?`).all(new Date(nowMs).toISOString(), new Date(nowMs + DETAIL_AHEAD_DAYS * DAY_MS).toISOString(), CONTACT_MAX);
   const cache = new Map();
   const read = id => {
     if (!cache.has(id)) cache.set(id, fetchContact(id).then(c => ({ ok: true, c }), err => {

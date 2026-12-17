@@ -18,7 +18,9 @@ const parse = text => { try { return text ? JSON.parse(text) : null; } catch { r
 
 // push: { admins(title, body, url), owner(title, body, url), user(userId, title, body, url) }; isOwner(userId): bekommt der
 // Admin den Hinweis „Rechnungen stellen“ (nur der Inhaber).
-function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => true }) {
+// mineOptions(userId): längere Liste und ausgeblendete Projekte für Einsätze in der App (null = wie bisher);
+// skipReminder(projectId, userId): keine Erinnerung „Abschlussliste ausfüllen“ (bestätigte Absage).
+function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => true, mineOptions = () => null, skipReminder = () => false }) {
   migrate(db);
   const sync = createSync(db);
   app.locals.eventabschlussSync = sync;
@@ -49,7 +51,9 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
 
   // ---- Mitarbeiter ----
   app.get('/api/eventabschluss/mine', requireAuth, (req, res) => {
-    res.json(L.eventsForUser(db, req.session.userId, now()));
+    const opts = mineOptions(req.session.userId);
+    const out = L.eventsForUser(db, req.session.userId, now(), opts || undefined);
+    res.json(opts ? { ...out, pilot: true, ...(opts.extra || {}) } : out);
   });
 
   // Admins sehen jedes Event, Mitarbeiter nur ihre eigenen (sonst 404, damit nichts über fremde Events verraten wird).
@@ -258,6 +262,7 @@ function mount(app, db, { requireAuth, requireAdmin, push = {}, isOwner = () => 
         if (!ev.end_push_at && end >= t - END_PUSH_WINDOW_MS) {
           db.prepare('UPDATE ea_events SET end_push_at = ? WHERE project_id = ?').run(new Date(t).toISOString(), ev.project_id);
           for (const u of crewUsers.all(ev.project_id)) {
+            if (skipReminder(ev.project_id, u.id)) continue;
             sent.push(send({ user: u.id }, 'Abschlussliste ausfüllen', `${ev.name} ist vorbei. Bitte fülle die Abschlussliste aus.`,
               `/eventabschluss.html?id=${encodeURIComponent(ev.project_id)}`));
           }

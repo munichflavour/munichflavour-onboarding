@@ -90,7 +90,7 @@ test('createSync: Fehler beim Holen lässt alles stehen', async () => {
   assert.equal((await ok.run()).ok, true);
 });
 
-test('applySync: nur Events von 60 Tagen zurück bis 14 Tage voraus, ältere bleiben unangetastet', () => {
+test('applySync: nur Events von 60 Tagen zurück bis 90 Tage voraus, ältere bleiben unangetastet', () => {
   const db = setup();
   const DAY = 86400000;
   const at = d => new Date(NOW + d * DAY).toISOString();
@@ -101,7 +101,7 @@ test('applySync: nur Events von 60 Tagen zurück bis 14 Tage voraus, ältere ble
   ];
   const assignments = [
     { projectId: '20', crewId: '7', start: at(-90), end: at(-90 + 0.3) },
-    { projectId: '21', crewId: '7', start: at(30), end: at(30.3) },
+    { projectId: '21', crewId: '7', start: at(120), end: at(120.3) },
     { projectId: '22', crewId: '7', start: at(-50), end: at(-49.7) },
   ];
   applySync(db, data({ projects, assignments }), NOW);

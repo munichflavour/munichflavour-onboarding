@@ -132,6 +132,34 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit, solange die Person kein App-Konto hat (`crewList`). Zur
   Fehlersuche ohne Oberfläche: `GET /api/admin/eventabschluss/material` (erkannte Gruppen) und `/diagnose` (Rentman-Felder).
+- **Einsätze in der App** (`modules/einsatz/`, Entwurf `docs/superpowers/specs/2026-12-16-einsatz-verfuegbarkeit-design.md`, Plan
+  `docs/superpowers/plans/2026-12-16-einsatz-verfuegbarkeit.md`): löst für freigeschaltete Mitarbeiter die Rentman-App ab, die Personalplanung
+  bleibt in Rentman. **Freischaltung** je Mitarbeiter als Programm „Einsätze in der App (Test)“ (`user_programs` Schlüssel `einsatz`, keine Kachel;
+  `isPilot`/`pilotUsers` in `pilot.js`, Ausgeschiedene nie). Nur Testpersonen sehen Neues und bekommen neue Pushes, für alle anderen bleibt alles
+  wie bisher; während des Tests kein Eintrag in `lib/neuigkeiten.js` und keine Anleitung. Tabellen `ei_invitations`, `ei_answers`, `ei_avail`
+  (Schreib-Warteschlange nach Rentman), `ei_notified`, `ei_cancellations`, `ei_meta` (`schema.js`); der Abgleich des Eventabschlusses liest
+  Einteilungen 90 Tage voraus und speichert Funktion und Crew-Bemerkung (`ea_assignments`, Migration 7; Kunde, Ort, Getränke weiter 14 Tage).
+  Eigener Rentman-Zugang `rentman.js` mit fester Pfadliste: lesen plus `POST /crew/{id}/crewavailability`, `PUT`/`DELETE /crewavailability/{id}`
+  (DELETE nur für eigene Einträge aus `ei_avail`), Status `B`/`N`, Bemerkung beginnt mit „Über die Munich-Flavour-App“ (`remarkOf`, `findOwn` in
+  `writer.js`); nach unsicherer Antwort erst nachsehen, nie doppelt anlegen (unsicher bleibt unsicher, bis eine Rentman-id bekannt ist).
+  Eine Einladung gilt erst als zurückgezogen, wenn sie in zwei gelesenen Listen am Stück fehlt (`ei_invitations.missing`, Migration 2);
+  eine leere Liste zählt nicht, nach Ablauf der Antwortfrist wird nichts gelöscht, taucht sie wieder auf, wird neu geschrieben.
+  Wirkt der Crew-Abgleich lückenhaft (kein kommendes Event hat Crew, `syncLooksComplete` in `notify.js`), gibt es kein „nicht mehr
+  eingeteilt“ und keine Absage gilt als ausgetragen; der gemeldete Stand bleibt, damit nach der Erholung keine Push-Flut kommt.
+  Übertragungsfehler zählen Startseite und Unterseite gleich (`WRITE_ERROR_SQL`, `syncOf` in `writer.js`). Lauf alle 5 Minuten mit `RENTMAN_API` (`jobs.run` in `index.js`):
+  Einladungen lesen (Push „Hast du Zeit?“, beim allerersten Lauf still), Warteschlange schreiben, Pushes zur Einteilung (`notify.js`: „Du bist
+  eingeteilt“, „Zeit geändert“, „Du bist nicht mehr eingeteilt“; was beim Einschalten schon besteht, wird still gemerkt; bei Abgleichfehler,
+  abgesagten oder gelöschten Events kein Push), erledigte Absagen erkennen. **Mitarbeiter** (`public/js/employee-einsatz.js`): Anfragen unter
+  „Zu erledigen“ (`#einsatzTodo`, je Tag „Ich kann“/„Ich kann nicht“, mehrtägig je Kalendertag geteilt, `days.js`; ändern bis zur Frist), ältere
+  Antworten eingeklappt unter „Deine Antworten“; „Deine Events“ für 3 Monate mit Funktion und Hinweis; „Einsatz absagen“ mit Grund (10 bis 500
+  Zeichen) bis 48 Stunden vor der eigenen Einteilung, danach „Kurzfristig? Bitte ruf im Büro an“ mit `BUERO_TELEFON`; Absage zurückziehen,
+  solange offen (`cancel.js`, Routen `/api/einsatz/anfragen[/:id]`, `/api/einsatz/absage[/:id]`). **Admin:** Unterseite „Verfügbarkeiten“
+  (`public/js/admin-einsatz.js`, `#verfuegbarkeiten`; Kachel nach den Eventabschlüssen nur, wenn es Testpersonen oder offene Punkte gibt):
+  Absagen bestätigen oder ablehnen (bestätigt trägt in Rentman „nicht verfügbar“ ein, Ausplanen und Neubesetzen macht der Admin in Rentman,
+  Vorschläge aus den Zusagen), Anfragen je Projekt mit Zählern je Tag und Antworten je Person, „nicht übertragen“ mit „Erneut versuchen“;
+  nur der Inhaber sieht „Rentman-Verbindung prüfen“ (`/api/admin/einsatz/diagnose` und `/schreibtest`). Startseite: „N Absagen zu
+  entscheiden“, „in Rentman austragen“, „Antworten nicht an Rentman übertragen“ (`/api/admin/einsatz/count`). Uhr, Push und Rentman in Tests
+  über `app.locals.einsatzNow`, `einsatzPush`, `einsatzRentman`, `einsatzJobs`. Tests `test/einsatz-*.test.js`.
 - **Personalakte** (`modules/personal/`, Entwurf `docs/superpowers/specs/2026-12-16-personalakte-design.md`, Plan
   `docs/superpowers/plans/2026-12-16-personalakte.md`): Tabellen `personal_profiles`, `personal_wages`, `personal_docs`,
   `personal_log`, `personal_push`, `personal_meta` und Spalten `users.is_new`/`users.left_at` (`schema.js`); Dateien nur in

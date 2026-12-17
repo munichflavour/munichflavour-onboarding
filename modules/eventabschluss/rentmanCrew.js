@@ -34,7 +34,10 @@ function normalizeRentman({ crew = [], crewRows = [], functions = [], projects =
     const pick = [[r.planperiod_start, r.planperiod_end], [fn.planperiod_start, fn.planperiod_end], [p.planperiod_start, p.planperiod_end]]
       .map(([a, b]) => [iso(a), iso(b)]).find(([a, b]) => a && b);
     if (!pick) continue;
-    assignments.push({ projectId, crewId, start: pick[0], end: pick[1] });
+    // Funktion und Bemerkung für die Crew (eigene, sonst die der Funktion). remark_planner ist nur für Planer und wird nie gelesen.
+    const txtOrNull = v => (String(v === null || v === undefined ? '' : v).trim() || null);
+    assignments.push({ projectId, crewId, start: pick[0], end: pick[1],
+      functionName: txtOrNull(fn.name), remark: txtOrNull(r.remark) || txtOrNull(fn.remark_crew) });
   }
   return { crew: outCrew, projects: outProjects, assignments };
 }
