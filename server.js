@@ -603,6 +603,12 @@ const personal = require('./modules/personal').mount(app, db, {
   },
 });
 
+// ===== STUNDENERFASSUNG (modules/stunden: Arbeitszeiten der Mitarbeiter, hinter dem Schalter stunden_aktiv) =====
+const stunden = require('./modules/stunden').mount(app, db, {
+  requireAuth, requireAdmin, mayPersonal: userId => adminMayUse(userId, 'personal'), isOwner: userId => inhaber.isDeveloper(db, userId),
+  push: { user: (userId, title, body, url) => sendPushToUser(userId, title, body, url) },
+});
+
 // ===== PUSH =====
 app.get('/api/push/vapid-public-key', (req, res) => res.json({ key: vapidPublicKey }));
 // Nur Adressen der Push-Dienste von Chrome/Android, Firefox, Windows und Apple; so kann niemand eine eigene
