@@ -44,7 +44,7 @@ async function init() {
   currentFolderId = folderFromHash();
   // Mit Ordner in der Adresse den Fotokopf gar nicht erst zeigen (sonst springt die Seite nach dem Laden).
   if (currentFolderId !== null) ['homeHead', 'homeView'].forEach(id => document.getElementById(id).classList.add('hidden'));
-  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents(), loadPersonalTodo(), loadNews()]);
+  await Promise.all([loadDocuments(), loadAnnouncements(), loadOvertime(), loadAccessCodes(), loadEvents(), loadPersonalTodo(), loadStunden(), loadNews()]);
   initPush();
   initOfflineBanner();
 }
@@ -70,7 +70,7 @@ function layoutHome() {
 
 // ===== WAS ANSTEHT: Zahl unter dem Gruß =====
 // undefined = noch nicht geladen, null = Laden fehlgeschlagen, sonst Anzahl offener Punkte.
-const todoCounts = { must: undefined, ea: undefined, personal: undefined };
+const todoCounts = { must: undefined, ea: undefined, personal: undefined, stunden: undefined };
 function renderStatus() {
   const el = document.getElementById('homeStatus');
   const vals = Object.values(todoCounts);
@@ -191,6 +191,26 @@ async function loadPersonalTodo() {
     <div class="ea-open-info"><div class="ea-open-title">${escHtml(h.text)}</div>
       ${statusChip(h.level, h.level === 'open' ? 'fehlt' : 'bald fällig')}</div>
     <a class="btn btn-accent btn-sm" href="/unterlagen.html">Hochladen</a></div>`).join('');
+  renderStatus();
+}
+
+// ===== MEINE STUNDEN: Kachel und „N Stunden eintragen“ unter „Zu erledigen“ (gold, überfällig rot) =====
+// Ohne Freischaltung antwortet der Server 404: dann keine Kachel und kein Punkt.
+async function loadStunden() {
+  let res = null;
+  try { res = await fetch('/api/me/stunden', { headers: { Accept: 'application/json' } }); } catch { res = null; }
+  // Antwort immer ganz lesen (auch die 404), sonst bleibt die Anfrage im Browser offen.
+  const body = res ? await res.json().catch(() => null) : null;
+  const data = res && res.ok ? body : null;
+  const open = data && Array.isArray(data.open) ? data.open : [];
+  todoCounts.stunden = data ? open.length : res && (res.status === 404 || res.status === 401) ? 0 : null;
+  document.getElementById('stundenTile').classList.toggle('hidden', !data);
+  layoutTiles();
+  const overdue = open.some(o => o.overdue);
+  document.getElementById('stundenTodo').innerHTML = open.length ? `<div class="ea-open${overdue ? ' ea-open-urgent' : ''}">
+    <div class="ea-open-info"><div class="ea-open-title">${open.length} Stunden eintragen</div>
+      ${statusChip(overdue ? 'open' : 'todo', overdue ? 'überfällig' : 'offen')}</div>
+    <a class="btn btn-accent btn-sm" href="/stunden.html">Eintragen</a></div>` : '';
   renderStatus();
 }
 

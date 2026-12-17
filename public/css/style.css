@@ -972,3 +972,77 @@ a.att:hover { border-color: var(--border-strong); }
 .ei-answers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .ei-note-text { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 
+
+/* ===== Stunden (Mitarbeiter: public/stunden.html, Meine Stunden) =====
+   Ruhig wie eine Liste: Monatsleiste, zwei Kopfzahlen, offene Einteilungen mit goldener Leiste, Einträge mit Linien.
+   Keine Markierungen für Mitarbeiter. */
+.ms-page main { max-width: 760px; padding-top: var(--sp-5); }
+.ms-monthbar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  border-top: 2px solid var(--text); border-bottom: 1px solid var(--border); padding: var(--sp-2) 0; margin-bottom: var(--sp-5); }
+.ms-month-name { flex: 1; min-width: 0; text-align: center; font-weight: 800; font-size: var(--fs-md); text-transform: uppercase; letter-spacing: -0.005em; }
+.ms-month-btn { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--min-touch); min-width: var(--min-touch); padding: 0 var(--sp-3);
+  background: transparent; border: 0; border-radius: var(--radius); color: var(--text); cursor: pointer;
+  font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; }
+.ms-month-btn span { font-family: var(--f-sans); font-size: var(--fs-md); line-height: 1; }
+.ms-month-btn:hover:not(:disabled) { background: var(--hover); }
+.ms-month-btn:disabled { color: var(--text-tertiary); opacity: .5; cursor: default; }
+.ms-figures { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-7); margin-bottom: var(--sp-5); }
+.ms-figure { display: flex; flex-direction: column; gap: var(--sp-1); }
+.ms-figure-label { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--text-tertiary); }
+.ms-figure-value { font-size: var(--fs-xl); font-weight: 900; line-height: 1; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ms-action { margin-bottom: var(--sp-7); }
+.ms-add svg { margin-left: calc(-1 * var(--sp-1)); }
+.ms-locked { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.ms-locked svg { flex-shrink: 0; margin-top: 2px; }
+.ms-locked strong { display: block; text-transform: uppercase; letter-spacing: .02em; }
+.ms-locked-sub { display: block; font-size: var(--fs-sm); color: var(--text-secondary); }
+.ms-section { margin-bottom: var(--sp-7); }
+.ms-section > h3 { font-size: var(--fs-md); font-weight: 800; text-transform: uppercase; line-height: 1.15;
+  padding-bottom: var(--sp-3); margin-bottom: var(--sp-3); border-bottom: 2px solid var(--text); }
+.ms-empty { color: var(--text-secondary); padding: var(--sp-3) 0; }
+.ms-open-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); padding-top: var(--sp-4); padding-bottom: var(--sp-4);
+  padding-right: var(--sp-2); margin-bottom: var(--sp-3); }
+.ms-open-info { flex: 1; min-width: 12rem; }
+.ms-open-title { font-weight: 800; overflow-wrap: anywhere; }
+.ms-open-sub { font-size: var(--fs-sm); color: var(--text-secondary); margin-top: 2px; }
+.ms-open-info .st-chip { margin-top: var(--sp-2); }
+.ms-open-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.ms-section .row-list { border-top: 0; }
+.ms-entry { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid var(--border); min-height: 64px; }
+.ms-entry-day { flex-shrink: 0; width: 72px; font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .04em; color: var(--text-secondary); text-transform: uppercase; }
+.ms-entry-info { flex: 1; min-width: 0; }
+.ms-entry-title { font-weight: 700; overflow-wrap: anywhere; }
+.ms-entry-sub { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); margin-top: 2px; letter-spacing: .02em; }
+.ms-entry-end { display: flex; align-items: center; gap: var(--sp-3); flex-shrink: 0; }
+.ms-entry-min { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; min-width: 4.5em; }
+.ms-edit { padding: 8px 10px; }
+@media (max-width: 600px) {
+  .ms-entry { flex-wrap: wrap; align-items: flex-start; }
+  .ms-entry-day { width: 100%; }
+  .ms-entry-end { margin-left: auto; }
+  .ms-edit-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ms-edit { min-width: 44px; min-height: 44px; }
+  .ms-figure-value { font-size: var(--fs-lg); }
+}
+/* Fenster „Stunden eintragen“ */
+.ms-kind { border: 0; padding: 0; margin: 0 0 var(--sp-4); min-width: 0; }
+.ms-kind-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.ms-kind-option { position: relative; display: flex; align-items: center; justify-content: center; min-height: var(--min-touch); margin: 0;
+  border: 1.5px solid var(--border-strong); border-radius: var(--radius); cursor: pointer;
+  font-family: var(--f-sans); font-size: var(--fs-base); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); }
+.ms-kind-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ms-kind-option:has(input:checked) { background: var(--white); color: var(--black); border-color: var(--white); }
+.ms-kind-option:has(input:disabled) { opacity: .4; cursor: not-allowed; }
+.ms-kind-option:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+.ms-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sp-3); }
+.ms-fields .ms-wide { grid-column: 1 / -1; }
+.ms-page input[type="time"], .ms-page input[type="number"] { width: 100%; min-width: 0; padding: 12px 14px; font-family: var(--f-sans); font-size: var(--fs-base);
+  border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); outline: none; -webkit-appearance: none; }
+.ms-page input[type="date"] { min-width: 0; }
+.ms-duration { min-height: 1.5em; margin: 0 0 var(--sp-3); font-size: var(--fs-base); }
+.ms-duration strong { font-variant-numeric: tabular-nums; font-weight: 800; }
+.ms-duration-label { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary); }
+.ms-duration-note { font-size: var(--fs-sm); color: var(--text-secondary); margin-left: var(--sp-2); }
+.ms-delete { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--border); }
+.ms-nowrap { white-space: nowrap; }

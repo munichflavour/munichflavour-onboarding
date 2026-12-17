@@ -262,6 +262,7 @@
         <div id="mustSection" class="hidden"><div id="mustList"></div></div>
         <div id="eaOpenSection" class="hidden"><div id="eaOpenList"></div></div>
         <div id="personalTodo"></div>
+        <div id="stundenTodo"></div>
       </section>
       <p id="annError" class="ann-error hidden" role="alert">Ankündigungen konnten nicht geladen werden. Bitte später die Seite neu laden.</p>
 
@@ -297,6 +298,10 @@
           <a class="tile" href="/unterlagen.html">
             <span class="icon-badge"><span class="ico" data-icon="idCard"></span></span>
             <span><span class="tile-title">Meine Unterlagen</span><span class="tile-sub" style="display:block;">Personalfragebogen, Belehrungen, Führerschein</span></span>
+          </a>
+          <a class="tile hidden" id="stundenTile" href="/stunden.html">
+            <span class="icon-badge"><span class="ico" data-icon="clock"></span></span>
+            <span><span class="tile-title">Meine Stunden</span><span class="tile-sub" style="display:block;">Arbeitszeit eintragen</span></span>
           </a>
           <button class="tile hidden" id="overtimeTile" type="button" aria-expanded="false" aria-controls="overtimePanel" onclick="toggleOvertime()">
             <span class="icon-badge"><span class="ico" data-icon="clock"></span></span>
