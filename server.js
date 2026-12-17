@@ -434,9 +434,10 @@ function requireAdmin(req, res, next) {
 }
 
 // Programme, die Admins einzelnen Mitarbeitern freigeben können (Schlüssel = Wert in user_programs).
-// einsatz: Einsätze in der App (Test), ohne Kachel (modules/einsatz).
-const PROGRAMS = { karten: 'Kartengenerator', catering: 'Catering-Kalkulator', einsatz: 'Einsätze in der App (Test)' };
-const programsOf = userId => db.prepare('SELECT program FROM user_programs WHERE user_id = ? ORDER BY program').all(userId).map(r => r.program);
+const PROGRAMS = { karten: 'Kartengenerator', catering: 'Catering-Kalkulator' };
+// Nur bekannte Programme (alte Einträge wie „einsatz“ aus der Testphase bleiben in der Tabelle, zählen aber nicht).
+const programsOf = userId => db.prepare('SELECT program FROM user_programs WHERE user_id = ? ORDER BY program').all(userId)
+  .map(r => r.program).filter(p => Object.hasOwn(PROGRAMS, p));
 // Programme, die der Inhaber (Entwickler-Admin aus PORTAL_ENTWICKLER) anderen Admins einzeln freigibt. Der Inhaber
 // selbst sieht immer alles. Geprüft wird bei jedem Aufruf, damit ein Entzug sofort gilt.
 const ADMIN_PROGRAMS = { anfragen: 'Anfragen', catering: 'Catering-Kalkulator', karten: 'Kartengenerator', buchhaltung: 'Buchhaltung', finanzen: 'Finanzen', personal: 'Personal' };
@@ -580,12 +581,8 @@ app.use(['/anfragen', '/api/anfragen'], (req, res, next) => {
 require('./modules/anfragen').mount(app, db, { requireAdmin });
 
 // ===== EVENTABSCHLUSS (modules/eventabschluss: Abschlussliste nach dem Event, Einteilung aus Rentman) =====
-// Einsätze in der App (modules/einsatz) hängen sich in „Deine Events“ und die Erinnerungen ein; einsatz steht weiter unten.
-let einsatz = null;
 const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
   requireAuth, requireAdmin, isOwner: userId => canManageAdmins(userId),
-  mineOptions: userId => (einsatz ? einsatz.hooks.mineOptions(userId) : null),
-  skipReminder: (projectId, userId) => (einsatz ? einsatz.hooks.cancelled(projectId, userId) : false),
   push: {
     admins: (title, body, url) => sendPushToAdmins(title, body, url),
     owner: (title, body, url) => sendPushToOwner(title, body, url),
@@ -593,14 +590,8 @@ const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
   },
 });
 
-// ===== EINSÄTZE IN DER APP (modules/einsatz: Verfügbarkeitsanfragen, Pushes zur Einteilung, Einsatz absagen) =====
-einsatz = require('./modules/einsatz').mount(app, db, {
-  requireAuth, requireAdmin, isOwner: userId => inhaber.isDeveloper(db, userId),
-  push: {
-    admins: (title, body, url) => sendPushToAdmins(title, body, url),
-    user: (userId, title, body, url) => sendPushToUser(userId, title, body, url),
-  },
-});
+// ===== VERFÜGBARKEITEN (modules/einsatz: Anfragen aus Rentman, nur Übersicht für Admins) =====
+const einsatz = require('./modules/einsatz').mount(app, db, { requireAdmin, isOwner: userId => inhaber.isDeveloper(db, userId) });
 
 // ===== PERSONALAKTE (modules/personal: Bereich „Personal“ für Admins mit Freigabe, „Meine Unterlagen“ für Mitarbeiter) =====
 const personal = require('./modules/personal').mount(app, db, {

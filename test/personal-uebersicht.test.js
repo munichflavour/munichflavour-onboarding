@@ -74,7 +74,7 @@ test('Liste liefert Führerschein ja/nein und die neuen Hinweise', async () => {
 test('Akte liefert Programme und Überstunden', async () => {
   let akte = (await inhaber.call('GET', `/api/admin/personal/${maId}`)).json;
   assert.deepEqual(akte.programs.granted, []);
-  assert.deepEqual(akte.programs.available.map(p => p.key).sort(), ['catering', 'einsatz', 'karten']);
+  assert.deepEqual(akte.programs.available.map(p => p.key).sort(), ['catering', 'karten']);
   assert.ok(akte.programs.available.every(p => p.title));
   assert.equal(akte.overtime, null);
   assert.equal((await inhaber.call('PUT', `/api/admin/employees/${maId}/programs`, { programs: ['karten'] })).status, 200);

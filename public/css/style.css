@@ -952,20 +952,11 @@ a.att:hover { border-color: var(--border-strong); }
 .setup-url { font-family: var(--f-mono); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
 .setup-more { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--text-tertiary); }
 
-/* ===== Verfügbarkeiten (Admin, Einsätze in der App) ===== */
+/* ===== Verfügbarkeiten (Admin: Antworten auf Anfragen aus Rentman) ===== */
 .ei-intro { margin-bottom: var(--sp-5); }
 .ei-check { margin-bottom: var(--sp-5); }
 .ei-check-result { font-size: var(--fs-sm); color: var(--text-secondary); margin-top: var(--sp-2); }
 .ei-check-result p { margin: var(--sp-1) 0; }
-.ei-cancel { border-bottom: 1px solid var(--border); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-4); }
-.ei-cancel-head { display: flex; align-items: flex-start; gap: var(--sp-3); }
-.ei-cancel-head .list-row-info { flex: 1; min-width: 0; }
-.ei-cancel-head .list-row-title { white-space: normal; }
-.ei-label { display: block; font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-tertiary); margin-bottom: 2px; }
-.ei-reason, .ei-sugg { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ei-hint { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
-.ei-note { margin: var(--sp-3) 0 var(--sp-2); }
-.ei-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .ei-project { border-bottom: 1px solid var(--border); padding: 0 var(--sp-2); }
 .ei-project > summary { padding: var(--sp-3) 0; align-items: flex-start; }
 .ei-project > summary .list-row-info { flex: 1; min-width: 0; }
@@ -980,28 +971,4 @@ a.att:hover { border-color: var(--border-strong); }
 .ei-person-head .list-row-title { white-space: normal; }
 .ei-answers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .ei-note-text { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ei-write-errors { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); padding-top: var(--sp-3); padding-bottom: var(--sp-3); margin-bottom: var(--sp-5); }
-.ei-write-errors .list-row-info { flex: 1 1 16rem; min-width: 0; }
-.ei-write-errors .list-row-title { white-space: normal; overflow: visible; }
-.ei-err { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 
-/* ===== Einsätze in der App (Mitarbeiter, nur Testpersonen) ===== */
-.ei-ask-msg { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ei-ask-days { margin-top: var(--sp-3); }
-.ei-ask-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) 0; border-top: 1px solid var(--border); }
-.ei-ask-label { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-secondary); margin-right: var(--sp-2); }
-.ei-ask-picks { display: flex; gap: var(--sp-2); }
-.ei-pick { background: transparent; color: var(--white); border: 1px solid var(--border-strong); min-height: var(--min-touch); }
-.ei-pick.is-on { background: var(--white); color: var(--black); border-color: var(--white); }
-.ei-all { margin-top: var(--sp-2); }
-.ei-ask-notegroup { margin: var(--sp-3) 0 var(--sp-2); }
-.ei-ask-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.ei-ask-list { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
-.ei-ask-err { color: var(--st-open); }
-.ei-ask-answered { border-left-color: var(--st-done); background: linear-gradient(90deg, var(--st-done-soft), transparent 80%); }
-.ei-cancel-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-3); font-size: var(--fs-sm); }
-.ei-cancel-note { flex-basis: 100%; color: var(--text-secondary); }
-.ea-next .ei-cancel-note { color: var(--on-accent); }
-.ei-tel { font-weight: 700; color: inherit; }
-.ei-modal-event { font-weight: 700; margin: 0 0 var(--sp-3); }
-.ei-modal-hint { font-size: var(--fs-sm); color: var(--text-secondary); margin: calc(-1 * var(--sp-2)) 0 var(--sp-4); }

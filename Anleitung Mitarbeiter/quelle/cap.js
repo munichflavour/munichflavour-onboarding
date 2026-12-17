@@ -255,8 +255,8 @@ function seedEvents(app, db) {
     assignments: [
       { projectId: 'p1', crewId: 'c1', start: '2026-12-05T16:00:00.000Z', end: '2026-12-06T00:00:00.000Z' },
       { projectId: 'p1', crewId: 'c2', start: '2026-12-05T16:00:00.000Z', end: '2026-12-05T23:30:00.000Z' },
-      { projectId: 'p2', crewId: 'c1', start: '2026-12-09T15:00:00.000Z', end: '2026-12-09T21:00:00.000Z' },
-      { projectId: 'p3', crewId: 'c1', start: '2026-12-12T15:00:00.000Z', end: '2026-12-12T23:00:00.000Z' },
+      { projectId: 'p2', crewId: 'c1', start: '2026-12-09T15:00:00.000Z', end: '2026-12-09T21:00:00.000Z', functionName: 'Bar', remark: 'Bitte warm anziehen, die Bar steht draußen.' },
+      { projectId: 'p3', crewId: 'c1', start: '2026-12-12T15:00:00.000Z', end: '2026-12-12T23:00:00.000Z', functionName: 'Service' },
       { projectId: 'p3', crewId: 'c2', start: '2026-12-12T15:00:00.000Z', end: '2026-12-12T23:00:00.000Z' },
     ],
   }, Date.parse(FIXED_NOW));

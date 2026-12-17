@@ -30,10 +30,12 @@ before(async () => {
       { id: '31', number: '4711', name: 'Gartenfest Probe', statusName: 'Bestätigt' },
       { id: '32', number: '4712', name: 'Hochzeit Probe', statusName: 'Bestätigt' },
       { id: '33', number: '4713', name: 'Sommerfest Probe', statusName: 'Bestätigt' },
+      { id: '34', number: '4714', name: 'Weinfest Probe', statusName: 'Bestätigt' },
     ],
     assignments: [
       { projectId: '31', crewId: '21', start: iso(now - 36 * H), end: iso(now - 30 * H) },
-      { projectId: '32', crewId: '21', start: iso(now + 26 * H), end: iso(now + 32 * H) },
+      { projectId: '32', crewId: '21', start: iso(now + 26 * H), end: iso(now + 32 * H), functionName: 'Barkeeper', remark: 'Bitte schwarzes Hemd' },
+      { projectId: '34', crewId: '21', start: iso(now + 10 * 24 * H), end: iso(now + 10 * 24 * H + 6 * H), functionName: 'Service' },
       { projectId: '32', crewId: '22', start: iso(now + 25 * H), end: iso(now + 33 * H) },
       { projectId: '33', crewId: '23', start: iso(now - 1 * H), end: iso(now + 4 * H) },
     ],
@@ -91,10 +93,16 @@ test('Zu erledigen mit Pflicht-Ankündigung und überfälliger Liste, Events mit
   await card.getByText('Cocktails').waitFor();
   const text = await card.textContent();
   assert.doesNotMatch(text, /Auftragspauschale|ohne App-Konto|4712|Bestätigt|Anna Probe/);
-  for (const label of ['Ort', 'Team', 'Kunde', 'Getränke', 'Ende']) {
+  for (const label of ['Ort', 'Funktion', 'Hinweis', 'Team', 'Kunde', 'Getränke', 'Ende']) {
     assert.equal(await card.locator('dt', { hasText: new RegExp(`^${label}$`) }).count(), 1, label);
   }
-  assert.equal(await page.locator('#eaWeekList details.week-row').count(), 0, 'nicht doppelt als Zeile');
+  await card.getByText('Barkeeper').waitFor();
+  await card.getByText('Bitte schwarzes Hemd').waitFor();
+  // Die Liste reicht 14 Tage: das Event in 10 Tagen steht als Zeile darunter, mit Funktion.
+  const row = page.locator('#eaWeekList details.week-row', { hasText: 'Weinfest Probe' });
+  await row.locator('summary').click();
+  await row.getByText('Service').waitFor();
+  assert.equal(await page.locator('#eaWeekList details.week-row').count(), 1, 'Hochzeit nicht doppelt als Zeile');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein Überlauf bei 390 px');
 
   // Bestätigen zählt sofort herunter

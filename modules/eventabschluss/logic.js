@@ -120,9 +120,8 @@ function eventState(db, ev, nowMs) {
   };
 }
 
-// days: wie weit „Deine Events“ reicht (7, für Einsätze in der App 90); hide: Projekte, die nicht mehr erscheinen
-// (bestätigte Absage, modules/einsatz).
-function eventsForUser(db, userId, nowMs, { days = 7, hide = new Set() } = {}) {
+// days: wie weit „Deine Events“ reicht (14 Tage, so weit liest der Abgleich auch Kunde, Ort und Getränke).
+function eventsForUser(db, userId, nowMs, { days = 14 } = {}) {
   const crewId = crewOf(db, userId);
   if (!crewId) return { linked: false, open: [], week: [] };
   const rows = db.prepare(`SELECT e.*, a.start my_start, a.end my_end, a.function_name my_fn, a.crew_remark my_remark FROM ea_assignments a
@@ -133,7 +132,6 @@ function eventsForUser(db, userId, nowMs, { days = 7, hide = new Set() } = {}) {
   const open = new Map();
   const week = [];
   for (const r of rows) {
-    if (hide.has(r.project_id)) continue;
     const st = eventState(db, r, nowMs);
     // Unter „Zu erledigen“ schon ab ausfüllbar, nicht erst ab dem geplanten Ende (Events enden manchmal früher).
     if (st.fillable && !open.has(st.projectId)) open.set(st.projectId, { ...st, overdue: Date.parse(st.end) + OVERDUE_MS < nowMs });
