@@ -103,10 +103,10 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   gezeigte id in `users.news_seen_id`, gilt auf allen Geräten; Einträge in `lib/neuigkeiten.js`, `GET /api/me/neuigkeiten` nur für
   Mitarbeiter; Verlauf „Was ist neu in der App“ ganz unten in `#newsModal`; Tests `test/neuigkeiten-*.test.js`), dann „Zu erledigen“ (`#todoSection`, nur wenn
   etwas ansteht: Pflicht-Ankündigungen und ausfüllbare Abschlusslisten, schon vor dem geplanten Ende mit „geplantes Ende HH:MM“, gold, ab 1 Tag
-  nach dem Event rot mit „überfällig“, `overdue` aus `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 7 Tage; das erste noch nicht beendete als goldene Karte „Als Nächstes“ in `#eaNext`, `eaNextCard`:
-  Tag, große Startzeit, Name, Ort mit Anschrift, Team ohne die Person selbst (`self` aus `eventsForUser`, „Nur du“), Kunde, Getränke, Ende, „Route öffnen“ nur mit
+  nach dem Event rot mit „überfällig“, `overdue` aus `eventsForUser`) und „Deine Events“ (eingeplante Events der nächsten 14 Tage, `eventsForUser` in `logic.js`, so weit liest der Abgleich auch Kunde, Ort und Getränke; das erste noch nicht beendete als goldene Karte „Als Nächstes“ in `#eaNext`, `eaNextCard`:
+  Tag, große Startzeit, Name, Ort mit Anschrift, Funktion und Hinweis aus der Crew-Planung (wenn vorhanden), Team ohne die Person selbst (`self` aus `eventsForUser`, „Nur du“), Kunde, Getränke, Ende, „Route öffnen“ nur mit
   Anschrift und der Abschluss-Hinweis; die übrigen als aufklappbare Zeile `details.week-row`: deine Zeit,
-  Zeitraum des Events, Kunde, Ort mit Anschrift und Google Maps, Team mit Zeiten, Namen der gebuchten Getränkegruppen; ohne
+  Funktion, Hinweis, Zeitraum des Events, Kunde, Ort mit Anschrift und Google Maps, Team mit Zeiten, Namen der gebuchten Getränkegruppen; ohne
   Projektnummer, Status und „ohne App-Konto“; Daten aus `eventInfo` in `logic.js`, gemeinsam mit `weekForAdmin`). Danach (`#restCol`)
   in einem Band in umgekehrter Fläche (`.home-band`: im Dunkeln creme, im Hellen schwarz, Test `test/mitarbeiter-start-farbe-ui.test.js`)
   Ankündigungen und Kacheln (Belege scannen, Überstunden mit aufklappbarem Verlauf), „Für dich freigeschaltete Programme“, Codes, Neues,
@@ -152,34 +152,20 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit, solange die Person kein App-Konto hat (`crewList`). Zur
   Fehlersuche ohne Oberfläche: `GET /api/admin/eventabschluss/material` (erkannte Gruppen) und `/diagnose` (Rentman-Felder).
-- **Einsätze in der App** (`modules/einsatz/`, Entwurf `docs/superpowers/specs/2026-12-16-einsatz-verfuegbarkeit-design.md`, Plan
-  `docs/superpowers/plans/2026-12-16-einsatz-verfuegbarkeit.md`): löst für freigeschaltete Mitarbeiter die Rentman-App ab, die Personalplanung
-  bleibt in Rentman. **Freischaltung** je Mitarbeiter als Programm „Einsätze in der App (Test)“ (`user_programs` Schlüssel `einsatz`, keine Kachel;
-  `isPilot`/`pilotUsers` in `pilot.js`, Ausgeschiedene nie). Nur Testpersonen sehen Neues und bekommen neue Pushes, für alle anderen bleibt alles
-  wie bisher; während des Tests kein Eintrag in `lib/neuigkeiten.js` und keine Anleitung. Tabellen `ei_invitations`, `ei_answers`, `ei_avail`
-  (Schreib-Warteschlange nach Rentman), `ei_notified`, `ei_cancellations`, `ei_meta` (`schema.js`); der Abgleich des Eventabschlusses liest
-  Einteilungen 90 Tage voraus (nur für die Crew sichtbare; Planungsentwurf mit `visible: false` zählt nirgends als eingeteilt, `normalizeRentman`) und speichert Funktion und Crew-Bemerkung (`ea_assignments`, Migration 7; Kunde, Ort, Getränke weiter 14 Tage).
-  Eigener Rentman-Zugang `rentman.js` mit fester Pfadliste: lesen plus `POST /crew/{id}/crewavailability`, `PUT`/`DELETE /crewavailability/{id}`
-  (DELETE nur für eigene Einträge aus `ei_avail`), Status `B`/`N`, Bemerkung beginnt mit „Über die Munich-Flavour-App“ (`remarkOf`, `findOwn` in
-  `writer.js`); nach unsicherer Antwort erst nachsehen, nie doppelt anlegen (unsicher bleibt unsicher, bis eine Rentman-id bekannt ist).
-  Eine Einladung gilt erst als zurückgezogen, wenn sie in zwei gelesenen Listen am Stück fehlt (`ei_invitations.missing`, Migration 2);
-  eine leere Liste zählt nicht, nach Ablauf der Antwortfrist wird nichts gelöscht, taucht sie wieder auf, wird neu geschrieben.
-  Wirkt der Crew-Abgleich lückenhaft (kein kommendes Event hat Crew, `syncLooksComplete` in `notify.js`), gibt es kein „nicht mehr
-  eingeteilt“ und keine Absage gilt als ausgetragen; der gemeldete Stand bleibt, damit nach der Erholung keine Push-Flut kommt.
-  Übertragungsfehler zählen Startseite und Unterseite gleich (`WRITE_ERROR_SQL`, `syncOf` in `writer.js`). Lauf alle 5 Minuten mit `RENTMAN_API` (`jobs.run` in `index.js`):
-  Einladungen der Arten Verfügbarkeit und Planungsentwurf lesen (`ARTEN` in `invitations.js`; Reservierung und „Fest planen“ nicht; Push „Hast du Zeit?“, beim allerersten Lauf still; auch beim Planungsentwurf trägt die App nur verfügbar oder nicht verfügbar ein, einplanen macht das Büro), Warteschlange schreiben, Pushes zur Einteilung (`notify.js`: „Du bist
-  eingeteilt“, „Zeit geändert“, „Du bist nicht mehr eingeteilt“; was beim Einschalten schon besteht, wird still gemerkt; bei Abgleichfehler,
-  abgesagten oder gelöschten Events kein Push), erledigte Absagen erkennen. **Mitarbeiter** (`public/js/employee-einsatz.js`): Anfragen unter
-  „Zu erledigen“ (`#einsatzTodo`, je Tag „Ich kann“/„Ich kann nicht“, mehrtägig je Kalendertag geteilt, `days.js`; ändern bis zur Frist), ältere
-  Antworten eingeklappt unter „Deine Antworten“; „Deine Events“ für 3 Monate mit Funktion und Hinweis; „Einsatz absagen“ mit Grund (10 bis 500
-  Zeichen) bis 48 Stunden vor der eigenen Einteilung, danach „Kurzfristig? Bitte ruf im Büro an“ mit `BUERO_TELEFON`; Absage zurückziehen,
-  solange offen (`cancel.js`, Routen `/api/einsatz/anfragen[/:id]`, `/api/einsatz/absage[/:id]`). **Admin:** Unterseite „Verfügbarkeiten“
-  (`public/js/admin-einsatz.js`, `#verfuegbarkeiten`; Kachel nach den Eventabschlüssen nur, wenn es Testpersonen oder offene Punkte gibt):
-  Absagen bestätigen oder ablehnen (bestätigt trägt in Rentman „nicht verfügbar“ ein, Ausplanen und Neubesetzen macht der Admin in Rentman,
-  Vorschläge aus den Zusagen), Anfragen je Projekt mit Zählern je Tag und Antworten je Person, „nicht übertragen“ mit „Erneut versuchen“;
-  nur der Inhaber sieht „Rentman-Verbindung prüfen“ (`/api/admin/einsatz/diagnose` und `/schreibtest`). Startseite: „N Absagen zu
-  entscheiden“, „in Rentman austragen“, „Antworten nicht an Rentman übertragen“ (`/api/admin/einsatz/count`). Uhr, Push und Rentman in Tests
-  über `app.locals.einsatzNow`, `einsatzPush`, `einsatzRentman`, `einsatzJobs`. Tests `test/einsatz-*.test.js`.
+- **Verfügbarkeiten** (`modules/einsatz/`, nur für Admins; Verlauf im Entwurf `docs/superpowers/specs/2026-12-16-einsatz-verfuegbarkeit-design.md`):
+  Die frühere Testphase „Einsätze in der App“ (Anfragen und Absagen für Mitarbeiter, Pushes zur Einteilung, Schreiben nach Rentman) ist
+  entfernt, weil Rentman über die Schnittstelle keine Einplanung zulässt (Entscheidung des Inhabers 17.12.2026). Der Lauf alle 5 Minuten mit
+  `RENTMAN_API` (`jobs.run` in `index.js`) liest nur die Einladungen der Arten Verfügbarkeit und Planungsentwurf (`ARTEN` in `invitations.js`;
+  zurückgezogen erst, wenn sie in zwei Listen am Stück fehlen, eine leere Liste zählt nicht) in `ei_invitations`. Eigener Rentman-Zugang
+  `rentman.js` nur lesend mit fester Pfadliste (`/invitations`, `/projectfunctions/{id}`, `/projects/{id}`). Kachel „Verfügbarkeiten“ fest
+  nach den Eventabschlüssen für alle Admins (`#nav-verfuegbarkeiten` in `admin.html`), Unterseite `public/js/admin-einsatz.js`: je Projekt
+  und Tag kann, kann nicht, offen und die Antworten je Person (`overview.js`; ältere Antworten aus der Testphase in `ei_answers` als
+  „in der App (Testphase)“). Nur der Inhaber sieht „Rentman-Verbindung prüfen“ (`/api/admin/einsatz/diagnose`, nur Anzahlen). Keine Pushes,
+  keine Hinweise auf der Startseite. Die Tabellen `ei_*` und alte Einträge `einsatz` in `user_programs` bleiben stehen (`programsOf` gibt nur
+  Schlüssel aus `PROGRAMS` aus). Der Abgleich des Eventabschlusses liest Einteilungen weiter 90 Tage voraus, nur für die Crew sichtbare
+  (Planungsentwurf mit `visible: false` zählt nirgends als eingeteilt, `normalizeRentman`), mit Funktion und Crew-Bemerkung
+  (`ea_assignments`, Migration 7). Uhr und Rentman in Tests über `app.locals.einsatzNow`, `einsatzRentman`, `einsatzJobs`. Tests
+  `test/einsatz-*.test.js`.
 - **Personalakte** (`modules/personal/`, Entwurf `docs/superpowers/specs/2026-12-16-personalakte-design.md`, Plan
   `docs/superpowers/plans/2026-12-16-personalakte.md`): Tabellen `personal_profiles`, `personal_wages`, `personal_docs`,
   `personal_log`, `personal_push`, `personal_meta` und Spalten `users.is_new`/`users.left_at` (`schema.js`); Dateien nur in

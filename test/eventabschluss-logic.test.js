@@ -72,13 +72,17 @@ test('eventsForUser: ausfüllbar ab der ersten Einteilung am letzten Event-Tag, 
   assert.equal(r.open[0].isOpen, false);
 });
 
-test('eventsForUser: Woche von heute bis heute plus 7 Tage, nur eigene, sortiert; ohne Zuordnung nichts', () => {
+test('eventsForUser: von heute bis heute plus 14 Tage, nur eigene, sortiert; ohne Zuordnung nichts', () => {
   const db = setup();
   const r = L.eventsForUser(db, 1, Date.parse('2026-12-12T08:00:00Z'));
   assert.deepEqual(r.week.map(e => [e.projectId, e.myStart]), [
     ['12', '2026-12-12T15:30:00.000Z'],
     ['14', '2026-12-19T13:00:00.000Z'],
+    ['14', '2026-12-25T13:00:00.000Z'],
   ]);
+  // Am 10.12. reicht die Liste bis Ende 24.12.: der Einsatz am 25.12. fehlt noch.
+  assert.deepEqual(L.eventsForUser(db, 1, Date.parse('2026-12-10T08:00:00Z')).week.map(e => e.myStart),
+    ['2026-12-12T15:30:00.000Z', '2026-12-19T13:00:00.000Z']);
   assert.deepEqual(ids(L.eventsForUser(db, 2, Date.parse('2026-12-12T08:00:00Z')).week), ['12']);
   db.prepare('UPDATE users SET rentman_crew_id = NULL WHERE id = 3').run();
   const none = L.eventsForUser(db, 3, Date.parse('2026-12-12T08:00:00Z'));

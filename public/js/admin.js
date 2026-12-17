@@ -88,20 +88,6 @@ function goHome() {
 }
 window.addEventListener('popstate', (e) => showTab((e.state && e.state.adminTab) || 'home', true));
 
-// Kachel „Verfügbarkeiten“ (Einsätze in der App) nur, solange es Testpersonen gibt oder etwas offen ist; steht nach den
-// Eventabschlüssen.
-function showEinsatzTile(on) {
-  const old = document.getElementById('nav-verfuegbarkeiten');
-  if (!on) { if (old) old.remove(); return; }
-  if (old) return;
-  document.getElementById('nav-eventabschluss').insertAdjacentHTML('afterend', `
-    <button type="button" class="prog-card" id="nav-verfuegbarkeiten" onclick="showTab('verfuegbarkeiten')">
-      <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg></span>
-      <span class="prog-info"><span class="prog-title">Verfügbarkeiten</span><span class="prog-text">Antworten auf Verfügbarkeitsanfragen und Absagen (Test)</span></span>
-      <span class="prog-arrow" aria-hidden="true">›</span>
-    </button>`);
-}
-
 // ===== STARTSEITE =====
 // Oben, was gerade zu tun ist, und die Schnellaktionen; daneben bzw. darunter die Bereiche Events, Team und Controlling.
 // null heißt: konnte nicht geladen werden (dann keine Entwarnung „Alles erledigt“).
@@ -117,14 +103,14 @@ async function eaRetrySync() {
 async function loadHome() {
   renderPrograms();
   renderQuickActions();
-  const [ann, emps, auslagen, anfragen, payables, ea, pruefen, personal, einsatz, postfach] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
+  const [ann, emps, auslagen, anfragen, payables, ea, pruefen, personal, postfach] = await Promise.all([apiFetch('/api/admin/announcements'), apiFetch('/api/admin/employees'),
     mayUse('buchhaltung') ? loadAuslagenCount() : undefined, mayUse('anfragen') ? loadAnfragenCount() : undefined,
     mayUse('buchhaltung') ? loadPayablesCount() : undefined, apiFetch('/api/admin/eventabschluss'),
-    mayUse('buchhaltung') ? loadPruefenCount() : undefined, mayUse('personal') ? loadPersonalCount() : undefined, apiFetch('/api/admin/einsatz/count'),
+    mayUse('buchhaltung') ? loadPruefenCount() : undefined, mayUse('personal') ? loadPersonalCount() : undefined,
     mayUse('buchhaltung') ? loadPostfachCount() : undefined]);
   loadWeek();
   homeData = { announcements: ann?.ok ? ann.data : null, employees: emps?.ok ? emps.data : null, auslagen, anfragen, payables, pruefen, personal, postfach,
-    eventabschluss: ea?.ok ? ea.data : null, einsatz: einsatz?.ok ? einsatz.data : null };
+    eventabschluss: ea?.ok ? ea.data : null };
   renderAttention();
 }
 
@@ -252,25 +238,11 @@ function renderAttention() {
   if (ea && ea.counts.invoice > 0) items.push({ icon: 'fileText',
     title: `${ea.counts.invoice} ${ea.counts.invoice === 1 ? 'Rechnung' : 'Rechnungen'} stellen`,
     sub: `Abschlussliste eingegangen: ${namesText(ea.toInvoice.map(e => e.name))}. In Rentman abrechnen.`, action: "showTab('eventabschluss')" });
-  // Einsätze in der App (Testphase): Absagen entscheiden (rot, wenn eine unter 72 Stunden vor Beginn liegt), bestätigte in
-  // Rentman austragen, Antworten, die nicht nach Rentman übertragen wurden.
-  const ei = homeData.einsatz;
-  showEinsatzTile(!!(ei && ei.active));
-  if (ei && ei.decide > 0) items.push({ icon: 'clipboard', urgent: ei.decideUrgent > 0, chip: 'Bald',
-    title: `${ei.decide} ${ei.decide === 1 ? 'Absage' : 'Absagen'} zu entscheiden`,
-    sub: ei.decideUrgent > 0 ? 'Mindestens ein Event beginnt in weniger als 3 Tagen.' : 'Mitarbeiter möchten einen Einsatz absagen.', action: "showTab('verfuegbarkeiten')" });
-  if (ei && ei.clear > 0) items.push({ icon: 'alert', urgent: true, chip: 'Offen',
-    title: `${ei.clear} ${ei.clear === 1 ? 'Absage' : 'Absagen'} in Rentman austragen und neu einplanen`,
-    sub: 'Bestätigt, aber in Rentman noch eingeteilt.', action: "showTab('verfuegbarkeiten')" });
-  if (ei && ei.writeErrors > 0) items.push({ icon: 'alert', urgent: true, chip: 'Nicht übertragen',
-    title: `${ei.writeErrors} ${ei.writeErrors === 1 ? 'Eintrag' : 'Einträge'} nicht an Rentman übertragen`,
-    sub: 'Verfügbarkeit aus der App fehlt in Rentman. Tippen zum Ansehen und erneut versuchen.', action: "showTab('verfuegbarkeiten')" });
   if (ea && ea.counts.unmatched > 0) items.push({ icon: 'userPlus',
     title: `${ea.counts.unmatched} ${ea.counts.unmatched === 1 ? 'Person' : 'Personen'} aus Rentman ohne App-Konto`,
     sub: `${namesText(ea.unmatched.map(u => u.name))}. Den Namen in Rentman und in der App gleich schreiben oder die Person ausblenden.`, action: 'openEmployees()' });
   const missing = [homeData.announcements ? '' : 'Ankündigungen', homeData.employees ? '' : 'Mitarbeiter',
-    homeData.anfragen === null ? 'Anfragen' : '', homeData.eventabschluss ? '' : 'Eventabschlüsse', homeData.personal === null ? 'Personal' : '',
-    homeData.einsatz ? '' : 'Verfügbarkeiten'].filter(Boolean);
+    homeData.anfragen === null ? 'Anfragen' : '', homeData.eventabschluss ? '' : 'Eventabschlüsse', homeData.personal === null ? 'Personal' : ''].filter(Boolean);
   if (missing.length) items.push({ icon: 'alert', urgent: true, chip: 'Fehler', title: `${missing.join(', ')} konnten nicht geladen werden`,
     sub: 'Offene Punkte können fehlen. Tippen zum neu Laden.', action: 'loadHome()' });
   const emps = (homeData.employees || []).filter(e => !e.left_at);   // Ehemalige zählen nicht
@@ -534,7 +506,6 @@ function initOfflineBanner() {
 const EMPLOYEE_PROGRAMS = [
   { key: 'karten', title: 'Kartengenerator', text: 'Speisen- und Getränkekarten aus Rentman erstellen. Zeigt alle anstehenden Rentman-Projekte.' },
   { key: 'catering', title: 'Catering-Kalkulator', text: 'Enthält Einkaufspreise und Kalkulationen. Das Catering-Passwort gilt weiterhin.' },
-  { key: 'einsatz', title: 'Einsätze in der App (Test)', text: 'Verfügbarkeitsanfragen, Einteilung und Absagen in der App statt in der Rentman-App. Erst nur für Testpersonen.' },
 ];
 let employeesById = {};
 let empData = [];          // Konten aus /api/admin/employees

@@ -1,5 +1,5 @@
 'use strict';
-// Einsätze: eigener Rentman-Zugang (nur erlaubte Pfade, Token nie im Fehlertext) und Prüfseite nur für den Inhaber.
+// Verfügbarkeiten: eigener Rentman-Zugang (nur lesen, nur erlaubte Pfade, Token nie im Fehlertext) und Prüfseite nur für den Inhaber.
 process.env.PORTAL_ENTWICKLER = 'inhaber';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,32 +18,22 @@ function withFetch(fn, impl) {
 }
 const json = (status, body) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) });
 
-test('Verfügbarkeit anlegen: POST an /crew/7/crewavailability mit Status und Bemerkung', withFetch(async calls => {
-  const r = await R.createAvailability('7', { start: 'a', end: 'b', status: 'B', remark: 'Über die Munich-Flavour-App' });
-  assert.equal(r.id, '55');
-  assert.equal(calls[0].method, 'POST');
-  assert.ok(calls[0].url.endsWith('/crew/7/crewavailability'));
-  assert.deepEqual(JSON.parse(calls[0].body), { start: 'a', end: 'b', status: 'B', remark: 'Über die Munich-Flavour-App' });
-}, () => json(200, { data: { id: 55 } })));
-
-test('Nur erlaubte Pfade: kein Löschen von Projekten, keine fremden Ids', async () => {
+test('Nur lesen: Schreiben in Rentman und fremde Pfade werden abgelehnt', async () => {
   await assert.rejects(() => R.request('DELETE', '/projects/1'), e => e.status === 405);
-  await assert.rejects(() => R.deleteAvailability('1; DROP'), e => e.status === 400);
-  await assert.rejects(() => R.createAvailability('../x', { start: 'a', end: 'b', status: 'B', remark: 'x' }), e => e.status === 400);
+  await assert.rejects(() => R.request('POST', '/crew/7/crewavailability'), e => e.status === 405);
+  await assert.rejects(() => R.request('PUT', '/crewavailability/9'), e => e.status === 405);
+  await assert.rejects(() => R.request('DELETE', '/crewavailability/9'), e => e.status === 405);
+  await assert.rejects(() => R.request('GET', '/crew/7/crewavailability'), e => e.status === 405);
+  await assert.rejects(() => R.fetchProject('1; DROP'), e => e.status === 400);
+  assert.equal(R.createAvailability, undefined);
 });
 
-test('Fehlertext ohne Token, Serverfehler beim Schreiben gilt als unsicher', withFetch(async () => {
-  await assert.rejects(() => R.updateAvailability('9', { status: 'N' }), e => {
+test('Fehlertext ohne Token', withFetch(async () => {
+  await assert.rejects(() => R.fetchProject('9'), e => {
     assert.ok(!String(e.detail).includes(TOKEN));
-    assert.equal(e.unsicher, true);
     return e.status === 500;
   });
 }, () => ({ ok: false, status: 500, json: async () => ({}), text: async () => `kaputt ${TOKEN}` })));
-
-test('Netzwerkfehler beim Anlegen: unsicher, kein zweiter Versuch', withFetch(async calls => {
-  await assert.rejects(() => R.createAvailability('7', { start: 'a', end: 'b', status: 'B', remark: 'x' }), e => e.unsicher === true);
-  assert.equal(calls.length, 1);
-}, () => { throw new Error('offline'); }));
 
 test('Einladungen lesen: alle Seiten', withFetch(async calls => {
   const rows = await R.fetchInvitations();
@@ -65,7 +55,6 @@ test.describe('Prüfseite', () => {
 
   test('nur der Inhaber', async () => {
     assert.equal((await buero.call('GET', '/api/admin/einsatz/diagnose')).status, 403);
-    assert.equal((await buero.call('POST', '/api/admin/einsatz/diagnose/schreibtest')).status, 403);
   });
 
   test('Lesen: Anzahl je Art und Feldnamen, keine Namen', async () => {
@@ -84,25 +73,5 @@ test.describe('Prüfseite', () => {
     assert.equal(r.json.verfuegbarkeit.mitAppKonto, 1);
     assert.ok(r.json.felder.includes('remark'));
     assert.ok(!r.text.includes('Hallo Max') && !r.text.includes('Max Beispiel'));
-  });
-
-  test('Schreibtest: ohne Testperson 409, sonst anlegen, finden, löschen', async () => {
-    assert.equal((await inhaber.call('POST', '/api/admin/einsatz/diagnose/schreibtest')).status, 409);
-    const uid = P.db.prepare("SELECT id FROM users WHERE username = 'max'").get().id;
-    P.db.prepare("INSERT INTO user_programs (user_id, program) VALUES (?, 'einsatz')").run(uid);
-    const log = [], starts = [];
-    P.app.locals.einsatzRentman = {
-      createAvailability: async (crew, body) => { log.push(['create', crew, body.status]); starts.push(body.start, body.end); return { id: '77' }; },
-      listAvailability: async crew => { log.push(['list', crew]); return [{ id: 77 }]; },
-      deleteAvailability: async id => { log.push(['delete', id]); },
-    };
-    const r = await inhaber.call('POST', '/api/admin/einsatz/diagnose/schreibtest');
-    assert.equal(r.status, 200);
-    assert.equal(r.json.ok, true);
-    // Wie eine echte Antwort: Status verfügbar, eine Stunde in der Zukunft (der alte Probe-Eintrag mit Status „unbekannt“ im Jahr 2000 bekam Fehler 500).
-    assert.deepEqual(log, [['create', '7', 'B'], ['list', '7'], ['delete', '77']]);
-    const [start, end] = starts.map(Date.parse);
-    assert.ok(start > Date.now() + 300 * 86400000, 'in rund einem Jahr');
-    assert.equal(end - start, 3600000);
   });
 });

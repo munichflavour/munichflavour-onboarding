@@ -1,7 +1,6 @@
 // Admin-Übersicht „Verfügbarkeiten“: je Projekt (oder je Anfrage ohne Projekt) die Antworten aller angefragten Personen,
-// aus der App oder aus Rentman, mit Zählern je Tag und dem Stand der Übertragung nach Rentman.
+// aus Rentman (oder ältere Antworten aus der Testphase in der App), mit Zählern je Tag.
 const { splitDays } = require('./days');
-const { syncOf, WRITE_ERROR_SQL } = require('./writer');
 
 const RECENT_MS = 2 * 24 * 3600 * 1000;
 
@@ -21,8 +20,7 @@ function overview(db, nowMs) {
   }
   const userOf = db.prepare('SELECT full_name FROM users WHERE rentman_crew_id = ? AND left_at IS NULL');
   const crewName = db.prepare('SELECT name FROM ea_crew WHERE id = ?');
-  const answersOf = db.prepare(`SELECT a.day, a.answer, a.note, a.answered_at, v.state, v.tries FROM ei_answers a LEFT JOIN ei_avail v ON v.id = a.avail_id
-    WHERE a.invitation_id = ? ORDER BY a.day`);
+  const answersOf = db.prepare('SELECT day, answer, note, answered_at FROM ei_answers WHERE invitation_id = ? ORDER BY day');
   return [...groups.values()].map(g => {
     const dayMap = new Map();
     const people = g.invs.map(inv => {
@@ -30,13 +28,11 @@ function overview(db, nowMs) {
       const days = splitDays(inv.start, inv.end);
       for (const d of days) if (!dayMap.has(d.day)) dayMap.set(d.day, { day: d.day, start: d.start, end: d.end, yes: 0, no: 0, open: 0 });
       const app = answersOf.all(inv.id);
-      let answers, note = null, at = null, sync = null;
+      let answers, note = null, at = null;
       if (app.length) {
         answers = days.map(d => { const a = app.find(x => x.day === d.day); return { day: d.day, answer: a ? a.answer : null, source: 'app' }; });
         note = app.find(a => a.note)?.note || null;
         at = app.reduce((m, a) => (a.answered_at > m ? a.answered_at : m), '');
-        const states = app.map(a => syncOf(a.state, a.tries));
-        sync = states.includes('error') ? 'error' : states.includes('pending') ? 'pending' : 'ok';
       } else {
         answers = days.map(d => ({ day: d.day, answer: inv.rentman_answer || null, source: inv.rentman_answer ? 'rentman' : null }));
         at = inv.rentman_answered_at || null;
@@ -45,7 +41,7 @@ function overview(db, nowMs) {
         const d = dayMap.get(a.day);
         if (a.answer === 'yes') d.yes++; else if (a.answer === 'no') d.no++; else d.open++;
       }
-      return { name: (u && u.full_name) || (c && c.name) || 'Unbekannt', hasAccount: !!u, answers, note, at: at || null, sync };
+      return { name: (u && u.full_name) || (c && c.name) || 'Unbekannt', hasAccount: !!u, answers, note, at: at || null };
     }).sort((a, b) => a.name.localeCompare(b.name, 'de'));
     const days = [...dayMap.values()].sort((a, b) => a.day.localeCompare(b.day));
     // Gesamt je Person: kann (an mindestens einem Tag ja), nicht (an allen Tagen nein), offen (noch keine Antwort).
@@ -59,7 +55,4 @@ function overview(db, nowMs) {
   });
 }
 
-const writeErrors = db => db.prepare(`SELECT COUNT(*) n FROM ei_avail WHERE ${WRITE_ERROR_SQL}`).get().n;
-const resetTries = db => db.prepare(`UPDATE ei_avail SET tries = 0 WHERE ${WRITE_ERROR_SQL}`).run();
-
-module.exports = { overview, writeErrors, resetTries };
+module.exports = { overview };

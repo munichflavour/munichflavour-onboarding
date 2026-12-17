@@ -84,7 +84,7 @@ test('Startseite: Hinweise, Schnellaktionen, dann Events, Team und Controlling; 
     const heads = await page.locator('#view-home .home-block .section-title').allTextContents();
     assert.deepEqual(heads.map(h => h.trim()), ['Braucht deine Aufmerksamkeit', 'Schnellaktionen', 'Nächste 7 Tage', 'Events', 'Team', 'Controlling']);
     const titles = sel => page.locator(`${sel} .prog-title`).allTextContents().then(t => t.map(x => x.trim()));
-    assert.deepEqual(await titles('#eventsList'), ['Eventabschlüsse', 'Anfragen', 'Kartengenerator', 'Catering-Kalkulator']);
+    assert.deepEqual(await titles('#eventsList'), ['Eventabschlüsse', 'Verfügbarkeiten', 'Anfragen', 'Kartengenerator', 'Catering-Kalkulator']);
     assert.deepEqual(await titles('#teamList'), ['Mitarbeiter', 'Codes', 'Ankündigungen', 'Dokumente']);
     assert.deepEqual(await titles('#controllingList'), ['Buchhaltung', 'Finanzen']);
     assert.equal(await page.locator('#recentDocs').count(), 0);
@@ -101,7 +101,7 @@ test('Ohne Reiter: Startseite führt über Events und Team in die Bereiche, „S
     await page.goto(portal.base + '/admin.html');
     assert.equal(await page.locator('nav.tabs, .tab-btn').count(), 0, 'keine Reiterleiste mehr');
     const ids = await page.locator('#eventsList button.prog-card, #teamList button.prog-card').evaluateAll(bs => bs.map(b => b.id));
-    assert.deepEqual(ids, ['nav-eventabschluss', 'nav-employees', 'nav-codes', 'nav-announcements', 'nav-documents']);
+    assert.deepEqual(ids, ['nav-eventabschluss', 'nav-verfuegbarkeiten', 'nav-employees', 'nav-codes', 'nav-announcements', 'nav-documents']);
     const visible = () => page.evaluate(() => ['home', 'documents', 'employees', 'announcements', 'codes', 'eventabschluss']
       .filter(t => !document.getElementById(`view-${t}`).classList.contains('hidden')));
 

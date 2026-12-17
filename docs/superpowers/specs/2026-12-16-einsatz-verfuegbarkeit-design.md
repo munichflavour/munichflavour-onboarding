@@ -2,6 +2,14 @@
 
 Stand 16.12.2026. Entwurf für den Inhaber.
 
+> **Entscheidung 17.12.2026 (Inhaber): Die Mitarbeiter-Seite ist wieder entfernt.** Rentman lässt über die Schnittstelle
+> keine Einplanung zu (kein Schreiben von `/projectcrew`, kein Beantworten von Einladungen). Eine Zusage aus der App stand
+> in Rentman nur als Verfügbarkeit, die Einladung selbst blieb unbeantwortet; so lässt sich nicht planen. Geblieben ist:
+> die Admin-Übersicht „Verfügbarkeiten“ (liest Anfragen aus Rentman, schreibt nichts), „Rentman-Verbindung prüfen“ für
+> den Inhaber (nur lesen) und für **alle** Mitarbeiter „Deine Events“ über 14 Tage mit Funktion und Hinweis.
+> Weggefallen: Anfragen und Absagen in der App, Pushes zur Einteilung, Schreiben nach Rentman, das Programm
+> „Einsätze in der App (Test)“. Die Tabellen `ei_*` bleiben mit ihren Daten stehen. Der Rest dieses Entwurfs ist Verlauf.
+
 ## 1. Warum
 
 Die Mitarbeiter nutzen heute die Rentman-App für drei Dinge: Verfügbarkeitsanfragen beantworten, als Eingeteilte die

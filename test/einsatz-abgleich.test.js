@@ -1,5 +1,5 @@
 'use strict';
-// Einsätze, Teil 1: Der Abgleich liest Einteilungen 90 Tage voraus und merkt sich Funktion und Bemerkung für die Crew.
+// Abgleich für „Deine Events“: Der Abgleich liest Einteilungen 90 Tage voraus und merkt sich Funktion und Bemerkung für die Crew.
 // Nur erfundene Personen und Projekte.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -69,7 +69,7 @@ test('Kunde und Ort werden weiter nur für die nächsten 14 Tage gelesen', async
   assert.deepEqual(asked, []);
 });
 
-test('eventsForUser: mit days 90 auch spätere Einsätze, mit Funktion und Bemerkung; hide blendet aus', () => {
+test('eventsForUser: Standard 14 Tage, mit days 90 auch spätere Einsätze, mit Funktion und Bemerkung', () => {
   const db = freshDb();
   applySync(db, normalizeRentman(raw()), NOW);
   assert.equal(L.eventsForUser(db, 1, NOW).week.length, 0);
@@ -77,5 +77,4 @@ test('eventsForUser: mit days 90 auch spätere Einsätze, mit Funktion und Bemer
   assert.equal(long.length, 1);
   assert.equal(long[0].fn, 'Barkeeper');
   assert.equal(long[0].remark, 'Bitte schwarze Kleidung');
-  assert.equal(L.eventsForUser(db, 1, NOW, { days: 90, hide: new Set(['501']) }).week.length, 0);
 });
