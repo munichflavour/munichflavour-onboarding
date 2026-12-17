@@ -36,6 +36,10 @@
     .pa-fields .form-group { min-width: 0; }
     .pa-zip { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 var(--sp-3); }
     .pa-save { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+    .pa-switches { display: flex; flex-direction: column; margin-bottom: var(--sp-3); }
+    .pa-switch-row { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--min-touch); cursor: pointer;
+      border-bottom: 1px solid var(--border); text-transform: none; letter-spacing: normal; }
+    .pa-switch-title { flex: 1; min-width: 0; font-family: var(--f-sans); font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
     .pa-ok { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-secondary); }
     .pa-big { font-size: var(--fs-xl); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
     .pa-note { color: var(--text-secondary); font-size: var(--fs-sm); margin: var(--sp-2) 0 var(--sp-4); }

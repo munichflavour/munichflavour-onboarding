@@ -1,5 +1,5 @@
 'use strict';
-// Personalakte je Person (Angaben, Lohn, Führerschein, Dokumente, Verlauf). Nur für Admins mit Freigabe „Personal“;
+// Personalakte je Person (Angaben, Programme, Lohn, Überstunden, Führerschein, Dokumente, Verlauf). Nur für Admins mit Freigabe „Personal“;
 // die Akte öffnet über #<id> (aus der Mitarbeiterliste im Admin-Bereich und aus Push-Mitteilungen). Eine eigene Liste
 // gibt es nicht mehr: ohne Person geht es zur Mitarbeiterliste (/admin.html#mitarbeiter).
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -76,7 +76,7 @@ function renderAkte() {
     ? akte.hints.map(h => `<div class="pa-hint st-row-${h.level}">${statusChip(h.level, h.level === 'open' ? 'Fehlt' : 'Zu tun')}<span>${escHtml(h.text)}</span></div>`).join('')
     : (user.left_at ? '' : `<div class="pa-hint st-row-done">${statusChip('done', 'Vollständig')}<span>Alles da, nichts zu tun.</span></div>`);
   root.innerHTML = `<div id="akte">${head}${left}<div class="pa-hints" id="akteHints">${hints}</div>
-    <div class="pa-grid"><div>${sectionData(p)}</div><div>${sectionWage()}${sectionLicense(p)}${sectionDocs()}${sectionLog()}</div></div></div>`;
+    <div class="pa-grid"><div>${sectionData(p)}${sectionPrograms()}</div><div>${sectionWage()}${sectionOvertime()}${sectionLicense(p)}${sectionDocs()}${sectionLog()}</div></div></div>`;
   bindAkte();
 }
 
@@ -99,8 +99,6 @@ function sectionData(p) {
       <div class="wide pa-zip">${field('zip', 'PLZ', p.zip, { mode: 'numeric' })}${field('city', 'Ort', p.city)}</div>
       ${field('phone', 'Telefon', p.phone, { mode: 'tel' })}
       ${field('email', 'E-Mail', p.email, { mode: 'email' })}
-      ${field('emergency_name', 'Notfallkontakt', p.emergency_name)}
-      ${field('emergency_phone', 'Telefon Notfall', p.emergency_phone, { mode: 'tel' })}
       <fieldset class="choice wide form-group"><legend>Für die Hinweise</legend>
         <label class="choice-row"><input type="radio" name="isNew" value="yes" ${akte.user.is_new ? 'checked' : ''}><span><span class="choice-title">Neu im Team</span><span class="choice-text">Muss sofort eine Hygienebelehrung machen</span></span></label>
         <label class="choice-row"><input type="radio" name="isNew" value="no" ${akte.user.is_new ? '' : 'checked'}><span><span class="choice-title">Schon länger dabei</span><span class="choice-text">Hat eine Hygienebelehrung, Erinnerung erst nach 2 Jahren ab Datum</span></span></label>
@@ -128,6 +126,36 @@ function sectionWage() {
       <button class="btn btn-secondary" type="button" id="wageAdd">Eintragen</button>
     </div>
     <div id="wageError"></div>
+  </section>`;
+}
+
+// Programme, die der Mitarbeiter in der App nutzen darf (früher im Fenster „Bearbeiten“ der Mitarbeiterliste).
+function sectionPrograms() {
+  const { granted, available } = akte.programs;
+  return `<section class="pa-section" id="secPrograms"><h3>Programme</h3>
+    <div class="pa-switches">${available.map(pr => `<label class="pa-switch-row"><span class="pa-switch-title">${escHtml(pr.title)}</span>
+      <span class="switch"><input type="checkbox" data-program="${escHtml(pr.key)}" ${granted.includes(pr.key) ? 'checked' : ''}><span class="switch-slider"></span></span></label>`).join('')}</div>
+    <div id="programsError"></div>
+    <div class="pa-save"><button class="btn btn-primary" type="button" id="programsSave">Programme speichern</button><span class="pa-ok" id="programsOk" role="status"></span></div>
+  </section>`;
+}
+
+// Überstunden-Stand, bis es die Stundenerfassung gibt. Speichern schickt dem Mitarbeiter eine Mitteilung.
+const hoursText = h => `${h > 0 ? '+' : ''}${Number(h).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Std.`;
+function sectionOvertime() {
+  const o = akte.overtime;
+  const hist = o && o.history.length ? `<details class="pa-former"><summary>Verlauf (${o.history.length})</summary><ul class="pa-log">
+    ${o.history.map(h => `<li><div class="pa-line-sub">${escHtml(deTime(h.created_at))}</div>${escHtml(hoursText(h.hours))}${h.note ? `: ${escHtml(h.note)}` : ''}</li>`).join('')}</ul></details>` : '';
+  return `<section class="pa-section" id="secOvertime"><h3>Überstunden</h3>
+    <div class="pa-big num">${o ? escHtml(hoursText(o.hours)) : 'Noch nicht erfasst'}</div>
+    <p class="pa-note">${o ? `Stand ${escHtml(deTime(o.updated_at).slice(0, 10))}. ` : ''}Der Mitarbeiter sieht den Stand auf seiner Startseite und bekommt beim Speichern eine Mitteilung.</p>
+    ${hist}
+    <div class="pa-add">
+      <div class="form-group"><label for="overtimeHoursAkte">Neuer Stand (Std.)</label><input type="text" id="overtimeHoursAkte" inputmode="decimal" placeholder="z. B. 7,5 oder -2" autocomplete="off"></div>
+      <div class="form-group"><label for="overtimeNoteAkte">Bemerkung</label><input type="text" id="overtimeNoteAkte" maxlength="200" autocomplete="off"></div>
+      <button class="btn btn-secondary" type="button" id="overtimeSaveAkte">Stand speichern</button>
+    </div>
+    <div id="overtimeError"></div>
   </section>`;
 }
 
@@ -231,6 +259,15 @@ function bindAkte() {
     const body = { license_has: has, license_classes: has ? [...document.querySelectorAll('#secLicense .pa-classes input:checked')].map(i => i.value) : [] };
     document.querySelectorAll('#secLicense [data-key]').forEach(el => { body[el.dataset.key] = el.value; });
     try { await sendJson(`${base()}/profile`, 'PUT', body); showError('licenseError'); await reload(); $('licenseOk').textContent = 'Gespeichert'; } catch (err) { if (err.status) showError('licenseError', err); }
+  }));
+  $('programsSave').addEventListener('click', e => busy(e.currentTarget, async () => {
+    const programs = [...document.querySelectorAll('#secPrograms input[data-program]:checked')].map(i => i.dataset.program);
+    try { await sendJson(`/api/admin/employees/${akte.user.id}/programs`, 'PUT', { programs }); showError('programsError'); await reload(); $('programsOk').textContent = 'Gespeichert'; } catch (err) { if (err.status) showError('programsError', err); }
+  }));
+  $('overtimeSaveAkte').addEventListener('click', e => busy(e.currentTarget, async () => {
+    const raw = $('overtimeHoursAkte').value.trim().replace(/\s/g, '').replace(',', '.');
+    if (!/^[+-]?\d+(\.\d+)?$/.test(raw)) return showError('overtimeError', 'Bitte eine Zahl eingeben, zum Beispiel 7,5 oder -2.');
+    try { await sendJson(`/api/admin/employees/${akte.user.id}/overtime`, 'PUT', { hours: Number(raw), note: $('overtimeNoteAkte').value }); showError('overtimeError'); await reload(); } catch (err) { if (err.status) showError('overtimeError', err); }
   }));
   $('wageAdd').addEventListener('click', e => busy(e.currentTarget, async () => {
     try { await sendJson(`${base()}/wages`, 'POST', { valid_from: $('wageFrom').value, euro: $('wageEuro').value }); await reload(); } catch (err) { if (err.status) showError('wageError', err); }

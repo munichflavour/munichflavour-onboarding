@@ -50,7 +50,8 @@ test('Admin-Zeilen stehen oben, tragen das Schild Admin und haben keine Überstu
   const chef = row(page, 'Chef Beispiel');
   assert.match(await chef.locator('.employee-username').textContent(), /\(du\)/);
   assert.equal(await chef.locator('button[aria-label^="Löschen"]').count(), 0, 'eigenes Konto ohne Löschen');
-  assert.equal(await row(page, 'Testperson Eins').locator('button[aria-label^="Überstunden"]').count(), 1);
+  // Ohne Inhaber-Konto hat jeder Admin die Freigabe Personal: Überstunden pflegt man dann in der Akte.
+  assert.equal(await row(page, 'Testperson Eins').locator('button[aria-label^="Überstunden"]').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -65,7 +66,7 @@ test('Bearbeiten: Admin ohne Programme, eigenes Konto ohne Zurücksetzen', async
   assert.equal(await page.locator('#resetPwGroup').isVisible(), false, 'eigenes Passwort unter Mein Passwort');
   await page.click('#editEmpModal .btn-secondary:has-text("Abbrechen")');
   await row(page, 'Testperson Eins').locator('button[aria-label^="Bearbeiten"]').click();
-  assert.equal(await page.locator('#editProgramsGroup').isVisible(), true);
+  assert.equal(await page.locator('#editProgramsGroup').isVisible(), false, 'Programme stehen in der Personalakte');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -74,7 +75,7 @@ test('Bearbeiten speichert, schließt das Fenster und zeigt den neuen Namen', as
   const { context, page, errors } = await open();
   await row(page, 'Testperson Eins').locator('button[aria-label^="Bearbeiten"]').click();
   await page.fill('#editName', 'Testperson Eins Neu');
-  await page.locator('#editPrograms input[data-program="karten"]').evaluate(i => { i.checked = true; });
+  portal.db.prepare("INSERT INTO user_programs (user_id, program) VALUES (?, 'karten')").run(einsId);
   await page.click('#editEmpModal .btn-primary:has-text("Speichern")');
   await page.waitForSelector('#editEmpModal.hidden', { state: 'attached' });
   await page.waitForSelector('#employeeList .employee-name:has-text("Testperson Eins Neu")');
