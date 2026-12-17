@@ -40,7 +40,7 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   außer `NUR_AUSDRUECKLICH` (personal: bei NULL nur, wenn `canManageAdmins`);
   `adminProgramsOf`, `adminMayUse`). Geprüft in `mayUseProgram` (Karten, Catering), in der Sperre vor `/anfragen` und im
   Buchhaltungs-Proxy (`adminMayUse`, Finanzen getrennt über `finanzenOnly`/`finanzenShared`; der Proxy schickt der App die
-  Rolle in `x-buchhaltung-role`, `admin` nur mit Buchhaltung oder Finanzen, sonst `scanner`); `sendPushToAdmins(…, program)`
+  Rolle in `x-buchhaltung-role`, `admin` nur mit Buchhaltung oder Finanzen, sonst `scanner`; Benutzernamen, die die Buchhaltung nicht annimmt (Umlaut, ß, Leerzeichen, Namensvetter in Groß/Klein), gehen als Ersatzname `<name>-u<Konto-Nr>` hinüber, `ersatzname` in `proxy.js`, gehört der schon einem anderen Konto, 403); `sendPushToAdmins(…, program)`
   schickt nur an Admins mit Freigabe. Admin-Konten verwaltet nur der Inhaber (`canManageAdmins`; ohne Inhaber-Konto jeder
   Admin). `/api/me` liefert `programs` und `manageAdmins`, die Liste `owner` nur an den, der Admins verwaltet
   (Tests `test/admin-programme*.test.js`). Mitarbeiter können einzelne Programme freigegeben bekommen

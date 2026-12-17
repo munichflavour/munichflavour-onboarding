@@ -58,6 +58,20 @@ function finanzenShared(method, p) {
 
 const first = v => String(v || '').split(',')[0].trim();
 
+// Die Buchhaltung kennt nur Namen aus a-z, Ziffern, Punkt, Unterstrich und Bindestrich (höchstens 64 Zeichen).
+// Ein Portal-Name, der so nicht passt (Umlaut, ß, Leerzeichen) oder kleingeschrieben einen Namensvetter hat,
+// geht als Ersatzname mit der Konto-Nummer hinüber, z. B. "Max Straßer" (Konto 6) als "max.strasser-u6".
+// Der Ersatzname ist stabil, solange das Konto besteht, und kann wegen "-u<Nummer>" keinem anderen Konto gehören.
+const UMLAUTE = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss' };
+function ersatzname(lower, id) {
+  const suffix = `-u${id}`;
+  const slug = lower.replace(/[äöüß]/g, c => UMLAUTE[c])
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '')
+    .replace(/([._-])[._-]+/g, '$1').replace(/^[._-]+|[._-]+$/g, '');
+  return (slug || 'konto').slice(0, 64 - suffix.length) + suffix;
+}
+
 // encodeURIComponent wirft bei einem einzelnen Surrogat (URIError); dann geht der Benutzername mit (URL-sicher).
 function nameHeader(name, username) {
   try { return encodeURIComponent(name); } catch { return username; }
@@ -87,7 +101,7 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
       ziel = { host: u.hostname, port: Number(u.port) || 80 };
     }
   } catch (e) { console.error('BUCHHALTUNG_URL ungültig:', e.message); }
-  const findUser = db.prepare('SELECT username, full_name, role FROM users WHERE id = ?');
+  const findUser = db.prepare('SELECT id, username, full_name, role FROM users WHERE id = ?');
   const countSame = db.prepare('SELECT COUNT(*) AS n FROM users WHERE lower(username) = ?');
 
   return function buchhaltungProxy(req, res) {
@@ -125,9 +139,13 @@ function createBuchhaltungProxy({ db, url = process.env.BUCHHALTUNG_URL, token =
     const username = String(user.username);
     // Gross/klein-Varianten (z. B. "ADMIN" neben "admin") dürfen nicht als derselbe Benutzer ankommen:
     // ein bereits kleingeschriebener Name gehört eindeutig sich selbst, andere nur ohne Namensvetter.
-    const lower = username.toLowerCase();
+    let lower = username.toLowerCase();
     if (!USERNAME_RE.test(username) || (username !== lower && countSame.get(lower).n > 1)) {
-      return text(res, 403, 'Dein Benutzername kann für die Buchhaltung nicht verwendet werden. Bitte wende dich an die Verwaltung.');
+      lower = ersatzname(lower, user.id);
+      // Trägt ein anderes Konto genau diesen Namen, käme es als derselbe Benutzer an: dann lieber gar nicht.
+      if (countSame.get(lower).n > 0) {
+        return text(res, 403, 'Dein Benutzername kann für die Buchhaltung nicht verwendet werden. Bitte wende dich an die Verwaltung.');
+      }
     }
     const name = Array.from(String(user.full_name || '')).slice(0, MAX_NAME).join('') || username;
 
