@@ -170,10 +170,15 @@ die darin laufen. Details zu Einrichtung und Betrieb stehen in der `README.md`.
   `adminMayUse(…, 'personal')`; Mitarbeiter `/api/me/unterlagen` (GET, POST Upload, `/:did/file`), ohne Notizen
   und `werk_new`. **Führerschein** nur ja/nein (`personal_profiles.license_has`, Migration 2; ohne Angabe gilt eine eingetragene Klasse als ja)
   und Klassen; kein Ablauf, keine Prüfung, keine Erinnerung und keine neue Kopie als Dokument (`UPLOAD_KINDS` ohne `fuehrerschein`, alte
-  Kopien bleiben sichtbar; `license_valid_until`/`license_checked_at` bleiben ungenutzt in der Tabelle und werden nicht ausgegeben). Fristen und Hinweise in `rules.js` (`hintsFor`, `MINDESTLOHN`; Personalfragebogen nur für Admins; Hygienebelehrung
+  Kopien bleiben sichtbar; `license_valid_until`/`license_checked_at` bleiben ungenutzt in der Tabelle und werden nicht ausgegeben). Fristen und Hinweise in `rules.js` (`hintsFor`, `MINDESTLOHN`; Personalfragebogen, Beschäftigungsart und Stundenlohn (`art_fehlt`, `lohn_fehlt`, ein erst später geltender Lohn zählt) nur für Admins; Hygienebelehrung
   fehlt nur bei `is_new`, erneuern nach 2 Jahren; Immatrikulation für neue Werkstudenten; Mindestlohn), Push-Erinnerungen in `reminders.js` alle 6 Stunden, je Frist einmal
   (`personal_push`, nur bei Zustellung gemerkt). Seiten: Admin ohne eigene Kachel: die Mitarbeiterliste (`renderEmployees`,
-  `akteChip` in `admin.js`) zeigt mit Freigabe die Spalte „Personalakte“ (`.emp-with-akte`, Tabelle erst ab 1100 px), Suche und „Nur mit Hinweisen“, ein Tipp auf die Zeile (`.emp-row-akte`, Name als Link) öffnet die Akte
+  `akteChip` in `admin.js`) zeigt mit Freigabe Stundenlohn, Führerschein (ja mit Klassen, nein, keine Angabe), Personalakte (vollständig oder jeder
+  fehlende Punkt als eigenes Schild) und Anmeldung mit Benachrichtigungen (`.emp-with-akte`, Tabelle erst ab 1100 px); Überstunden und Programme
+  stehen dann in der Akte (Bereiche „Programme“ und „Überstunden“ in `personal.js` über die bestehenden Routen `/api/admin/employees/:id/programs`
+  und `/overtime`, die Akte liefert `programs` und `overtime`), das Fenster „Bearbeiten“ zeigt für Mitarbeiter keine Programme. Ohne Freigabe bleibt
+  die Liste wie zuvor (Überstunden mit Uhr-Knopf, Programme, Anmeldung). Notfallkontakt gibt es nicht mehr (Migration 3 löscht Daten und Spalten).
+  Suche und „Nur mit Hinweisen“, ein Tipp auf die Zeile (`.emp-row-akte`, Name als Link) öffnet die Akte
   `public/personal.html#<id>` + `js/personal.js` („‹ Mitarbeiter“ zurück, ohne `#<id>` zur Liste); `/admin.html#mitarbeiter[=hinweise]`
   springt in die Liste. Mitarbeiter: `public/unterlagen.html` +
   `js/unterlagen.js` (Kachel „Meine Unterlagen“, Punkte auch unter „Zu erledigen“ in `#personalTodo`), Dateiwahl als

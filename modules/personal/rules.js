@@ -58,6 +58,11 @@ function hintsFor({ user, profile, docs, wages }, day) {
   const add = (code, level, text, opts = {}) => hints.push({ code, level, text, forEmployee: !!opts.meText,
     meText: opts.meText || null, dueKey: opts.dueKey || code });
 
+  // Stammdaten, nur für Admins: ohne Beschäftigungsart oder Stundenlohn ist die Akte nicht vollständig.
+  // Ein Lohn, der erst später gilt, zählt als eingetragen.
+  if (!p.employment) add('art_fehlt', 'open', 'Beschäftigungsart fehlt');
+  if (!(wages || []).length) add('lohn_fehlt', 'open', 'Stundenlohn fehlt');
+
   if (!list.some(d => d.kind === 'fragebogen')) {
     // Nur für Admins: Mitarbeiter bekommen dazu keine Meldung (Wunsch des Inhabers).
     add('fragebogen', 'open', 'Personalfragebogen fehlt', { dueKey: 'fehlt' });

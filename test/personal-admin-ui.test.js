@@ -107,7 +107,15 @@ test('Mitarbeiterliste mit Freigabe: Stand der Akte, Suche, Akte öffnen und zur
   await page.click('#nav-employees');
   await page.waitForSelector('#employeeList .employee-row .st-chip');
   const max = page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: 'Max Muster' }) });
-  assert.match(await max.locator('.st-chip').textContent(), /Personalfragebogen fehlt/);
+  // Auf einen Blick: Stundenlohn, Führerschein, was in der Akte fehlt, Anmeldung. Überstunden und Programme stehen in der Akte.
+  const akteText = await max.locator('[data-col="akte"]').textContent();
+  assert.match(akteText, /Personalfragebogen fehlt/);
+  assert.match(akteText, /Stundenlohn fehlt/);
+  assert.match(akteText, /Beschäftigungsart fehlt/);
+  assert.match(await max.locator('[data-col="wage"]').textContent(), /Kein Lohn/);
+  assert.match(await max.locator('[data-col="license"]').textContent(), /Keine Angabe/);
+  assert.match(await max.locator('[data-col="login"]').textContent(), /Zuletzt angemeldet|Noch nie angemeldet/);
+  assert.equal(await max.locator('[data-col="overtime"], [data-col="programs"], button[aria-label^="Überstunden"]').count(), 0);
   await page.fill('#empSearch', 'eri');
   assert.equal(await page.locator('#employeeList .employee-row', { hasText: 'Max Muster' }).count(), 0);
   assert.equal(await page.locator('#employeeList .employee-row', { hasText: 'Erika Beispiel' }).count(), 1);
@@ -129,14 +137,15 @@ test('Ganze Zeile öffnet die Akte, Knöpfe in der Zeile tun weiter nur ihre Sac
     await page.waitForSelector('#employeeList .employee-row .st-chip');
     const max = page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: 'Max Muster' }) });
     assert.equal(await max.evaluate(r => getComputedStyle(r).cursor), 'pointer', 'Zeile zeigt, dass sie klickbar ist');
-    // Knopf Überstunden öffnet nur das Fenster, nicht die Akte
-    await max.locator('button[aria-label^="Überstunden"]').click();
+    // Knopf Bearbeiten öffnet nur das Fenster (ohne Programme, die stehen in der Akte), nicht die Akte
+    await max.locator('button[aria-label^="Bearbeiten"]').click();
     await page.waitForTimeout(300);
     assert.equal(new URL(page.url()).pathname, '/admin.html');
+    assert.equal(await page.locator('#editProgramsGroup').isVisible(), false);
     await page.keyboard.press('Escape');
     await page.evaluate(() => document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden')));
-    // Klick auf eine Stelle der Zeile ohne Link (Spalte Überstunden) öffnet die Akte
-    await max.locator('[data-col="overtime"]').click();
+    // Klick auf eine Stelle der Zeile ohne Link (Spalte Stundenlohn) öffnet die Akte
+    await max.locator('[data-col="wage"]').click();
     await page.waitForSelector('#akte h2');
     assert.match(await page.locator('#akte h2').textContent(), /Max Muster/);
     assert.deepEqual(errors, []);
@@ -197,6 +206,60 @@ test('Akte: Führerschein nur Ja/Nein und Klassen, ohne Prüfung und Ablauf', as
   await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('licenseOk').textContent));
   row = portal.db.prepare('SELECT license_has, license_classes FROM personal_profiles WHERE user_id = ?').get(maxId);
   assert.deepEqual({ ...row }, { license_has: 0, license_classes: '[]' });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Liste zeigt Lohn und Führerschein, nachdem sie in der Akte stehen', async () => {
+  const P = portal.db;
+  P.prepare("INSERT INTO personal_wages (user_id, valid_from, cents, by_name) VALUES (?, '2026-01-01', 1450, 'Test')").run(maxId);
+  P.prepare(`INSERT INTO personal_profiles (user_id, license_has, license_classes) VALUES (?, 1, '["B","BE"]')
+    ON CONFLICT(user_id) DO UPDATE SET license_has = 1, license_classes = '["B","BE"]'`).run(maxId);
+  for (const width of [390, 1280]) {
+    const { context, page, errors } = await open('inhaber', '/admin.html', width);
+    await page.click('#nav-employees');
+    await page.waitForSelector('#employeeList .employee-row .st-chip');
+    const max = page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: 'Max Muster' }) });
+    assert.match(await max.locator('[data-col="wage"]').textContent(), /14,50 €/);
+    assert.match(await max.locator('[data-col="license"]').textContent(), /Ja.*B, BE/);
+    assert.doesNotMatch(await max.locator('[data-col="akte"]').textContent(), /Stundenlohn fehlt/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  P.prepare('DELETE FROM personal_wages WHERE user_id = ?').run(maxId);
+});
+
+test('Akte: kein Notfallkontakt; Programme freischalten und Überstunden pflegen', async () => {
+  const { context, page, errors } = await open('inhaber', `/personal.html#${maxId}`, 390);
+  await page.waitForSelector('#secPrograms');
+  assert.doesNotMatch(await page.locator('#secData').innerText(), /Notfall/i);
+  await page.click('#secPrograms label:has(input[data-program="karten"])');
+  assert.equal(await page.locator('#secPrograms input[data-program="karten"]').isChecked(), true);
+  await page.click('#programsSave');
+  await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('programsOk').textContent));
+  assert.deepEqual(portal.db.prepare('SELECT program FROM user_programs WHERE user_id = ?').all(maxId).map(r => r.program), ['karten']);
+  assert.match(await page.locator('#secOvertime').innerText(), /Noch nicht erfasst/);
+  await page.fill('#overtimeHoursAkte', '7,5');
+  await page.fill('#overtimeNoteAkte', 'Stand Dezember');
+  await page.click('#overtimeSaveAkte');
+  await page.waitForFunction(() => /7,5 Std\./.test(document.getElementById('secOvertime').textContent));
+  assert.equal(portal.db.prepare('SELECT hours FROM overtime_balances WHERE user_id = ?').get(maxId).hours, 7.5);
+  assert.match(await page.locator('#secOvertime').textContent(), /Stand Dezember/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Liste ohne Freigabe Personal: wie bisher mit Überstunden und Programmen, Programme im Fenster Bearbeiten', async () => {
+  const { context, page, errors } = await open('chef', '/admin.html', 1280);
+  await page.click('#nav-employees');
+  await page.waitForSelector('#employeeList .employee-row');
+  const heads = (await page.locator('#employeeList .emp-head > *').allTextContents()).map(h => h.trim()).filter(Boolean);
+  assert.deepEqual(heads, ['Name', 'Überstunden', 'Programme', 'Anmeldung']);
+  const max = page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: 'Max Muster' }) });
+  assert.equal(await max.locator('[data-col="wage"], [data-col="akte"]').count(), 0, 'kein Lohn ohne Freigabe');
+  assert.equal(await max.locator('button[aria-label^="Überstunden"]').count(), 1);
+  await max.locator('button[aria-label^="Bearbeiten"]').click();
+  assert.equal(await page.locator('#editProgramsGroup').isVisible(), true);
   assert.deepEqual(errors, []);
   await context.close();
 });

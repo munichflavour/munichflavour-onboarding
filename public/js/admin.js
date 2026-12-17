@@ -539,11 +539,17 @@ async function loadEmployees() {
 }
 
 // Stand der Personalakte als Schild: schlimmster Hinweis (fehlt rot, bald fällig gold) oder vollständig (grün).
+// Stand der Akte in der Liste: vollständig oder jeder fehlende Punkt einzeln (rot fehlt, gold zu tun).
 function akteChip(p) {
   if (!p) return '';
   if (!p.hints.length) return statusChip('done', 'Akte vollständig');
-  const kind = p.hints.some(h => h.level === 'open') ? 'open' : 'todo';
-  return statusChip(kind, p.hints.length === 1 ? p.hints[0].text : `${p.hints.length} Hinweise`);
+  return `<span class="emp-hints">${p.hints.map(h => statusChip(h.level === 'open' ? 'open' : 'todo', h.text)).join('')}</span>`;
+}
+const euroCents = cents => (cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+function licenseText(p) {
+  if (p.license_has === true) return 'Ja' + (p.licenseClasses.length ? ', ' + p.licenseClasses.join(', ') : '');
+  if (p.license_has === false) return 'Nein';
+  return '<span class="emp-muted">Keine Angabe</span>';
 }
 
 function renderEmployees() {
@@ -560,10 +566,13 @@ function renderEmployees() {
     return;
   }
   // Am PC eine Tabelle (Spaltenköpfe in .emp-head), am Handy je Wert eine kleine Beschriftung (.emp-label).
-  // Mit Freigabe Personal kommt die Spalte Personalakte dazu (Stand der Akte als Schild).
+  // Mit Freigabe Personal: Stundenlohn, Führerschein, Stand der Akte und Anmeldung; Überstunden und Programme
+  // pflegt man dann in der Akte. Ohne Freigabe bleibt die Liste wie bisher (Überstunden, Programme, Anmeldung).
   const withAkte = !!personalById;
   list.classList.toggle('emp-with-akte', withAkte);
-  const head = `<div class="emp-head" aria-hidden="true"><span>Name</span>${withAkte ? '<span>Personalakte</span>' : ''}<span>Überstunden</span><span>Programme</span><span>Anmeldung</span><span></span></div>`;
+  const head = withAkte
+    ? '<div class="emp-head" aria-hidden="true"><span>Name</span><span>Stundenlohn</span><span>Führerschein</span><span>Personalakte</span><span>Anmeldung</span><span></span></div>'
+    : '<div class="emp-head" aria-hidden="true"><span>Name</span><span>Überstunden</span><span>Programme</span><span>Anmeldung</span><span></span></div>';
   // Admins stehen oben (Reihenfolge vom Server): kein Überstundenkonto, alle Programme, das eigene Konto ohne Löschen.
   list.innerHTML = head + active.map(emp => {
     const isAdmin = emp.role === 'admin';
@@ -579,6 +588,7 @@ function renderEmployees() {
     const name = escHtml(JSON.stringify(emp.full_name));
     const who = escHtml(emp.full_name);
     const akte = !isAdmin && personalById ? personalById[emp.id] : null;
+    const programChips = programs.length ? programs.map(t => `<span class="emp-chip">${escHtml(t)}</span>`).join('') : '<span class="emp-muted">Keine</span>';
     return `<div class="employee-row${akte ? ' emp-row-akte' : ''}"${akte ? ` data-akte="${emp.id}"` : ''}>
       <div class="emp-person">
         <div class="employee-avatar" aria-hidden="true">${escHtml(initials)}</div>
@@ -588,13 +598,18 @@ function renderEmployees() {
           <div class="employee-username">@${escHtml(emp.username)}${emp.self ? ' (du)' : ''}</div>
         </div>
       </div>
-      ${withAkte ? `<div class="emp-cell${akte ? '' : ' emp-cell-empty'}" data-col="akte"><span class="emp-label">Personalakte</span><span class="emp-value">${akte ? akteChip(akte) : ''}</span></div>` : ''}
+      ${withAkte ? `
+      <div class="emp-cell${akte ? '' : ' emp-cell-empty'}" data-col="wage"><span class="emp-label">Stundenlohn</span><span class="emp-value num">${akte ? (akte.wage != null ? euroCents(akte.wage) : '<span class="emp-muted">Kein Lohn</span>') : ''}</span></div>
+      <div class="emp-cell${akte ? '' : ' emp-cell-empty'}" data-col="license"><span class="emp-label">Führerschein</span><span class="emp-value">${akte ? licenseText(akte) : ''}</span></div>
+      ${akte ? `<div class="emp-cell" data-col="akte"><span class="emp-label">Personalakte</span><span class="emp-value">${akteChip(akte)}</span></div>`
+        : `<div class="emp-cell" data-col="programs"><span class="emp-label">Programme</span><span class="emp-value">${programChips}</span></div>`}`
+      : `
       <div class="emp-cell" data-col="overtime"><span class="emp-label">Überstunden</span><span class="emp-value${hasOvertime && !isAdmin ? '' : ' emp-muted'}">${overtimeText}</span></div>
-      <div class="emp-cell" data-col="programs"><span class="emp-label">Programme</span><span class="emp-value">${programs.length ? programs.map(t => `<span class="emp-chip">${escHtml(t)}</span>`).join('') : '<span class="emp-muted">Keine</span>'}</span></div>
+      <div class="emp-cell" data-col="programs"><span class="emp-label">Programme</span><span class="emp-value">${programChips}</span></div>`}
       <div class="emp-cell" data-col="login"><span class="emp-label">Anmeldung</span><span class="emp-stack"><span class="emp-value emp-${login.tone}">${login.text}</span>${emp.last_login_at
         ? `<span class="emp-value emp-push${emp.push || isAdmin ? '' : ' emp-push-off'}">Benachrichtigungen ${emp.push ? 'an' : 'aus'}</span>` : ''}</span></div>
       <div class="emp-actions">
-        ${isAdmin ? '' : `<button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" aria-label="Überstunden: ${who}" onclick="openOvertimeModal(${emp.id},${name},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>`}
+        ${isAdmin || withAkte ? '' : `<button class="btn btn-secondary btn-sm" title="Überstunden bearbeiten" aria-label="Überstunden: ${who}" onclick="openOvertimeModal(${emp.id},${name},${hasOvertime ? emp.overtime_hours : 0})">${icon('clock',16)}</button>`}
         ${mayEdit ? `<button class="btn btn-secondary btn-sm" title="Bearbeiten" aria-label="Bearbeiten: ${who}" onclick="openEditEmpModal(${emp.id},${name})">${icon('edit',16)}</button>` : ''}
         ${!isAdmin ? `<button class="btn btn-secondary btn-sm" title="Ausgeschieden" aria-label="Ausgeschieden: ${who}" onclick="openLeaveModal(${emp.id})">${icon('logOut',16)}</button>`
           : emp.self || !mayEdit ? '' : `<button class="btn btn-danger btn-sm" title="Zugang löschen" aria-label="Löschen: ${who}" onclick="deleteEmployee(${emp.id},${name})">${icon('trash',16)}</button>`}
@@ -786,7 +801,8 @@ function openEditEmpModal(id, name) {
   const emp = employeesById[id] || {};
   const isAdmin = emp.role === 'admin';
   document.getElementById('editEmpTitle').textContent = isAdmin ? 'Admin bearbeiten' : 'Mitarbeiter bearbeiten';
-  document.getElementById('editProgramsGroup').classList.toggle('hidden', isAdmin);
+  // Mit Freigabe Personal stehen die Programme eines Mitarbeiters in seiner Akte.
+  document.getElementById('editProgramsGroup').classList.toggle('hidden', isAdmin || !!personalById);
   // Admin-Freigaben schaltet nur, wer Admins verwaltet; der Inhaber selbst (owner) sieht immer alles.
   const adminSwitches = isAdmin && manageAdmins && !emp.owner;
   document.getElementById('editAdminProgramsGroup').classList.toggle('hidden', !adminSwitches);
@@ -810,7 +826,8 @@ async function saveEmployee() {
   // Mitarbeiter: Programme aus editPrograms. Admins: nur wenn die Admin-Schalter offen sind.
   const isAdmin = employeesById[editingEmpId]?.role === 'admin';
   const adminSwitches = !document.getElementById('editAdminProgramsGroup').classList.contains('hidden');
-  if (!isAdmin || adminSwitches) {
+  const empSwitches = !document.getElementById('editProgramsGroup').classList.contains('hidden');
+  if (isAdmin ? adminSwitches : empSwitches) {
     const programs = checkedPrograms(isAdmin ? '#editAdminPrograms' : '#editPrograms');
     const rp = await apiFetch(`/api/admin/employees/${editingEmpId}/programs`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ programs })});
     if (!rp?.ok) { errEl.textContent=rp?.data?.error||'Freigaben konnten nicht gespeichert werden.'; errEl.classList.remove('hidden'); return; }

@@ -444,6 +444,7 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 .emp-push-off { color: var(--accent-text); }
 .emp-chip { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1.4; padding: 2px 10px; border-radius: 999px;
   background: transparent; border: 1px solid var(--border-strong); color: var(--text); white-space: nowrap; }
+.emp-hints { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .emp-head { display: none; }
 /* Tabelle ab 900 px; mit Spalte Personalakte (.emp-with-akte) erst ab 1100 px, sonst wird es zu eng */
 @media (min-width: 900px) {
@@ -453,7 +454,7 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
 }
 @media (min-width: 1100px) {
   #employeeList.emp-with-akte :is(.employee-row, .emp-head) {
-    grid-template-columns: minmax(160px, 1.1fr) minmax(190px, 1.2fr) minmax(90px, .5fr) minmax(140px, 1fr) minmax(160px, 1fr) 152px;
+    grid-template-columns: minmax(170px, 1.1fr) minmax(90px, .5fr) minmax(110px, .6fr) minmax(200px, 1.4fr) minmax(170px, 1fr) 104px;
   }
 }
 @media (min-width: 900px) {
