@@ -71,7 +71,8 @@ function renderAkte() {
   const p = profile || {};
   const head = `<a class="pa-back" href="${LIST_URL}">‹ Mitarbeiter</a>
     <div class="page-head"><p class="page-meta">Personalakte</p><h2 class="page-title">${escHtml(user.name)}</h2>
-      <p class="page-meta">${[p.employment ? akte.employments[p.employment] : '', p.entry_date ? `seit ${de(p.entry_date)}` : '', user.is_new ? 'Neu im Team' : ''].filter(Boolean).map(escHtml).join(', ') || 'Angaben noch offen'}</p></div>`;
+      <p class="page-meta">${[p.employment ? akte.employments[p.employment] : '', p.entry_date ? `seit ${de(p.entry_date)}` : '', user.is_new ? 'Neu im Team' : ''].filter(Boolean).map(escHtml).join(', ') || 'Angaben noch offen'}</p>
+      ${contactLinks(p)}</div>`;
   const left = user.left_at ? `<div class="pa-left">Ausgeschieden zum ${de(user.left_at)}. Kein Zugang zur App mehr, keine Hinweise. Wieder aktivieren unter Team › Mitarbeiter.</div>` : '';
   const hints = akte.hints.length
     ? akte.hints.map(h => `<div class="pa-hint st-row-${h.level}">${statusChip(h.level, h.level === 'open' ? 'Fehlt' : 'Zu tun')}<span>${escHtml(h.text)}</span></div>`).join('')
@@ -81,13 +82,57 @@ function renderAkte() {
       <span>Selbst geändert am ${escHtml(deTime(sc.at).slice(0, 10))}: ${escHtml(sc.fields.join(', '))}</span>
       <button class="btn btn-secondary btn-sm" type="button" id="selfChangeSeen">Gesehen</button></div>` : '';
   root.innerHTML = `<div id="akte">${head}${left}<div class="pa-hints" id="akteHints">${changed}${hints}</div>
-    <div class="pa-grid"><div>${sectionData(p)}${sectionPrograms()}</div><div>${sectionWage()}${sectionOvertime()}${sectionLicense(p)}${sectionDocs()}${sectionLog()}</div></div></div>`;
+    ${jumpBar()}<div class="pa-grid"><div>${sectionData(p)}${sectionPrograms()}</div><div>${sectionWage()}${sectionOvertime()}${sectionLicense(p)}${sectionDocs()}${sectionLog()}</div></div></div>`;
   bindAkte();
+}
+
+// Anrufen und E-Mail direkt aus der Akte (am Handy der schnellste Weg zur Person).
+function contactLinks(p) {
+  const tel = String(p.phone || '').replace(/[^\d+]/g, '');
+  const links = [tel ? `<a class="btn btn-secondary btn-sm" href="tel:${escHtml(tel)}">${svgIcon('phone', 16, 'aria-hidden="true"')}Anrufen</a>` : '',
+    p.email ? `<a class="btn btn-secondary btn-sm" href="mailto:${escHtml(p.email)}">${svgIcon('mail', 16, 'aria-hidden="true"')}E-Mail schreiben</a>` : ''].filter(Boolean);
+  return links.length ? `<div class="pa-contact" id="paContact">${links.join('')}</div>` : '';
+}
+
+// Sprungleiste zu den Bereichen (nur unter 1100 px sichtbar). Die Links ändern nicht die Adresse, #<id> bleibt die Akte.
+const JUMPS = [['secData', 'Angaben'], ['secPrograms', 'Programme'], ['secWage', 'Lohn'], ['secOvertime', 'Überstunden'],
+  ['secLicense', 'Führerschein'], ['secDocs', 'Dokumente']];
+const jumpBar = () => `<nav class="pa-jump" id="paJump" aria-label="Bereiche der Akte">${JUMPS.map(([id, t]) => `<a href="#${id}" data-jump="${id}">${t}</a>`).join('')}</nav>`;
+const jumpOffset = () => document.querySelector('header').offsetHeight + document.getElementById('paJump').offsetHeight + 8;
+function markJump() {
+  const bar = document.getElementById('paJump');
+  if (!bar || !bar.offsetParent) return;
+  let cur = JUMPS[0][0];
+  for (const [id] of JUMPS) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= jumpOffset() + 4) cur = id; }
+  bar.querySelectorAll('a').forEach(a => {
+    const on = a.dataset.jump === cur;
+    if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, a.offsetLeft - bar.clientWidth / 2 + a.offsetWidth / 2);
+  });
+}
+function bindJump() {
+  const bar = document.getElementById('paJump');
+  const setTop = () => document.documentElement.style.setProperty('--pa-top', `${document.querySelector('header').offsetHeight}px`);
+  setTop();
+  bar.addEventListener('click', e => {
+    const a = e.target.closest('a[data-jump]');
+    if (!a) return;
+    e.preventDefault();
+    const el = document.getElementById(a.dataset.jump);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - jumpOffset(), behavior: reduce ? 'auto' : 'smooth' });
+  });
+  if (!bindJump.done) {
+    bindJump.done = true;
+    window.addEventListener('scroll', markJump, { passive: true });
+    window.addEventListener('resize', () => { setTop(); markJump(); });
+  }
+  markJump();
 }
 
 function field(key, label, value, opts = {}) {
   const type = opts.type || 'text';
-  return `<div class="form-group ${opts.wide ? 'wide' : ''}"><label for="f_${key}">${label}</label>
+  return `<div class="form-group ${opts.wide ? 'wide' : ''} ${opts.wideSm ? 'wide-sm' : ''}"><label for="f_${key}">${label}</label>
     <input type="${type}" id="f_${key}" data-key="${key}" value="${val(value)}" ${opts.mode ? `inputmode="${opts.mode}"` : ''} autocomplete="off"></div>`;
 }
 
@@ -102,8 +147,8 @@ function sectionData(p) {
       ${field('clothing_size', 'Kleidergröße', p.clothing_size)}
       ${field('street', 'Straße und Hausnummer', p.street, { wide: true })}
       <div class="wide pa-zip">${field('zip', 'PLZ', p.zip, { mode: 'numeric' })}${field('city', 'Ort', p.city)}</div>
-      ${field('phone', 'Telefon', p.phone, { mode: 'tel' })}
-      ${field('email', 'E-Mail', p.email, { mode: 'email' })}
+      ${field('phone', 'Telefon', p.phone, { mode: 'tel', wideSm: true })}
+      ${field('email', 'E-Mail', p.email, { mode: 'email', wideSm: true })}
       <fieldset class="choice wide form-group"><legend>Für die Hinweise</legend>
         <label class="choice-row"><input type="radio" name="isNew" value="yes" ${akte.user.is_new ? 'checked' : ''}><span><span class="choice-title">Neu im Team</span><span class="choice-text">Muss sofort eine Hygienebelehrung machen</span></span></label>
         <label class="choice-row"><input type="radio" name="isNew" value="no" ${akte.user.is_new ? '' : 'checked'}><span><span class="choice-title">Schon länger dabei</span><span class="choice-text">Hat eine Hygienebelehrung, Erinnerung erst nach 2 Jahren ab Datum</span></span></label>
@@ -250,6 +295,7 @@ async function busy(btn, fn) {
 
 function bindAkte() {
   const $ = id => document.getElementById(id);
+  bindJump();
   if ($('selfChangeSeen')) $('selfChangeSeen').addEventListener('click', e => busy(e.currentTarget, async () => {
     try { await api(`${base()}/angaben-gesehen`, { method: 'POST' }); await reload(); } catch (err) { if (err.status) alert(err.message); }
   }));
