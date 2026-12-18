@@ -234,8 +234,11 @@ test('Aufbewahrung zählt erst ab dem Start', async () => {
   const { createStore } = require('../modules/stunden/store');
   const store = createStore(P.db, { now: () => NOW });
   const ins = P.db.prepare(`INSERT INTO st_entries (user_id, day, start_at, end_at, pause_min, kind, label) VALUES (?, ?, ?, ?, 0, 'sonstiges', 'Lager')`);
+  ins.run(lisaId, '2026-10-20', '2026-10-20T09:00:00.000Z', '2026-10-20T10:00:00.000Z');
+  assert.equal(store.keepUntil(lisaId), null, 'Testdaten vor dem Startmonat sind keine Aufzeichnungen');
+  // Der Startmonat wird ganz abgerechnet (auch vor dem Einschalttag, etwa aus Rentman übernommen).
   ins.run(lisaId, '2026-11-10', '2026-11-10T09:00:00.000Z', '2026-11-10T10:00:00.000Z');
-  assert.equal(store.keepUntil(lisaId), null, 'Testdaten vor dem Einschalten sind keine Aufzeichnungen');
+  assert.equal(store.keepUntil(lisaId), '2028-11-10');
   ins.run(lisaId, '2026-11-15', '2026-11-15T09:00:00.000Z', '2026-11-15T10:00:00.000Z');
   assert.equal(store.keepUntil(lisaId), '2028-11-15');
   P.db.prepare("DELETE FROM st_meta WHERE key = 'live_since'").run();

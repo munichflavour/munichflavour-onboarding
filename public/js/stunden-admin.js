@@ -2,8 +2,9 @@
 // Admin-Seite „Stunden“ (modules/stunden): je Monat eine Zeile pro Person mit Art, gearbeitet, Grenze, auszahlen und
 // Kontobewegung, aufklappbar mit allen Einträgen, Markierungen (nur hier, rot) und Zeit vor Ort laut Abschlussliste.
 // Eintrag ändern oder nachtragen im Fenster (im freigegebenen Monat mit Pflichtvermerk), Monat freigeben oder
-// zurücknehmen, Summen kopieren, PDF. Oben nur für den Inhaber: Schalter „Stundenerfassung“ und Testkonten.
-// Sichtbar laut GET /api/admin/stunden/status (Schalter an: Freigabe Personal, aus: nur der Inhaber). #JJJJ-MM öffnet einen Monat.
+// zurücknehmen, Summen kopieren, PDF, „Aus Rentman übernehmen“. Oben nur für den Inhaber: Schalter „Stundenerfassung“,
+// „Abrechnung ohne Mitarbeiter“ und Testkonten.
+// Sichtbar laut GET /api/admin/stunden/status (Schalter an oder Abrechnung: Freigabe Personal, sonst nur der Inhaber). #JJJJ-MM öffnet einen Monat.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 const $ = id => document.getElementById(id);
@@ -32,6 +33,7 @@ let paidDraft = {};         // userId -> eingegebener Text „auszahlen“ (bis 
 let form = null;            // offenes Eintragsfenster
 let confirmState = null;    // offene Bestätigung
 let opener = null;          // { el, sel }: Fokus kehrt nach dem Fenster dorthin zurück
+let importResult = null;    // { month, ...Antwort von POST /rentman }: Ergebnis des letzten Übernehmens
 
 // Gesetzliche Mindestpause und Dauer wie in public/js/stunden.js (Mitarbeiterseite) und modules/stunden/rules.js.
 const minPause = minutes => (minutes > 540 ? 45 : minutes > 360 ? 30 : 0);
@@ -123,7 +125,7 @@ async function loadMonth(month) {
     root.innerHTML = `${head()}<p class="ms-empty">${escHtml(m.status === 403 ? 'Kein Zugriff auf die Stunden.' : 'Konnte nicht geladen werden. Bitte später noch einmal versuchen.')}</p>`;
     return;
   }
-  if (month !== viewMonth) { expanded.clear(); paidDraft = {}; }
+  if (month !== viewMonth) { expanded.clear(); paidDraft = {}; importResult = null; }
   details.clear();
   data = m.body;
   data.rows.forEach(r => { r.userId = Number(r.userId); });
@@ -160,6 +162,9 @@ function render() {
     </nav>
     ${data.enabled ? '' : `<div class="sa-probe" id="saProbe">${ico('alert')}<p><strong>Probe</strong> Die Stundenerfassung ist aus. Hier stehen nur die Testkonten.
       Eine Probe-Freigabe rechnet und sperrt wie echt, bucht aber nichts ins Überstundenkonto und schickt keine Mitteilung.</p></div>`}
+    ${status.abrechnung && !status.enabled ? `<div class="sa-probe" id="saAbrechnungInfo">${ico('alert')}<p><strong>Abrechnung ohne Mitarbeiter</strong> Die Mitarbeiter
+      sehen die Stundenerfassung noch nicht und tragen in Rentman ein. Mit „Aus Rentman übernehmen“ holst du ihre Stunden hierher.</p></div>` : ''}
+    ${importBox()}
     ${approvedBox()}
     ${table()}
     <div id="saPageError"></div>
@@ -179,6 +184,11 @@ function switchArea() {
       <span class="sa-switch-info"><span class="sa-switch-title">Für alle Mitarbeiter</span>
         <span class="sa-switch-sub">${on ? 'An: Alle Mitarbeiter sehen „Meine Stunden“ und bekommen Erinnerungen.' : 'Aus: Nur die Testkonten sehen „Meine Stunden“. Freigaben sind Probe.'}</span></span>
       <span class="switch"><input type="checkbox" id="saEnabled" ${on ? 'checked' : ''}><span class="switch-slider"></span></span>
+    </label>
+    <label class="sa-switch-row" id="saAbrechnungRow" for="saAbrechnung">
+      <span class="sa-switch-info"><span class="sa-switch-title">Abrechnung ohne Mitarbeiter</span>
+        <span class="sa-switch-sub">${status.abrechnung ? 'An: Du rechnest echt ab, Stunden aus Rentman. Mitarbeiter sehen nichts.' : 'Aus: Ohne Schalter oben rechnet die Seite nur zur Probe.'}</span></span>
+      <span class="switch"><input type="checkbox" id="saAbrechnung" ${status.abrechnung ? 'checked' : ''}><span class="switch-slider"></span></span>
     </label>
     <div class="sa-test">
       <p class="sa-test-title" id="saTestTitle">Testkonten: sehen „Meine Stunden“ schon vor dem Einschalten</p>
@@ -257,12 +267,14 @@ function detailHtml(r) {
     const flags = (e.flags || []).map(f => statusChip('open', FLAG_TEXT[f] || f)).join('');
     const parts = [`${e.start} bis ${e.end}`];
     if (e.pauseMin) parts.push(`Pause ${e.pauseMin} min`);
+    // Kommentar (aus Rentman) bei Event-Einträgen; bei Sonstiges ist er schon der Titel.
+    const remark = e.kind === 'event' && e.label ? `<div class="sa-entry-remark">„${escHtml(e.label)}“</div>` : '';
     const onSite = e.onSite ? `<span class="sa-onsite">vor Ort ${escHtml(e.onSite.start)} bis ${escHtml(e.onSite.end)}</span>` : '';
     return `<div class="sa-entry">
       <div class="sa-entry-day">${escHtml(dayLabel(e.day))}</div>
       <div class="sa-entry-info"><div class="sa-entry-title">${escHtml(entryTitle(e))}</div>
         <div class="sa-entry-sub">${parts.map(x => `<span class="sa-nowrap">${escHtml(x)}</span>`).join(', ')}${onSite ? `, ${onSite}` : ''}</div>
-        ${flags ? `<div class="sa-entry-flags">${flags}</div>` : ''}</div>
+        ${remark}${flags ? `<div class="sa-entry-flags">${flags}</div>` : ''}</div>
       <div class="sa-entry-end"><span class="ms-entry-min">${fmt(e.minutes)} h</span>
         <button class="btn btn-secondary btn-sm sa-edit" type="button" data-edit="${Number(e.id)}" data-user="${r.userId}"
           aria-label="Ändern: ${escHtml(entryTitle(e))}, ${escHtml(dayLabel(e.day))}">${ico('edit')}<span class="ms-edit-text">Ändern</span></button></div>
@@ -302,6 +314,7 @@ function actions() {
   return `<div class="sa-actions">
     <div class="sa-tools">
       <button class="btn btn-secondary" type="button" id="saCopy" ${summen === null ? 'disabled' : ''}>${ico('clipboard')}Summen kopieren</button>
+ ${data.enabled && !a ? `<button class="btn btn-secondary" type="button" id="saRentman">${ico('inbox')}Aus Rentman übernehmen</button>` : ''}
       <a class="btn btn-secondary" id="saPdf" href="/api/admin/stunden/pdf?month=${encodeURIComponent(viewMonth)}" download>${ico('fileText')}PDF</a>
       <span class="sa-ok sa-copied" id="saCopied" role="status"></span>
     </div>
@@ -333,8 +346,10 @@ function bind() {
   if ($('saApprove')) $('saApprove').addEventListener('click', askApprove);
   if ($('saRevoke')) $('saRevoke').addEventListener('click', askRevoke);
   $('saCopy').addEventListener('click', copySums);
+  if ($('saRentman')) $('saRentman').addEventListener('click', askImport);
   if (status.owner) {
     $('saEnabled').addEventListener('click', e => { e.preventDefault(); askSwitch(!status.enabled); });
+    $('saAbrechnung').addEventListener('click', e => { e.preventDefault(); askAbrechnung(!status.abrechnung); });
     $('saTestSave').addEventListener('click', saveTestUsers);
   }
 }
@@ -459,6 +474,70 @@ function askSwitch(on) {
     },
     after: () => $('saEnabled'),
   });
+}
+
+function askAbrechnung(on) {
+  openConfirm({
+    title: on ? 'Abrechnung ohne Mitarbeiter einschalten?' : 'Abrechnung ohne Mitarbeiter ausschalten?',
+    html: on
+      ? `<p>Du rechnest ab dem laufenden Monat echt ab: Freigaben buchen ins Überstundenkonto. Die Mitarbeiter sehen davon nichts,
+         bekommen keine Erinnerungen und tragen weiter in Rentman ein. Ihre Stunden holst du mit „Aus Rentman übernehmen“.</p>
+         <p>Später schaltest du die Stundenerfassung oben für alle ein. Der Startmonat bleibt dabei derselbe.</p>`
+      : '<p>Ist die Stundenerfassung nicht für alle an, rechnet die Seite danach nur noch zur Probe. Echte Freigaben und Buchungen bleiben.</p>',
+    ok: on ? 'Einschalten' : 'Ausschalten',
+    run: async () => {
+      const r = await api('/api/admin/stunden/abrechnung', { method: 'PUT', body: JSON.stringify({ enabled: on }) });
+      if (!r.ok) return errorText(r);
+      await reloadStatus();
+      await loadMonth(viewMonth);
+      return null;
+    },
+    after: () => $('saAbrechnung'),
+  });
+}
+
+// ===== Aus Rentman übernehmen =====
+function askImport() {
+  openConfirm({
+    title: `Stunden ${monthName(viewMonth)} aus Rentman übernehmen?`,
+    html: `<p>Holt alle Zeiteinträge „Gearbeitet“ aus Rentman für ${escHtml(monthName(viewMonth))}. Die gesetzliche Pause wird wie
+      überall abgezogen. Events erkennt die App an der Einteilung oder am Kommentar, sonst steht der Eintrag unter Sonstiges.</p>
+      <p>Du kannst das mehrmals machen. Schon übernommene Einträge kommen nicht doppelt, in Rentman geänderte werden angepasst.
+      Was du hier in der App geändert hast, bleibt.</p>`,
+    ok: 'Übernehmen',
+    run: async () => {
+      const r = await api('/api/admin/stunden/rentman', { method: 'POST', body: JSON.stringify({ month: viewMonth }) });
+      if (!r.ok) return errorText(r);
+      const month = viewMonth;
+      await loadMonth(viewMonth);
+      importResult = { month, ...r.body };
+      render();
+      return null;
+    },
+    after: () => $('saImportTitle') || $('saRentman'),
+  });
+}
+
+function importBox() {
+  const r = importResult;
+  if (!r || r.month !== viewMonth) return '';
+  const counts = [
+    plural(r.neu, 'Eintrag neu', 'Einträge neu'),
+    r.angepasst ? `${r.angepasst} angepasst` : '',
+    r.entfernt ? `${r.entfernt} entfernt` : '',
+    r.unveraendert ? `${r.unveraendert} unverändert` : '',
+  ].filter(Boolean).join(', ');
+  const list = (r.uebersprungen || []).map(u => `<li>${escHtml(u.name)}, ${escHtml(dayLabel(u.day))}: ${escHtml(u.grund)}</li>`).join('');
+  const ohne = (r.ohneKonto || []).length
+    ? `<p class="sa-import-note">Ohne App-Konto, nicht übernommen: ${escHtml(r.ohneKonto.join(', '))}.</p>` : '';
+  const andere = r.andereArten
+    ? `<p class="sa-import-note">${escHtml(plural(r.andereArten, 'Eintrag', 'Einträge'))} mit Urlaub, Krankheit oder Korrektur nicht übernommen.</p>` : '';
+  return `<section class="sa-import" id="saImport" aria-labelledby="saImportTitle">
+    <h3 id="saImportTitle" tabindex="-1">Aus Rentman übernommen</h3>
+    <p class="sa-import-counts">${escHtml(counts)}.</p>
+    ${list ? `<p class="sa-import-note">Nicht übernommen:</p><ul class="sa-import-list">${list}</ul>` : ''}
+    ${ohne}${andere}
+  </section>`;
 }
 
 async function saveTestUsers() {

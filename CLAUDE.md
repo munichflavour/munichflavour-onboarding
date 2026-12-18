@@ -225,10 +225,27 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   bucht zurück. Ein echt freigegebener Monat bleibt auch nach dem Ausschalten gesperrt. **Verlauf** (`st_log`, Migration 2 mit `by_id` und
   `detail`): Änderungen der Admins je Person und Monat in der aufgeklappten Zeile und als „Vermerke“ im PDF. **Probe** (Schalter aus) rechnet nur in `st_*` (`probe = 1`), ohne `overtime_balances` und ohne Push; live nach dem Einschalten.
   Handänderung am Überstundenkonto wird als `st_konto` `hand` gemerkt. Löschen eines Mitarbeiters ist 2 Jahre nach dem letzten Eintrag
-  ab `live_since` gesperrt (`keepUntil`; Probedaten davor zählen nicht, nie eingeschaltet: keine Sperre). Der Status nennt dem Inhaber die
+  ab dem Startmonat (`live_since`) gesperrt (`keepUntil`; Probedaten davor zählen nicht, nie eingeschaltet: keine Sperre). Der Status nennt dem Inhaber die
   Zahl der Probe-Freigaben (`probeMonths`), die das Einschalten löscht. Erinnerung `reminders.js` um 10:00 am Tag nach dem Ende der Einteilung, bis 7 Tage danach. `GET /api/admin/stunden/summen`
   und `/pdf` (`pdf.js`). Tests: Uhr `app.locals.stundenNow` (ms), Push `app.locals.stundenPush(userId, title, body, url)`; Dateien
   `test/stunden-*.test.js`. Anleitung und Neuigkeiten (`lib/neuigkeiten.js`) kommen erst beim Einschalten, nicht vorher.
+  **Abrechnung ohne Mitarbeiter** (Entwurf `docs/superpowers/specs/2026-12-18-stunden-rentman-import-design.md`): Einstellung
+  `stunden_abrechnung` (nur Inhaber, `PUT /api/admin/stunden/abrechnung`, Status `abrechnung`). `live()` in `store.js` = Schalter an oder
+  Abrechnung: echt statt Probe, Startmonat `live_since`, Startbuchung des Kontos, Admin-Seite für Freigabe Personal. Mitarbeiter
+  (`visibleTo`) und Erinnerungen hängen weiter nur am Schalter. Gedacht für Dezember 2026: Mitarbeiter tragen noch in Rentman ein, der
+  Schalter für alle kommt am 1. Januar (`live_since` bleibt). Für Mitarbeiter gilt der Tag des ersten Einschaltens (`st_meta` `staff_since`,
+  `staffBefore`): Monate davor fordern nichts nach, erinnern nicht und sind für sie nur lesbar (409 „<Monat> rechnet die Verwaltung ab.“,
+  Feld `office`); „fehlt“ für Admins zählt weiter ab dem Startmonat. Testkonten sehen bei Abrechnung ohne Schalter nichts, Push zur Freigabe
+  geht nur an Personen, die die Stunden sehen. Die Aufbewahrung zählt ab dem Ersten des Startmonats. **Aus Rentman übernehmen** (`POST /api/admin/stunden/rentman`, nur bei
+  `live()` und nicht freigegebenem Monat): liest über `modules/stunden/rentman.js` (nur `GET /timeregistration` und `/leavetypes`, Typ „G“
+  ist Arbeit) und legt in `rentmanImport.js` Einträge an: Person über `users.rentman_crew_id`, gesetzliche Pause, Event aus der Einteilung
+  mit größter Überschneidung, sonst aus dem Rentman-Kommentar (Wörter aus Event-, Kunden- oder Ortsname an dem Tag), sonst Sonstiges; der
+  Kommentar steht in `label` (bei Events als zweite Zeile). Mehrfach ausführbar über `st_import` (Migration 4: Prüfsumme und Inhalt des
+  App-Eintrags): erst lesen, dann in Rentman Gelöschtes entfernen, dann anpassen und anlegen (Überschneidungen ein zweites Mal versucht);
+  in Rentman geändert wird angepasst, in der App Geändertes bleibt (auch der Kommentar beim Speichern eines Event-Eintrags). Ohne Art
+  „Gearbeitet“ 502, ohne jede Arbeitszeit bei schon Übernommenem 409 (nichts geändert), Monate vor dem Startmonat 409. Verlauf „Aus Rentman übernommen“.
+  Tests `test/stunden-abrechnung.test.js`, `test/stunden-rentman-import.test.js`, `test/stunden-rentman-ui.test.js`, Rentman in Tests über
+  `app.locals.stundenRentman` (`fetchTimes`, `fetchWorkTypes`).
 - **Anfragen** (`modules/anfragen/`): Die Adressfelder des Website-Formulars sind die Kundenadresse (ein neuer Kunde bekommt
   sie immer, `kunde.neu.adresse`), das freiwillige Freitextfeld „Veranstaltungsort“ ist der Ort; leer oder „gleich wie
   Adresse“ und Ähnliches heißt an der Kundenadresse (`eventLocation`, `sameAsAddress`, `parseLocationText` in `parse.js`,

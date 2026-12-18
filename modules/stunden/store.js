@@ -29,27 +29,38 @@ function createStore(db, opts = {}) {
   const clock = () => (opts.now ? opts.now() : Date.now());
   const setting = key => { const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key); return r ? r.value : null; };
   const enabled = () => setting('stunden_aktiv') === '1';
+  // Abrechnung nur für Admins: die App rechnet echt, Mitarbeiter sehen nichts (Einstellung stunden_abrechnung).
+  const abrechnung = () => setting('stunden_abrechnung') === '1';
+  // Echt statt Probe: Schalter an oder Abrechnung. Alles für Mitarbeiter (visibleTo, Erinnerungen) hängt nur am Schalter.
+  const live = () => enabled() || abrechnung();
   const testUsers = () => {
     try { const l = JSON.parse(setting('stunden_test_users') || '[]'); return Array.isArray(l) ? l.map(Number) : []; } catch { return []; }
   };
-  // Rolle Mitarbeiter, nicht ausgeschieden, und Schalter an oder Testkonto.
+  // Rolle Mitarbeiter, nicht ausgeschieden, und Schalter an oder Testkonto (Testkonten nur in der Probe, nicht bei Abrechnung).
   const visibleTo = userId => {
     const u = db.prepare('SELECT role, left_at FROM users WHERE id = ?').get(userId);
     if (!u || u.role !== 'employee' || u.left_at) return false;
-    return enabled() || testUsers().includes(Number(userId));
+    return enabled() || (!abrechnung() && testUsers().includes(Number(userId)));
   };
-  const probeNow = () => (enabled() ? 0 : 1);
+  const probeNow = () => (live() ? 0 : 1);
   // Gesperrt durch eine echte Freigabe (immer, auch nach dem Ausschalten) oder bei Schalter aus durch eine Probe-Freigabe.
   const monthLocked = month => !!db.prepare('SELECT 1 FROM st_months WHERE month = ? AND (probe = 0 OR probe = ?)').get(month, probeNow());
   // Tag des Einschaltens (JJJJ-MM-TT) oder null.
   const liveSince = () => (db.prepare("SELECT value FROM st_meta WHERE key = 'live_since'").get() || {}).value || null;
   // Boden für Einteilungen: bei Schalter an der Tag des Einschaltens, außer für Testkonten (die haben schon in der Probe
   // eingetragen). null heißt ohne Boden (Probe, Testkonto oder noch nie eingeschaltet).
-  const floorOf = userId => (!enabled() || testUsers().includes(Number(userId)) ? null : liveSince());
+  const floorOf = userId => (!live() || testUsers().includes(Number(userId)) ? null : liveSince());
   // „Noch eintragen“ und „fehlt“ zählen ab dem Ersten des Startmonats (der Startmonat wird ganz in der App erfasst).
   const monthFloorOf = userId => { const f = floorOf(userId); return f ? R.monthOf(f) + '-01' : null; };
+  // Für Mitarbeiter gilt der Tag, an dem der Schalter zum ersten Mal anging (staff_since). Lief davor die Abrechnung,
+  // bleiben die Monate davor Sache der Verwaltung: nichts nachfordern, keine Erinnerung, keine Änderung durch Mitarbeiter.
+  const staffSince = () => (db.prepare("SELECT value FROM st_meta WHERE key = 'staff_since'").get() || {}).value || liveSince();
+  const staffFloorOf = userId => (floorOf(userId) ? staffSince() : null);
+  const staffMonthFloorOf = userId => { const f = staffFloorOf(userId); return f ? R.monthOf(f) + '-01' : null; };
+  // Monat vor dem Start für Mitarbeiter (nur ansehen).
+  const staffBefore = (userId, day) => { const f = staffMonthFloorOf(userId); return !!f && typeof day === 'string' && day < f; };
   // Erinnerungen erst für Einteilungen, die am Tag des Einschaltens oder später enden.
-  const reminderFloor = floorOf;
+  const reminderFloor = staffFloorOf;
   // Überschneidet sich [startAt, endAt) mit einem anderen Eintrag der Person? excludeId: der Eintrag selbst beim Ändern.
   const overlaps = (userId, startAt, endAt, excludeId) => !!db.prepare('SELECT 1 FROM st_entries WHERE user_id = ? AND id != ? AND start_at < ? AND end_at > ?')
     .get(userId, excludeId || 0, endAt, startAt);
@@ -71,7 +82,7 @@ function createStore(db, opts = {}) {
   // Weitere Events für die Auswahl: schon begonnen, Ende in den letzten 31 Tagen (bei Schalter an nicht vor dem Startmonat),
   // neueste zuerst. Events mit eigener offener Einteilung stehen schon unter „Noch eintragen“ und fehlen hier.
   function eventsFor(userId, nowMs) {
-    const floor = monthFloorOf(userId);
+    const floor = staffMonthFloorOf(userId);
     const open = new Set(openFor(userId, nowMs).map(o => String(o.projectId)));
     return db.prepare(`SELECT project_id FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
       AND first_start IS NOT NULL AND last_end IS NOT NULL AND first_start <= ? AND last_end >= ? ORDER BY first_start DESC, project_id`)
@@ -137,7 +148,7 @@ function createStore(db, opts = {}) {
   // Vergangene Einteilungen der letzten 31 Tage ohne Eintrag und ohne Ausblenden, je Projekt und Berliner Tag des Beginns.
   // Bei Schalter an erst ab dem Startmonat (monthFloorOf), damit nichts von vor dem Einschalten nachgefordert wird.
   function openFor(userId, nowMs) {
-    const floor = monthFloorOf(userId);
+    const floor = staffMonthFloorOf(userId);
     return assignmentGroups(userId, (s, e) => e < nowMs && s >= nowMs - OPEN_DAYS * DAY_MS && (!floor || berlin(e).day >= floor))
       .filter(g => !hasEventEntry(userId, g.projectId, g.day) && !isDismissed(userId, g.projectId, g.day))
       .map(g => ({ projectId: g.projectId, day: g.day, name: g.name, start: berlin(g.s).hm, end: berlin(g.e).hm, overdue: nowMs >= g.e + OVERDUE_DAYS * DAY_MS }));
@@ -317,7 +328,8 @@ function createStore(db, opts = {}) {
     // Warum nicht freigegeben werden kann (deutscher Text für die Seite) oder null.
     const blockReason = approvalBlock(m, probe, nowMs) || fehltText(rows);
     return {
-      month: m, enabled: enabled(),
+      // enabled: echt statt Probe (Schalter an oder Abrechnung nur für Admins).
+      month: m, enabled: live(),
       approved: a ? { at: a.approved_at, byName: a.by_name || null, probe: !!probe } : null,
       canApprove: !blockReason, blockReason,
       canRevoke: !!a && !later,
@@ -407,7 +419,7 @@ function createStore(db, opts = {}) {
   // Frühester Monat ab dem Start (live_since) vor dem laufenden Berliner Monat, der noch nicht echt freigegeben ist.
   // null bei Schalter aus oder ohne Start. Für den Hinweis „Stunden <Monat> freigeben“ auf der Admin-Startseite.
   function dueMonth() {
-    if (!enabled()) return null;
+    if (!live()) return null;
     const since = liveSince();
     if (!since) return null;
     const current = today().slice(0, 7);
@@ -419,22 +431,40 @@ function createStore(db, opts = {}) {
   // Schalter umlegen in einer Transaktion. Einschalten löscht alle Probedaten; beim ersten Mal (live_since noch leer)
   // Starttag merken und je aktivem Mitarbeiter mit Stand ungleich 0 eine Startzeile (probe 0, sonst zählt der Stand doppelt).
   // Ausschalten setzt nur den Schalter, echte Daten bleiben. Liefert die Zahl der gelöschten Probemonate.
+  // Echt rechnen beginnen (Einschalten oder Abrechnung): Probedaten löschen; beim ersten Mal (live_since noch leer)
+  // Starttag merken und je aktivem Mitarbeiter mit Stand ungleich 0 eine Startzeile (probe 0, sonst zählt der Stand doppelt).
+  // Liefert die Zahl der gelöschten Probemonate. Läuft in der Transaktion des Aufrufers.
+  function goLive() {
+    const removed = db.prepare('DELETE FROM st_months WHERE probe = 1').run().changes;
+    db.prepare('DELETE FROM st_month_rows WHERE probe = 1').run();
+    db.prepare('DELETE FROM st_konto WHERE probe = 1').run();
+    if (!db.prepare("SELECT 1 FROM st_meta WHERE key = 'live_since'").get()) {
+      const day = today();
+      db.prepare("INSERT INTO st_meta (key, value) VALUES ('live_since', ?)").run(day);
+      const ins = db.prepare("INSERT INTO st_konto (user_id, at, min, kind, month, probe) VALUES (?, ?, ?, 'start', NULL, 0)");
+      for (const u of db.prepare("SELECT id FROM users WHERE role = 'employee' AND left_at IS NULL ORDER BY id").all()) {
+        const min = balanceMin(u.id, 0);
+        if (min) ins.run(u.id, day, min);
+      }
+    }
+    return removed;
+  }
+  // Schalter umlegen in einer Transaktion. Ausschalten setzt nur den Schalter, echte Daten bleiben.
   function setEnabled(on) {
     return db.transaction(() => {
       if (!on) { setSetting('stunden_aktiv', '0'); return 0; }
-      const removed = db.prepare('DELETE FROM st_months WHERE probe = 1').run().changes;
-      db.prepare('DELETE FROM st_month_rows WHERE probe = 1').run();
-      db.prepare('DELETE FROM st_konto WHERE probe = 1').run();
-      if (!db.prepare("SELECT 1 FROM st_meta WHERE key = 'live_since'").get()) {
-        const day = today();
-        db.prepare("INSERT INTO st_meta (key, value) VALUES ('live_since', ?)").run(day);
-        const ins = db.prepare("INSERT INTO st_konto (user_id, at, min, kind, month, probe) VALUES (?, ?, ?, 'start', NULL, 0)");
-        for (const u of db.prepare("SELECT id FROM users WHERE role = 'employee' AND left_at IS NULL ORDER BY id").all()) {
-          const min = balanceMin(u.id, 0);
-          if (min) ins.run(u.id, day, min);
-        }
-      }
+      const removed = goLive();
+      db.prepare("INSERT OR IGNORE INTO st_meta (key, value) VALUES ('staff_since', ?)").run(today());
       setSetting('stunden_aktiv', '1');
+      return removed;
+    })();
+  }
+  // Abrechnung nur für Admins an oder aus (wie setEnabled, aber ohne Mitarbeiter).
+  function setAbrechnung(on) {
+    return db.transaction(() => {
+      if (!on) { setSetting('stunden_abrechnung', '0'); return 0; }
+      const removed = goLive();
+      setSetting('stunden_abrechnung', '1');
       return removed;
     })();
   }
@@ -450,18 +480,19 @@ function createStore(db, opts = {}) {
 
   // Handänderung am Überstundenkonto bei Schalter an als Kontobewegung merken (overtime_balances schreibt der Aufrufer).
   function bookManual(userId, oldHours, newHours) {
-    if (!enabled()) return;
+    if (!live()) return;
     const delta = Math.round(Number(newHours) * 60) - Math.round((Number(oldHours) || 0) * 60);
     if (!delta) return;
     db.prepare("INSERT INTO st_konto (user_id, at, min, kind, month, probe) VALUES (?, ?, ?, 'hand', NULL, 0)").run(userId, today(), delta);
   }
 
   // Aufbewahrung: jüngster Tag mit Eintrag plus 2 Jahre (29.02. wird 28.02.), nur wenn das nach heute liegt.
-  // Zählt nur Einträge ab dem Einschalten (live_since); Testdaten davor sind keine Aufzeichnungen. Nie eingeschaltet: null.
+  // Zählt Einträge ab dem Ersten des Startmonats (live_since), der ganz abgerechnet wird; Testdaten davor sind keine
+  // Aufzeichnungen. Nie eingeschaltet: null.
   function keepUntil(userId) {
     const since = liveSince();
     if (!since) return null;
-    const r = db.prepare('SELECT MAX(day) d FROM st_entries WHERE user_id = ? AND day >= ?').get(userId, since);
+    const r = db.prepare('SELECT MAX(day) d FROM st_entries WHERE user_id = ? AND day >= ?').get(userId, R.monthOf(since) + '-01');
     if (!r || !r.d) return null;
     const y = +r.d.slice(0, 4) + 2;
     let md = r.d.slice(5);
@@ -472,17 +503,17 @@ function createStore(db, opts = {}) {
 
   // Alle Stundendaten einer Person löschen (läuft in der Lösch-Transaktion des Aufrufers).
   function deleteUser(userId) {
-    for (const t of ['st_entries', 'st_dismissed', 'st_month_rows', 'st_konto', 'st_push', 'st_log']) {
+    for (const t of ['st_entries', 'st_dismissed', 'st_month_rows', 'st_konto', 'st_push', 'st_log', 'st_import']) {
       db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
     }
     const tests = testUsers();
     if (tests.includes(Number(userId))) setSetting('stunden_test_users', JSON.stringify(tests.filter(id => id !== Number(userId))));
   }
 
-  return { setting, enabled, testUsers, visibleTo, today, dueMonth, setEnabled, setTestUsers, bookManual, keepUntil, deleteUser,
+  return { setting, enabled, abrechnung, live, setAbrechnung, testUsers, visibleTo, today, dueMonth, setEnabled, setTestUsers, bookManual, keepUntil, deleteUser,
     assignmentGroups, pickableEvent, eventsFor, eventsInMonth, hasEventEntry, isDismissed, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
     insertEntry, updateEntry, deleteEntry, dismiss, log, logOf, openFor, missingFor, overtimeMin, balanceMin, nameOf, isEmployee, regeln,
-    detail, month, approve, revoke, approvalBlock, monthName, liveSince, reminderFloor, overlaps, probeMonths };
+    detail, month, approve, revoke, approvalBlock, monthName, liveSince, reminderFloor, staffBefore, overlaps, probeMonths };
 }
 
 module.exports = { createStore, Conflict, monthName, OVERLAP, STALE };

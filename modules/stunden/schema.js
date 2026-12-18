@@ -72,6 +72,20 @@ const MIGRATIONS = [
   ALTER TABLE st_log ADD COLUMN by_id INTEGER;
   ALTER TABLE st_log ADD COLUMN detail TEXT;
   `,
+  // Aus Rentman übernommene Zeiteinträge: je Rentman-Eintrag der App-Eintrag, Prüfsumme der übernommenen Werte (hash)
+  // und Inhalt des App-Eintrags danach (entry_sig, weicht er ab, wurde er in der App geändert).
+  `
+  CREATE TABLE st_import (
+    rentman_id TEXT PRIMARY KEY,
+    entry_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    month TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    entry_sig TEXT NOT NULL,
+    at TEXT
+  );
+  CREATE INDEX idx_st_import_month ON st_import(month);
+  `,
 ];
 
 function migrate(db) {
