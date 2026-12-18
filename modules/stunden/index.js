@@ -138,8 +138,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
   });
 
   // ---- Admin ----
-  // Sichtbar: Schalter an → Freigabe Personal, Schalter aus → nur der Inhaber.
-  const adminVisible = userId => (store.enabled() ? !!mayPersonal(userId) : !!isOwner(userId));
+  // Sichtbar: Schalter an oder Abrechnung → Freigabe Personal, sonst nur der Inhaber.
+  const adminVisible = userId => (store.live() ? !!mayPersonal(userId) : !!isOwner(userId));
   const noStore = (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); };
   const admin = [requireAdmin, noStore, (req, res, next) => (adminVisible(req.session.userId) ? next() : res.status(403).json({ error: 'Kein Zugriff' }))];
   const adminOf = req => ({ id: req.session.userId, name: store.nameOf(req.session.userId) || 'Admin' });
@@ -164,7 +164,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const visible = adminVisible(userId);
     // due: Monat, der zur Freigabe ansteht (Admin-Startseite), nur für wen die Seite sichtbar ist.
     // probeMonths: Zahl der Probe-Freigaben (das Einschalten löscht sie), nur für den Inhaber.
-    res.json({ visible, enabled: store.enabled(), owner, testUsers, due: visible ? store.dueMonth() : null,
+    res.json({ visible, enabled: store.enabled(), abrechnung: store.abrechnung(), owner, testUsers, due: visible ? store.dueMonth() : null,
       ...(owner ? { probeMonths: store.probeMonths() } : {}) });
   });
 
@@ -194,7 +194,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
       const people = m.rows.slice().sort((a, b) => a.name.localeCompare(b.name, 'de') || a.userId - b.userId)
         .map(row => ({ row, entries: store.detail(row.userId, month, now()).entries.map(x => entryOut(x.e)),
           notes: store.logOf(row.userId, month).filter(l => l.note) }));
-      const buf = await monthPdf({ month, approved: m.approved, probe: !store.enabled(), people });
+      const buf = await monthPdf({ month, approved: m.approved, probe: !store.live(), people });
       res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="Stunden-${month}.pdf"`, 'Content-Length': buf.length });
       res.end(buf);
     } catch (err) { fail(res, err); }
@@ -283,6 +283,13 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const on = (req.body || {}).enabled;
     if (typeof on !== 'boolean') return bad(res, 'Bitte an oder aus angeben.');
     try { res.json({ ok: true, removedProbe: store.setEnabled(on) }); } catch (err) { fail(res, err); }
+  });
+
+  // Abrechnung nur für Admins (Mitarbeiter sehen nichts, keine Erinnerungen).
+  app.put('/api/admin/stunden/abrechnung', owner, (req, res) => {
+    const on = (req.body || {}).enabled;
+    if (typeof on !== 'boolean') return bad(res, 'Bitte an oder aus angeben.');
+    try { res.json({ ok: true, removedProbe: store.setAbrechnung(on) }); } catch (err) { fail(res, err); }
   });
 
   app.put('/api/admin/stunden/testkonten', owner, (req, res) => {
