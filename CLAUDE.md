@@ -182,7 +182,9 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   fehlt nur bei `is_new`, erneuern nach 2 Jahren; Immatrikulation für neue Werkstudenten; Mindestlohn), Push-Erinnerungen in `reminders.js` alle 6 Stunden, je Frist einmal
   (`personal_push`, nur bei Zustellung gemerkt). Seiten: Admin ohne eigene Kachel: die Mitarbeiterliste (`renderEmployees`,
   `akteChip` in `admin.js`) zeigt mit Freigabe Stundenlohn, Führerschein (ja mit Klassen, nein, keine Angabe), Personalakte (vollständig oder jeder
-  fehlende Punkt als eigenes Schild) und Anmeldung mit Benachrichtigungen (`.emp-with-akte`, Tabelle erst ab 1100 px); Überstunden und Programme
+  fehlende Punkt als eigenes Schild) und Anmeldung mit Benachrichtigungen (`.emp-with-akte`, Tabelle erst ab 1100 px; die Liste zeigt erst die Gruppe
+  „Mitarbeiter (N)“, darunter „Admins (N)“, `.emp-group-title`, Gruppen ohne Treffer fallen weg; am Handy Suchfeld ganz breit und die Schilder der Akte
+  unter ihrer Beschriftung, Test `test/mitarbeiter-liste-mobil-ui.test.js`); Überstunden und Programme
   stehen dann in der Akte (Bereiche „Programme“ und „Überstunden“ in `personal.js` über die bestehenden Routen `/api/admin/employees/:id/programs`
   und `/overtime`, die Akte liefert `programs` und `overtime`), das Fenster „Bearbeiten“ zeigt für Mitarbeiter keine Programme. Ohne Freigabe bleibt
   die Liste wie zuvor (Überstunden mit Uhr-Knopf, Programme, Anmeldung). Notfallkontakt gibt es nicht mehr (Migration 3 löscht Daten und Spalten).
