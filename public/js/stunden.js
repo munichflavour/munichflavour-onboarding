@@ -75,7 +75,9 @@ function render() {
   const atNow = viewMonth >= nowMonth;
   const konto = typeof data.balanceMin === 'number'
     ? `<div class="ms-figure"><span class="ms-figure-label">Konto</span><span class="ms-figure-value" id="stKonto">${fmtDur(data.balanceMin)}</span></div>` : '';
-  const action = data.locked
+  const action = data.office
+    ? `<p class="ms-locked" id="stLocked">${ico('lock')}<span><strong>Über die Verwaltung</strong><span class="ms-locked-sub">Diesen Monat rechnet die Verwaltung ab.</span></span></p>`
+    : data.locked
     ? `<p class="ms-locked" id="stLocked">${ico('lock')}<span><strong>Freigegeben</strong><span class="ms-locked-sub">Änderungen nur noch über die Verwaltung.</span></span></p>`
     : `<button class="btn btn-primary ms-add" type="button" id="stAdd">${ico('plus')}Stunden eintragen</button>`;
   root.innerHTML = `${head()}

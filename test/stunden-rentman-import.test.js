@@ -64,6 +64,9 @@ test('Nur bei Abrechnung oder Schalter an', async () => {
 test('Ohne Freigabe Personal kein Zugriff, ungültiger Monat 400', async () => {
   assert.equal((await run(buero)).status, 403);
   assert.equal((await run(inhaber, '2026-13')).status, 400);
+  const nov = await run(inhaber, '2026-11');
+  assert.equal(nov.status, 409);
+  assert.equal(nov.json.error, 'Die Stundenerfassung läuft erst ab Dezember 2026.');
 });
 
 test('Erster Lauf legt an: Pflichtpause, Event aus Einteilung oder Kommentar, sonst Sonstiges', async () => {
@@ -140,6 +143,47 @@ test('Überschneidung mit einem Eintrag aus der App wird übersprungen', async (
   assert.equal(r.json.neu, 0);
   assert.deepEqual(r.json.uebersprungen.find(u => u.day === '2026-12-10'),
     { name: 'Lisa Muster', day: '2026-12-10', grund: 'Überschneidet sich mit einem anderen Eintrag.' });
+});
+
+test('In Rentman gelöscht und am selben Platz neu angelegt: in einem Lauf ersetzt', async () => {
+  const old = rows.find(x => x.id === 3);
+  rows = [...rows.filter(x => x.id !== 3), { ...old, id: 30, updateHash: 'h1' }];
+  const r = await run();
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.entfernt, 1);
+  assert.equal(r.json.neu, 1);
+  assert.deepEqual(r.json.uebersprungen.filter(u => u.day === '2026-12-02'), []);
+  assert.equal(entries(lisaId).filter(e => e.day === '2026-12-02').length, 1);
+});
+
+test('Admin speichert einen Event-Eintrag unverändert: Kommentar bleibt, Rentman-Änderungen kommen weiter', async () => {
+  const e = P.db.prepare("SELECT id, pause_min, label FROM st_entries WHERE user_id = ? AND day = '2026-12-09'").get(lisaId);
+  assert.equal(e.label, 'Musterfirma Aufbau');
+  const u = await inhaber.call('PUT', `/api/admin/stunden/eintrag/${e.id}`, { day: '2026-12-09', start: '09:00', end: '19:00', pauseMin: e.pause_min, kind: 'event', projectId: '702' });
+  assert.equal(u.status, 200, u.text);
+  assert.equal(P.db.prepare('SELECT label FROM st_entries WHERE id = ?').get(e.id).label, 'Musterfirma Aufbau');
+  rows = rows.map(x => (x.id === 2 ? { ...x, end: '2026-12-09T19:30:00+01:00', updateHash: 'h3' } : x));
+  const r = await run();
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.angepasst, 1);
+});
+
+test('Leere Antwort von Rentman ändert nichts', async () => {
+  const before = P.db.prepare('SELECT COUNT(*) n FROM st_entries').get().n;
+  const keep = rows;
+  rows = [];
+  try {
+    const r = await run();
+    assert.equal(r.status, 409);
+    assert.equal(r.json.error, 'Rentman liefert für Dezember 2026 keine Arbeitszeiten. Es wurde nichts geändert.');
+    assert.equal(P.db.prepare('SELECT COUNT(*) n FROM st_entries').get().n, before);
+  } finally { rows = keep; }
+  P.app.locals.stundenRentman = { ...fake, fetchWorkTypes: async () => new Set() };
+  try {
+    const r = await run();
+    assert.equal(r.status, 502);
+    assert.equal(P.db.prepare('SELECT COUNT(*) n FROM st_entries').get().n, before);
+  } finally { P.app.locals.stundenRentman = fake; }
 });
 
 test('Rentman-Fehler: 502 ohne Einzelheiten', async () => {

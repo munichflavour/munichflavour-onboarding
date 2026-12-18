@@ -36,11 +36,11 @@ function createStore(db, opts = {}) {
   const testUsers = () => {
     try { const l = JSON.parse(setting('stunden_test_users') || '[]'); return Array.isArray(l) ? l.map(Number) : []; } catch { return []; }
   };
-  // Rolle Mitarbeiter, nicht ausgeschieden, und Schalter an oder Testkonto.
+  // Rolle Mitarbeiter, nicht ausgeschieden, und Schalter an oder Testkonto (Testkonten nur in der Probe, nicht bei Abrechnung).
   const visibleTo = userId => {
     const u = db.prepare('SELECT role, left_at FROM users WHERE id = ?').get(userId);
     if (!u || u.role !== 'employee' || u.left_at) return false;
-    return enabled() || testUsers().includes(Number(userId));
+    return enabled() || (!abrechnung() && testUsers().includes(Number(userId)));
   };
   const probeNow = () => (live() ? 0 : 1);
   // Gesperrt durch eine echte Freigabe (immer, auch nach dem Ausschalten) oder bei Schalter aus durch eine Probe-Freigabe.
@@ -52,8 +52,15 @@ function createStore(db, opts = {}) {
   const floorOf = userId => (!live() || testUsers().includes(Number(userId)) ? null : liveSince());
   // „Noch eintragen“ und „fehlt“ zählen ab dem Ersten des Startmonats (der Startmonat wird ganz in der App erfasst).
   const monthFloorOf = userId => { const f = floorOf(userId); return f ? R.monthOf(f) + '-01' : null; };
+  // Für Mitarbeiter gilt der Tag, an dem der Schalter zum ersten Mal anging (staff_since). Lief davor die Abrechnung,
+  // bleiben die Monate davor Sache der Verwaltung: nichts nachfordern, keine Erinnerung, keine Änderung durch Mitarbeiter.
+  const staffSince = () => (db.prepare("SELECT value FROM st_meta WHERE key = 'staff_since'").get() || {}).value || liveSince();
+  const staffFloorOf = userId => (floorOf(userId) ? staffSince() : null);
+  const staffMonthFloorOf = userId => { const f = staffFloorOf(userId); return f ? R.monthOf(f) + '-01' : null; };
+  // Monat vor dem Start für Mitarbeiter (nur ansehen).
+  const staffBefore = (userId, day) => { const f = staffMonthFloorOf(userId); return !!f && typeof day === 'string' && day < f; };
   // Erinnerungen erst für Einteilungen, die am Tag des Einschaltens oder später enden.
-  const reminderFloor = floorOf;
+  const reminderFloor = staffFloorOf;
   // Überschneidet sich [startAt, endAt) mit einem anderen Eintrag der Person? excludeId: der Eintrag selbst beim Ändern.
   const overlaps = (userId, startAt, endAt, excludeId) => !!db.prepare('SELECT 1 FROM st_entries WHERE user_id = ? AND id != ? AND start_at < ? AND end_at > ?')
     .get(userId, excludeId || 0, endAt, startAt);
@@ -75,7 +82,7 @@ function createStore(db, opts = {}) {
   // Weitere Events für die Auswahl: schon begonnen, Ende in den letzten 31 Tagen (bei Schalter an nicht vor dem Startmonat),
   // neueste zuerst. Events mit eigener offener Einteilung stehen schon unter „Noch eintragen“ und fehlen hier.
   function eventsFor(userId, nowMs) {
-    const floor = monthFloorOf(userId);
+    const floor = staffMonthFloorOf(userId);
     const open = new Set(openFor(userId, nowMs).map(o => String(o.projectId)));
     return db.prepare(`SELECT project_id FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
       AND first_start IS NOT NULL AND last_end IS NOT NULL AND first_start <= ? AND last_end >= ? ORDER BY first_start DESC, project_id`)
@@ -141,7 +148,7 @@ function createStore(db, opts = {}) {
   // Vergangene Einteilungen der letzten 31 Tage ohne Eintrag und ohne Ausblenden, je Projekt und Berliner Tag des Beginns.
   // Bei Schalter an erst ab dem Startmonat (monthFloorOf), damit nichts von vor dem Einschalten nachgefordert wird.
   function openFor(userId, nowMs) {
-    const floor = monthFloorOf(userId);
+    const floor = staffMonthFloorOf(userId);
     return assignmentGroups(userId, (s, e) => e < nowMs && s >= nowMs - OPEN_DAYS * DAY_MS && (!floor || berlin(e).day >= floor))
       .filter(g => !hasEventEntry(userId, g.projectId, g.day) && !isDismissed(userId, g.projectId, g.day))
       .map(g => ({ projectId: g.projectId, day: g.day, name: g.name, start: berlin(g.s).hm, end: berlin(g.e).hm, overdue: nowMs >= g.e + OVERDUE_DAYS * DAY_MS }));
@@ -447,6 +454,7 @@ function createStore(db, opts = {}) {
     return db.transaction(() => {
       if (!on) { setSetting('stunden_aktiv', '0'); return 0; }
       const removed = goLive();
+      db.prepare("INSERT OR IGNORE INTO st_meta (key, value) VALUES ('staff_since', ?)").run(today());
       setSetting('stunden_aktiv', '1');
       return removed;
     })();
@@ -479,11 +487,12 @@ function createStore(db, opts = {}) {
   }
 
   // Aufbewahrung: jüngster Tag mit Eintrag plus 2 Jahre (29.02. wird 28.02.), nur wenn das nach heute liegt.
-  // Zählt nur Einträge ab dem Einschalten (live_since); Testdaten davor sind keine Aufzeichnungen. Nie eingeschaltet: null.
+  // Zählt Einträge ab dem Ersten des Startmonats (live_since), der ganz abgerechnet wird; Testdaten davor sind keine
+  // Aufzeichnungen. Nie eingeschaltet: null.
   function keepUntil(userId) {
     const since = liveSince();
     if (!since) return null;
-    const r = db.prepare('SELECT MAX(day) d FROM st_entries WHERE user_id = ? AND day >= ?').get(userId, since);
+    const r = db.prepare('SELECT MAX(day) d FROM st_entries WHERE user_id = ? AND day >= ?').get(userId, R.monthOf(since) + '-01');
     if (!r || !r.d) return null;
     const y = +r.d.slice(0, 4) + 2;
     let md = r.d.slice(5);
@@ -504,7 +513,7 @@ function createStore(db, opts = {}) {
   return { setting, enabled, abrechnung, live, setAbrechnung, testUsers, visibleTo, today, dueMonth, setEnabled, setTestUsers, bookManual, keepUntil, deleteUser,
     assignmentGroups, pickableEvent, eventsFor, eventsInMonth, hasEventEntry, isDismissed, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
     insertEntry, updateEntry, deleteEntry, dismiss, log, logOf, openFor, missingFor, overtimeMin, balanceMin, nameOf, isEmployee, regeln,
-    detail, month, approve, revoke, approvalBlock, monthName, liveSince, reminderFloor, overlaps, probeMonths };
+    detail, month, approve, revoke, approvalBlock, monthName, liveSince, reminderFloor, staffBefore, overlaps, probeMonths };
 }
 
 module.exports = { createStore, Conflict, monthName, OVERLAP, STALE };

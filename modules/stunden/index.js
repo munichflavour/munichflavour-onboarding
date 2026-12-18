@@ -54,6 +54,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     if (Date.parse(t.startAt) > now()) throw new R.Invalid('Der Beginn darf nicht in der Zukunft liegen.');
     let projectId = null, label = null;
     if (b.kind === 'event') {
+      // Ein Kommentar am Event-Eintrag (aus Rentman übernommen) bleibt beim Ändern stehen.
+      if (old && old.kind === 'event') label = old.label || null;
       projectId = b.projectId === undefined || b.projectId === null ? '' : String(b.projectId);
       const same = !!old && old.kind === 'event' && String(old.project_id) === projectId && old.day === b.day;
       // Eingeteilt: wie bisher. Sonst (kurzfristig eingesprungen) muss das Event stattgefunden haben, an einem seiner Tage.
@@ -78,6 +80,9 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
   const changedText = (old, fields, t) => `Eintrag geändert: ${summary(fields.day, t)} (vorher ${old.day === fields.day ? span(timesOf(old)) : summary(old.day, timesOf(old))})`;
   const deletedText = old => `Eintrag gelöscht: ${summary(old.day, timesOf(old))}`;
   const lockedRes = res => res.status(409).json({ error: 'Dieser Monat ist schon freigegeben. Bitte melde dich bei der Verwaltung.' });
+  // Monate vor dem Start für Mitarbeiter (lief vorher die Abrechnung) rechnet die Verwaltung ab.
+  const staffRes = (res, day) => res.status(409).json({ error: `${monthName(R.monthOf(day))} rechnet die Verwaltung ab. Bitte melde dich dort.` });
+  const staffDay = (userId, day) => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && store.staffBefore(userId, day);
   // Gesperrter Zielmonat vor allen anderen Prüfungen (sonst käme etwa „Überschneidet sich“ statt „schon freigegeben“).
   const dayLocked = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && store.monthLocked(R.monthOf(day));
   const entryOut = e => ({ id: e.id, day: e.day, start: berlin(Date.parse(e.start_at)).hm, end: berlin(Date.parse(e.end_at)).hm,
@@ -89,13 +94,15 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const nowMs = now();
     const month = req.query.month === undefined ? berlin(nowMs).day.slice(0, 7) : String(req.query.month);
     if (!MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
-    const entries = store.entriesOf(userId, month).map(entryOut);
+    const before = store.staffBefore(userId, month + '-01');
+    const entries = store.entriesOf(userId, month).map(entryOut).map(e => (before ? { ...e, locked: true } : e));
     res.json({ month, entries, open: store.openFor(userId, nowMs), events: store.eventsFor(userId, nowMs), totalMin: entries.reduce((s, e) => s + e.minutes, 0),
-      balanceMin: store.overtimeMin(userId), locked: store.monthLocked(month) });
+      balanceMin: store.overtimeMin(userId), locked: before || store.monthLocked(month), office: before });
   });
 
   app.post('/api/me/stunden', me, (req, res) => {
     const userId = req.session.userId;
+    if (staffDay(userId, (req.body || {}).day)) return staffRes(res, req.body.day);
     if (dayLocked((req.body || {}).day)) return lockedRes(res);
     try {
       const { t, fields } = parse(userId, req.body);
@@ -111,6 +118,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const userId = req.session.userId;
     const old = store.entryOf(userId, Number(req.params.id));
     if (!old) return res.status(404).json({ error: 'Nicht gefunden' });
+    if (staffDay(userId, old.day)) return staffRes(res, old.day);
+    if (staffDay(userId, (req.body || {}).day)) return staffRes(res, req.body.day);
     if (dayLocked(old.day) || dayLocked((req.body || {}).day)) return lockedRes(res);
     try {
       const { t, fields } = parse(userId, req.body, old);
@@ -126,6 +135,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const userId = req.session.userId;
     const old = store.entryOf(userId, Number(req.params.id));
     if (!old) return res.status(404).json({ error: 'Nicht gefunden' });
+    if (staffDay(userId, old.day)) return staffRes(res, old.day);
     if (store.monthLocked(R.monthOf(old.day))) return lockedRes(res);
     store.deleteEntry(old.id);
     store.log(userId, old.id, R.monthOf(old.day), 'geloescht', null, store.nameOf(userId), now(), { byId: userId, detail: deletedText(old) });
@@ -264,7 +274,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     if (typeof month !== 'string' || !MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
     try {
       const r = store.approve(month, paid, adminOf(req), seen);
-      r.pushes.forEach(sendPush);
+      r.pushes.filter(p => store.visibleTo(p.userId)).forEach(sendPush);
       res.json({ ok: true, probe: r.probe });
     } catch (err) { fail(res, err); }
   });
@@ -274,7 +284,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     if (!MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
     try {
       const r = store.revoke(month, adminOf(req));
-      r.pushes.forEach(sendPush);
+      r.pushes.filter(p => store.visibleTo(p.userId)).forEach(sendPush);
       res.json({ ok: true });
     } catch (err) { fail(res, err); }
   });
@@ -285,6 +295,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const month = String((req.body || {}).month || '');
     if (!MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
     if (!store.live()) return res.status(409).json({ error: 'Bitte zuerst die Abrechnung oder die Stundenerfassung einschalten.' });
+    const since = store.liveSince();
+    if (since && month < R.monthOf(since)) return res.status(409).json({ error: `Die Stundenerfassung läuft erst ab ${monthName(R.monthOf(since))}.` });
     const locked = () => store.monthLocked(month) && res.status(409).json({ error: `${monthName(month)} ist schon freigegeben.` });
     if (locked()) return;
     const src = app.locals.stundenRentman || rentmanZeiten;
@@ -293,6 +305,8 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
       // Ein Tag Rand auf jeder Seite: Rentman filtert nicht nach Berliner Tag, der Import selbst schon.
       const from = addDays(month + '-01', -1), to = addDays(R.monthEnd(month), 2);
       [rows, workTypes] = await Promise.all([src.fetchTimes(from, to), src.fetchWorkTypes()]);
+      // Ohne die Art „Gearbeitet“ wäre jede Zeile „andere Art“ und alles Übernommene würde entfernt.
+      if (!workTypes || !workTypes.size) throw Object.assign(new Error('Keine Arbeitszeit-Art'), { status: 'leavetypes' });
     } catch (err) {
       console.error('Stundenerfassung: Rentman-Abruf fehlgeschlagen', err && err.status ? `(${err.status})` : '');
       return res.status(502).json({ error: 'Rentman ist gerade nicht erreichbar. Bitte später noch einmal versuchen.' });

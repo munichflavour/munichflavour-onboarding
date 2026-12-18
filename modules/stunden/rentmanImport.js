@@ -4,6 +4,7 @@
 // Inhalt des App-Eintrags danach (entry_sig). In der App geänderte oder gelöschte Einträge bleiben, wie sie sind.
 const R = require('./rules');
 const { berlin } = require('../eventabschluss/logic');
+const { Conflict } = require('./store');
 
 const LABEL_MAX = 60;
 const MIN_WORD = 3;
@@ -71,60 +72,78 @@ function createImport(db, store, { now }) {
       VALUES (?, ?, ?, ?, ?, ?, ?)`);
     const logIt = (userId, entryId, day, detail) =>
       store.log(userId, entryId, R.monthOf(day), 'rentman', null, by.name, nowMs, { byId: by.id, detail });
+    const OVER = 'Überschneidet sich mit einem anderen Eintrag.';
+
+    // Schritt 1: Rentman-Zeilen lesen und prüfen (noch ohne zu schreiben).
+    const items = [];
+    for (const r of rows || []) {
+      if (!r || r.id === undefined || r.id === null) continue;
+      const startMs = Date.parse(r.start), endMs = Date.parse(r.end);
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) continue;
+      const day = berlin(startMs).day;
+      if (R.monthOf(day) !== month) continue;
+      if (!workTypes.has(String(idOf(r.leavetype)))) { out.andereArten += 1; continue; }
+      const crewId = idOf(r.crewmember);
+      const user = crewId ? userOfCrew(crewId) : null;
+      if (!user) { if (crewId) ohne.add(crewName(crewId)); continue; }
+      if (r.status === 'rejected') { skip(user.full_name, day, 'In Rentman abgelehnt.'); continue; }
+      const rid = String(r.id);
+      seen.add(rid);
+      const gross = Math.round((endMs - startMs) / 60000);
+      const given = Math.max(0, Math.round((Number(r.break_duration) || 0) / 60));
+      const pauseMin = Math.max(given, R.minPause(gross));
+      if (gross <= 0 || gross > 1440 || pauseMin >= gross) { skip(user.full_name, day, 'Die Zeiten in Rentman passen nicht.'); continue; }
+      const remark = cleanRemark(r.remark);
+      const projectId = eventFor(crewId, startMs, endMs, day, remark);
+      const label = remark.slice(0, LABEL_MAX).trim();
+      const t = { startAt: new Date(startMs).toISOString(), endAt: new Date(endMs).toISOString() };
+      const fields = { day, pauseMin, kind: projectId ? 'event' : 'sonstiges', projectId: projectId ? String(projectId) : null,
+        label: label || (projectId ? null : 'Aus Rentman') };
+      const hash = JSON.stringify([user.id, t.startAt, t.endAt, fields.pauseMin, fields.kind, fields.projectId, fields.label]);
+      items.push({ rid, user, day, t, fields, hash, what: `${dayText(day)}, ${span(startMs, endMs)}` });
+    }
+
+    // Eine Antwort ohne eine einzige Arbeitszeit, obwohl schon übernommen wurde, ist eher ein Lesefehler als ein leerer Monat.
+    if (!seen.size && db.prepare('SELECT 1 FROM st_import WHERE month = ?').get(month)) {
+      throw new Conflict(`Rentman liefert für ${store.monthName(month)} keine Arbeitszeiten. Es wurde nichts geändert.`);
+    }
+
+    // Anpassen oder anlegen. final: bei Überschneidung überspringen, sonst später noch einmal versuchen.
+    function apply(it, final) {
+      const { rid, user, day, t, fields, hash, what } = it;
+      const imp = getImp.get(rid);
+      const blocked = excludeId => {
+        if (!store.overlaps(user.id, t.startAt, t.endAt, excludeId)) return false;
+        if (final) skip(user.full_name, day, OVER);
+        return true;
+      };
+      if (imp) {
+        const entry = store.entryById(imp.entry_id);
+        if (!entry) { if (imp.hash !== hash) skip(user.full_name, day, 'In der App gelöscht, bleibt gelöscht.'); else out.unveraendert += 1; return true; }
+        if (sigOf(entry) !== imp.entry_sig) {
+          if (imp.hash !== hash) skip(user.full_name, day, 'In der App geändert, bleibt so.'); else out.unveraendert += 1;
+          return true;
+        }
+        if (imp.hash === hash && entry.user_id === user.id) { out.unveraendert += 1; return true; }
+        if (entry.user_id !== user.id) { skip(user.full_name, day, OVER); return true; }
+        if (blocked(entry.id)) return final;
+        store.updateEntry(entry.id, t, fields, nowMs);
+        putImp.run(rid, entry.id, user.id, month, hash, sigOf(store.entryById(entry.id)), new Date(nowMs).toISOString());
+        logIt(user.id, entry.id, day, `Aus Rentman angepasst: ${what}`);
+        out.angepasst += 1;
+        return true;
+      }
+      if (blocked(null)) return final;
+      const entryId = store.insertEntry(user.id, t, fields, by.id, nowMs);
+      putImp.run(rid, entryId, user.id, month, hash, sigOf(store.entryById(entryId)), new Date(nowMs).toISOString());
+      logIt(user.id, entryId, day, `Aus Rentman übernommen: ${what}`);
+      out.neu += 1;
+      return true;
+    }
 
     db.transaction(() => {
-      for (const r of rows || []) {
-        if (!r || r.id === undefined || r.id === null) continue;
-        const startMs = Date.parse(r.start), endMs = Date.parse(r.end);
-        if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) continue;
-        const day = berlin(startMs).day;
-        if (R.monthOf(day) !== month) continue;
-        if (!workTypes.has(String(idOf(r.leavetype)))) { out.andereArten += 1; continue; }
-        const crewId = idOf(r.crewmember);
-        const user = crewId ? userOfCrew(crewId) : null;
-        if (!user) { if (crewId) ohne.add(crewName(crewId)); continue; }
-        if (r.status === 'rejected') { skip(user.full_name, day, 'In Rentman abgelehnt.'); continue; }
-        const rid = String(r.id);
-        seen.add(rid);
-        const gross = Math.round((endMs - startMs) / 60000);
-        const given = Math.max(0, Math.round((Number(r.break_duration) || 0) / 60));
-        const pauseMin = Math.max(given, R.minPause(gross));
-        if (gross <= 0 || gross > 1440 || pauseMin >= gross) { skip(user.full_name, day, 'Die Zeiten in Rentman passen nicht.'); continue; }
-        const remark = cleanRemark(r.remark).slice(0, LABEL_MAX).trim();
-        const projectId = eventFor(crewId, startMs, endMs, day, remark);
-        const t = { startAt: new Date(startMs).toISOString(), endAt: new Date(endMs).toISOString() };
-        const fields = { day, pauseMin, kind: projectId ? 'event' : 'sonstiges', projectId: projectId ? String(projectId) : null,
-          label: remark || (projectId ? null : 'Aus Rentman') };
-        const hash = JSON.stringify([user.id, t.startAt, t.endAt, fields.pauseMin, fields.kind, fields.projectId, fields.label]);
-        const imp = getImp.get(rid);
-        const what = `${dayText(day)}, ${span(startMs, endMs)}`;
-
-        if (imp) {
-          const entry = store.entryById(imp.entry_id);
-          if (!entry) { if (imp.hash !== hash) skip(user.full_name, day, 'In der App gelöscht, bleibt gelöscht.'); else out.unveraendert += 1; continue; }
-          if (sigOf(entry) !== imp.entry_sig) {
-            if (imp.hash !== hash) skip(user.full_name, day, 'In der App geändert, bleibt so.'); else out.unveraendert += 1;
-            continue;
-          }
-          if (imp.hash === hash && entry.user_id === user.id) { out.unveraendert += 1; continue; }
-          if (entry.user_id !== user.id || store.overlaps(user.id, t.startAt, t.endAt, entry.id)) {
-            skip(user.full_name, day, 'Überschneidet sich mit einem anderen Eintrag.');
-            continue;
-          }
-          store.updateEntry(entry.id, t, fields, nowMs);
-          putImp.run(rid, entry.id, user.id, month, hash, sigOf(store.entryById(entry.id)), new Date(nowMs).toISOString());
-          logIt(user.id, entry.id, day, `Aus Rentman angepasst: ${what}`);
-          out.angepasst += 1;
-          continue;
-        }
-        if (store.overlaps(user.id, t.startAt, t.endAt, null)) { skip(user.full_name, day, 'Überschneidet sich mit einem anderen Eintrag.'); continue; }
-        const entryId = store.insertEntry(user.id, t, fields, by.id, nowMs);
-        putImp.run(rid, entryId, user.id, month, hash, sigOf(store.entryById(entryId)), new Date(nowMs).toISOString());
-        logIt(user.id, entryId, day, `Aus Rentman übernommen: ${what}`);
-        out.neu += 1;
-      }
-
-      // In Rentman nicht mehr vorhanden (oder keine Arbeitszeit mehr): unveränderte Einträge entfernen.
+      // Schritt 2: In Rentman nicht mehr vorhanden (oder keine Arbeitszeit mehr): unveränderte Einträge zuerst entfernen,
+      // damit ein neuer Rentman-Eintrag am selben Platz gleich übernommen wird.
       for (const imp of db.prepare('SELECT * FROM st_import WHERE month = ?').all(month)) {
         if (seen.has(imp.rentman_id)) continue;
         const entry = store.entryById(imp.entry_id);
@@ -136,6 +155,9 @@ function createImport(db, store, { now }) {
         logIt(entry.user_id, entry.id, entry.day, `In Rentman gelöscht, entfernt: ${dayText(entry.day)}, ${span(Date.parse(entry.start_at), Date.parse(entry.end_at))}`);
         out.entfernt += 1;
       }
+      // Schritt 3: anpassen und anlegen; was an einer Überschneidung hängt, nach den anderen noch einmal.
+      const later = items.filter(it => !apply(it, false));
+      for (const it of later) apply(it, true);
     })();
     out.ohneKonto = [...ohne].sort((a, b) => a.localeCompare(b, 'de'));
     out.uebersprungen.sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name, 'de'));
