@@ -1044,6 +1044,7 @@ a.att:hover { border-color: var(--border-strong); }
 .ms-duration { min-height: 1.5em; margin: 0 0 var(--sp-3); font-size: var(--fs-base); }
 .ms-duration strong { font-variant-numeric: tabular-nums; font-weight: 800; }
 .ms-duration-label { font-family: var(--f-mono); font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary); }
+.ms-event-hint { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .ms-duration-note { font-size: var(--fs-sm); color: var(--text-secondary); margin-left: var(--sp-2); }
 .ms-delete { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--border); }
 .ms-nowrap { white-space: nowrap; }

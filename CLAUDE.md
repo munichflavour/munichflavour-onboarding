@@ -210,7 +210,11 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   30, über 540 min 45. Markierungen nur für Admins: Tag über 600 min, Pause zu kurz, Ruhezeit unter 660 min, kürzer als vor Ort (Beginn bis Ende mit Pause
   gegen die Zeit vor Ort), fehlt (Einteilung 7 Tage nach Ende ohne Eintrag). Zeiten: Tag des Beginns, Berliner Zeit, gespeichert als ISO UTC.
   Einträge einer Person dürfen sich zeitlich nicht überschneiden (400 „Überschneidet sich mit einem anderen Eintrag.“, Mitarbeiter und
-  Admin). **Boden** bei Schalter an (nicht für Testkonten): „Noch eintragen“ und „fehlt“ erst für Einteilungen ab dem Ersten des Monats von
+  Admin). **Eingesprungen:** Event-Einträge gehen auch ohne Einteilung, wenn das Event bestätigt, nicht abgesagt und in Rentman ist und der Tag
+  zwischen erstem und letztem Event-Tag liegt (Ende um Mitternacht zählt zum Vortag; `pickableEvent` in `store.js`, sonst 400). Mitarbeiter
+  wählen sie unter „Weitere Events (eingesprungen)“ (`events` in `GET /api/me/stunden`, `eventsFor`: schon begonnen, Ende in den letzten
+  31 Tagen, ohne eigene offene Einteilung), Admins beim Nachtragen aus den Events des Monats (`events` der Personenansicht, `eventsInMonth`).
+  Der Admin sieht solche Einträge mit der Markierung „nicht eingeteilt“ (`eingesprungen`). **Boden** bei Schalter an (nicht für Testkonten): „Noch eintragen“ und „fehlt“ erst für Einteilungen ab dem Ersten des Monats von
   `live_since` (`st_meta`), Erinnerungen erst ab dem Tag `live_since`. **Freigabe** je Monat nur in
   Reihenfolge und einmal (sonst 409, Grund als `blockReason` in der Monatsantwort); die Seite schickt die gesehenen Stunden mit (`seen`,
   geändert: 409 ohne Buchung). Sie bucht Mehr- und Fehlstunden in `overtime_balances` mit Vermerk in `overtime_history`, Rücknahme

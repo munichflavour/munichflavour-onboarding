@@ -266,3 +266,30 @@ test('Löschen eines eigenen Eintrags', async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Eingesprungen: Event ohne Einteilung wählen und eintragen', async () => {
+  for (const theme of ['dark', 'light']) {
+    const { page, context, errors } = await open('jonas', 'jonas-passwort-12', theme, '/stunden.html');
+    await page.getByRole('button', { name: 'Stunden eintragen' }).click();
+    const modal = page.locator('#stModal');
+    await modal.waitFor({ state: 'visible' });
+    await page.locator('#stKindEvent').check();
+    const group = page.locator('#stEvent optgroup[label="Weitere Events (eingesprungen)"]');
+    assert.equal(await group.locator('option', { hasText: 'Firmenfeier Beispiel' }).count(), 1);
+    await page.locator('#stEvent').selectOption({ label: (await group.locator('option').first().textContent()) });
+    assert.equal(await page.locator('#stDay').inputValue(), '2026-12-12');
+    assert.equal(await page.locator('#stStart').inputValue(), '', 'keine geplanten Zeiten');
+    assert.equal(await page.locator('#stEventHint').isVisible(), true);
+    assert.match(await page.locator('#stEvent option:checked').textContent(), /Firmenfeier Beispiel, Sa 12\.12\.$/, 'Ende um Mitternacht zählt zum Vortag');
+    await page.screenshot({ path: `/tmp/claude-0/s/509297034888/scratchpad/einspringen-${theme}.png` });
+    if (theme === 'dark') {
+      await page.locator('#stStart').fill('18:00');
+      await page.locator('#stEnd').fill('22:00');
+      await modal.getByRole('button', { name: 'Speichern' }).click();
+      await modal.waitFor({ state: 'hidden' });
+      await page.locator('#stEntries .ms-entry', { hasText: 'Firmenfeier Beispiel' }).waitFor();
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});

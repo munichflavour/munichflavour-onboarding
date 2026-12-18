@@ -61,6 +61,32 @@ function createStore(db, opts = {}) {
       WHERE a.crew_id = ? AND a.project_id = ? AND e.confirmed_seen = 1 AND e.cancelled = 0 AND e.gone = 0`).get(crew, String(projectId));
   };
 
+  // Event, auf das man auch ohne Einteilung Stunden schreiben kann (kurzfristig eingesprungen): bestätigt, nicht abgesagt,
+  // in Rentman vorhanden. Liefert Name und die Berliner Tage von Beginn bis Ende (Ende um Mitternacht zählt zum Vortag), sonst null.
+  const pickableEvent = projectId => {
+    const e = db.prepare(`SELECT project_id, name, first_start, last_end FROM ea_events
+      WHERE project_id = ? AND confirmed_seen = 1 AND cancelled = 0 AND gone = 0 AND first_start IS NOT NULL AND last_end IS NOT NULL`).get(String(projectId));
+    return e ? { projectId: e.project_id, name: e.name, day: berlin(Date.parse(e.first_start)).day, lastDay: berlin(Date.parse(e.last_end) - 60000).day } : null;
+  };
+  // Weitere Events für die Auswahl: schon begonnen, Ende in den letzten 31 Tagen (bei Schalter an nicht vor dem Startmonat),
+  // neueste zuerst. Events mit eigener offener Einteilung stehen schon unter „Noch eintragen“ und fehlen hier.
+  function eventsFor(userId, nowMs) {
+    const floor = monthFloorOf(userId);
+    const open = new Set(openFor(userId, nowMs).map(o => String(o.projectId)));
+    return db.prepare(`SELECT project_id FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
+      AND first_start IS NOT NULL AND last_end IS NOT NULL AND first_start <= ? AND last_end >= ? ORDER BY first_start DESC, project_id`)
+      .all(new Date(nowMs).toISOString(), new Date(nowMs - OPEN_DAYS * DAY_MS).toISOString())
+      .filter(r => !open.has(String(r.project_id)))
+      .map(r => pickableEvent(r.project_id))
+      .filter(e => !floor || e.lastDay >= floor);
+  }
+
+  // Für den Admin: Events des Monats, die schon begonnen haben (zum Nachtragen für Eingesprungene), neueste zuerst.
+  const eventsInMonth = (month, nowMs) => db.prepare(`SELECT project_id FROM ea_events WHERE confirmed_seen = 1 AND cancelled = 0 AND gone = 0
+    AND first_start IS NOT NULL AND last_end IS NOT NULL AND first_start <= ? ORDER BY first_start DESC, project_id`)
+    .all(new Date(nowMs).toISOString()).map(r => pickableEvent(r.project_id))
+    .filter(e => e.day <= R.monthEnd(month) && e.lastDay >= month + '-01');
+
   const minutesOf = e => Math.round((Date.parse(e.end_at) - Date.parse(e.start_at)) / 60000) - e.pause_min;
   const entriesOf = (userId, month) => entriesBetween(userId, month + '-01', R.monthEnd(month));
   const entryOf = (userId, id) => db.prepare('SELECT * FROM st_entries WHERE id = ? AND user_id = ?').get(id, userId) || null;
@@ -177,7 +203,11 @@ function createStore(db, opts = {}) {
       e, onSite: e.kind === 'event' ? onSiteOf(e.project_id, e.day, crew) : null }));
     const flags = R.flagsFor(all.map(({ e, onSite }) => ({ id: e.id, day: e.day, startAt: e.start_at, endAt: e.end_at, pauseMin: e.pause_min,
       minutes: minutesOf(e), ...(onSite ? { onSiteMin: onSite.minutes } : {}) })));
-    const entries = all.filter(x => x.e.day >= first).map(x => ({ ...x, flags: flags[x.e.id] }));
+    // Eingesprungen: Event-Eintrag ohne Einteilung der Person, zum Nachsehen für den Admin.
+    const assigned = new Map();
+    const isAssigned = pid => { if (!assigned.has(pid)) assigned.set(pid, hasAssignment(userId, pid)); return assigned.get(pid); };
+    const entries = all.filter(x => x.e.day >= first).map(x => ({ ...x,
+      flags: x.e.kind === 'event' && !isAssigned(x.e.project_id) ? [...flags[x.e.id], 'eingesprungen'] : flags[x.e.id] }));
     return { entries, missing: missingFor(userId, month, nowMs) };
   }
   const flagCount = (userId, month, nowMs) => {
@@ -450,7 +480,7 @@ function createStore(db, opts = {}) {
   }
 
   return { setting, enabled, testUsers, visibleTo, today, dueMonth, setEnabled, setTestUsers, bookManual, keepUntil, deleteUser,
-    assignmentGroups, hasEventEntry, isDismissed, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
+    assignmentGroups, pickableEvent, eventsFor, eventsInMonth, hasEventEntry, isDismissed, probeNow, monthLocked, crewOf, hasAssignment, minutesOf, entriesOf, entryOf, entryById,
     insertEntry, updateEntry, deleteEntry, dismiss, log, logOf, openFor, missingFor, overtimeMin, balanceMin, nameOf, isEmployee, regeln,
     detail, month, approve, revoke, approvalBlock, monthName, liveSince, reminderFloor, overlaps, probeMonths };
 }

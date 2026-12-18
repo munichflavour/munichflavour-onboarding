@@ -147,13 +147,26 @@ async function dismiss(o, btn) {
 }
 
 // ===== Formular (Fenster) =====
-// Auswahl „Event“: die offenen Einteilungen, beim Bearbeiten zusätzlich das Event des Eintrags.
+// Auswahl „Event“: die offenen Einteilungen, dann weitere Events zum Einspringen (ohne geplante Zeiten),
+// beim Bearbeiten zusätzlich das Event des Eintrags.
 function eventChoices(entry) {
-  const list = data.open.map(o => ({ value: `${o.projectId}|${o.day}`, projectId: o.projectId, name: o.name, day: o.day, start: o.start, end: o.end }));
-  if (entry && entry.kind === 'event' && !list.some(c => c.projectId === entry.projectId && c.day === entry.day)) {
-    list.unshift({ value: `${entry.projectId}|${entry.day}`, projectId: entry.projectId, name: entry.eventName || 'Event', day: entry.day });
+  const list = data.open.map(o => ({ value: `${o.projectId}|${o.day}`, projectId: o.projectId, name: o.name, day: o.day, start: o.start, end: o.end, group: 'mine' }));
+  for (const e of data.events || []) list.push({ value: `${e.projectId}|weitere`, projectId: e.projectId, name: e.name, day: e.day, lastDay: e.lastDay, group: 'other' });
+  if (entry && entry.kind === 'event' && !list.some(c => c.value === `${entry.projectId}|${entry.day}`)) {
+    list.unshift({ value: `${entry.projectId}|${entry.day}`, projectId: entry.projectId, name: entry.eventName || 'Event', day: entry.day, group: 'mine' });
   }
   return list;
+}
+
+const choiceText = c => (c.group === 'other' && c.lastDay && c.lastDay !== c.day
+  ? `${c.name}, ${dayLabel(c.day)} bis ${dayLabel(c.lastDay)}` : `${c.name}, ${dayLabel(c.day)}`);
+const choiceOptions = list => list.map(c => `<option value="${escHtml(c.value)}">${escHtml(choiceText(c))}</option>`).join('');
+// Ohne weitere Events eine schlichte Liste, sonst in zwei Gruppen.
+function eventOptions(choices) {
+  const mine = choices.filter(c => c.group === 'mine'), other = choices.filter(c => c.group === 'other');
+  if (!other.length) return choiceOptions(mine);
+  return (mine.length ? `<optgroup label="Deine Einteilungen">${choiceOptions(mine)}</optgroup>` : '') +
+    `<optgroup label="Weitere Events (eingesprungen)">${choiceOptions(other)}</optgroup>`;
 }
 
 function openForm({ entry, open }) {
@@ -161,9 +174,10 @@ function openForm({ entry, open }) {
   form = { entry: entry || null };
   const choices = eventChoices(entry);
   form.choices = choices;
-  $('stEvent').innerHTML = choices.map(c => `<option value="${escHtml(c.value)}">${escHtml(`${c.name}, ${dayLabel(c.day)}`)}</option>`).join('');
+  $('stEvent').innerHTML = eventOptions(choices);
   $('stKindEvent').disabled = !choices.length;
-  const kind = entry ? entry.kind : open || choices.length ? 'event' : 'sonstiges';
+  // Neu ohne offene Einteilung: eher Lager oder Büro, also Sonstiges. Einspringen wählt man bewusst.
+  const kind = entry ? entry.kind : open || data.open.length ? 'event' : 'sonstiges';
   $(kind === 'event' ? 'stKindEvent' : 'stKindOther').checked = true;
   $('stLabel').value = entry && entry.kind === 'sonstiges' ? entry.label || '' : '';
   $('stDay').max = localDay();
@@ -174,6 +188,7 @@ function openForm({ entry, open }) {
   delete $('stDelete').dataset.armed;
   if (entry) {
     if (entry.kind === 'event') $('stEvent').value = `${entry.projectId}|${entry.day}`;
+    syncEventHint();
     $('stDay').value = entry.day;
     $('stStart').value = entry.start;
     $('stEnd').value = entry.end;
@@ -210,14 +225,20 @@ function defaultDay() {
 // Event gewählt: Tag, Beginn und Ende aus der Planung, Pause mit dem gesetzlichen Mindestwert.
 function presetFromEvent() {
   const c = form.choices.find(x => x.value === $('stEvent').value);
+  syncEventHint();
   if (!c) return;
   $('stDay').value = c.day;
-  if (c.start && c.end) {
-    $('stStart').value = c.start;
-    $('stEnd').value = c.end;
-  }
+  // Eingeteilt: Zeiten aus der Planung. Eingesprungen: keine geplanten Zeiten, also leer lassen.
+  $('stStart').value = c.start || '';
+  $('stEnd').value = c.end || '';
   pauseTouched = false;
   presetPause();
+}
+
+// Hinweis unter der Auswahl, wenn ein Event ohne eigene Einteilung gewählt ist.
+function syncEventHint() {
+  const c = form && form.choices.find(x => x.value === $('stEvent').value);
+  $('stEventHint').classList.toggle('hidden', !c || c.group !== 'other');
 }
 
 function presetPause() {

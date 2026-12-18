@@ -15,7 +15,7 @@ const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const FAIL = 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
 const OFFLINE = 'Keine Verbindung. Bitte noch einmal versuchen, sobald du online bist.';
 const EMPLOYMENT = { minijob: 'Minijob', werkstudent: 'Werkstudent', aushilfe: 'Aushilfe', vollzeit: 'Vollzeit', teilzeit: 'Teilzeit' };
-const FLAG_TEXT = { ueber10: 'über 10 h', pause: 'Pause zu kurz', ruhezeit: 'Ruhezeit unter 11 h', vorort: 'kürzer als vor Ort' };
+const FLAG_TEXT = { ueber10: 'über 10 h', pause: 'Pause zu kurz', ruhezeit: 'Ruhezeit unter 11 h', vorort: 'kürzer als vor Ort', eingesprungen: 'nicht eingeteilt' };
 const WARN_TEXT = {
   ueber50: 'Mehr als 50 % der Grenze aufs Konto. Bitte mit dem Steuerberater klären.',
   alt12: 'Stunden älter als 12 Monate auf dem Konto. Bitte mit dem Steuerberater klären.',
@@ -553,11 +553,24 @@ $('saConfirmOk').addEventListener('click', runConfirm);
 // Pause mit dem gesetzlichen Mindestwert vorbelegt, bis sie von Hand geändert wird; Ende vor Beginn heißt Folgetag.
 function eventChoices(userId, entry) {
   const d = details.get(userId);
-  const list = (d && d.missing ? d.missing : []).map(m => ({ value: `${m.projectId}|${m.day}`, projectId: m.projectId, name: m.name, day: m.day }));
+  const list = (d && d.missing ? d.missing : []).map(m => ({ value: `${m.projectId}|${m.day}`, projectId: m.projectId, name: m.name, day: m.day, group: 'mine' }));
+  // Weitere Events des Monats: für Personen, die kurzfristig eingesprungen sind.
+  for (const e of d && d.events ? d.events : []) list.push({ value: `${e.projectId}|weitere`, projectId: e.projectId, name: e.name, day: e.day, lastDay: e.lastDay, group: 'other' });
   if (entry && entry.kind === 'event' && !list.some(c => c.value === `${entry.projectId}|${entry.day}`)) {
-    list.unshift({ value: `${entry.projectId}|${entry.day}`, projectId: entry.projectId, name: entry.eventName || 'Event', day: entry.day });
+    list.unshift({ value: `${entry.projectId}|${entry.day}`, projectId: entry.projectId, name: entry.eventName || 'Event', day: entry.day, group: 'mine' });
   }
   return list;
+}
+
+const choiceText = c => (c.group === 'other' && c.lastDay && c.lastDay !== c.day
+  ? `${c.name}, ${dayLabel(c.day)} bis ${dayLabel(c.lastDay)}` : `${c.name}, ${dayLabel(c.day)}`);
+const choiceOptions = list => list.map(c => `<option value="${escHtml(c.value)}">${escHtml(choiceText(c))}</option>`).join('');
+// Ohne weitere Events eine schlichte Liste, sonst in zwei Gruppen.
+function eventOptions(choices) {
+  const mine = choices.filter(c => c.group === 'mine'), other = choices.filter(c => c.group === 'other');
+  if (!other.length) return choiceOptions(mine);
+  return (mine.length ? `<optgroup label="Eingeteilt">${choiceOptions(mine)}</optgroup>` : '') +
+    `<optgroup label="Weitere Events (eingesprungen)">${choiceOptions(other)}</optgroup>`;
 }
 
 function openForm(userId, { entry, missing }) {
@@ -565,7 +578,7 @@ function openForm(userId, { entry, missing }) {
   const r = data.rows.find(x => x.userId === userId);
   form = { userId, entry: entry || null, pauseTouched: !!entry };
   form.choices = eventChoices(userId, entry);
-  $('saEvent').innerHTML = form.choices.map(c => `<option value="${escHtml(c.value)}">${escHtml(`${c.name}, ${dayLabel(c.day)}`)}</option>`).join('');
+  $('saEvent').innerHTML = eventOptions(form.choices);
   $('saKindEvent').disabled = !form.choices.length;
   const kind = entry ? entry.kind : missing ? 'event' : 'sonstiges';
   $(kind === 'event' && form.choices.length ? 'saKindEvent' : 'saKindOther').checked = true;
