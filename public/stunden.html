@@ -38,7 +38,8 @@
             <label class="ms-kind-option"><input type="radio" name="stKind" value="sonstiges" id="stKindOther"><span>Sonstiges</span></label>
           </div>
         </fieldset>
-        <div class="form-group" id="stEventGroup"><label for="stEvent">Event</label><select id="stEvent"></select></div>
+        <div class="form-group" id="stEventGroup"><label for="stEvent">Event</label><select id="stEvent" aria-describedby="stEventHint"></select>
+          <p class="ms-event-hint hidden" id="stEventHint">Du warst nicht eingeteilt. Trag bitte deine Zeiten selbst ein.</p></div>
         <div class="form-group hidden" id="stLabelGroup"><label for="stLabel">Was hast du gemacht?</label>
           <input type="text" id="stLabel" maxlength="60" autocomplete="off" list="stLabelList" placeholder="Lager, Packen, Fahrt, Werkstatt">
           <datalist id="stLabelList"><option value="Lager"><option value="Packen"><option value="Fahrt"><option value="Werkstatt"></datalist></div>

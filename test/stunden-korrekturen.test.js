@@ -139,7 +139,7 @@ test('Ändern eines Event-Eintrags nach Absage: gleiche Einteilung bleibt änder
   assert.equal(admin.status, 200, admin.text);
   const moved = await max.call('PUT', `/api/me/stunden/${r.json.id}`, body({ day: '2026-12-06' }));
   assert.equal(moved.status, 400, 'anderer Tag: Einteilung wird neu geprüft');
-  assert.equal(moved.json.error, 'Zu diesem Event bist du nicht eingeteilt.');
+  assert.equal(moved.json.error, 'Dieses Event gibt es nicht oder es wurde abgesagt.');
   assert.equal((await max.call('POST', '/api/me/stunden', body({ start: '10:00', end: '11:00' }))).status, 400, 'neuer Eintrag zu abgesagtem Event');
 });
 

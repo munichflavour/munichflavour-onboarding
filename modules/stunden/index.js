@@ -50,7 +50,13 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     if (b.kind === 'event') {
       projectId = b.projectId === undefined || b.projectId === null ? '' : String(b.projectId);
       const same = !!old && old.kind === 'event' && String(old.project_id) === projectId && old.day === b.day;
-      if (!projectId || (!same && !store.hasAssignment(userId, projectId))) throw new R.Invalid('Zu diesem Event bist du nicht eingeteilt.');
+      // Eingeteilt: wie bisher. Sonst (kurzfristig eingesprungen) muss das Event stattgefunden haben, an einem seiner Tage.
+      if (!projectId) throw new R.Invalid('Bitte ein Event wählen.');
+      if (!same && !store.hasAssignment(userId, projectId)) {
+        const ev = store.pickableEvent(projectId);
+        if (!ev) throw new R.Invalid('Dieses Event gibt es nicht oder es wurde abgesagt.');
+        if (b.day < ev.day || b.day > ev.lastDay) throw new R.Invalid('An diesem Tag fand das Event nicht statt.');
+      }
     } else if (b.kind === 'sonstiges') {
       label = typeof b.label === 'string' ? b.label.trim() : '';
       if (!label) throw new R.Invalid('Bitte beschreibe kurz, was du gemacht hast.');
@@ -78,7 +84,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const month = req.query.month === undefined ? berlin(nowMs).day.slice(0, 7) : String(req.query.month);
     if (!MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
     const entries = store.entriesOf(userId, month).map(entryOut);
-    res.json({ month, entries, open: store.openFor(userId, nowMs), totalMin: entries.reduce((s, e) => s + e.minutes, 0),
+    res.json({ month, entries, open: store.openFor(userId, nowMs), events: store.eventsFor(userId, nowMs), totalMin: entries.reduce((s, e) => s + e.minutes, 0),
       balanceMin: store.overtimeMin(userId), locked: store.monthLocked(month) });
   });
 
@@ -197,8 +203,9 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
     const month = monthOr400(req, res);
     if (!month) return;
     const d = store.detail(userId, month, now());
+    const missingIds = new Set(d.missing.map(m => String(m.projectId)));
     res.json({ entries: d.entries.map(x => ({ ...entryOut(x.e), flags: x.flags, onSite: x.onSite })), missing: d.missing,
-      log: store.logOf(userId, month) });
+      events: store.eventsInMonth(month, now()).filter(e => !missingIds.has(String(e.projectId))), log: store.logOf(userId, month) });
   });
 
   app.post('/api/admin/stunden/eintrag', admin, (req, res) => {

@@ -110,6 +110,10 @@ Eingetragen
   eigenen Einteilungen der letzten 31 Tage) oder Sonstiges (Lager, Packen, Fahrt, Werkstatt, Freitext). Bei einem
   Event sind Beginn und Ende mit der geplanten Schicht vorbelegt, die Pause mit dem gesetzlichen Mindestwert
   (ab 6 h 30 min, ab 9 h 45 min). Speichern zeigt die Dauer.
+- Nachtrag 18.12.2026 (Wunsch des Inhabers): Wer kurzfristig eingesprungen ist, wählt das Event unter „Weitere Events
+  (eingesprungen)“: bestätigte, nicht abgesagte Events, die schon begonnen haben und deren Ende höchstens 31 Tage her ist.
+  Ohne Vorbelegung der Zeiten, der Tag muss zwischen erstem und letztem Event-Tag liegen. Der Admin sieht den Eintrag mit
+  der Markierung „nicht eingeteilt“ und kann solche Einträge auch selbst nachtragen.
 - Ein Eintrag gehört zum Tag, an dem er beginnt. Höchstens 24 h je Eintrag, nicht in der Zukunft beginnend.
 - „Noch eintragen“: eigene Einteilungen aus der Crew-Planung (`ea_assignments` über `rentman_crew_id`), die vorbei sind
   und für die es keinen Eintrag mit diesem Event gibt; „Nicht gearbeitet“ blendet einen aus.
