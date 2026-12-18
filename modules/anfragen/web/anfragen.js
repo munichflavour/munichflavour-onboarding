@@ -16,6 +16,7 @@
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     inbox: '<path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13"/><path d="M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5a3.5 3.5 0 0 1-7 0z"/>',
     minus: '<path d="M6 12h12"/>',
+    phone: '<path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
   };
   // Statusschild wie auf der Admin-Startseite (statusChip in /js/shared.js): Leiste, Symbol im Kreis, Schild
   var ST_ICONS = {
@@ -23,8 +24,9 @@
     done: '<path d="M5 12l5 5 9-10"/>',
     none: '<path d="M6 12h12"/>',
   };
-  var ROW_ST = { neu: ['todo', 'inbox'], in_arbeit: ['todo', 'inbox'], angelegt: ['done', 'check'], abgelehnt: ['none', 'minus'] };
-  var STATUS = { neu: 'Neu', in_arbeit: 'In Arbeit', angelegt: 'In Rentman angelegt', abgelehnt: 'Abgelehnt' };
+  var ROW_ST = { neu: ['todo', 'inbox'], in_arbeit: ['todo', 'inbox'], angelegt: ['done', 'check'], abgelehnt: ['none', 'minus'],
+    zurueckgerufen: ['done', 'check'] };
+  var STATUS = { neu: 'Neu', in_arbeit: 'In Arbeit', angelegt: 'In Rentman angelegt', abgelehnt: 'Abgelehnt', zurueckgerufen: 'Zurückgerufen' };
   // Schritte mit eigener Rentman-ID (Bestätigung mit ID möglich) und wie sie heißen
   var ID_SCHRITTE = { kundeId: 'Kunde', ansprechpartnerId: 'Ansprechpartner', projektId: 'Projekt', ortId: 'Ort' };
   var SCHRITT_TEXT = { kundeId: 'ob der Kunde angelegt wurde', ansprechpartnerId: 'ob der Ansprechpartner angelegt wurde',
@@ -102,6 +104,7 @@
   var dash = function (v) { return v == null || String(v).trim() === '' ? '–' : String(v); };
   var lower = function (s) { return String(s || '').trim().toLowerCase(); };
   var digits = function (s) { return String(s || '').replace(/\D/g, ''); };
+  var telHref = function (s) { return 'tel:' + String(s || '').replace(/[^\d+]/g, ''); };
 
   // ===== Ansichten =====
   function go(hash) { if (location.hash.slice(1) === hash) route(); else location.hash = hash; }
@@ -164,15 +167,19 @@
 
   function listRow(a) {
     var st = ROW_ST[a.status] || ROW_ST.neu;
+    var rueckruf = a.art === 'rueckruf';
     var sub = [a.name || 'Ohne Namen'];
-    if (a.gaeste != null) sub.push(a.gaeste + ' Gäste');
+    if (rueckruf) { if (a.telefon) sub.push(a.telefon); }
+    else if (a.gaeste != null) sub.push(a.gaeste + ' Gäste');
     var meta = h('span', { class: 'anf-row-meta' }, stChip(st[0], STATUS[a.status] || 'Neu'));
+    if (rueckruf) add(meta, h('span', { class: 'anf-chip', text: 'Rückruf' }));
     if (a.quelle === 'hand') add(meta, h('span', { class: 'anf-chip', text: 'von Hand' }));
     add(meta, h('span', { class: 'anf-row-stamp', text: 'Eingang ' + stamp(a.eingang_at) }));
+    var title = rueckruf ? 'Rückruf · ' + (a.grund || 'ohne Angabe') : (a.anlass || 'Anfrage') + ' · ' + (a.datumText || 'Datum offen');
     return h('a', { class: 'list-row anf-row-link st-row-' + st[0], attrs: { href: '#' + a.id } },
-      h('span', { class: 'anf-row-circle' }, icon(st[1], 20)),
+      h('span', { class: 'anf-row-circle' }, icon(rueckruf && st[0] === 'todo' ? 'phone' : st[1], 20)),
       h('span', { class: 'list-row-info' },
-        h('span', { class: 'list-row-title', text: (a.anlass || 'Anfrage') + ' · ' + (a.datumText || 'Datum offen') }),
+        h('span', { class: 'list-row-title', text: title }),
         h('span', { class: 'anf-row-sub', text: sub.join(' · ') }),
         meta),
       icon('chevron', 20));
@@ -277,7 +284,7 @@
     var meta = 'Eingang ' + stamp(a.eingang_at) + ' · ' + (STATUS[a.status] || a.status);
     if (a.quelle === 'hand') meta += ' · von Hand angelegt';
     var head = h('div', { class: 'anf-head' },
-      h('h2', { text: (n.anlass || 'Anfrage') + ' · ' + zeitraum(d.vorschlag, n.datumText) }),
+      h('h2', { text: a.art === 'rueckruf' ? 'Rückruf · ' + (n.grund || 'ohne Angabe') : (n.anlass || 'Anfrage') + ' · ' + zeitraum(d.vorschlag, n.datumText) }),
       h('div', { class: 'anf-meta', text: meta }));
     var grid = h('div', { class: 'anf-grid' }, infoColumn(d), h('aside', { id: 'rm', class: 'anf-rm', attrs: { 'aria-label': 'In Rentman anlegen' } }));
     add(box, [head, grid]);
@@ -305,7 +312,15 @@
       ? h('span', {}, n.bars.join(', '), h('span', { class: 'anf-note', text: 'mehrere Bars, im Gespräch klären' }))
       : n.bars.join(', ');
     var mail = n.email ? h('a', { text: n.email, attrs: { href: 'mailto:' + n.email } }) : '';
-    var tel = n.telefon ? h('a', { text: n.telefon, attrs: { href: 'tel:' + n.telefon.replace(/[^\d+]/g, '') } }) : '';
+    var tel = n.telefon ? h('a', { text: n.telefon, attrs: { href: telHref(n.telefon) } }) : '';
+    if (d.anfrage.art === 'rueckruf') {
+      var rs = [
+        section('Rückruf', [['Name', n.name], ['Telefon', tel], ['Worum geht es?', n.grund], ['Sprache', n.sprache], ['Von Seite', n.seite]]),
+        section('Kurze Notiz', null, h('p', { class: 'anf-msg', text: dash(n.notiz) })),
+      ];
+      if (n.weitere.length) rs.push(section('Weitere Angaben', n.weitere.map(function (w) { return [w.label || 'Ohne Bezeichnung', w.value]; })));
+      return h('div', { class: 'anf-info' }, rs);
+    }
     var secs = [
       section('Veranstaltung', [['Datum', n.datumText], ['Uhrzeit', n.uhrzeit], ['Gäste', n.gaeste], ['Anlass', n.anlass],
         ['Ort', ortText(d.vorschlag.veranstaltungsort)]]),
@@ -330,7 +345,11 @@
     if (S.result) add(rm, resultBox(S.result));
     else if (a.status === 'angelegt') add(rm, doneBox());
     else if (a.status === 'abgelehnt') add(rm, rejectedBox());
-    else add(rm, formBox());
+    else if (a.status === 'zurueckgerufen') add(rm, calledBox());
+    else {
+      if (a.art === 'rueckruf' && a.status === 'neu') add(rm, rueckrufBox());
+      add(rm, formBox());
+    }
     if (!S.busy) add(rm, deleteBox());
     if (focus) { var el = rm.querySelector(focus); if (el) el.focus(); }
   }
@@ -392,6 +411,26 @@
       h('h3', { class: 'anf-h3', text: 'Abgelehnt' }), byWhom(),
       h('p', { class: 'anf-muted', text: 'In Rentman wurde dadurch nichts geändert.' }),
       hasIds(f) ? bestandBox(f) : null,
+      errorBox(),
+      h('button', { id: 'oeffnenBtn', class: 'btn btn-secondary btn-full', text: 'Wieder öffnen', attrs: { type: 'button' }, on: { click: reopen } }));
+  }
+
+  // Rückruf: anrufen und danach als zurückgerufen markieren. Ein Auftrag daraus geht weiter über „In Rentman anlegen“.
+  function rueckrufBox() {
+    var n = S.d.normalisiert;
+    return h('div', { id: 'rmRueckruf', class: 'anf-card anf-rueckruf' },
+      h('h3', { class: 'anf-h3', text: 'Rückruf erbeten' }),
+      h('p', { class: 'anf-big', text: n.name || 'Ohne Namen' }),
+      n.telefon ? h('a', { id: 'anrufenBtn', class: 'btn btn-primary btn-full', attrs: { href: telHref(n.telefon) } }, icon('phone', 18), 'Anrufen ' + n.telefon)
+        : h('p', { class: 'anf-warn', text: 'Keine Telefonnummer angegeben.' }),
+      errorBox(),
+      h('button', { id: 'zurueckgerufenBtn', class: 'btn btn-secondary btn-full', attrs: { type: 'button', disabled: S.busy }, on: { click: markCalled } },
+        icon('check', 18), 'Zurückgerufen'),
+      h('p', { class: 'anf-help', text: 'Schiebt den Rückruf unter Erledigt. Wird daraus ein Auftrag, unten Datum und Vorlage eintragen und in Rentman anlegen.' }));
+  }
+  function calledBox() {
+    return h('div', { id: 'rmDone', class: 'anf-card anf-done' },
+      h('div', { class: 'anf-done-head' }, icon('check', 22), h('h3', { text: 'Zurückgerufen' })), byWhom(),
       errorBox(),
       h('button', { id: 'oeffnenBtn', class: 'btn btn-secondary btn-full', text: 'Wieder öffnen', attrs: { type: 'button' }, on: { click: reopen } }));
   }
@@ -756,6 +795,15 @@
     api('POST', API + '/' + id + '/ablehnen').then(function (r) {
       if (S.id !== id) return;
       if (!r.ok) S.error = r.data.error || 'Ablehnen hat nicht geklappt.';
+      loadDetail(id);
+    });
+  }
+  function markCalled() {
+    var id = S.id;
+    S.error = null;
+    api('POST', API + '/' + id + '/zurueckgerufen').then(function (r) {
+      if (S.id !== id) return;
+      if (!r.ok) S.error = r.data.error || 'Das hat nicht geklappt.';
       loadDetail(id);
     });
   }

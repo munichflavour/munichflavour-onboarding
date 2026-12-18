@@ -239,6 +239,12 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   `#anfTitel` („N neue Anfragen“ aus `offen` der Liste, neu und in Arbeit, sonst „Alles erledigt“), Schnellaktion `#handBtn.anf-quick`
   mit goldenem Plus, Reiter Neu/Erledigt und Zeilen mit Statusleiste, Symbol im Kreis und Schild (`ROW_ST`, `stChip`: gold neu oder in Arbeit,
   grün in Rentman angelegt, grau abgelehnt). Test in `test/anfragen-ui.test.js`.
+  **Rückrufe:** Das Netlify-Formular `rueckruf` (`ANFRAGEN_RUECKRUF_FORM_NAME`; Felder Name, Telefon, Grund, Notiz, Seite, Sprache;
+  `grund`/`notiz`/`seite` in `normalize`) wird als Zeile mit `art = 'rueckruf'` gespeichert (Migration 3 baut die Tabelle neu:
+  Spalte `art`, Status `zurueckgerufen`). Push „Rückruf erbeten“ (Name · Grund), Liste mit Telefon-Symbol und Schild „Rückruf“, Detail
+  mit `#rmRueckruf` („Anrufen“, „Zurückgerufen“ über `POST /api/anfragen/:id/zurueckgerufen`, nur offene Rückrufe), darunter weiter
+  „In Rentman anlegen“; zurückgerufen steht grün unter Erledigt, `/oeffnen` holt abgelehnte und zurückgerufene zurück. Test
+  `test/anfragen-rueckruf.test.js`.
 - **Inhaber** = Admin, dessen Benutzername in `PORTAL_ENTWICKLER` steht (`isDeveloper` in `lib/inhaber.js`, die Rolle bleibt
   `admin`): sieht alle Programme, verwaltet Admin-Konten, bekommt die Rechnungs-Meldungen des Eventabschlusses.
 - **Rentman-Ablösung:** Der erste Nachbau im Portal (`modules/betrieb/`, Kachel „Projekte (Test)“, `/betrieb/`) ist entfernt
