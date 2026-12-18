@@ -511,7 +511,8 @@ test('hängende Anfrage: zeigt Bestand, fragt nach dem unsicheren Schritt und se
       await page.fill('#unsicherId', '500');
       await page.click('#anlegenBtn');
       await page.waitForSelector('#rmResult');
-      assert.deepEqual(writes().map(c => `${c.method} ${c.path}`), ['PUT /projects/500', 'POST /projects/500/:setClient']);
+      // Privatkunde: die fehlende Kontaktperson wird beim Fortsetzen nachgetragen
+      assert.deepEqual(writes().map(c => `${c.method} ${c.path}`), ['POST /contacts/100/contactpersons', 'PUT /projects/500', 'POST /projects/500/:setClient']);
       assert.equal(rowOf(id).status, 'angelegt');
     }
     await context.close();
@@ -696,4 +697,57 @@ test('Testanfrage löschen: mit Rückfrage, danach zurück zur Liste und nicht m
     assert.deepEqual(errors, []);
     await context.close();
   }
+});
+
+// Privatkunden: Der Auftraggeber wird in Rentman automatisch Kontaktperson am Projekt.
+test('neuer Privatkunde wird automatisch Kontaktperson', async () => {
+  const id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Erika Beispiel') : x)) });
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.waitForSelector('#rmForm input[name="kunde"][value="neu"]:checked');
+  assert.equal(await page.locator('#rmForm input[name="art"][value="private"]').isChecked(), true);
+  assert.match(await page.locator('#rmForm').innerText(), /auch als Kontaktperson/);
+  await page.locator('#rmForm fieldset', { hasText: 'Neuen Kunden anlegen' }).screenshot({ path: path.join(SCREENS, 'anfragen-privat-neu-390-dunkel.png') });
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  const kundeId = writes().find(c => /:setClient$/.test(c.path)).body.client;
+  const person = writes().find(c => c.path === `/contacts/${kundeId}/contactpersons`);
+  assert.ok(person, 'keine Kontaktperson angelegt');
+  assert.deepEqual(person.body, { firstname: 'Erika', lastname: 'Beispiel', email: 'test@example.com', phone: '0171 2345678' });
+  assert.equal(writes().find(c => /:setClient$/.test(c.path)).body.contact_person, 201);
+  await context.close();
+});
+
+test('vorhandener Privatkunde ohne passende Person: Auftraggeber wird neue Kontaktperson', async () => {
+  contacts = [{ id: 78, displayname: 'Erika Beispiel', type: 'private', firstname: 'Erika', surname: 'Beispiel', email_1: 'test@example.com' }];
+  const id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Erika Beispiel') : x)) });
+  const { context, page } = await openDetail(1280, id);
+  await waitForm(page);
+  await page.check('#rmForm input[name="kunde"][value="78"]');
+  await page.waitForSelector('#rmForm input[name="ap"][value="neu"]:checked');
+  assert.equal(await page.inputValue('#apVorname'), 'Erika');
+  assert.equal(await page.inputValue('#apNachname'), 'Beispiel');
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  const person = writes().find(c => /^\/contacts\/78\/contactpersons$/.test(c.path));
+  assert.ok(person, 'keine Kontaktperson angelegt');
+  assert.equal(person.body.firstname, 'Erika'); assert.equal(person.body.lastname, 'Beispiel');
+  assert.equal(person.body.email, 'test@example.com');
+  assert.equal(writes().find(c => /:setClient$/.test(c.path)).body.contact_person, 201);
+  await context.close();
+});
+
+test('vorhandener Privatkunde mit passender Person: diese wird Kontaktperson, keine neue', async () => {
+  contacts = [{ id: 79, displayname: 'Paula Planer', type: 'private', firstname: 'Paula', surname: 'Planer', email_1: 'p@example.com' }];
+  const id = insert({ felder: BEISPIEL.map(x => (x.label === 'Name' ? f('Name', 'Paula Planer') : x.label === 'E-Mail' ? f('E-Mail', 'p@example.com') : x)) });
+  const { context, page } = await openDetail(390, id);
+  await waitForm(page);
+  await page.check('#rmForm input[name="kunde"][value="79"]');
+  await page.waitForSelector('#rmForm input[name="ap"][value="41"]:checked');
+  await page.locator('#rmForm fieldset', { hasText: 'Kontaktperson' }).screenshot({ path: path.join(SCREENS, 'anfragen-privat-kontaktperson-390-dunkel.png') });
+  await page.click('#anlegenBtn');
+  await page.waitForSelector('#rmResult');
+  assert.equal(writes().filter(c => /contactpersons$/.test(c.path)).length, 0);
+  assert.equal(writes().find(c => /:setClient$/.test(c.path)).body.contact_person, 41);
+  await context.close();
 });

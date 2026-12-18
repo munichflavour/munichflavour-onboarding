@@ -78,3 +78,12 @@ Diese Punkte lassen sich erst mit echten Daten bestätigen:
   durchsucht; ohne PLZ nach genau diesem Namen. Gibt es den Ort schon, ist „Vorhandener Ort“ vorgewählt, sonst
   „Neuer Ort“ mit den gelesenen Angaben. Die Notiz fürs Projekt nennt den Veranstaltungsort beim Event und die
   Kundenadresse darunter unter „Kunde“.
+
+## Kontaktperson am Projekt
+
+- **Firmen** brauchen einen Ansprechpartner: vorhandene Person in Rentman wählen oder aus der Anfrage neu anlegen.
+- **Privatkunden:** Der Auftraggeber wird automatisch Kontaktperson am Projekt. Ein neuer Privatkunde bekommt sich selbst
+  (Vorname, Nachname, E-Mail, Telefon aus der Anfrage) als Kontaktperson. Bei einem vorhandenen Privatkunden ist eine
+  Kontaktperson mit gleichem Namen oder gleicher E-Mail vorgewählt, sonst „Neue Kontaktperson aus der Anfrage anlegen“
+  (`apVorschlag`, `body` in `modules/anfragen/web/anfragen.js`). Wird eine hängende Privat-Anfrage fortgesetzt, die noch
+  keine Kontaktperson hat, wird sie dabei nachgetragen.
