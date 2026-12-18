@@ -225,7 +225,7 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   bucht zurück. Ein echt freigegebener Monat bleibt auch nach dem Ausschalten gesperrt. **Verlauf** (`st_log`, Migration 2 mit `by_id` und
   `detail`): Änderungen der Admins je Person und Monat in der aufgeklappten Zeile und als „Vermerke“ im PDF. **Probe** (Schalter aus) rechnet nur in `st_*` (`probe = 1`), ohne `overtime_balances` und ohne Push; live nach dem Einschalten.
   Handänderung am Überstundenkonto wird als `st_konto` `hand` gemerkt. Löschen eines Mitarbeiters ist 2 Jahre nach dem letzten Eintrag
-  ab `live_since` gesperrt (`keepUntil`; Probedaten davor zählen nicht, nie eingeschaltet: keine Sperre). Der Status nennt dem Inhaber die
+  ab dem Startmonat (`live_since`) gesperrt (`keepUntil`; Probedaten davor zählen nicht, nie eingeschaltet: keine Sperre). Der Status nennt dem Inhaber die
   Zahl der Probe-Freigaben (`probeMonths`), die das Einschalten löscht. Erinnerung `reminders.js` um 10:00 am Tag nach dem Ende der Einteilung, bis 7 Tage danach. `GET /api/admin/stunden/summen`
   und `/pdf` (`pdf.js`). Tests: Uhr `app.locals.stundenNow` (ms), Push `app.locals.stundenPush(userId, title, body, url)`; Dateien
   `test/stunden-*.test.js`. Anleitung und Neuigkeiten (`lib/neuigkeiten.js`) kommen erst beim Einschalten, nicht vorher.
