@@ -61,7 +61,6 @@
     .pa-has { margin-bottom: var(--sp-3); }
     .pa-section .row-list { border-top: 0; }
     .pa-upload { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--border); }
-    .pa-upload input[type="file"] { width: 100%; font-family: var(--f-sans); font-size: var(--fs-sm); color: var(--text); padding: var(--sp-2) 0; }
     .pa-edit { padding: var(--sp-4) var(--sp-2); border-bottom: 1px solid var(--border); background: var(--surface); }
     .pa-log { list-style: none; padding: 0; margin: 0; }
     .pa-log li { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
@@ -71,6 +70,27 @@
     @media (max-width: 420px) {
       .pa-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .pa-add .btn { grid-column: 1 / -1; }
+    }
+    /* Anrufen und E-Mail direkt aus der Akte */
+    .pa-contact { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
+    .pa-contact .btn { display: inline-flex; align-items: center; gap: 8px; }
+    /* Sprungleiste zu den Bereichen, bleibt unter der Kopfzeile stehen (nur unter 1100 px, dort ist die Akte einspaltig) */
+    .pa-jump { position: sticky; top: var(--pa-top, 69px); z-index: 50; display: flex; gap: var(--sp-2); overflow-x: auto;
+      margin: 0 -16px var(--sp-6); padding: var(--sp-2) 16px; background: var(--bg); border-bottom: 1px solid var(--border);
+      scrollbar-width: none; }
+    .pa-jump::-webkit-scrollbar { display: none; }
+    .pa-jump a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--sp-4); border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-pill); color: var(--text); text-decoration: none; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+    .pa-jump a[aria-current="true"] { background: var(--white); color: var(--black); border-color: var(--white); }
+    .pa-jump a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (min-width: 1100px) { .pa-jump { display: none; } }
+    @media (max-width: 600px) {
+      /* Telefon und E-Mail sind am Handy zu lang für eine halbe Spalte */
+      .pa-fields .wide-sm { grid-column: 1 / -1; }
+      /* Dokumente: Name in ganzer Breite, Knöpfe darunter */
+      .pa-line[data-doc] { flex-wrap: wrap; row-gap: var(--sp-2); }
+      .pa-line[data-doc] .pa-line-info { flex: 1 1 100%; }
+      .pa-line[data-doc] .pa-line-actions { justify-content: flex-start; }
     }
   </style>
 </head>

@@ -188,7 +188,9 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   die Liste wie zuvor (Überstunden mit Uhr-Knopf, Programme, Anmeldung). Notfallkontakt gibt es nicht mehr (Migration 3 löscht Daten und Spalten).
   Suche und „Nur mit Hinweisen“, ein Tipp auf die Zeile (`.emp-row-akte`, Name als Link) öffnet die Akte
   `public/personal.html#<id>` + `js/personal.js` („‹ Mitarbeiter“ zurück, ohne `#<id>` zur Liste); `/admin.html#mitarbeiter[=hinweise]`
-  springt in die Liste. Mitarbeiter: `public/unterlagen.html` +
+  springt in die Liste. Am Handy (unter 1100 px) hat die Akte eine Sprungleiste `#paJump` (Angaben, Programme, Lohn, Überstunden, Führerschein,
+  Dokumente; bleibt unter der Kopfzeile stehen, ändert nicht `#<id>`), oben „Anrufen“ und „E-Mail schreiben“ (`#paContact`, nur mit Angabe),
+  Telefon und E-Mail in voller Breite und Dokumente mit Knöpfen unter dem Namen (Test `test/personal-akte-mobil-ui.test.js`). Mitarbeiter: `public/unterlagen.html` +
   `js/unterlagen.js` (Kachel „Meine Unterlagen“, Punkte auch unter „Zu erledigen“ in `#personalTodo`), Dateiwahl als
   deutscher Knopf `.file-pick`. Admin-Startseite „N Personalakten offen“ aus `/api/admin/personal/count` öffnet die gefilterte Liste.
   Mitarbeiter anlegen verlangt „Neu im Team“ oder „Schon länger dabei“. **Ausgeschieden statt Löschen:**
