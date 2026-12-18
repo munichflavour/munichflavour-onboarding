@@ -244,6 +244,11 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   fragt jede Person selbst). Mitarbeiter sehen auf der Startseite `#pushHint`, bis Push an ist, ohne Wegtippen
   (`showPushHint`, `PUSH_HINT_TEXT` in `employee.js`): aus mit „Einschalten“, blockiert mit Weg über die Einstellungen des Handys,
   iPhone im Browser (kein `PushManager`) mit „Zum Home-Bildschirm“, sonst „Dieser Browser kann keine Benachrichtigungen“.
+  **Glocke beim Laden** (`syncPushOnLoad` in `shared.js`, Mitarbeiter in `initPush`, Admin in `initOwnPush` schon beim Laden): Das iPhone
+  verliert das Abo nach einem Update des Hintergrund-Skripts manchmal (WebKit-Fehler 273063, jede neue `STATIC_CACHE` ist so ein Update);
+  bei erteilter Erlaubnis legt die App es still neu an. Scheitert nur das Speichern beim Server (5xx, kein Netz), bleibt die Glocke an.
+  Selbst ausschalten und Abmelden setzen im Gerät den Merker `mf_push_aus` (localStorage), dann bleibt sie aus, bis jemand sie
+  einschaltet (Test `test/push-nach-update-ui.test.js`).
   `GET /api/admin/employees` liefert `push` (Abo vorhanden); die Mitarbeiterliste zeigt unter der Anmeldung „Benachrichtigungen an/aus“
   und „Noch nie angemeldet“; die Admin-Startseite zeigt dazu bewusst keinen Hinweis (Test `test/push-pflicht.test.js`). „Neue Auslage“ an Admins:
   `modules/buchhaltung/auslagenPush.js` fragt alle 3 Minuten `/internal/auslagen-neu` der Buchhaltung ab

@@ -642,12 +642,6 @@ function sameServerKey(sub, key) {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-async function currentSubscription() {
-  const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription();
-  return sub && Notification.permission === 'granted' ? sub : null;
-}
-
 function renderPushState(on) {
   const btn = document.getElementById('pushMenuBtn');
   btn.innerHTML = icon(on ? 'bell' : 'bellOff', 20);
@@ -670,10 +664,7 @@ async function initPush() {
   }
   document.getElementById('pushMenu').classList.remove('hidden');
   try {
-    const sub = await currentSubscription();
-    // Abo beim Server auffrischen (falls es dort nach einem Gerätewechsel fehlt).
-    const saved = sub && await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
-    renderPushState(!!(saved && saved.ok));
+    renderPushState(await syncPushOnLoad()); // frischt das Abo beim Server auf, legt ein verlorenes neu an (shared.js)
   } catch (e) {
     document.getElementById('pushMenu').classList.add('hidden');
     showPushHint('off'); // Hinweis bleibt, auch wenn der Abgleich gerade scheitert
@@ -703,6 +694,7 @@ async function toggleOwnPush(wantOn) {
         await fetch('/api/push/subscribe', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: existing.endpoint }) });
         await existing.unsubscribe();
       }
+      setPushOffByUser(true);
       renderPushState(false);
       return;
     }
@@ -718,6 +710,7 @@ async function toggleOwnPush(wantOn) {
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
     const saved = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
     if (!saved.ok) throw new Error('nicht gespeichert');
+    setPushOffByUser(false);
     renderPushState(true);
   } catch (err) {
     renderPushState(false);
