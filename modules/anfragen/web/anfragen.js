@@ -546,7 +546,7 @@
       if (n.email && lower(hit.email) !== lower(n.email)) diff.push('E-Mail' + (hit.email ? ' (' + hit.email + ')' : ' (keine)'));
       if (n.telefon && digits(hit.phone) !== digits(n.telefon)) diff.push('Telefon' + (hit.phone ? ' (' + hit.phone + ')' : ' (keins)'));
       if (diff.length) add(fs, h('p', { class: 'anf-warn anf-diff', text: 'In Rentman steht eine andere Angabe: ' + diff.join(', ') + '. Rentman wird nicht geändert, die Angaben aus der Anfrage stehen unter Kunde.' }));
-      if (hit.type === 'company') add(fs, apBlock(hit));
+      if (hit.type === 'company' || hit.type === 'private') add(fs, apBlock(hit));
     }
     if (F.kunde === 'neu') {
       var sub = h('div', { class: 'anf-sub' });
@@ -558,7 +558,10 @@
           renderPanel();
         })));
       add(sub, field(F.art === 'company' ? 'Firmenname' : 'Name', 'kName', 'kName', { maxlength: 200 }));
-      if (F.art === 'private') add(sub, h('div', { class: 'anf-two' }, field('Vorname', 'kVorname', 'kVorname'), field('Nachname', 'kNachname', 'kNachname')));
+      if (F.art === 'private') {
+        add(sub, h('div', { class: 'anf-two' }, field('Vorname', 'kVorname', 'kVorname'), field('Nachname', 'kNachname', 'kNachname')));
+        add(sub, h('div', { class: 'anf-help', text: 'Wird in Rentman auch als Kontaktperson am Projekt eingetragen.' }));
+      }
       add(sub, h('div', { class: 'anf-two' }, field('E-Mail', 'kEmail', 'kEmail', { inputmode: 'email' }), field('Telefon', 'kTelefon', 'kTelefon', { inputmode: 'tel' })));
       if (F.art === 'company') {
         add(sub, h('div', { class: 'anf-subtitle', text: 'Ansprechpartner' }));
@@ -573,14 +576,16 @@
 
   function apBlock(hit) {
     var F = S.form;
-    var box = h('div', { class: 'anf-sub' }, h('div', { class: 'anf-subtitle', text: 'Ansprechpartner' }));
+    var privat = hit.type === 'private';
+    var box = h('div', { class: 'anf-sub' }, h('div', { class: 'anf-subtitle', text: privat ? 'Kontaktperson' : 'Ansprechpartner' }));
+    if (privat) add(box, h('div', { class: 'anf-help', text: 'Der Auftraggeber wird in Rentman Kontaktperson am Projekt.' }));
     var list = S.personen[hit.id];
     if (list === undefined || list === 'laedt') add(box, h('p', { class: 'anf-muted', text: 'Ansprechpartner werden geladen …' }));
     else if (list === 'fehler') add(box, h('p', { class: 'anf-help', text: 'Ansprechpartner konnten nicht geladen werden.' }));
     else list.forEach(function (p) {
       add(box, radio('ap', String(p.id), F.ap === String(p.id), [p.firstname, p.lastname].filter(Boolean).join(' ') || ('Person ' + p.id), p.email || null, function () { F.ap = String(p.id); renderPanel(); }));
     });
-    add(box, radio('ap', 'neu', F.ap === 'neu', 'Neuen Ansprechpartner aus der Anfrage anlegen', null, function () { F.ap = 'neu'; renderPanel(); }));
+    add(box, radio('ap', 'neu', F.ap === 'neu', privat ? 'Neue Kontaktperson aus der Anfrage anlegen' : 'Neuen Ansprechpartner aus der Anfrage anlegen', null, function () { F.ap = 'neu'; renderPanel(); }));
     if (F.ap === 'neu') add(box, h('div', { class: 'anf-two' }, field('Vorname', 'apVorname', 'apVorname'), field('Nachname', 'apNachname', 'apNachname')));
     return box;
   }
@@ -657,6 +662,7 @@
     var firma = F.kunde === 'neu' ? F.art === 'company' : (S.kunden || []).some(function (k) { return String(k.id) === F.kunde && k.type === 'company'; });
     if (firma && F.kunde !== 'neu' && !F.ap) return 'Bitte einen Ansprechpartner wählen oder neu anlegen.';
     if (firma && (F.kunde === 'neu' || F.ap === 'neu') && !F.apVorname.trim() && !F.apNachname.trim()) return 'Bitte einen Namen für den Ansprechpartner eingeben.';
+    if (!firma && F.kunde !== 'neu' && F.ap === 'neu' && !F.apVorname.trim() && !F.apNachname.trim()) return 'Bitte einen Namen für die Kontaktperson eingeben.';
     if (!F.start) return 'Bitte ein Startdatum wählen.';
     if (!F.vorlageId) return 'Bitte eine Vorlage wählen.';
     if (F.ort === 'vorhanden' && !F.ortId) return 'Bitte einen vorhandenen Ort wählen.';
@@ -686,14 +692,20 @@
     if (F.kunde === 'neu') {
       b.kunde = { neu: { type: F.art, name: t(F.kName), email: t(F.kEmail), phone: t(F.kTelefon) } };
       if (kundenAdresse()) b.kunde.neu.adresse = kundenAdresse();
-      if (F.art === 'private') { b.kunde.neu.firstname = t(F.kVorname); b.kunde.neu.surname = t(F.kNachname); }
+      if (F.art === 'private') {
+        b.kunde.neu.firstname = t(F.kVorname); b.kunde.neu.surname = t(F.kNachname);
+        // Der Auftraggeber wird Kontaktperson am Projekt (ohne Vor- und Nachname: der Name als Nachname).
+        var pv = t(F.kVorname), pn = t(F.kNachname);
+        if (!pv && !pn) pn = t(F.kName);
+        b.ansprechpartner = { neu: { firstname: pv, lastname: pn, email: t(F.kEmail), phone: t(F.kTelefon) } };
+      }
       if (F.art === 'company') {
         b.ansprechpartner = { neu: { firstname: t(F.apVorname), lastname: t(F.apNachname), email: t(F.kEmail), phone: t(F.kTelefon) } };
       }
     } else {
       b.kunde = { id: Number(F.kunde) };
       var hit = (S.kunden || []).find(function (k) { return String(k.id) === F.kunde; });
-      if (hit && hit.type === 'company') {
+      if (hit && (hit.type === 'company' || hit.type === 'private')) {
         if (F.ap === 'neu') b.ansprechpartner = { neu: { firstname: t(F.apVorname), lastname: t(F.apNachname), email: n.email || '', phone: n.telefon || '' } };
         else if (F.ap) b.ansprechpartner = { id: Number(F.ap) };
       }
@@ -781,15 +793,20 @@
   function apVorschlag(k) {
     var F = S.form, v = S.d.vorschlag, list = S.personen[k.id];
     if (!F || F.ap || F.kunde !== String(k.id) || !Array.isArray(list)) return;
-    var name = lower([v.apVorname, v.apNachname].join(' ').replace(/\s+/g, ' ').trim()), mail = lower(S.d.normalisiert.email);
+    var privat = k.type === 'private';
+    var vn = privat ? (v.vorname || F.kVorname) : v.apVorname, nn = privat ? (v.nachname || F.kNachname) : v.apNachname;
+    var name = lower([vn, nn].join(' ').replace(/\s+/g, ' ').trim()), mail = lower(S.d.normalisiert.email);
     var hit = list.find(function (p) {
       return (name && lower([p.firstname, p.lastname].filter(Boolean).join(' ')) === name) || (mail && lower(p.email) === mail);
     });
     if (hit) F.ap = String(hit.id);
-    else if (name) F.ap = 'neu';
+    else if (name) {
+      F.ap = 'neu';
+      if (privat && !F.apVorname.trim() && !F.apNachname.trim()) { F.apVorname = vn || ''; F.apNachname = nn || ''; }
+    }
   }
   function loadPersonen(k) {
-    if (k.type !== 'company' || Array.isArray(S.personen[k.id]) || S.personen[k.id] === 'laedt') return;
+    if ((k.type !== 'company' && k.type !== 'private') || Array.isArray(S.personen[k.id]) || S.personen[k.id] === 'laedt') return;
     S.personen[k.id] = 'laedt';
     api('GET', API + '/kontakte/' + k.id + '/personen').then(function (r) {
       S.personen[k.id] = r.ok && Array.isArray(r.data) ? r.data : 'fehler';

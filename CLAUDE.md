@@ -233,6 +233,8 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   sie immer, `kunde.neu.adresse`), das freiwillige Freitextfeld „Veranstaltungsort“ ist der Ort; leer oder „gleich wie
   Adresse“ und Ähnliches heißt an der Kundenadresse (`eventLocation`, `sameAsAddress`, `parseLocationText` in `parse.js`,
   Vorschlag in `ortVorschlag` der Oberfläche, Einzelheiten in `docs/anfragen-einrichtung.md`).
+  Bei Privatkunden wird der Auftraggeber automatisch Kontaktperson am Projekt (neuer Kunde: aus seinen Angaben; vorhandener
+  Kunde: passende Person vorgewählt, sonst neu aus der Anfrage; `apVorschlag`, `body` in `web/anfragen.js`).
   Die Liste folgt dem Stil der Admin-Startseite ohne Fotokopf: `.page-head` mit „Diese Woche: N Anfragen“ (`#woche`) und großem Titel
   `#anfTitel` („N neue Anfragen“ aus `offen` der Liste, neu und in Arbeit, sonst „Alles erledigt“), Schnellaktion `#handBtn.anf-quick`
   mit goldenem Plus, Reiter Neu/Erledigt und Zeilen mit Statusleiste, Symbol im Kreis und Schild (`ROW_ST`, `stChip`: gold neu oder in Arbeit,
