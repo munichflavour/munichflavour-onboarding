@@ -43,7 +43,10 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
   // (ein später abgesagtes Event bleibt so änderbar). Überschneidungen mit anderen Einträgen der Person: 400.
   function parse(userId, b, old = null) {
     b = b || {};
-    const pauseMin = b.pauseMin === undefined || b.pauseMin === '' ? 0 : Number(b.pauseMin);
+    const given = b.pauseMin === undefined || b.pauseMin === '' ? 0 : Number(b.pauseMin);
+    // Die gesetzliche Pause wird immer abgezogen (Wunsch des Inhabers), mehr Pause bleibt stehen.
+    const gross = R.entryTimes(b.day, b.start, b.end, given).minutes + given;
+    const pauseMin = Math.max(given, R.minPause(gross));
     const t = R.entryTimes(b.day, b.start, b.end, pauseMin);
     if (Date.parse(t.startAt) > now()) throw new R.Invalid('Der Beginn darf nicht in der Zukunft liegen.');
     let projectId = null, label = null;

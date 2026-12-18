@@ -46,7 +46,7 @@ test.before(async () => {
   buero = P.client(); await buero.login('buero', 'buero-passwort-12');
   kasse = P.client(); await kasse.login('kasse', 'kasse-passwort-12');
   max = P.client(); await max.login('max', 'max-passwort-12');
-  // Fritz 150:00 h, Lisa 61:30 h, Max 52:00 h (Beginn 15:30).
+  // Fritz 142:30 h, Lisa 58:30 h, Max 49:00 h (Beginn 15:30), je Tag 45 min gesetzliche Pause.
   for (let d = 1; d <= 10; d++) assert.equal((await lager(fritzId, `2026-11-${String(d).padStart(2, '0')}`, '08:00', '23:00')).status, 200);
   for (const d of ['02', '04', '06', '08']) assert.equal((await lager(lisaId, `2026-11-${d}`, '08:00', '23:00')).status, 200);
   assert.equal((await lager(lisaId, '2026-11-10', '08:00', '09:30')).status, 200);
@@ -60,7 +60,7 @@ test('Summen je Person', async () => {
   const r = await buero.call('GET', '/api/admin/stunden/summen?month=2026-11');
   assert.equal(r.status, 200, r.text);
   assert.match(r.headers.get('content-type'), /^text\/plain/);
-  assert.equal(r.text, 'Fritz Fest\tfest\nLisa Werk\t67,50\nMax Beispiel\t40,00\n');
+  assert.equal(r.text, 'Fritz Fest\tfest\nLisa Werk\t64,50\nMax Beispiel\t40,00\n');
   assert.equal((await buero.call('GET', '/api/admin/stunden/summen?month=2026-13')).status, 400);
 });
 
@@ -72,7 +72,7 @@ test('Summen: offen und fehlt', async () => {
   const nachtrag = await inhaber.call('POST', '/api/admin/stunden/eintrag', { userId: eva, day: '2026-11-20', start: '10:00', end: '12:00', kind: 'sonstiges', label: 'Lager', note: 'vergessen' });
   assert.equal(nachtrag.status, 200, nachtrag.text);
   const r = await buero.call('GET', '/api/admin/stunden/summen?month=2026-11');
-  assert.equal(r.text, 'Eva Spaet\toffen\nFritz Fest\tfest\nLisa Werk\t67,50\nMax Beispiel\t40,00\n');
+  assert.equal(r.text, 'Eva Spaet\toffen\nFritz Fest\tfest\nLisa Werk\t64,50\nMax Beispiel\t40,00\n');
   assert.equal((await lager(ben, '2026-12-01', '10:00', '12:00')).status, 200);
   const dez = await buero.call('GET', '/api/admin/stunden/summen?month=2026-12');
   assert.match(dez.text, /^Ben Neu\tfehlt\n/);

@@ -110,6 +110,9 @@ Eingetragen
   eigenen Einteilungen der letzten 31 Tage) oder Sonstiges (Lager, Packen, Fahrt, Werkstatt, Freitext). Bei einem
   Event sind Beginn und Ende mit der geplanten Schicht vorbelegt, die Pause mit dem gesetzlichen Mindestwert
   (ab 6 h 30 min, ab 9 h 45 min). Speichern zeigt die Dauer.
+- Nachtrag 18.12.2026 (Wunsch des Inhabers): Die gesetzliche Pause wird je Eintrag immer abgezogen. Wer weniger
+  einträgt, bekommt die Mindestpause (über 6 h 30 min, über 9 h 45 min), mehr Pause bleibt stehen. Die Markierung
+  „Pause zu kurz“ betrifft damit nur noch Tage mit mehreren Einträgen.
 - Nachtrag 18.12.2026 (Wunsch des Inhabers): Wer kurzfristig eingesprungen ist, wählt das Event unter „Weitere Events
   (eingesprungen)“: bestätigte, nicht abgesagte Events, die schon begonnen haben und deren Ende höchstens 31 Tage her ist.
   Ohne Vorbelegung der Zeiten, der Tag muss zwischen erstem und letztem Event-Tag liegen. Der Admin sieht den Eintrag mit
