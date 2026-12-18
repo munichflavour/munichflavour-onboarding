@@ -67,6 +67,7 @@ Konto noch nicht angelegt), darf das jeder Admin, sonst ließe sich der Inhaber 
 | `TRUST_PROXY=1` | Setzen, wenn die App hinter einem Reverse Proxy (nginx, Heroku, Render, …) mit HTTPS-Terminierung läuft, sonst erkennt Express HTTPS-Anfragen nicht korrekt und alle teilen sich die Anmeldesperre. Auf Railway (Variable `RAILWAY_ENVIRONMENT`) schaltet das Portal es selbst ein. |
 | `ANFRAGEN_WEBHOOK_SECRET` | Geheimnis (JWS, HS256), mit dem Netlify die Website-Anfragen an `/api/anfragen/eingang` signiert. Pflicht für die Anfragen; ohne Wert antwortet der Eingang mit 503. Muss in Netlify identisch eingetragen sein. Einrichtung: [`docs/anfragen-einrichtung.md`](docs/anfragen-einrichtung.md). |
 | `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, dessen Anfragen angenommen werden (Standard `anfrage`). Andere Formulare werden ignoriert. |
+| `ANFRAGEN_RUECKRUF_FORM_NAME` | Name des Netlify-Rückruf-Formulars (Standard `rueckruf`). Rückrufe erscheinen ebenfalls unter Anfragen. |
 | `PORTAL_ENTWICKLER` | Benutzername des Inhaber-Kontos (mehrere mit Komma). Kein Geheimnis. Der Inhaber sieht immer alle Programme und verwaltet als Einziger Admin-Konten. Ohne Wert darf jeder Admin Admin-Konten verwalten. |
 
 ## Rentman-Ablösung

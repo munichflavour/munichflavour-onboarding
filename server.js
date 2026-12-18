@@ -339,6 +339,7 @@ require('./modules/anfragen/incoming').mountIncoming(app, db, {
   secret: () => process.env.ANFRAGEN_WEBHOOK_SECRET,
   notify: a => (app.locals.anfragenNotify || pushNeueAnfrage)(a),
   formName: process.env.ANFRAGEN_FORM_NAME || 'anfrage',
+  rueckrufFormName: process.env.ANFRAGEN_RUECKRUF_FORM_NAME || 'rueckruf',
 });
 
 // Buchhaltung (eigener Dienst, modules/buchhaltung/proxy.js): vor den Body-Parsern, damit Uploads durchstreamen

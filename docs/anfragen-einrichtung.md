@@ -20,6 +20,7 @@ Im Railway-Dienst „Portal“ unter **Variables**:
 |---|---|
 | `ANFRAGEN_WEBHOOK_SECRET` | das Geheimnis aus Schritt 1 (Pflicht) |
 | `ANFRAGEN_FORM_NAME` | Name des Netlify-Formulars, nur nötig wenn er nicht `anfrage` heißt |
+| `ANFRAGEN_RUECKRUF_FORM_NAME` | Name des Rückruf-Formulars, nur nötig wenn er nicht `rueckruf` heißt |
 
 Rentman nutzt denselben Token wie der Catering-Kalkulator (Variable `RENTMAN_API` im Portal-Dienst). Der Rentman-Benutzer
 dieses Tokens braucht jetzt **Lese- und Schreibrechte**, weil das Portal Projekte und Kontakte anlegt.
@@ -37,6 +38,10 @@ Nach dem Speichern startet Railway den Dienst neu.
 5. Im Feld für das JWS-Geheimnis („JWS secret token“) dasselbe Geheimnis wie in Railway eintragen. Speichern.
 
 Das Portal prüft die Signatur im Kopf `X-Webhook-Signature` (HS256). Andere Formulare auf der Website ignoriert es.
+
+**Rückruf-Formular:** Für das kurze Formular „Rückruf“ (Netlify-Name `rueckruf`) die Schritte 1 bis 5 ein zweites Mal
+durchgehen und dabei in Schritt 3 das Rückruf-Formular wählen. URL und Geheimnis sind dieselben wie beim Anfrageformular.
+Steht in Netlify „Any form“ (alle Formulare) zur Wahl, genügt auch eine einzige Benachrichtigung dafür.
 
 ## 4. Kopie per E-Mail behalten (Outlook)
 
@@ -87,3 +92,13 @@ Diese Punkte lassen sich erst mit echten Daten bestätigen:
   Kontaktperson mit gleichem Namen oder gleicher E-Mail vorgewählt, sonst „Neue Kontaktperson aus der Anfrage anlegen“
   (`apVorschlag`, `body` in `modules/anfragen/web/anfragen.js`). Wird eine hängende Privat-Anfrage fortgesetzt, die noch
   keine Kontaktperson hat, wird sie dabei nachgetragen.
+
+## Rückrufe
+
+- Das kurze Formular „Rückruf“ der Website (Felder Name, Telefon, Grund, Notiz, Seite, Sprache) landet in derselben Liste
+  unter „Neu“, mit Telefon-Symbol und Schild „Rückruf“ (Spalte `art` = `rueckruf`). Admins mit Freigabe Anfragen bekommen
+  den Push „Rückruf erbeten“ mit Name und Grund.
+- Im Detail stehen oben „Anrufen“ und „Zurückgerufen“. „Zurückgerufen“ (`POST /api/anfragen/:id/zurueckgerufen`, nur für
+  offene Rückrufe) schiebt ihn mit Name und Zeit unter „Erledigt“, „Wieder öffnen“ holt ihn zurück. In Rentman passiert dabei
+  nichts. Wird aus dem Gespräch ein Auftrag, darunter wie gewohnt in Rentman anlegen (Datum und Vorlage von Hand).
+- Testrückrufe wie Testanfragen unten mit „Testanfrage löschen“ entfernen.

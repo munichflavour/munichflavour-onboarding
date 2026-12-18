@@ -67,6 +67,8 @@ const LABELS = {
   'nachricht': 'nachricht',
   'aufmerksam durch': 'aufmerksamDurch',
   'sprache': 'sprache',
+  // Rückruf-Formular
+  'grund': 'grund', 'notiz': 'notiz', 'seite': 'seite',
 };
 
 function cleanValue(v) {
@@ -82,7 +84,7 @@ function normalize(fields) {
   const out = {
     name: '', email: '', telefon: '', datumText: '', uhrzeit: '', gaeste: null, anlass: '',
     strasseHausnr: '', plz: '', ort: '', adresseFreitext: '', veranstaltungsort: '', bars: [], getraenke: [],
-    branding: '', nachricht: '', aufmerksamDurch: '', sprache: '', weitere: [],
+    branding: '', nachricht: '', aufmerksamDurch: '', sprache: '', grund: '', notiz: '', seite: '', weitere: [],
   };
   for (const f of Array.isArray(fields) ? fields : []) {
     if (!f) continue;
@@ -226,9 +228,11 @@ function noteText(n) {
     n.bars.length ? `Bar: ${n.bars.join(', ')}` : '',
     n.getraenke.length ? `Getränke: ${n.getraenke.join(', ')}` : '',
     n.branding ? `Branding: ${n.branding}` : '',
+    n.grund ? `Rückruf wegen: ${n.grund}` : '',
     ...n.weitere.map(w => `${w.label}: ${w.value}`),
   ];
   if (n.nachricht) hinweise.push('Nachricht des Kunden:', n.nachricht.replace(/\r\n?/g, '\n'));
+  if (n.notiz) hinweise.push('Notiz des Kunden:', n.notiz.replace(/\r\n?/g, '\n'));
   const teil = (titel, zeilen) => [titel, ...zeilen.filter(Boolean)].join('\n');
   return [
     teil('Personenanzahl ca.', [n.gaeste != null ? String(n.gaeste) : '']),

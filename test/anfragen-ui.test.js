@@ -751,3 +751,62 @@ test('vorhandener Privatkunde mit passender Person: diese wird Kontaktperson, ke
   assert.equal(writes().find(c => /:setClient$/.test(c.path)).body.contact_person, 41);
   await context.close();
 });
+
+// Rückruf-Formular der Website
+const RUECKRUF = [f('Subject', 'Rückruf · Max Beispiel · 089 1234567 · Preise'), f('Name', 'Max Beispiel'), f('Telefon', '089 1234567'),
+  f('Grund', 'Preise'), f('Notiz', 'Firmenfeier im Juni, ca. 100 Gäste'), f('Seite', '/kontakt/'), f('Sprache', 'Deutsch')];
+const insertRueckruf = (status = 'neu') => Number(portal.db.prepare("INSERT INTO anfragen (quelle, form_name, art, eingang_at, felder, status) VALUES ('netlify', 'rueckruf', 'rueckruf', ?, ?, ?)")
+  .run(new Date().toISOString(), JSON.stringify(RUECKRUF), status).lastInsertRowid);
+
+test('Rückruf in der Liste: Grund, Name, Telefon und Schild Rückruf', async () => {
+  const id = insertRueckruf();
+  const { context, page, errors } = await open(390);
+  const row = page.locator(`#list a[href="#${id}"]`);
+  await row.waitFor();
+  assert.equal(await row.locator('.list-row-title').innerText(), 'Rückruf · Preise');
+  assert.equal(await row.locator('.anf-row-sub').innerText(), 'Max Beispiel · 089 1234567');
+  assert.ok((await row.locator('.anf-row-meta').textContent()).includes('Rückruf'));
+  await page.screenshot({ path: path.join(SCREENS, 'rueckruf-liste-390-dunkel.png'), fullPage: true });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Rückruf im Detail: Anrufen, Zurückgerufen, Wieder öffnen; in Rentman passiert nichts', async () => {
+  const id = insertRueckruf();
+  for (const [width, theme] of [[390, 'dark'], [1280, 'light']]) {
+    const { context, page, errors } = await openDetail(width, id, theme);
+    assert.equal(await page.locator('#detail .anf-head h2').textContent(), 'Rückruf · Preise');
+    const info = await page.locator('#detail .anf-info').innerText();
+    for (const v of ['Max Beispiel', '089 1234567', 'Preise', 'Firmenfeier im Juni, ca. 100 Gäste', '/kontakt/', 'Deutsch']) assert.ok(info.includes(v), `fehlt: ${v}`);
+    assert.equal(await page.locator('#detail .anf-sec h3', { hasText: 'Weitere Angaben' }).count(), 0);
+    const call = page.locator('#rmRueckruf a#anrufenBtn');
+    assert.equal(await call.getAttribute('href'), 'tel:0891234567');
+    assert.ok((await call.textContent()).includes('Anrufen'));
+    await page.waitForSelector('#rmForm');   // ein Auftrag kann weiter in Rentman angelegt werden
+    await page.screenshot({ path: path.join(SCREENS, `rueckruf-detail-${width}-${theme === 'dark' ? 'dunkel' : 'hell'}.png`), fullPage: true });
+    if (width === 1280) {
+      await page.click('#zurueckgerufenBtn');
+      await page.waitForSelector('#rmDone');
+      assert.ok((await page.locator('#rmDone').textContent()).includes('Zurückgerufen'));
+      assert.ok((await page.locator('#rmDone').innerText()).includes('von Chef'));
+      assert.equal(rowOf(id).status, 'zurueckgerufen');
+      assert.match(await page.locator('#detail .anf-head .anf-meta').innerText(), /Zurückgerufen/);
+      await page.click('#oeffnenBtn');
+      await page.waitForSelector('#rmRueckruf');
+      assert.equal(rowOf(id).status, 'neu');
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  assert.equal(writes().length, 0);
+});
+
+test('zurückgerufener Rückruf steht unter Erledigt mit grünem Schild', async () => {
+  const id = insertRueckruf('zurueckgerufen');
+  const { context, page } = await open(1280, '#erledigt');
+  const row = page.locator(`#list a[href="#${id}"]`);
+  await row.waitFor();
+  assert.ok((await row.locator('.st-chip').textContent()).includes('Zurückgerufen'));
+  assert.ok(await row.evaluate(el => el.classList.contains('st-row-done')));
+  await context.close();
+});

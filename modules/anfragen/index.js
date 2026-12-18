@@ -62,7 +62,7 @@ function mount(app, db, { requireAdmin }) {
   const summary = (row) => {
     const n = parse.normalize(parseJson(row.felder, []));
     return { id: row.id, eingang_at: row.eingang_at, status: row.status, anlass: n.anlass, datumText: n.datumText,
-      gaeste: n.gaeste, name: n.name, quelle: row.quelle };
+      gaeste: n.gaeste, name: n.name, quelle: row.quelle, art: row.art, telefon: n.telefon, grund: n.grund };
   };
   const load = (req, res) => {
     const row = byId.get(Number(req.params.id));
@@ -72,7 +72,7 @@ function mount(app, db, { requireAdmin }) {
 
   router.get('/', (req, res) => {
     const erledigt = req.query.status === 'erledigt';
-    const rows = db.prepare(`SELECT * FROM anfragen WHERE geloescht_at IS NULL AND status IN (${erledigt ? "'angelegt','abgelehnt'" : "'neu','in_arbeit'"})
+    const rows = db.prepare(`SELECT * FROM anfragen WHERE geloescht_at IS NULL AND status IN (${erledigt ? "'angelegt','abgelehnt','zurueckgerufen'" : "'neu','in_arbeit'"})
       ORDER BY eingang_at DESC, id DESC`).all();
     const woche = db.prepare('SELECT COUNT(*) c FROM anfragen WHERE geloescht_at IS NULL AND eingang_at >= ?').get(weekStartIso()).c;
     res.json({ anfragen: rows.map(summary), woche, offen: offenCount() });
@@ -161,14 +161,6 @@ function mount(app, db, { requireAdmin }) {
     } catch (err) { rentmanFail(res, err); }
   });
 
-  // Nur ein einziger Schritt je Statuswechsel, damit zwei Admins sich nicht überschreiben.
-  const change = (from, to, msg) => (req, res) => {
-    const row = load(req, res); if (!row) return;
-    const r = db.prepare('UPDATE anfragen SET status = ?, status_by = ?, status_at = ? WHERE id = ? AND status = ?')
-      .run(to, req.session.userId, new Date().toISOString(), row.id, from);
-    if (!r.changes) return res.status(409).json({ error: msg });
-    res.json({ ok: true, status: to });
-  };
   // Auch eine hängende Anfrage (in_arbeit) darf abgelehnt werden. Der Fortschritt bleibt, damit sichtbar ist,
   // was schon in Rentman steht. Nicht, solange in diesem Prozess gerade angelegt wird.
   router.post('/:id(\\d+)/ablehnen', (req, res) => {
@@ -197,7 +189,22 @@ function mount(app, db, { requireAdmin }) {
       .run(new Date().toISOString(), req.session.userId, row.id);
     res.json({ ok: true });
   });
-  router.post('/:id(\\d+)/oeffnen', change('abgelehnt', 'neu', 'Nur abgelehnte Anfragen können wieder geöffnet werden.'));
+  // Rückruf erledigt: nur offene Rückrufe, die noch nicht in Rentman angelegt werden.
+  router.post('/:id(\\d+)/zurueckgerufen', (req, res) => {
+    const row = load(req, res); if (!row) return;
+    const r = db.prepare("UPDATE anfragen SET status = 'zurueckgerufen', status_by = ?, status_at = ? WHERE id = ? AND art = 'rueckruf' AND status = 'neu'")
+      .run(req.session.userId, new Date().toISOString(), row.id);
+    if (!r.changes) return res.status(409).json({ error: 'Nur offene Rückrufe können als zurückgerufen markiert werden.' });
+    res.json({ ok: true, status: 'zurueckgerufen' });
+  });
+  // Abgelehnte Anfragen und zurückgerufene Rückrufe wieder öffnen
+  router.post('/:id(\\d+)/oeffnen', (req, res) => {
+    const row = load(req, res); if (!row) return;
+    const r = db.prepare("UPDATE anfragen SET status = 'neu', status_by = ?, status_at = ? WHERE id = ? AND status IN ('abgelehnt','zurueckgerufen')")
+      .run(req.session.userId, new Date().toISOString(), row.id);
+    if (!r.changes) return res.status(409).json({ error: 'Nur abgelehnte oder zurückgerufene Anfragen können wieder geöffnet werden.' });
+    res.json({ ok: true, status: 'neu' });
+  });
 
   app.use('/api/anfragen', router);
 }

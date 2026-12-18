@@ -152,3 +152,8 @@ fieldset.anf-warn > p { margin-bottom: 10px; }
 .anf-delete-confirm p { margin: 0 0 12px; }
 .anf-delete-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .anf-delete-actions .btn { flex: 1 1 10rem; }
+
+/* Rückruf: Karte über „In Rentman anlegen“ */
+.anf-rueckruf { margin-bottom: var(--sp-5); }
+.anf-rueckruf .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.anf-rueckruf .anf-big { overflow-wrap: anywhere; }
