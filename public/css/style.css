@@ -448,6 +448,17 @@ label.check-row input { width: 20px; height: 20px; accent-color: var(--text); }
   background: transparent; border: 1px solid var(--border-strong); color: var(--text); white-space: nowrap; }
 .emp-hints { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .emp-head { display: none; }
+/* Gruppen „Mitarbeiter (N)“ und „Admins (N)“, über die ganze Breite (auch in der Tabelle am PC) */
+#employeeList .emp-group-title { margin: var(--sp-5) 0 0; padding: var(--sp-3) var(--sp-2) var(--sp-2); border-bottom: 1px solid var(--border-strong);
+  font-family: var(--f-mono); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary); }
+#employeeList .emp-group-title:first-of-type { margin-top: 0; }
+#empHintsWrap:empty { display: none; }
+@media (max-width: 1099px) {
+  /* Am Handy: Suchfeld ganz breit, Schilder der Personalakte unter ihrer Beschriftung in voller Breite */
+  .emp-tools input[type="search"] { flex-basis: 100%; }
+  #employeeList.emp-with-akte [data-col="akte"] { flex-direction: column; align-items: stretch; gap: 6px; }
+  #employeeList.emp-with-akte [data-col="akte"] .emp-label { flex: none; }
+}
 /* Tabelle ab 900 px; mit Spalte Personalakte (.emp-with-akte) erst ab 1100 px, sonst wird es zu eng */
 @media (min-width: 900px) {
   #employeeList:not(.emp-with-akte) :is(.employee-row, .emp-head) {

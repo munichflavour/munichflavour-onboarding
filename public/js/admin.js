@@ -590,8 +590,9 @@ function renderEmployees() {
   const head = withAkte
     ? '<div class="emp-head" aria-hidden="true"><span>Name</span><span>Stundenlohn</span><span>Führerschein</span><span>Personalakte</span><span>Anmeldung</span><span></span></div>'
     : '<div class="emp-head" aria-hidden="true"><span>Name</span><span>Überstunden</span><span>Programme</span><span>Anmeldung</span><span></span></div>';
-  // Admins stehen oben (Reihenfolge vom Server): kein Überstundenkonto, alle Programme, das eigene Konto ohne Löschen.
-  list.innerHTML = head + active.map(emp => {
+  // Erst die Mitarbeiter, darunter die Admin-Konten (kein Überstundenkonto, alle Programme, das eigene Konto ohne Löschen),
+  // je mit Überschrift und Anzahl; eine Gruppe ohne Treffer fällt weg. So stehen am Handy die Mitarbeiter gleich oben.
+  const row = emp => {
     const isAdmin = emp.role === 'admin';
     const initials = emp.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
     const hasOvertime = emp.overtime_hours !== null && emp.overtime_hours !== undefined;
@@ -632,7 +633,10 @@ function renderEmployees() {
           : emp.self || !mayEdit ? '' : `<button class="btn btn-danger btn-sm" title="Zugang löschen" aria-label="Löschen: ${who}" onclick="deleteEmployee(${emp.id},${name})">${icon('trash',16)}</button>`}
       </div>
     </div>`;
-  }).join('');
+  };
+  const group = (title, people) => (people.length
+    ? `<h3 class="emp-group-title">${title} (${people.length})</h3>${people.map(row).join('')}` : '');
+  list.innerHTML = head + group('Mitarbeiter', active.filter(e => e.role !== 'admin')) + group('Admins', active.filter(e => e.role === 'admin'));
 }
 
 // Ehemalige (ausgeschieden): eingeklappt unter der Liste, nur Name und Datum. Wieder aktivieren darf jeder Admin,

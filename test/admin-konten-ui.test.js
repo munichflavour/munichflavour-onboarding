@@ -39,10 +39,10 @@ async function open(width = 1280) {
 }
 const row = (page, name) => page.locator('#employeeList .employee-row', { has: page.locator('.employee-name', { hasText: name }) });
 
-test('Admin-Zeilen stehen oben, tragen das Schild Admin und haben keine Überstunden', async () => {
+test('Admin-Zeilen stehen unter den Mitarbeitern, tragen das Schild Admin und haben keine Überstunden', async () => {
   const { context, page, errors } = await open();
   const names = await page.locator('#employeeList .employee-name').allTextContents();
-  assert.deepEqual(names, ['Büro Beispiel', 'Chef Beispiel', 'Testperson Eins']);
+  assert.deepEqual(names, ['Testperson Eins', 'Büro Beispiel', 'Chef Beispiel']);
   const buero = row(page, 'Büro Beispiel');
   assert.match(await buero.locator('[data-col="programs"]').textContent(), /Admin/);
   assert.equal(await buero.locator('button[aria-label^="Überstunden"]').count(), 0);
