@@ -1091,6 +1091,13 @@ a.att:hover { border-color: var(--border-strong); }
 .sa-probe p { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .sa-probe strong { display: block; color: var(--text); text-transform: uppercase; letter-spacing: .02em; font-size: var(--fs-base); }
 .sa-locked { margin-bottom: var(--sp-5); }
+.sa-import { margin-bottom: var(--sp-5); padding: var(--sp-3) var(--sp-4); border: 1.5px solid var(--border-strong); border-radius: var(--radius); }
+.sa-import > h3 { font-size: var(--fs-base); font-weight: 800; text-transform: uppercase; margin: 0 0 var(--sp-1); }
+.sa-import > h3:focus { outline: none; }
+.sa-import-counts { margin: 0; font-weight: 700; }
+.sa-import-note { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.sa-import-list { margin: var(--sp-1) 0 0; padding-left: var(--sp-5); font-size: var(--fs-sm); color: var(--text-secondary); }
+.sa-entry-remark { font-size: var(--fs-sm); color: var(--text-secondary); margin-top: 2px; }
 .sa-locked-chip { display: block; margin-bottom: var(--sp-1); }
 .sa-table { width: 100%; border-collapse: collapse; margin-bottom: var(--sp-5); }
 .sa-table th { font-family: var(--f-mono); font-size: var(--fs-xs); font-weight: 400; letter-spacing: .08em; text-transform: uppercase;

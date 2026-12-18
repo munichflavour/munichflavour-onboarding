@@ -229,6 +229,18 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   Zahl der Probe-Freigaben (`probeMonths`), die das Einschalten löscht. Erinnerung `reminders.js` um 10:00 am Tag nach dem Ende der Einteilung, bis 7 Tage danach. `GET /api/admin/stunden/summen`
   und `/pdf` (`pdf.js`). Tests: Uhr `app.locals.stundenNow` (ms), Push `app.locals.stundenPush(userId, title, body, url)`; Dateien
   `test/stunden-*.test.js`. Anleitung und Neuigkeiten (`lib/neuigkeiten.js`) kommen erst beim Einschalten, nicht vorher.
+  **Abrechnung ohne Mitarbeiter** (Entwurf `docs/superpowers/specs/2026-12-18-stunden-rentman-import-design.md`): Einstellung
+  `stunden_abrechnung` (nur Inhaber, `PUT /api/admin/stunden/abrechnung`, Status `abrechnung`). `live()` in `store.js` = Schalter an oder
+  Abrechnung: echt statt Probe, Startmonat `live_since`, Startbuchung des Kontos, Admin-Seite für Freigabe Personal. Mitarbeiter
+  (`visibleTo`) und Erinnerungen hängen weiter nur am Schalter. Gedacht für Dezember 2026: Mitarbeiter tragen noch in Rentman ein, der
+  Schalter für alle kommt am 1. Januar (`live_since` bleibt). **Aus Rentman übernehmen** (`POST /api/admin/stunden/rentman`, nur bei
+  `live()` und nicht freigegebenem Monat): liest über `modules/stunden/rentman.js` (nur `GET /timeregistration` und `/leavetypes`, Typ „G“
+  ist Arbeit) und legt in `rentmanImport.js` Einträge an: Person über `users.rentman_crew_id`, gesetzliche Pause, Event aus der Einteilung
+  mit größter Überschneidung, sonst aus dem Rentman-Kommentar (Wörter aus Event-, Kunden- oder Ortsname an dem Tag), sonst Sonstiges; der
+  Kommentar steht in `label` (bei Events als zweite Zeile). Mehrfach ausführbar über `st_import` (Migration 4: Prüfsumme und Inhalt des
+  App-Eintrags): in Rentman geändert wird angepasst, gelöscht entfernt, in der App Geändertes bleibt. Verlauf „Aus Rentman übernommen“.
+  Tests `test/stunden-abrechnung.test.js`, `test/stunden-rentman-import.test.js`, `test/stunden-rentman-ui.test.js`, Rentman in Tests über
+  `app.locals.stundenRentman` (`fetchTimes`, `fetchWorkTypes`).
 - **Anfragen** (`modules/anfragen/`): Die Adressfelder des Website-Formulars sind die Kundenadresse (ein neuer Kunde bekommt
   sie immer, `kunde.neu.adresse`), das freiwillige Freitextfeld „Veranstaltungsort“ ist der Ort; leer oder „gleich wie
   Adresse“ und Ähnliches heißt an der Kundenadresse (`eventLocation`, `sameAsAddress`, `parseLocationText` in `parse.js`,
