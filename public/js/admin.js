@@ -1298,11 +1298,9 @@ async function initOwnPush() {
     return;
   }
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    if (sub && Notification.permission === 'granted') {
-      const r = await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
-      setOwnPushState(r.ok, r.ok ? 'Du bekommst hier Benachrichtigungen.' : 'Nicht gespeichert. Bitte erneut einschalten.');
+    // Frischt das Abo beim Server auf und legt ein verlorenes neu an (syncPushOnLoad in shared.js).
+    if (await syncPushOnLoad()) {
+      setOwnPushState(true, 'Du bekommst hier Benachrichtigungen.');
     } else if (Notification.permission === 'denied') {
       setOwnPushState(false, 'Im Browser blockiert. Bitte in den Einstellungen erlauben.');
     } else {
@@ -1321,6 +1319,7 @@ async function toggleOwnPush(on) {
         await fetch('/api/push/subscribe', { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ endpoint: existing.endpoint }) });
         await existing.unsubscribe();
       }
+      setPushOffByUser(true);
       setOwnPushState(false, 'Aus');
       return;
     }
@@ -1339,6 +1338,7 @@ async function toggleOwnPush(on) {
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
     const saved = await fetch('/api/push/subscribe', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sub.toJSON()) });
     if (!saved.ok) throw new Error('Nicht gespeichert. Bitte erneut versuchen.');
+    setPushOffByUser(false);
     setOwnPushState(true, 'Du bekommst hier Benachrichtigungen.');
   } catch (err) {
     setOwnPushState(!on, `Fehler: ${err.message}`);
@@ -1369,6 +1369,7 @@ function setGreeting(fullName) {
   initOfflineBanner();
   renderPushMenuBtn();
   loadPushSetting();
+  initOwnPush(); // Abo dieses Geräts gleich beim Laden abgleichen, nicht erst beim Öffnen der Glocke
   // Sprung aus der Push-Mitteilung oder vom Formular: #eventabschluss oder #eventabschluss=<Rentman-Projekt>
   const m = location.hash.match(/^#eventabschluss(?:=([^&]+))?$/);
   // Rückweg aus der Personalakte: #mitarbeiter (bzw. #mitarbeiter=hinweise gefiltert) öffnet die Mitarbeiterliste.

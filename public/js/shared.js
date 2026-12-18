@@ -14,6 +14,33 @@ function urlBase64ToUint8Array(b64) {
   return Uint8Array.from([...atob(base64)].map(c => c.charCodeAt(0)));
 }
 
+// Glocke beim Laden abgleichen (Mitarbeiter und Admin). Das iPhone liefert nach einem Update des Hintergrund-Skripts
+// manchmal kein Abo mehr, obwohl die Erlaubnis besteht (WebKit-Fehler 273063); dann legt die App es still neu an.
+// Wer die Glocke selbst ausschaltet oder sich abmeldet, bekommt den Merker PUSH_OFF_KEY, dann bleibt sie aus.
+// Scheitert nur das Speichern beim Server (Neustart beim Update, kein Netz), bleibt sie an; das nächste Laden holt es nach.
+const PUSH_OFF_KEY = 'mf_push_aus';
+function pushOffByUser() { try { return localStorage.getItem(PUSH_OFF_KEY) === '1'; } catch { return false; } }
+function setPushOffByUser(off) {
+  try { if (off) localStorage.setItem(PUSH_OFF_KEY, '1'); else localStorage.removeItem(PUSH_OFF_KEY); } catch { /* Speicher gesperrt */ }
+}
+async function syncPushOnLoad() {
+  if (Notification.permission !== 'granted') return false;
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    if (pushOffByUser()) return false;
+    try {
+      const { key } = await fetch('/api/push/vapid-public-key').then(r => r.json());
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+    } catch { return false; }
+  }
+  let saved;
+  try {
+    saved = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub.toJSON()) });
+  } catch { return true; }
+  return saved.ok || saved.status >= 500;
+}
+
 // Anhänge einer Ankündigung als antippbare Kacheln. Hochgeladene Dateien über view.html?att=, Dokumente über view.html?id=.
 function attachmentLinks(list) {
   if (!list || !list.length) return '';
@@ -28,6 +55,7 @@ function attachmentLinks(list) {
 // Das Beenden des Push-Abos wartet höchstens 3 Sekunden, damit Abmelden bei schlechtem Netz nicht hängen bleibt.
 const LOGOUT_PUSH_WAIT_MS = 3000;
 async function logout() {
+  setPushOffByUser(true); // nach der nächsten Anmeldung bleibt die Glocke aus, bis jemand sie einschaltet
   await Promise.race([endPushOnThisDevice(), new Promise(r => setTimeout(r, LOGOUT_PUSH_WAIT_MS))]);
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   await clearOfflineDocs();
