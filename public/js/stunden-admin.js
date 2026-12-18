@@ -639,11 +639,15 @@ function syncKind() {
 }
 function updateDuration() {
   const gross = grossOf($('saStart').value, $('saEnd').value);
-  const pause = Number($('saPause').value || 0);
+  const given = Number($('saPause').value || 0);
   const el = $('saDuration');
-  if (gross === null || !Number.isFinite(pause) || gross - pause <= 0) { el.innerHTML = ''; return; }
+  if (gross === null || !Number.isFinite(given)) { el.innerHTML = ''; return; }
+  // Die gesetzliche Pause wird immer abgezogen, auch wenn weniger eingetragen ist (der Server macht es genauso).
+  const legal = minPause(gross), pause = Math.max(given, legal);
+  if (gross - pause <= 0) { el.innerHTML = ''; return; }
   const next = toMin($('saEnd').value) < toMin($('saStart').value);
-  el.innerHTML = `<span class="ms-duration-label">Dauer</span> <strong>${fmt(gross - pause)} h</strong>${next ? ' <span class="ms-duration-note">Ende am nächsten Tag</span>' : ''}`;
+  const notes = [given < legal ? `mit ${legal} min gesetzlicher Pause` : '', next ? 'Ende am nächsten Tag' : ''].filter(Boolean);
+  el.innerHTML = `<span class="ms-duration-label">Dauer</span> <strong>${fmt(gross - pause)} h</strong>${notes.map(n => ` <span class="ms-duration-note">${n}</span>`).join('')}`;
 }
 
 function closeForm(restore = true) {
@@ -664,7 +668,7 @@ async function saveForm() {
   if (!start || !end) return formError('Bitte Beginn und Ende angeben.');
   if (pauseRaw && !/^\d+$/.test(pauseRaw)) return formError('Die Pause bitte in ganzen Minuten angeben.');
   if (form.noteRequired && !note) { formError('Bitte einen Vermerk angeben.'); $('saNote').focus(); return; }
-  const body = { day, start, end, pauseMin: pauseRaw ? Number(pauseRaw) : 0, kind };
+  const body = { day, start, end, pauseMin: Math.max(pauseRaw ? Number(pauseRaw) : 0, minPause(grossOf(start, end) || 0)), kind };
   if (note) body.note = note;
   if (kind === 'event') {
     const c = form.choices.find(x => x.value === $('saEvent').value);

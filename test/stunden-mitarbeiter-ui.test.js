@@ -293,3 +293,27 @@ test('Eingesprungen: Event ohne Einteilung wählen und eintragen', async () => {
     await context.close();
   }
 });
+
+test('Gesetzliche Pause wird immer abgezogen, auch wenn weniger eingetragen ist', async () => {
+  const { page, context, errors } = await open('jonas', 'jonas-passwort-12', 'dark', '/stunden.html');
+  await page.getByRole('button', { name: 'Stunden eintragen' }).click();
+  const modal = page.locator('#stModal');
+  await modal.waitFor({ state: 'visible' });
+  await page.locator('#stKindOther').check();
+  await page.locator('#stLabel').fill('Packen');
+  await page.locator('#stDay').fill('2026-12-16');
+  await page.locator('#stStart').fill('09:00');
+  await page.locator('#stEnd').fill('16:00');
+  await page.locator('#stPause').fill('10');
+  assert.match(await page.locator('#stPauseHint').textContent(), /mindestens 30/);
+  assert.match(await page.locator('#stDuration').textContent(), /6:30 h\s*mit 30 min gesetzlicher Pause/);
+  await page.screenshot({ path: '/tmp/claude-0/s/509297034888/scratchpad/pflichtpause.png' });
+  await modal.getByRole('button', { name: 'Speichern' }).click();
+  await modal.waitFor({ state: 'hidden' });
+  const row = page.locator('#stEntries .ms-entry', { hasText: 'Packen' });
+  await row.waitFor();
+  assert.match(await row.textContent(), /Pause 30 min/);
+  assert.match(await row.textContent(), /6:30 h/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

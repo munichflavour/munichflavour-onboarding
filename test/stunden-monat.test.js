@@ -225,7 +225,7 @@ test('Rücknahme nur letzter Monat, bucht zurück', async () => {
 });
 
 test('Warnung über 50 Prozent', async () => {
-  assert.equal((await lager(maxId, '2026-11-10', '08:00', '18:00')).status, 200);
+  assert.equal((await lager(maxId, '2026-11-10', '08:00', '18:45')).status, 200, '10 h nach 45 min gesetzlicher Pause');
   const m = rowOf((await buero.call('GET', '/api/admin/stunden?month=2026-11')).json, maxId);
   assert.equal(m.workedMin, 3720);
   assert.equal(m.deltaMin, 1320);

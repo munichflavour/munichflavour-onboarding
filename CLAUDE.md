@@ -207,7 +207,7 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   überschreibbar über `settings` `stunden_regeln`): Minijob-Grenze in Cent nach Datum (60300 ab 2026, 63300 ab 2027) geteilt durch den
   Stundenlohn, auf 15 Minuten abgerundet; Werkstudent 4800 min. Modi: `fest` (Vollzeit/Teilzeit, nur erfassen), `aushilfe` (auszahlen = gearbeitet,
   kein Konto), `konto` (Minijob/Werkstudent), `fehlt` (keine Art oder Minijob ohne Lohn, sperrt die Freigabe). Gesetzliche Pause über 360 min
-  30, über 540 min 45. Markierungen nur für Admins: Tag über 600 min, Pause zu kurz, Ruhezeit unter 660 min, kürzer als vor Ort (Beginn bis Ende mit Pause
+  30, über 540 min 45, je Eintrag immer abgezogen (Server in `parse`, Formulare zeigen „mit N min gesetzlicher Pause“; mehr Pause bleibt stehen). Markierungen nur für Admins: Tag über 600 min, Pause zu kurz (nur noch bei mehreren Einträgen am Tag), Ruhezeit unter 660 min, kürzer als vor Ort (Beginn bis Ende mit Pause
   gegen die Zeit vor Ort), fehlt (Einteilung 7 Tage nach Ende ohne Eintrag). Zeiten: Tag des Beginns, Berliner Zeit, gespeichert als ISO UTC.
   Einträge einer Person dürfen sich zeitlich nicht überschneiden (400 „Überschneidet sich mit einem anderen Eintrag.“, Mitarbeiter und
   Admin). **Eingesprungen:** Event-Einträge gehen auch ohne Einteilung, wenn das Event bestätigt, nicht abgesagt und in Rentman ist und der Tag

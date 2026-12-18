@@ -50,7 +50,7 @@ before(async () => {
   const lager = (userId, day, start, end, pauseMin = 0) => add({ userId, day, start, end, pauseMin, kind: 'sonstiges', label: 'Lager' });
   // Max: 3 x 13:00 h, 1 x 9:00 h, Event 4:00 h = 52:00 h im November.
   for (const day of ['2026-11-02', '2026-11-04', '2026-11-06']) await lager(maxId, day, '08:00', '21:45', 45);
-  maxNine = await lager(maxId, '2026-11-10', '08:00', '17:30', 30);
+  maxNine = await lager(maxId, '2026-11-10', '08:00', '17:45', 45);
   await add({ userId: maxId, day: '2026-11-20', start: '18:00', end: '22:00', pauseMin: 0, kind: 'event', projectId: '601' });
   await lager(lisaId, '2026-11-12', '10:00', '16:00');
   await lager(tomId, '2026-11-14', '10:00', '16:00');
@@ -220,8 +220,8 @@ test('Eintrag ändern im Fenster: Fokus bleibt im Fenster', async () => {
   await modal.waitFor({ state: 'visible' });
   assert.equal(await page.evaluate(() => document.getElementById('saModal').contains(document.activeElement)), true, 'Fokus im Fenster');
   assert.equal(await page.locator('#saStart').inputValue(), '08:00');
-  assert.equal(await page.locator('#saEnd').inputValue(), '17:30');
-  assert.equal(await page.locator('#saPause').inputValue(), '30');
+  assert.equal(await page.locator('#saEnd').inputValue(), '17:45');
+  assert.equal(await page.locator('#saPause').inputValue(), '45');
   assert.equal(await page.locator('#saNoteGroup').isHidden(), true, 'vor der Freigabe kein Vermerk');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'stunden-admin-fenster-390.png') });
   for (let i = 0; i < 15; i++) await page.keyboard.press('Tab');
@@ -348,7 +348,7 @@ test('Verlauf unter den Einträgen', async () => {
   const t = await log.textContent();
   assert.match(t, /Verlauf/);
   assert.match(t, /Büro Beispiel/);
-  assert.match(t, /Eintrag geändert: 10\.11\., 08:00 bis 17:00 \(vorher 08:00 bis 17:30\)/);
+  assert.match(t, /Eintrag geändert: 10\.11\., 08:00 bis 17:00 \(vorher 08:00 bis 17:45\)/);
   assert.ok(t.includes('<b>Ende</b> laut Lagerliste'), 'Vermerk als Text: ' + t);
   assert.equal(await log.locator('b').count(), 0, 'nichts als HTML');
   // Ohne Änderungen durch Admins kein Verlauf (Lisas Eintrag gilt hier als selbst eingetragen).

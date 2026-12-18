@@ -21,6 +21,7 @@ let pauseTouched = false; // Pause von Hand geändert: nicht mehr vorbelegen
 let opener = null;        // Knopf, der das Fenster geöffnet hat (Fokus kehrt dorthin zurück)
 
 // Gesetzliche Mindestpause wie modules/stunden/rules.js (minPause): über 360 min Dauer 30 min, über 540 min 45 min.
+// Sie wird immer abgezogen, mehr Pause bleibt stehen.
 const minPause = minutes => (minutes > 540 ? 45 : minutes > 360 ? 30 : 0);
 const fmtDur = min => { const a = Math.abs(Math.round(min)); return `${min < 0 ? '-' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')} h`; };
 const monthName = m => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
@@ -255,11 +256,15 @@ function syncKind() {
 
 function updateDuration() {
   const gross = grossOf($('stStart').value, $('stEnd').value);
-  const pause = Number($('stPause').value || 0);
+  const given = Number($('stPause').value || 0);
   const el = $('stDuration');
-  if (gross === null || !Number.isFinite(pause) || gross - pause <= 0) { el.innerHTML = ''; return; }
+  if (gross === null || !Number.isFinite(given)) { el.innerHTML = ''; return; }
+  // Die gesetzliche Pause wird immer abgezogen, auch wenn weniger eingetragen ist (der Server macht es genauso).
+  const legal = minPause(gross), pause = Math.max(given, legal);
+  if (gross - pause <= 0) { el.innerHTML = ''; return; }
   const next = toMin($('stEnd').value) < toMin($('stStart').value);
-  el.innerHTML = `<span class="ms-duration-label">Dauer</span> <strong>${fmtDur(gross - pause)}</strong>${next ? ' <span class="ms-duration-note">Ende am nächsten Tag</span>' : ''}`;
+  const notes = [given < legal ? `mit ${legal} min gesetzlicher Pause` : '', next ? 'Ende am nächsten Tag' : ''].filter(Boolean);
+  el.innerHTML = `<span class="ms-duration-label">Dauer</span> <strong>${fmtDur(gross - pause)}</strong>${notes.map(n => ` <span class="ms-duration-note">${n}</span>`).join('')}`;
 }
 
 // Fenster schließen. restore = false: der Aufrufer lädt neu und gibt den Fokus danach mit restoreFocus() zurück.
@@ -305,7 +310,7 @@ async function save() {
   if (!day) return formError('Bitte den Tag angeben.');
   if (!start || !end) return formError('Bitte Beginn und Ende angeben.');
   if (pauseRaw && !/^\d+$/.test(pauseRaw)) return formError('Die Pause bitte in ganzen Minuten angeben.');
-  const body = { day, start, end, pauseMin: pauseRaw ? Number(pauseRaw) : 0, kind };
+  const body = { day, start, end, pauseMin: Math.max(pauseRaw ? Number(pauseRaw) : 0, minPause(grossOf(start, end) || 0)), kind };
   if (kind === 'event') {
     const c = form.choices.find(x => x.value === $('stEvent').value);
     if (!c) return formError('Bitte ein Event wählen.');
