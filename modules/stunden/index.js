@@ -1,11 +1,13 @@
 // Stundenerfassung: Mitarbeiter tragen Arbeitszeiten ein, Admins geben je Monat frei, hinter dem Schalter `stunden_aktiv`.
 // Entwurf: docs/superpowers/specs/2026-12-17-stundenerfassung-design.md
-const { createStore, Conflict, OVERLAP } = require('./store');
+const { createStore, Conflict, OVERLAP, monthName } = require('./store');
 const { migrate } = require('./schema');
 const { createReminders } = require('./reminders');
-const { berlin } = require('../eventabschluss/logic');
+const { berlin, addDays } = require('../eventabschluss/logic');
 const R = require('./rules');
 const { monthPdf } = require('./pdf');
+const { createImport } = require('./rentmanImport');
+const rentmanZeiten = require('./rentman');
 
 const LABEL_MAX = 60;
 const NOTE_MAX = 200;
@@ -17,6 +19,7 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
   // Uhr pro Anfrage lesen: Tests setzen app.locals.stundenNow.
   const now = () => (typeof app.locals.stundenNow === 'number' ? app.locals.stundenNow : Date.now());
   const store = createStore(db, { now });
+  const importer = createImport(db, store, { now });
   // In Tests fängt app.locals.stundenPush alle Meldungen ab.
   const sendPush = ({ userId, title, body, url }) => {
     const test = app.locals.stundenPush;
@@ -274,6 +277,28 @@ function mount(app, db, { requireAuth, requireAdmin, mayPersonal = () => false, 
       r.pushes.forEach(sendPush);
       res.json({ ok: true });
     } catch (err) { fail(res, err); }
+  });
+
+  // Zeiteinträge eines Monats aus Rentman übernehmen (nur bei Schalter an oder Abrechnung, nicht freigegebene Monate).
+  // Tests ersetzen den Rentman-Zugang über app.locals.stundenRentman ({ fetchTimes, fetchWorkTypes }).
+  app.post('/api/admin/stunden/rentman', admin, async (req, res) => {
+    const month = String((req.body || {}).month || '');
+    if (!MONTH_RE.test(month)) return bad(res, 'Bitte einen gültigen Monat angeben.');
+    if (!store.live()) return res.status(409).json({ error: 'Bitte zuerst die Abrechnung oder die Stundenerfassung einschalten.' });
+    const locked = () => store.monthLocked(month) && res.status(409).json({ error: `${monthName(month)} ist schon freigegeben.` });
+    if (locked()) return;
+    const src = app.locals.stundenRentman || rentmanZeiten;
+    let rows, workTypes;
+    try {
+      // Ein Tag Rand auf jeder Seite: Rentman filtert nicht nach Berliner Tag, der Import selbst schon.
+      const from = addDays(month + '-01', -1), to = addDays(R.monthEnd(month), 2);
+      [rows, workTypes] = await Promise.all([src.fetchTimes(from, to), src.fetchWorkTypes()]);
+    } catch (err) {
+      console.error('Stundenerfassung: Rentman-Abruf fehlgeschlagen', err && err.status ? `(${err.status})` : '');
+      return res.status(502).json({ error: 'Rentman ist gerade nicht erreichbar. Bitte später noch einmal versuchen.' });
+    }
+    if (locked()) return;
+    try { res.json({ ok: true, ...importer.run({ month, rows, workTypes, by: adminOf(req) }) }); } catch (err) { fail(res, err); }
   });
 
   // Schalter und Testkonten: nur der Inhaber.

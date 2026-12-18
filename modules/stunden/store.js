@@ -494,7 +494,7 @@ function createStore(db, opts = {}) {
 
   // Alle Stundendaten einer Person löschen (läuft in der Lösch-Transaktion des Aufrufers).
   function deleteUser(userId) {
-    for (const t of ['st_entries', 'st_dismissed', 'st_month_rows', 'st_konto', 'st_push', 'st_log']) {
+    for (const t of ['st_entries', 'st_dismissed', 'st_month_rows', 'st_konto', 'st_push', 'st_log', 'st_import']) {
       db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
     }
     const tests = testUsers();
