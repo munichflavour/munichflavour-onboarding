@@ -59,7 +59,7 @@ let eaOpenId = null;   // Event, dessen Abschlussliste beim Öffnen der Untersei
 function showTab(tab, fromHistory) {
   const wasHome = currentTab === 'home';
   currentTab = tab;
-  ['home','documents','employees','announcements','codes','eventabschluss','verfuegbarkeiten'].forEach(t => {
+  ['home','documents','employees','announcements','codes','eventabschluss'].forEach(t => {
     document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
   });
   // Oben rechts: auf der Startseite „Abmelden“, auf jeder Unterseite an derselben Stelle „Start“.
@@ -71,7 +71,6 @@ function showTab(tab, fromHistory) {
   if (tab === 'announcements') loadAnnouncementsAdmin();
   if (tab === 'codes') loadAccessCodes();
   if (tab === 'eventabschluss') { loadEventabschluss(eaOpenId); eaOpenId = null; }
-  if (tab === 'verfuegbarkeiten') loadVerfuegbarkeiten();
   // Ein Hash in der Adresse (z. B. #programme von /zurueck) wird nicht ausgewertet, nur entfernt. Der Start öffnet
   // immer die Startseite, dort stehen die Programme.
   const url = location.pathname + location.search;
@@ -1378,11 +1377,7 @@ function setGreeting(fullName) {
   const m = location.hash.match(/^#eventabschluss(?:=([^&]+))?$/);
   // Rückweg aus der Personalakte: #mitarbeiter (bzw. #mitarbeiter=hinweise gefiltert) öffnet die Mitarbeiterliste.
   const team = location.hash.match(/^#mitarbeiter(=hinweise)?$/);
-  if (location.hash === '#verfuegbarkeiten') {
-    history.replaceState(null, '', location.pathname + location.search);
-    showTab('home');
-    showTab('verfuegbarkeiten');
-  } else if (team) {
+  if (team) {
     history.replaceState(null, '', location.pathname + location.search);
     showTab('home');
     openEmployees(!!team[1]);

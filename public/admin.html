@@ -290,11 +290,6 @@
             <span class="prog-info"><span class="prog-title">Eventabschlüsse</span><span class="prog-text">Abschlusslisten nach dem Event, Zusammenfassung für die Rechnung</span></span>
             <span class="prog-arrow" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="prog-card" id="nav-verfuegbarkeiten" onclick="showTab('verfuegbarkeiten')">
-            <span class="prog-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg></span>
-            <span class="prog-info"><span class="prog-title">Verfügbarkeiten</span><span class="prog-text">Wer kann, wer nicht: Antworten auf eure Anfragen in Rentman</span></span>
-            <span class="prog-arrow" aria-hidden="true">›</span>
-          </button>
           <div id="eventsPrograms"></div>
         </nav>
       </section>
@@ -423,18 +418,6 @@
       </div>
       <div id="eaDetail" class="card ea-detail hidden"></div>
       <div id="eaLists"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
-    </div>
-
-    <!-- VERFÜGBARKEITEN (Antworten auf Anfragen aus Rentman) -->
-    <div id="view-verfuegbarkeiten" class="hidden">
-      <div class="card-header" style="margin-bottom:12px;">
-        <span class="section-title" style="margin:0;">Verfügbarkeiten</span>
-      </div>
-      <div id="eiOwnerCheck" class="ei-check" hidden>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="eiCheckRentman(this)">Rentman-Verbindung prüfen</button>
-        <div id="eiCheckResult" class="ei-check-result" aria-live="polite"></div>
-      </div>
-      <div id="eiContent"><div style="padding:24px;text-align:center;"><span class="spinner"></span></div></div>
     </div>
 
   </main>
@@ -644,6 +627,5 @@
   <script src="/js/pull-refresh.js"></script>
   <script src="/js/admin.js"></script>
   <script src="/js/admin-eventabschluss.js"></script>
-  <script src="/js/admin-einsatz.js"></script>
 </body>
 </html>
