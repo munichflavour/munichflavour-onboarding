@@ -591,8 +591,6 @@ const eventabschluss = require('./modules/eventabschluss').mount(app, db, {
   },
 });
 
-// ===== VERFÜGBARKEITEN (modules/einsatz: Anfragen aus Rentman, nur Übersicht für Admins) =====
-const einsatz = require('./modules/einsatz').mount(app, db, { requireAdmin, isOwner: userId => inhaber.isDeveloper(db, userId) });
 
 // ===== PERSONALAKTE (modules/personal: Bereich „Personal“ für Admins mit Freigabe, „Meine Unterlagen“ für Mitarbeiter) =====
 const personal = require('./modules/personal').mount(app, db, {
@@ -1262,8 +1260,6 @@ if (require.main === module) {
   if (process.env.RENTMAN_API) eventabschluss.sync.start();
   // Erinnerungen zum Eventabschluss (Push am Eventende und bei überfälligen Listen), alle 5 Minuten.
   if (process.env.RENTMAN_API) eventabschluss.reminders.start();
-  // Einsätze in der App: Einladungen lesen, Verfügbarkeiten schreiben, Pushes zur Einteilung, alle 5 Minuten.
-  if (process.env.RENTMAN_API) einsatz.jobs.start();
   // Personalakte: Erinnerungen (Hygienebelehrung, Immatrikulation, Führerschein) alle 6 Stunden.
   personal.reminders.start();
   // Stundenerfassung: Erinnerung „Stunden eintragen“ am Tag nach der Einteilung, alle 15 Minuten.

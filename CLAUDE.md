@@ -152,20 +152,12 @@ können. Die App wird dafür noch nicht umgebaut, aber bei jeder neuen Funktion 
   leer. Rentman-Personen kann der Admin ausblenden (`ea_crew.ignored`, `PUT /api/admin/rentman-crew/:id/ignored`):
   kein Hinweis „ohne App-Konto“, kein Name in der Auftragszeit, solange die Person kein App-Konto hat (`crewList`). Zur
   Fehlersuche ohne Oberfläche: `GET /api/admin/eventabschluss/material` (erkannte Gruppen) und `/diagnose` (Rentman-Felder).
-- **Verfügbarkeiten** (`modules/einsatz/`, nur für Admins; Verlauf im Entwurf `docs/superpowers/specs/2026-12-16-einsatz-verfuegbarkeit-design.md`):
-  Die frühere Testphase „Einsätze in der App“ (Anfragen und Absagen für Mitarbeiter, Pushes zur Einteilung, Schreiben nach Rentman) ist
-  entfernt, weil Rentman über die Schnittstelle keine Einplanung zulässt (Entscheidung des Inhabers 17.12.2026). Der Lauf alle 5 Minuten mit
-  `RENTMAN_API` (`jobs.run` in `index.js`) liest nur die Einladungen der Arten Verfügbarkeit und Planungsentwurf (`ARTEN` in `invitations.js`;
-  zurückgezogen erst, wenn sie in zwei Listen am Stück fehlen, eine leere Liste zählt nicht) in `ei_invitations`. Eigener Rentman-Zugang
-  `rentman.js` nur lesend mit fester Pfadliste (`/invitations`, `/projectfunctions/{id}`, `/projects/{id}`). Kachel „Verfügbarkeiten“ fest
-  nach den Eventabschlüssen für alle Admins (`#nav-verfuegbarkeiten` in `admin.html`), Unterseite `public/js/admin-einsatz.js`: je Projekt
-  und Tag kann, kann nicht, offen und die Antworten je Person (`overview.js`; ältere Antworten aus der Testphase in `ei_answers` als
-  „in der App (Testphase)“). Nur der Inhaber sieht „Rentman-Verbindung prüfen“ (`/api/admin/einsatz/diagnose`, nur Anzahlen). Keine Pushes,
-  keine Hinweise auf der Startseite. Die Tabellen `ei_*` und alte Einträge `einsatz` in `user_programs` bleiben stehen (`programsOf` gibt nur
-  Schlüssel aus `PROGRAMS` aus). Der Abgleich des Eventabschlusses liest Einteilungen weiter 90 Tage voraus, nur für die Crew sichtbare
-  (Planungsentwurf mit `visible: false` zählt nirgends als eingeteilt, `normalizeRentman`), mit Funktion und Crew-Bemerkung
-  (`ea_assignments`, Migration 7). Uhr und Rentman in Tests über `app.locals.einsatzNow`, `einsatzRentman`, `einsatzJobs`. Tests
-  `test/einsatz-*.test.js`.
+- **Verfügbarkeiten** (früher `modules/einsatz/`): entfernt (Entscheidung des Inhabers 21.12.2026), ebenso die vorherige Testphase
+  „Einsätze in der App“. Es gibt keine Kachel, keine Unterseite und keinen Abruf der Rentman-Einladungen mehr. Die Tabellen `ei_*` und alte
+  Einträge `einsatz` in `user_programs` bleiben ungenutzt in der Datenbank stehen (`programsOf` gibt nur Schlüssel aus `PROGRAMS` aus).
+  Der Abgleich des Eventabschlusses liest Einteilungen weiter 90 Tage voraus, nur für die Crew sichtbare (Planungsentwurf mit
+  `visible: false` zählt nirgends als eingeteilt, `normalizeRentman`), mit Funktion und Crew-Bemerkung (`ea_assignments`, Migration 7;
+  Test `test/eventabschluss-einteilungen.test.js`).
 - **Personalakte** (`modules/personal/`, Entwurf `docs/superpowers/specs/2026-12-16-personalakte-design.md`, Plan
   `docs/superpowers/plans/2026-12-16-personalakte.md`): Tabellen `personal_profiles`, `personal_wages`, `personal_docs`,
   `personal_log`, `personal_push`, `personal_meta` und Spalten `users.is_new`/`users.left_at` (`schema.js`); Dateien nur in

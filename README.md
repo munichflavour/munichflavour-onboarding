@@ -170,8 +170,6 @@ Einige Tabellen der gestrichenen Zutaten und Rezepturen werden nicht mehr benutz
    Variable muss im Portal-Dienst **zusaetzlich** gesetzt werden, die Dienste teilen keine Variablen.
    Auch die **Eventabschlüsse** nutzen ihn: Das Portal liest alle 15 Minuten bestätigte Projekte und die eingeplante Crew
    (nur lesen). Ohne `RENTMAN_API` bleibt der Eventabschluss leer.
-   Die Übersicht **Verfügbarkeiten** liest mit demselben Token alle 5 Minuten die Anfragen (Verfügbarkeit und Planungsentwurf),
-   nur lesen. Prüfen lässt sich die Verbindung als Inhaber unter Verfügbarkeiten › „Rentman-Verbindung prüfen“.
    `BUERO_TELEFON` wird nicht mehr gebraucht.
 3. Im Portal **Kalkulator > Speisen > Salate (Kugler) anlegen** (einmalig), Werte pruefen, dann eine Testbestellung anlegen.
 
